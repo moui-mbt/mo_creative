@@ -2,20 +2,26 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build and package
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+  quality:
+    name: Quality, tests, and showcase build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
       - name: Install Wayland prebuild dependencies
         run: |
@@ -48,25 +54,58 @@ jobs:
             sleep $((attempt * 10))
           done
 
-      - name: Check
+      - name: Install npm tooling
+        run: npm ci
+
+      - name: Check formatting
+        run: moon fmt --check
+
+      - name: Check packages
         run: moon check
 
-      - name: Test native
+      - name: Test native packages
         run: |
+          set -euo pipefail
+          # Moon Runner has no separate game package: its core is the root
+          # package and its paint layer is sketch/.
           moon test --target native
-          moon test sketch --target native
+          for pkg in \
+            sketch p5 \
+            examples/star_merge/game \
+            examples/meteor_break/game \
+            examples/moon_snake/game \
+            examples/generative_orbit/sketch \
+            examples/particle_type/sketch
+          do
+            echo "::group::moon test $pkg --target native"
+            moon test "$pkg" --target native
+            echo "::endgroup::"
+          done
 
-      - name: Test wasm-gc
+      - name: Test wasm-gc packages
         run: |
+          set -euo pipefail
+          # Moon Runner coverage is root + sketch/; the other three games have
+          # dedicated game packages.
           moon test --target wasm-gc
-          moon test sketch --target wasm-gc
+          for pkg in \
+            sketch p5 \
+            examples/star_merge/game \
+            examples/meteor_break/game \
+            examples/moon_snake/game \
+            examples/generative_orbit/sketch \
+            examples/particle_type/sketch
+          do
+            echo "::group::moon test $pkg --target wasm-gc"
+            moon test "$pkg" --target wasm-gc
+            echo "::endgroup::"
+          done
 
-      - name: Package Toys
-        run: |
-          node examples/moon_runner/package-toy.mjs
-          node examples/star_merge/package-toy.mjs
-          node examples/meteor_break/package-toy.mjs
-          node examples/moon_snake/package-toy.mjs
+      - name: Package all Toys
+        run: node scripts/package-all-toys.mjs
+
+      - name: Build showcase
+        run: node scripts/build-showcase.mjs
 
       - name: Upload Toy packages
         uses: actions/upload-artifact@v6
@@ -74,3 +113,191 @@ jobs:
           name: mo-creative-toys
           path: artifacts/*-toy.zip
           if-no-files-found: error
+
+      - name: Upload showcase site
+        uses: actions/upload-artifact@v6
+        with:
+          name: mo-creative-site
+          path: _site
+          if-no-files-found: error
+
+  browser-smoke:
+    name: Browser smoke
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install npm tooling
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Download showcase site
+        uses: actions/download-artifact@v6
+        with:
+          name: mo-creative-site
+          path: _site
+
+      - name: Run browser smoke
+        run: node scripts/browser-smoke.mjs
+
+      - name: Upload browser smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-smoke-evidence
+          path: artifacts/browser-smoke.json
+          if-no-files-found: warn
+
+  platform-matrix:
+    name: Platform ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Linux Wayland prebuild dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwayland-dev libwayland-bin wayland-protocols \
+            libglib2.0-dev zlib1g-dev
+
+      - name: Set up MoonBit (Unix)
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(".moonbit-toolchain", "utf8")).moonc || "")')"
+          if [ -z "$version" ]; then
+            echo "::error::.moonbit-toolchain is missing moonc" >&2
+            exit 1
+          fi
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s "$version"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon version --all
+          for attempt in 1 2 3; do
+            if moon update; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::moon update failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+
+      - name: Install npm tooling
+        run: npm ci
+
+      - name: Check packages
+        run: moon check
+
+      - name: Test native packages
+        run: |
+          set -euo pipefail
+          moon test --target native
+          for pkg in \
+            sketch p5 \
+            examples/star_merge/game \
+            examples/meteor_break/game \
+            examples/moon_snake/game \
+            examples/generative_orbit/sketch \
+            examples/particle_type/sketch
+          do
+            moon test "$pkg" --target native
+          done
+
+      - name: Package all Toys
+        run: node scripts/package-all-toys.mjs
+
+  windows-best-effort:
+    name: Windows best-effort (informational, non-blocking)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up MoonBit (Windows)
+        id: moonbit
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:MOONBIT_INSTALL_VERSION = "1.0.0-rc1+3c0520448"
+          Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
+          Invoke-Expression (Invoke-WebRequest -UseBasicParsing https://cli.moonbitlang.com/install/powershell.ps1).Content
+          "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          $env:PATH = "$env:USERPROFILE\.moon\bin;$env:PATH"
+          moon version --all
+
+      - name: Install npm tooling
+        if: steps.moonbit.outcome == 'success'
+        id: npm
+        continue-on-error: true
+        run: npm ci
+
+      - name: Check packages
+        if: steps.moonbit.outcome == 'success'
+        id: check
+        continue-on-error: true
+        run: moon check
+
+      - name: Package all Toys
+        if: steps.moonbit.outcome == 'success' && steps.npm.outcome == 'success'
+        id: package
+        continue-on-error: true
+        run: node scripts/package-all-toys.mjs
+
+      - name: Record Windows coverage
+        if: always()
+        shell: pwsh
+        run: |
+          {
+            "## Windows best-effort coverage"
+            ""
+            "This job is informational and intentionally non-blocking. Native tests remain covered by the Ubuntu and macOS jobs."
+            ""
+            "| Step | Outcome |"
+            "| --- | --- |"
+            "| MoonBit install | ${{ steps.moonbit.outcome }} |"
+            "| npm ci | ${{ steps.npm.outcome }} |"
+            "| moon check | ${{ steps.check.outcome }} |"
+            "| Toy packaging (wasm-gc) | ${{ steps.package.outcome }} |"
+            ""
+            "If a step failed, the exact failure is in that step's log. Windows is not claimed as fully covered unless every row above is successful."
+          } | Add-Content -Path $env:GITHUB_STEP_SUMMARY

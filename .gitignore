@@ -2,5 +2,6 @@ _build/
 artifacts/
 _site/
 .mooncakes/
+node_modules/
 .DS_Store
 *.log

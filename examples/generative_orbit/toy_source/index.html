@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#030712" />
+    <title>Generative Orbit · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <section class="sketch-shell" aria-label="Generative Orbit 生成式轨道">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          aria-label="Generative Orbit，种子驱动的 p5 生成式轨道动画。"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 Generative Orbit…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+      <p class="hint">种子驱动的粒子轨道 · p5 noise / random / transform</p>
+    </main>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__generativeOrbitState"
+      data-title="Generative Orbit"
+    ></script>
+  </body>
+</html>

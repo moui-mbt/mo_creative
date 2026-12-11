@@ -1,0 +1,204 @@
+///|
+test "frame lifecycle runs setup once and advances frame time" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 320.0, 180.0)
+  let mut setup_count = 0
+  let mut draw_count = 0
+  sketch.setup(fn(_) { setup_count = setup_count + 1 })
+  sketch.draw(fn(_) { draw_count = draw_count + 1 })
+  assert_true(sketch.frame(1000.0))
+  assert_eq(setup_count, 1)
+  assert_eq(draw_count, 1)
+  assert_eq(sketch.frame_count, 1)
+  assert_true(sketch.delta_time == 0.0)
+  assert_true(sketch.millis() == 0.0)
+  assert_true(sketch.frame(1016.0))
+  assert_eq(setup_count, 1)
+  assert_eq(draw_count, 2)
+  assert_eq(sketch.frame_count, 2)
+  assert_true(close(sketch.delta_time, 16.0))
+  assert_true(close(sketch.millis(), 16.0))
+  assert_false(sketch.frame(1016.0))
+  assert_eq(draw_count, 2)
+}
+
+///|
+test "no_loop and request_redraw control draw scheduling" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 100.0, 100.0)
+  let mut draws = 0
+  sketch.draw(fn(_) { draws = draws + 1 })
+  assert_true(sketch.frame(0.0))
+  sketch.no_loop()
+  assert_false(sketch.is_looping())
+  assert_false(sketch.frame(16.0))
+  assert_eq(draws, 1)
+  sketch.request_redraw(frames=2)
+  assert_true(sketch.frame(16.0))
+  assert_true(sketch.frame(16.0))
+  assert_false(sketch.frame(16.0))
+  assert_eq(draws, 3)
+  sketch.loop_()
+  assert_true(sketch.frame(32.0))
+  assert_eq(draws, 4)
+}
+
+///|
+test "push and pop restore style and matrix across nested transforms" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 200.0)
+  let default_fill = sketch.get_fill()
+  sketch.push()
+  sketch.translate(10.0, 20.0)
+  sketch.scale(2.0, y=3.0)
+  sketch.fill(@p5.Color::rgb(255.0, 0.0, 0.0))
+  let inner = sketch.get_matrix()
+  let (inner_x, inner_y) = inner.transform_point(1.0, 1.0)
+  assert_true(close(inner_x, 12.0))
+  assert_true(close(inner_y, 23.0))
+  assert_true(sketch.get_fill() == Some(@p5.Color::rgb(255.0, 0.0, 0.0)))
+  sketch.pop()
+  assert_true(sketch.get_fill() == default_fill)
+  assert_true(sketch.get_matrix().is_identity())
+  sketch.pop()
+  assert_true(sketch.get_matrix().is_identity())
+  let events = recorder.snapshot()
+  assert_eq(events.length(), 2)
+  assert_true(events[0] == "save")
+  assert_true(events[1] == "restore")
+}
+
+///|
+test "translate rotate and scale compose into canvas coordinates" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 200.0)
+  sketch.translate(50.0, 60.0)
+  sketch.rotate(@p5.HALF_PI)
+  sketch.scale(2.0, y=2.0)
+  let (x, y) = sketch.get_matrix().transform_point(10.0, 0.0)
+  assert_true(close(x, 50.0))
+  assert_true(close(y, 80.0))
+  assert_true(close(sketch.get_matrix().scale_factor(), 2.0))
+  sketch.angle_mode(@p5.AngleMode::Degrees)
+  sketch.reset_matrix()
+  sketch.rotate(90.0)
+  let (rx, ry) = sketch.get_matrix().transform_point(1.0, 0.0)
+  assert_true(close(rx, 0.0))
+  assert_true(close(ry, 1.0))
+  sketch.reset_matrix()
+  assert_true(sketch.get_matrix().is_identity())
+}
+
+///|
+test "pointer input updates position, drag state, and callbacks" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 300.0, 200.0)
+  let mut presses = 0
+  let mut moves = 0
+  let mut drags = 0
+  let mut releases = 0
+  sketch.on_mouse_pressed(fn(_) { presses = presses + 1 })
+  sketch.on_mouse_moved(fn(_) { moves = moves + 1 })
+  sketch.on_mouse_dragged(fn(_) { drags = drags + 1 })
+  sketch.on_mouse_released(fn(_) { releases = releases + 1 })
+  sketch.set_mouse_position(10.0, 20.0)
+  assert_true(sketch.frame(0.0))
+  sketch.pointer_move(15.0, 25.0)
+  assert_eq(moves, 1)
+  assert_eq(drags, 0)
+  sketch.pointer_down(40.0, 50.0)
+  assert_eq(presses, 1)
+  assert_true(sketch.mouse_is_pressed)
+  assert_eq(sketch.mouse_button, 0)
+  assert_true(close(sketch.moved_x, 25.0))
+  assert_true(close(sketch.moved_y, 25.0))
+  sketch.pointer_move(60.0, 70.0)
+  assert_eq(drags, 1)
+  assert_eq(moves, 1)
+  sketch.pointer_up(80.0, 90.0)
+  assert_eq(releases, 1)
+  assert_false(sketch.mouse_is_pressed)
+  assert_true(close(sketch.mouse_x, 80.0))
+  assert_true(close(sketch.mouse_y, 90.0))
+  assert_true(sketch.frame(16.0))
+  assert_true(close(sketch.pmouse_x, 10.0))
+  assert_true(close(sketch.pmouse_y, 20.0))
+}
+
+///|
+test "keyboard touch focus and text input update sketch state" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 300.0, 200.0)
+  let mut keys = 0
+  sketch.on_key_pressed(fn(_) { keys = keys + 1 })
+  sketch.key_down("a", code="KeyA", key_code=65)
+  assert_eq(keys, 1)
+  assert_true(sketch.key_is_pressed)
+  assert_true(sketch.key_is_down("a"))
+  assert_true(sketch.key == "a")
+  assert_true(sketch.code == "KeyA")
+  assert_eq(sketch.key_code, 65)
+  sketch.key_up("a")
+  assert_false(sketch.key_is_pressed)
+  assert_false(sketch.key_is_down("a"))
+  let mut touches_started = 0
+  let mut touches_ended = 0
+  sketch.on_touch_started(fn(_) { touches_started = touches_started + 1 })
+  sketch.on_touch_ended(fn(_) { touches_ended = touches_ended + 1 })
+  sketch.touch_started_at(7, 12.0, 34.0, pressure=2.0)
+  assert_eq(touches_started, 1)
+  assert_eq(sketch.touches.length(), 1)
+  assert_true(close(sketch.touches[0].pressure, 1.0))
+  sketch.touch_moved_to(7, 20.0, 40.0)
+  assert_true(close(sketch.touches[0].x, 20.0))
+  sketch.touch_ended_at(7)
+  assert_eq(touches_ended, 1)
+  assert_true(sketch.touches.is_empty())
+  sketch.text_input("moon")
+  assert_true(sketch.last_input_text == "moon")
+  sketch.composition_start()
+  assert_true(sketch.composing)
+  sketch.composition_update("cre")
+  assert_true(sketch.composition_text == "cre")
+  sketch.composition_end("creative")
+  assert_false(sketch.composing)
+  assert_true(sketch.composition_text == "")
+  assert_true(sketch.last_input_text == "creative")
+  sketch.focus_changed(false)
+  assert_false(sketch.focused)
+}
+
+///|
+test "shape vertices produce path fill and rect primitives" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 200.0)
+  sketch.background(@p5.Color::rgb(8.0, 12.0, 24.0))
+  sketch.no_stroke()
+  sketch.begin_shape()
+  sketch.vertex(10.0, 10.0)
+  sketch.vertex(40.0, 10.0)
+  sketch.quadratic_vertex(50.0, 20.0, 40.0, 30.0)
+  sketch.end_shape(close=true)
+  sketch.rect(60.0, 70.0, 20.0, 10.0, tl=4.0, tr=4.0, br=4.0, bl=4.0)
+  sketch.circle(100.0, 100.0, 12.0)
+  let events = recorder.snapshot()
+  assert_true(events.length() >= 4)
+  let mut background = false
+  let mut shaped = false
+  let mut rounded = 0
+  for event in events {
+    if event.has_prefix("fill_rect rgb(8,12,24)") && event.contains("200,200") {
+      background = true
+    }
+    if event.has_prefix("fill ") &&
+      event.contains("M10,10 L40,10 Q50,20 40,30 Z") {
+      shaped = true
+    }
+    if event.has_prefix("rrect ") {
+      rounded = rounded + 1
+    }
+  }
+  assert_true(background)
+  assert_true(shaped)
+  assert_eq(rounded, 2)
+}

@@ -3,7 +3,7 @@ import {
   "moui-mbt/mo_creative/examples/star_merge/game" @merge,
   "moui-mbt/mo_creative/examples/toy_canvas" @canvas,
   "moonbitlang/core/math" @cmath,
-  "moui-mbt/mo_creative/p5" @p5,
+  "moui-mbt/mo_creative/p5",
 }
 
 supported_targets = "wasm-gc"

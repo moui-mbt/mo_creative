@@ -1,0 +1,42 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/generative_orbit/sketch"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct GenerativeOrbit {
+  seed : Double
+  mut time : Double
+  mut frame_count : Int32
+  particles : Array[OrbitParticle]
+}
+pub fn GenerativeOrbit::draw(Self, @p5.Sketch) -> Unit
+pub fn GenerativeOrbit::frame_count(Self) -> Int32
+pub fn GenerativeOrbit::new(seed? : Double) -> Self
+pub fn GenerativeOrbit::particle_count(Self) -> Int32
+pub fn GenerativeOrbit::setup(Self, @p5.Sketch) -> Unit
+pub fn GenerativeOrbit::snapshot(Self) -> Array[OrbitParticle]
+pub fn GenerativeOrbit::time(Self) -> Double
+pub fn GenerativeOrbit::update(Self, Double) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OrbitParticle {
+  mut id : Int32
+  mut radius : Double
+  mut angle : Double
+  mut speed : Double
+  mut size : Double
+  mut phase : Double
+  mut hue : Double
+}
+
+// Type aliases
+
+// Traits

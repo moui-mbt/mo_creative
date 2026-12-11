@@ -73,33 +73,24 @@ usually blocks the wasm fetch.
 - exact five-file runtime payload: `index.html`, `style.css`, `toy.js`,
   `favicon.svg`, `app.wasm`.
 
-Current local evidence from this build:
-
-```text
-entries: index.html, style.css, toy.js, favicon.svg, app.wasm
-index: 1250 B
-unpacked: 74072 B
-zip: 28247 B
-```
-
-The exact SHA-256 for the current build is recorded in
+The exact sizes and SHA-256 for the current build are written to
 `artifacts/moon-runner-toy-package.json`.
 
 ## Browser smoke
 
-A local headless Chromium smoke (Playwright 1.65.2, external helper not
-committed) loaded the page at `1280x720` and `390x844`:
+The committed `scripts/browser-smoke.mjs` loads the built Showcase in headless
+Chromium and checks every game and creative sketch:
 
 - `window.__moonRunnerState === "running"`;
-- loading overlay hidden, failure overlay hidden;
-- Canvas2D pixels present; CSS aspect ratio about `1.78`;
-- no page errors, console errors, or warnings;
-- pointer start plus air-dash, pause/resume, and restart paths exercised;
-- screenshots and OCR confirmed the title/HUD and a live run.
+- Canvas2D backing store is 16:9 and reasonably sized;
+- sampled pixels are non-blank;
+- no uncaught page errors or failed requests.
 
-This verifies the local browser build only. It does **not** verify a Bilibili
-Toy upload. Upload and preview in the B站 activity console remain owner steps;
-see `../../docs/bilibili-s2-submission.md`.
+CI runs `npm ci`, installs Chromium, and executes `npm run smoke` against the
+downloaded `_site` artifact. `npm run smoke:screenshots` also regenerates the
+repository screenshots. This verifies the browser build only; it does **not**
+verify a Bilibili Toy upload. Upload and preview in the B站 activity console
+remain owner steps; see `../../docs/bilibili-s2-submission.md`.
 
 ## Tests
 
