@@ -1,0 +1,5 @@
+_build/
+artifacts/
+.mooncakes/
+.DS_Store
+*.log

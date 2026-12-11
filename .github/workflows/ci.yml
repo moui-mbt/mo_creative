@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up MoonBit
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(".moonbit-toolchain", "utf8")).moonc || "")')"
+          if [ -z "$version" ]; then
+            echo "::error::.moonbit-toolchain is missing moonc" >&2
+            exit 1
+          fi
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s "$version"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon version --all
+          for attempt in 1 2 3; do
+            if moon update; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::moon update failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+
+      - name: Check
+        run: moon check
+
+      - name: Test native
+        run: |
+          moon test --target native
+          moon test sketch --target native
+
+      - name: Test wasm-gc
+        run: |
+          moon test --target wasm-gc
+          moon test sketch --target wasm-gc
+
+      - name: Package Toy
+        run: node examples/moon_runner/package-toy.mjs
+
+      - name: Upload Toy package
+        uses: actions/upload-artifact@v6
+        with:
+          name: moon-runner-toy
+          path: artifacts/moon-runner-toy.zip
+          if-no-files-found: error
