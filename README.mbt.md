@@ -1,9 +1,10 @@
-# MoonBit Game Kit
+# Mo Creative
 
-`moui-mbt/moui_game` is a small, renderer-neutral 2D game kit for MoonBit. It
-owns simulation and presentation inputs, not a platform host:
+`moui-mbt/mo_creative` is a small, renderer-neutral MoonBit creative coding kit
+for 2D sketches and games. It owns simulation and presentation inputs, not a
+platform host:
 
-- fixed-step/delta game loop support;
+- fixed-step/delta loop support for sketches and games;
 - scene entities, transforms, AABB/circle collision, and a camera;
 - seeded level generation and deterministic random numbers;
 - portable pointer/keyboard input mapping;
@@ -13,25 +14,27 @@ owns simulation and presentation inputs, not a platform host:
 The kit intentionally does not include an ECS, editor, audio pipeline, asset
 loader, backend, or renderer package. Hosts provide the surface, event loop, and
 I/O. The p5-style drawing subset is an in-repo package, so the repository has
-no external MoUI-family dependency.
+no external MoUI-family dependency. It ships with four playable examples—Moon
+Runner, Star Merge, Meteor Break, and Moon Snake—built from the same simulation
+and drawing primitives.
 
 ## Packages
 
 | Package | Role |
 |---|---|
-| `moui-mbt/moui_game` | Simulation, math, collision, input mapping, level, score, particles, camera |
-| `moui-mbt/moui_game/p5` | In-repo p5-style color, path, surface, typography, and sketch subset |
-| `moui-mbt/moui_game/sketch` | `Runner` clock/input helper and the Moon Runner p5 paint layer |
+| `moui-mbt/mo_creative` | Simulation, math, collision, input mapping, level, score, particles, camera |
+| `moui-mbt/mo_creative/p5` | In-repo p5-style color, path, surface, typography, and sketch subset |
+| `moui-mbt/mo_creative/sketch` | `Runner` clock/input helper and the Moon Runner p5 paint layer |
 
 The root package imports only MoonBit core math. The sketch and Toy packages
-import the in-repo `moui-mbt/moui_game/p5` package; none of them import a
+import the in-repo `moui-mbt/mo_creative/p5` package; none of them import a
 platform backend or a concrete renderer.
 
 ## Quickstart
 
 ```moonbit nocheck
 import {
-  "moui-mbt/moui_game" @game,
+  "moui-mbt/mo_creative" @game,
 }
 
 let config = @game.GameConfig::new(seed=0xB11B)
@@ -157,8 +160,8 @@ composition root.
 - `toy_source/` is the relative-path HTML/CSS/JS host;
 - `package-toy.mjs` builds, stages, zips, and validates the Bilibili Toy.
 
-The Toy imports `moui_game`, `moui_game/sketch`, and the in-repo
-`moui_game/p5` package only at that composition root. It uses wasm-gc,
+The Toy imports `mo_creative`, `mo_creative/sketch`, and the in-repo
+`mo_creative/p5` package only at that composition root. It uses wasm-gc,
 Canvas2D, and no WebGPU, backend, network API, UGC, chat, or LLM call.
 
 ## Tests
@@ -191,5 +194,5 @@ Game rules, progression, seeded chunks, and draw-friendly state belong here.
 Hosts and concrete renderers belong outside the kit. The p5 paint layer is a
 presentation adapter, not a second source of game rules. Only `sketch/`, the
 shared `examples/toy_canvas/` Canvas2D host, and each Toy composition root may
-import the in-repo `moui_game/p5` package; the engine root stays independent of
+import the in-repo `mo_creative/p5` package; the engine root stays independent of
 renderers and platform backends.

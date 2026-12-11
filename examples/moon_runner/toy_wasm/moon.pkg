@@ -1,7 +1,7 @@
 import {
-  "moui-mbt/moui_game" @game,
-  "moui-mbt/moui_game/sketch" @game_sketch,
-  "moui-mbt/moui_game/p5" @p5,
+  "moui-mbt/mo_creative" @game,
+  "moui-mbt/mo_creative/sketch" @game_sketch,
+  "moui-mbt/mo_creative/p5" @p5,
 }
 
 supported_targets = "wasm-gc"

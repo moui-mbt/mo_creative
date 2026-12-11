@@ -596,7 +596,7 @@ fn draw_attract_overlay(sketch : @p5.Sketch, game : @game.Game) -> Unit {
   sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
   sketch.fill(rgb(132.0, 240.0, 255.0))
   sketch.text_size(13.0)
-  sketch.text("MOONBIT GAME KIT  /  WASM-GC TOY", 72.0, 150.0)
+  sketch.text("MO CREATIVE  /  WASM-GC TOY", 72.0, 150.0)
   sketch.fill(rgb(255.0, 255.0, 255.0))
   sketch.text_size(80.0)
   sketch.text_style(@p5.TextStyle::Bold)
@@ -711,7 +711,7 @@ fn draw_game_over_overlay(sketch : @p5.Sketch, game : @game.Game) -> Unit {
   sketch.fill(rgba(255.0, 255.0, 255.0, 90.0))
   sketch.text_size(10.0)
   sketch.text(
-    "MOONBIT GAME KIT · BILIBILI AI 创造公开赛 S2",
+    "MO CREATIVE · BILIBILI AI 创造公开赛 S2",
     config.width / 2.0,
     466.0,
   )

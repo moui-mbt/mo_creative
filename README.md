@@ -1,8 +1,12 @@
-# MoonBit Game Kit
+# Mo Creative
 
-MoonBit 写的 2D 游戏小引擎，加上四个可直接在浏览器试玩的短局。
-仓库是独立 MoonBit 项目：根包是渲染无关的引擎，`sketch/` 是 p5
-绘制适配层，`examples/` 放具体游戏与独立 Toy 打包入口。
+MoonBit 写的 2D 创意编程套件：内置 p5 风格绘制层，并附带四个可直接在
+浏览器试玩的短局。仓库是独立 MoonBit 项目：根包提供渲染无关的模拟与
+数学核心，`p5/` 是仓库内的 p5 风格绘制子集，`sketch/` 是绘制适配层，
+`examples/` 放四个游戏示例与独立 Toy 打包入口。
+
+四个游戏既是可玩的短局，也是把绘制、固定步长、碰撞、种子关卡和输入
+原语落到具体玩法的示例。
 
 ## 四个小游戏
 
@@ -18,7 +22,7 @@ Canvas2D Toy 桥；差别只在各自的核心模拟与绘制层。
 
 ## Showcase
 
-线上页面：**https://moui-mbt.github.io/moui_game/**
+线上页面：**https://moui-mbt.github.io/mo_creative/**
 
 页面内嵌 Moon Runner，并为 Star Merge、Meteor Break、Moon Snake
 提供独立试玩入口。每个游戏同时保持可独立打包为 B站 Toy；showcase
@@ -39,7 +43,7 @@ python3 -m http.server 8080 --directory _site
 
 ```moonbit nocheck
 import {
-  "moui-mbt/moui_game" @game,
+  "moui-mbt/mo_creative" @game,
 }
 
 let game = @game.Game::new(config=@game.GameConfig::new(seed=0xB11B))
@@ -65,7 +69,7 @@ API 参考见 [`README.mbt.md`](README.mbt.md)：固定步长、场景/实体、
 - headless p5 `Recorder` 测试路径。
 
 引擎根包只依赖 MoonBit 标准数学。p5 风格绘制子集已内置为仓库里的
-`p5/` 子包（`moui-mbt/moui_game/p5`）；`sketch/`、共享 Canvas2D
+`p5/` 子包（`moui-mbt/mo_creative/p5`）；`sketch/`、共享 Canvas2D
 Toy 桥 `examples/toy_canvas/` 和每个 Toy 的 composition root 都从
 该子包导入。仓库是自包含的独立 MoonBit 项目，没有外部 MoUI-family
 依赖，也没有 ECS、编辑器、音频管线、后端、WebGPU 要求、网络 API 或

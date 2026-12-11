@@ -271,7 +271,7 @@ export function packageToy({
   });
   const sizes = validateZip(artifactBase, `${artifactBase}.zip`, names);
   const report = {
-    product: "MoonBit Game Kit",
+    product: "Mo Creative",
     game: title,
     package: relative(repoRoot, `${artifactBase}.zip`),
     entries: names,

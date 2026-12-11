@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moui-mbt/moui_game/examples/moon_snake/game"
+package "moui-mbt/mo_creative/examples/moon_snake/game"
 
 import {
   "moonbitlang/core/debug",
-  "moui-mbt/moui_game",
+  "moui-mbt/mo_creative",
 }
 
 // Values
@@ -23,7 +23,7 @@ pub struct MoonSnake {
 }
 pub fn MoonSnake::best(Self) -> Int32
 pub fn MoonSnake::body(Self) -> Array[SnakeCell]
-pub fn MoonSnake::camera(Self) -> @moui_game.Camera
+pub fn MoonSnake::camera(Self) -> @mo_creative.Camera
 pub fn MoonSnake::direction(Self) -> SnakeDirection
 pub fn MoonSnake::flash(Self) -> Double
 pub fn MoonSnake::food(Self) -> SnakeFood
@@ -33,7 +33,7 @@ pub fn MoonSnake::handle_key(Self, String) -> Bool
 pub fn MoonSnake::handle_swipe(Self, Double, Double) -> Bool
 pub fn MoonSnake::last_gain(Self) -> Int32
 pub fn MoonSnake::new(seed? : UInt32) -> Self
-pub fn MoonSnake::particles(Self) -> @moui_game.ParticleSystem
+pub fn MoonSnake::particles(Self) -> @mo_creative.ParticleSystem
 pub fn MoonSnake::phase(Self) -> SnakePhase
 pub fn MoonSnake::primary(Self, Bool) -> Unit
 pub fn MoonSnake::restart(Self) -> Unit

@@ -1,9 +1,9 @@
 import {
-  "moui-mbt/moui_game" @engine,
-  "moui-mbt/moui_game/examples/moon_snake/game" @snake,
-  "moui-mbt/moui_game/examples/toy_canvas" @canvas,
+  "moui-mbt/mo_creative" @engine,
+  "moui-mbt/mo_creative/examples/moon_snake/game" @snake,
+  "moui-mbt/mo_creative/examples/toy_canvas" @canvas,
   "moonbitlang/core/math" @cmath,
-  "moui-mbt/moui_game/p5" @p5,
+  "moui-mbt/mo_creative/p5" @p5,
 }
 
 supported_targets = "wasm-gc"

@@ -1,5 +1,5 @@
 ///|
-using @moui_game {
+using @mo_creative {
   type Aabb,
   type Circle,
   type FixedStep,
@@ -103,17 +103,17 @@ test "different seeds produce different worlds" {
 
 ///|
 test "keyboard and pointer events map to portable input" {
-  assert_eq(code_for_key("Space", true), Some(@moui_game.PrimaryDown))
-  assert_eq(code_for_key("ArrowUp", false), Some(@moui_game.PrimaryUp))
-  assert_eq(code_for_key("KeyD", true), Some(@moui_game.DashDown))
-  assert_eq(code_for_key("KeyD", false), Some(@moui_game.DashUp))
-  assert_eq(code_for_key("KeyR", true), Some(@moui_game.RestartDown))
-  assert_eq(code_for_key("KeyP", true), Some(@moui_game.PauseDown))
+  assert_eq(code_for_key("Space", true), Some(@mo_creative.PrimaryDown))
+  assert_eq(code_for_key("ArrowUp", false), Some(@mo_creative.PrimaryUp))
+  assert_eq(code_for_key("KeyD", true), Some(@mo_creative.DashDown))
+  assert_eq(code_for_key("KeyD", false), Some(@mo_creative.DashUp))
+  assert_eq(code_for_key("KeyR", true), Some(@mo_creative.RestartDown))
+  assert_eq(code_for_key("KeyP", true), Some(@mo_creative.PauseDown))
   assert_eq(code_for_key("KeyQ", true), None)
-  assert_eq(code_for_pointer(false), @moui_game.PrimaryUp)
-  assert_eq(@moui_game.PrimaryDown.action(), Some(@moui_game.Press))
-  assert_eq(@moui_game.DashUp.action(), None)
-  assert_eq(@moui_game.RestartDown.action(), Some(@moui_game.Restart))
+  assert_eq(code_for_pointer(false), @mo_creative.PrimaryUp)
+  assert_eq(@mo_creative.PrimaryDown.action(), Some(@mo_creative.Press))
+  assert_eq(@mo_creative.DashUp.action(), None)
+  assert_eq(@mo_creative.RestartDown.action(), Some(@mo_creative.Restart))
 }
 
 ///|
@@ -136,23 +136,23 @@ test "score combo multiplies crystals and decays" {
 ///|
 test "game moves through attract, playing, game over, restart" {
   let game = Game::new()
-  assert_eq(game.phase(), @moui_game.Attract)
-  game.handle(@moui_game.Press)
-  assert_eq(game.phase(), @moui_game.Playing)
-  game.handle(@moui_game.Press)
+  assert_eq(game.phase(), @mo_creative.Attract)
+  game.handle(@mo_creative.Press)
+  assert_eq(game.phase(), @mo_creative.Playing)
+  game.handle(@mo_creative.Press)
   assert_false(game.player().on_ground)
   let mut frames = 0
-  while game.phase() != @moui_game.GameOver && frames < 600 {
+  while game.phase() != @mo_creative.GameOver && frames < 600 {
     game.update(1.0 / 60.0)
     frames += 1
   }
-  assert_eq(game.phase(), @moui_game.GameOver)
+  assert_eq(game.phase(), @mo_creative.GameOver)
   let crashed_distance = game.distance_px()
-  game.handle(@moui_game.Press)
-  assert_eq(game.phase(), @moui_game.GameOver)
+  game.handle(@mo_creative.Press)
+  assert_eq(game.phase(), @mo_creative.GameOver)
   game.update(0.7)
-  game.handle(@moui_game.Press)
-  assert_eq(game.phase(), @moui_game.Playing)
+  game.handle(@mo_creative.Press)
+  assert_eq(game.phase(), @mo_creative.Playing)
   assert_true(game.distance_px() < crashed_distance)
   assert_eq(game.player().y, game.config().ground_y)
 }
@@ -160,16 +160,16 @@ test "game moves through attract, playing, game over, restart" {
 ///|
 test "tap jump, second tap air dash, and hold dash" {
   let game = Game::new()
-  game.handle(@moui_game.Press)
-  game.handle(@moui_game.Press)
+  game.handle(@mo_creative.Press)
+  game.handle(@mo_creative.Press)
   assert_false(game.player().on_ground)
-  game.handle(@moui_game.Release)
+  game.handle(@mo_creative.Release)
   game.update(0.08)
-  game.handle(@moui_game.Press)
+  game.handle(@mo_creative.Press)
   assert_true(game.player().dash_time > 0.0)
   let game2 = Game::new()
-  game2.handle(@moui_game.Press)
-  game2.handle(@moui_game.Press)
+  game2.handle(@mo_creative.Press)
+  game2.handle(@mo_creative.Press)
   game2.update(0.20)
   assert_true(game2.player().dash_time > 0.0)
 }
@@ -177,17 +177,17 @@ test "tap jump, second tap air dash, and hold dash" {
 ///|
 test "pause freezes simulation" {
   let game = Game::new()
-  game.handle(@moui_game.Press)
+  game.handle(@mo_creative.Press)
   for _ in 0..<30 {
     game.update(1.0 / 60.0)
   }
-  game.handle(@moui_game.Pause)
-  assert_eq(game.phase(), @moui_game.Paused)
+  game.handle(@mo_creative.Pause)
+  assert_eq(game.phase(), @mo_creative.Paused)
   let distance = game.distance_px()
   game.update(2.0)
   assert_eq(game.distance_px(), distance)
-  game.handle(@moui_game.Press)
-  assert_eq(game.phase(), @moui_game.Playing)
+  game.handle(@mo_creative.Press)
+  assert_eq(game.phase(), @mo_creative.Playing)
 }
 
 ///|
@@ -197,7 +197,7 @@ test "attract mode is a headless multi-frame smoke run" {
   for _ in 0..<600 {
     game.update(1.0 / 60.0)
   }
-  assert_eq(game.phase(), @moui_game.Attract)
+  assert_eq(game.phase(), @mo_creative.Attract)
   assert_true(game.distance_px() > before + 1000.0)
   assert_true(game.obstacles().length() > 0)
   assert_true(game.crystals().length() > 0)
