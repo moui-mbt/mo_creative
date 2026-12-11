@@ -20,6 +20,7 @@ const showcaseDir = join(repoRoot, "showcase");
 const siteDir = join(repoRoot, "_site");
 const gamesDir = join(siteDir, "games");
 const sketchesDir = join(siteDir, "sketches");
+const demosDir = join(siteDir, "demos");
 const artifactsDir = join(repoRoot, "artifacts");
 const reportPath = join(artifactsDir, "showcase-build.json");
 
@@ -77,6 +78,17 @@ const sketches = [
     packageScript: "examples/particle_type/package-toy.mjs",
     report: "particle-type-toy-package.json",
     tags: ["粒子文字", "指针输入", "spring", "生命周期"],
+  },
+];
+const demos = [
+  {
+    id: "frame-player",
+    title: "Host Frame Player",
+    example: "frame_player",
+    packageScript: "examples/frame_player/package-toy.mjs",
+    report: "frame-player-toy-package.json",
+    tags: ["host frames", "p5.Image", "PNG / WebM", "无解码器"],
+    extraFiles: ["runtime.js", "export-tools.js"],
   },
 ];
 const allowedExtensions = new Set([
@@ -138,7 +150,7 @@ function copyShowcase() {
 function copyToy(entry, targetDir) {
   const toyDir = join(artifactsDir, `${entry.id}-toy`);
   mkdirSync(targetDir, { recursive: true });
-  for (const name of toyFiles) {
+  for (const name of [...toyFiles, ...(entry.extraFiles ?? [])]) {
     const source = join(toyDir, name);
     if (!existsSync(source)) {
       fail(`${entry.title} Toy is missing ${name}: ${source}`);
@@ -294,9 +306,9 @@ function validateSite() {
   return { indexBytes, siteBytes };
 }
 
-function writeManifest(gameReports, sketchReports) {
+function writeManifest(gameReports, sketchReports, demoReports) {
   const manifest = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     site: "https://moui-mbt.github.io/mo_creative/",
     stage: 2,
     games: games.map(game => ({
@@ -316,6 +328,15 @@ function writeManifest(gameReports, sketchReports) {
       source: `https://github.com/moui-mbt/mo_creative/tree/main/examples/${sketch.example}`,
       tags: sketch.tags,
       toySha256: sketchReports[sketch.id].sha256,
+    })),
+    demos: demos.map(demo => ({
+      id: demo.id,
+      title: demo.title,
+      status: "runnable",
+      entry: `./demos/${demo.id}/index.html`,
+      source: `https://github.com/moui-mbt/mo_creative/tree/main/examples/${demo.example}`,
+      tags: demo.tags,
+      toySha256: demoReports[demo.id].sha256,
     })),
     planned: [],
   };
@@ -346,6 +367,15 @@ function main() {
     const packageReport = JSON.parse(readFileSync(reportPath, "utf8"));
     sketchReports[sketch.id] = packageReport;
   }
+  const demoReports = {};
+  for (const demo of demos) {
+    runNode(demo.packageScript, `${demo.title} packager`);
+    const packageReportPath = join(artifactsDir, demo.report);
+    if (!existsSync(packageReportPath)) {
+      fail(`${demo.title} package report was not written`);
+    }
+    demoReports[demo.id] = JSON.parse(readFileSync(packageReportPath, "utf8"));
+  }
 
   copyShowcase();
   for (const game of games) {
@@ -355,10 +385,15 @@ function main() {
   for (const sketch of sketches) {
     copyToy(sketch, join(sketchesDir, sketch.id));
   }
-  const manifestPath = writeManifest(gameReports, sketchReports);
+  mkdirSync(demosDir, { recursive: true });
+  for (const demo of demos) {
+    copyToy(demo, join(demosDir, demo.id));
+  }
+  const manifestPath = writeManifest(gameReports, sketchReports, demoReports);
   const siteSizes = validateSite();
   validateEntries(gamesDir, games, "games");
   validateEntries(sketchesDir, sketches, "sketches");
+  validateEntries(demosDir, demos, "demos");
 
   const collectEvidence = (entries, baseDir, kind, reports) => {
     const evidence = {};
@@ -388,6 +423,7 @@ function main() {
     "sketches",
     sketchReports,
   );
+  const demoEvidence = collectEvidence(demos, demosDir, "demos", demoReports);
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -399,6 +435,7 @@ function main() {
     siteBytes: siteSizes.siteBytes,
     games: gameEvidence,
     sketches: sketchEvidence,
+    demos: demoEvidence,
     limits: {
       entryBytes: maxEntryBytes,
       packageBytes: maxPackageBytes,
@@ -423,6 +460,13 @@ function main() {
     const evidence = sketchEvidence[sketch.id];
     console.log(
       `${sketch.title}: entry ${evidence.entryBytes} B, unpacked ${evidence.totalBytes} B, ` +
+        `zip ${evidence.zipBytes} B, SHA-256 ${evidence.zipSha256}`,
+    );
+  }
+  for (const demo of demos) {
+    const evidence = demoEvidence[demo.id];
+    console.log(
+      `${demo.title}: entry ${evidence.entryBytes} B, unpacked ${evidence.totalBytes} B, ` +
         `zip ${evidence.zipBytes} B, SHA-256 ${evidence.zipSha256}`,
     );
   }

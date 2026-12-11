@@ -7,8 +7,27 @@ project follows the 0.x compatibility policy in
 
 ## [Unreleased]
 
-`0.2.0` is merged on `main` but has not been tagged or released. No post-0.2.0
-changes are recorded yet.
+`0.2.0` is merged on `main` but has not been tagged or released.
+
+### Added
+
+**P2.1**
+
+- Real RGBA8 pixel support for `p5.Image`: `Image::from_rgba`, `to_rgba`,
+  `get_pixel`, `set_pixel`, `Rgba`, validated sizes/lengths, deep-copy
+  independence, and explicit `ImageError` variants.
+- `Sketch::image` and `Surface::draw_image` now carry actual image pixels,
+  scaling, opacity, and tint parameters instead of a placeholder handle.
+- `examples/frame_player`: a non-game host-frame player with browser-generated
+  RGBA upload, play/pause, speed, pattern, and frame-size controls, plus
+  deterministic native/wasm-gc tests.
+- Reusable browser export helpers for PNG snapshots and WebM recording, with
+  capability detection and explicit unsupported-browser reasons.
+- A seventh showcase entry under `_site/demos/frame-player/`; the existing four
+  game URLs and two sketch URLs are unchanged. The manifest now includes a
+  `demos` array, and browser smoke reads all seven entries dynamically.
+- `docs/video.md`, frame-player documentation, screenshots, and updated
+  README/README.mbt capabilities and limitations.
 
 ## [0.2.0] - Unreleased
 

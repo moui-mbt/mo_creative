@@ -12,50 +12,41 @@ const reportPath = join(repoRoot, "artifacts", "browser-smoke.json");
 const screenshotsDir = join(repoRoot, "docs", "images");
 const withScreenshots = process.argv.includes("--screenshots");
 
-const entries = [
-  {
-    id: "generative-orbit",
-    title: "Generative Orbit",
-    path: "sketches/generative-orbit/index.html",
-    stateKey: "__generativeOrbitState",
-    creative: true,
-  },
-  {
-    id: "particle-type",
-    title: "Particle Type",
-    path: "sketches/particle-type/index.html",
-    stateKey: "__particleTypeState",
-    creative: true,
-  },
-  {
-    id: "moon-runner",
-    title: "Moon Runner",
-    path: "games/moon-runner/index.html",
-    stateKey: "__moonRunnerState",
-    creative: false,
-  },
-  {
-    id: "star-merge",
-    title: "Star Merge",
-    path: "games/star-merge/index.html",
-    stateKey: "__starMergeState",
-    creative: false,
-  },
-  {
-    id: "meteor-break",
-    title: "Meteor Break",
-    path: "games/meteor-break/index.html",
-    stateKey: "__meteorBreakState",
-    creative: false,
-  },
-  {
-    id: "moon-snake",
-    title: "Moon Snake",
-    path: "games/moon-snake/index.html",
-    stateKey: "__moonSnakeState",
-    creative: false,
-  },
-];
+function readManifestEntries() {
+  const manifestPath = join(siteDir, "games.json");
+  if (!existsSync(manifestPath)) {
+    fail("_site/games.json is missing; run node scripts/build-showcase.mjs first");
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const categories = [
+    ["games", false],
+    ["sketches", true],
+    ["demos", true],
+  ];
+  const entries = [];
+  for (const [category, creative] of categories) {
+    for (const item of manifest[category] ?? []) {
+      const htmlPath = String(item.entry).replace(/^\.\//, "");
+      const html = readFileSync(join(siteDir, htmlPath), "utf8");
+      const stateKey = html.match(/data-state-key="([^"]+)"/)?.[1];
+      if (!stateKey) {
+        fail(`${item.title ?? item.id}: data-state-key is missing from ${htmlPath}`);
+      }
+      entries.push({
+        id: item.id,
+        title: item.title,
+        path: htmlPath,
+        stateKey,
+        category,
+        creative,
+      });
+    }
+  }
+  if (entries.length !== 7) {
+    fail(`manifest exposes ${entries.length} entries; expected 7`);
+  }
+  return { manifest, entries };
+}
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
@@ -114,8 +105,14 @@ function startServer() {
 async function inspectPage(page, url, label, stateKey) {
   const pageErrors = [];
   const failedRequests = [];
+  const consoleErrors = [];
   page.on("pageerror", error => {
     pageErrors.push(error.message);
+  });
+  page.on("console", message => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
   });
   page.on("requestfailed", request => {
     failedRequests.push(`${request.url()}: ${request.failure()?.errorText ?? "failed"}`);
@@ -130,12 +127,21 @@ async function inspectPage(page, url, label, stateKey) {
   if (response.status() !== 200) {
     fail(`${label}: expected HTTP 200, got ${response.status()}`);
   }
-  await page.waitForSelector("#game", { state: "attached", timeout: 20_000 });
-  await page.waitForFunction(
-    key => window[key] === "running",
-    stateKey,
-    { timeout: 30_000 },
-  );
+  try {
+    await page.waitForSelector("#game", { state: "attached", timeout: 20_000 });
+    await page.waitForFunction(
+      key => window[key] === "running",
+      stateKey,
+      { timeout: 30_000 },
+    );
+  } catch (error) {
+    const state = await page.evaluate(key => window[key], stateKey).catch(() => "unavailable");
+    fail(
+      `${label}: never reached running state (stateKey=${stateKey}, value=${state}); ` +
+        `pageErrors=${pageErrors.join("; ") || "none"}; ` +
+        `consoleErrors=${consoleErrors.join("; ") || "none"}`,
+    );
+  }
   await page.waitForTimeout(750);
   const metrics = await page.evaluate(() => {
     const canvas = document.querySelector("#game");
@@ -209,10 +215,65 @@ async function inspectPage(page, url, label, stateKey) {
   return metrics;
 }
 
+async function inspectFramePlayer(page, label) {
+  const ui = await page.evaluate(() => {
+    const sourceLabel = document.querySelector("#frame-source-label");
+    const playToggle = document.querySelector("#play-toggle");
+    const exportStatus = document.querySelector("#export-status");
+    const pngButton = document.querySelector("#export-png");
+    const webmButton = document.querySelector("#export-webm");
+    return {
+      sourceLabel: sourceLabel?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      playText: playToggle?.textContent?.trim() ?? "",
+      playPressed: playToggle?.getAttribute("aria-pressed") ?? "",
+      exportStatus: exportStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      pngDisabled: Boolean(pngButton?.disabled),
+      webmDisabled: Boolean(webmButton?.disabled),
+      support: window.__framePlayerExportSupport ?? null,
+      frameCount: window.__framePlayerFrameCount ?? 0,
+    };
+  });
+  if (!ui.sourceLabel.toLowerCase().includes("host-supplied frames, no built-in decoder")) {
+    fail(`${label}: host-frame label is missing`);
+  }
+  if (!ui.playText || !["播放", "暂停"].includes(ui.playText)) {
+    fail(`${label}: play/pause control is missing or has unexpected text`);
+  }
+  if (!ui.support || typeof ui.support.png !== "boolean" || typeof ui.support.webm !== "boolean") {
+    fail(`${label}: export capability detection was not published`);
+  }
+  if (!ui.exportStatus.includes("PNG")) {
+    fail(`${label}: export status does not report PNG capability`);
+  }
+  if (ui.pngDisabled === ui.support.png) {
+    fail(`${label}: PNG button state does not match capability detection`);
+  }
+  if (ui.webmDisabled === ui.support.webm) {
+    fail(`${label}: WebM button state does not match capability detection`);
+  }
+  if (!ui.support.webm && !ui.support.reason) {
+    fail(`${label}: WebM unsupported state has no explicit reason`);
+  }
+  if (ui.frameCount < 1) {
+    fail(`${label}: no host frame reached MoonBit`);
+  }
+  const before = ui.playPressed;
+  await page.locator("#play-toggle").click();
+  await page.waitForTimeout(150);
+  const after = await page.locator("#play-toggle").getAttribute("aria-pressed");
+  if (after === before) {
+    fail(`${label}: play/pause control did not toggle`);
+  }
+  await page.locator("#play-toggle").click();
+  await page.waitForTimeout(80);
+  return ui;
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
   }
+  const { entries } = readManifestEntries();
   const { server, origin } = await startServer();
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
   const browser = await chromium.launch({
@@ -237,7 +298,13 @@ async function main() {
     }
     await homePage.waitForSelector("h1");
     const homeText = await homePage.locator("body").innerText();
-    for (const phrase of ["Mo Creative", "Creative sketches", "创意示例", "Moon Runner"]) {
+    for (const phrase of [
+      "Mo Creative",
+      "Creative sketches",
+      "创意示例",
+      "Moon Runner",
+      "Host Frame Player",
+    ]) {
       if (!homeText.toLowerCase().includes(phrase.toLowerCase())) {
         fail(`showcase index is missing expected text: ${phrase}`);
       }
@@ -262,16 +329,20 @@ async function main() {
     for (const entry of entries) {
       const page = await context.newPage();
       try {
+        console.log(`Smoke: ${entry.title}`);
         const metrics = await inspectPage(
           page,
           `${origin}/${entry.path}`,
           entry.title,
           entry.stateKey,
         );
+        const frameUi =
+          entry.id === "frame-player" ? await inspectFramePlayer(page, entry.title) : undefined;
         results[entry.id] = {
           status: 200,
           creative: entry.creative,
           ...metrics,
+          ...(frameUi ? { framePlayer: frameUi } : {}),
         };
         if (withScreenshots) {
           mkdirSync(screenshotsDir, { recursive: true });
@@ -311,5 +382,5 @@ async function main() {
 
 main().catch(error => {
   console.error(`browser smoke failed: ${error.message}`);
-  process.exitCode = 1;
+  process.exit(1);
 });

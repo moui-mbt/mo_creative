@@ -253,6 +253,26 @@ fn color_text(color : Color) -> String {
 }
 
 ///|
+fn image_text(image : Image) -> String {
+  let bytes = image.to_rgba()
+  let mut hash = 2_166_136_261U
+  for byte in bytes {
+    hash = (hash ^ byte.to_int().reinterpret_as_uint()) * 16_777_619U
+  }
+  let first = if image.width() > 0 && image.height() > 0 {
+    try {
+      let pixel = image.get_pixel(0, 0)
+      "\{pixel.r},\{pixel.g},\{pixel.b},\{pixel.a}"
+    } catch {
+      _ => "none"
+    }
+  } else {
+    "none"
+  }
+  "pixels=\{hash} first=\{first}"
+}
+
+///|
 /// A surface that records every drawing call as one text line. Text is
 /// measured as half the font size per character, so sketches can run headless
 /// in native tests with deterministic output.
@@ -383,7 +403,7 @@ pub impl Surface for Recorder with fn draw_image(
     None => "none"
   }
   self.log.push(
-    "image \{image.width()}x\{image.height()} at \{number(x)},\{number(y)} size=\{number(width)}x\{number(height)} opacity=\{number(opacity)} tint=\{tint}",
+    "image \{image.width()}x\{image.height()} at \{number(x)},\{number(y)} size=\{number(width)}x\{number(height)} opacity=\{number(opacity)} tint=\{tint} \{image_text(image)}",
   )
 }
 

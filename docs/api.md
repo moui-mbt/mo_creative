@@ -18,6 +18,7 @@ checkout and workspace setup.
 | `moui-mbt/mo_creative/examples/moon_snake/game` | Moon Snake rules | [`examples/moon_snake/game/pkg.generated.mbti`](../examples/moon_snake/game/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/generative_orbit/sketch` | Generative Orbit sketch core | [`examples/generative_orbit/sketch/pkg.generated.mbti`](../examples/generative_orbit/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/particle_type/sketch` | Particle Type sketch core | [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/frame_player/sketch` | Host-frame player and deterministic playback state | [`examples/frame_player/sketch/pkg.generated.mbti`](../examples/frame_player/sketch/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never
@@ -82,8 +83,26 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   loop/redraw control, pointer/touch/key/text state, and frame timing.
 - **Surfaces:** the host `Surface` trait, deterministic `Recorder`, and
   `NullSurface`.
-- **Images:** an `Image` handle with construction, copy, width, and height.
-  There is no image decoder or pixel API in 0.2.0.
+- **Images:** a CPU-backed RGBA8 `Image` pixel container with `new`,
+  `from_rgba`, `copy`, `width`, `height`, `to_rgba`, `get_pixel`,
+  `set_pixel`, and `Rgba`. `from_rgba` validates dimensions and byte length,
+  copies its input, and raises `ImageError` on invalid input. Out-of-bounds
+  pixel access raises `ImageError::OutOfBounds`; `copy` and `to_rgba` return
+  independent data. There is still no image decoder, `loadImage`, or filter
+  pipeline.
+- **Image drawing:** `Sketch::image(image, x, y, ...)` defaults its size to the
+  image dimensions, applies the current transform/blend mode, clamps opacity,
+  and forwards an optional tint to `Surface::draw_image`. Backends scale actual
+  pixel data using their smoothing setting.
+
+Minimal image construction and drawing:
+
+```moonbit
+let image = @p5.Image::from_rgba(2, 1, b"\x10\x20\x30\xFF\x40\x50\x60\x80")
+let pixel = image.get_pixel(0, 0)
+image.set_pixel(1, 0, @p5.Rgba::new(pixel.r, pixel.g, pixel.b, a=128))
+sketch.image(image, 0.0, 0.0, width=960.0, height=540.0, opacity=0.9)
+```
 
 `p5/` does not depend on the root creative core. It is an in-repository subset,
 not a declaration that every upstream p5 API is implemented.
@@ -153,6 +172,22 @@ pointer exports.
 
 Generated interface:
 [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti).
+
+### Host Frame Player
+
+`FramePlayer` in `examples/frame_player/sketch/` stores the latest host-supplied
+RGBA frame in `p5.Image`, validates and copies it, tracks deterministic playback
+state, and draws it scaled to the sketch canvas. Its interface includes
+`set_frame`, `has_frame`, `width`, `height`, `frame_count`, `digest`,
+`is_playing`, `set_playing`, `toggle_playing`, `speed`, `set_speed`, `advance`,
+`pattern`, `set_pattern`, and `draw`.
+
+The Toy entry `examples/frame_player/toy_wasm/main.mbt` exports the staged
+`toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` upload ABI plus
+`toy_last_frame_ok`, playback controls, and `toy_tick`. The browser host
+generates every frame in JavaScript; there is no built-in decoder. See
+[`docs/video.md`](video.md) for the byte contract, PNG/WebM export, browser
+support, and limitations.
 
 ## Other playable examples
 

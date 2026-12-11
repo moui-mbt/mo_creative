@@ -30,8 +30,10 @@ published as a reusable API, document that decision here and in
 [`docs/api.md`](api.md).
 
 The in-repository p5 layer is a deliberately smaller subset of p5. Its missing
-features are not compatibility bugs. Current limitations include no video
-decoding, no audio pipeline, no asset loader, and no image pixel access.
+features are not compatibility bugs. Current limitations include no built-in
+video or image decoding, no audio pipeline, and no asset loader. Hosts may
+supply RGBA frames to `p5.Image`; PNG/WebM export is a browser-host feature,
+not part of the MoonBit package API.
 
 ## Breaking changes
 

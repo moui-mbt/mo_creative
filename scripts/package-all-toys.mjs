@@ -13,6 +13,7 @@ const packages = [
   ["moon_snake", "Moon Snake"],
   ["generative_orbit", "Generative Orbit"],
   ["particle_type", "Particle Type"],
+  ["frame_player", "Host Frame Player"],
 ];
 
 function fail(message) {

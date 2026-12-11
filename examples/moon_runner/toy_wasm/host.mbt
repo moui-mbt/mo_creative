@@ -71,6 +71,41 @@ extern "wasm" fn host_clear_rect(
 ) = "moon_runner_canvas" "clear_rect"
 
 ///|
+extern "wasm" fn host_begin_image(width : Int32, height : Int32) -> Int32 = "moon_runner_canvas" "begin_image"
+
+///|
+extern "wasm" fn host_image_chunk(
+  handle : Int32,
+  chunk : Int32,
+  w0 : Int32,
+  w1 : Int32,
+  w2 : Int32,
+  w3 : Int32,
+  w4 : Int32,
+  w5 : Int32,
+  w6 : Int32,
+  w7 : Int32,
+) = "moon_runner_canvas" "image_chunk"
+
+///|
+extern "wasm" fn host_draw_image(
+  handle : Int32,
+  x : Double,
+  y : Double,
+  width : Double,
+  height : Double,
+  opacity : Double,
+  has_tint : Int32,
+  tr : Double,
+  tg : Double,
+  tb : Double,
+  ta : Double,
+) = "moon_runner_canvas" "draw_image"
+
+///|
+extern "wasm" fn host_end_image(handle : Int32) = "moon_runner_canvas" "end_image"
+
+///|
 extern "wasm" fn host_begin_path() = "moon_runner_canvas" "begin_path"
 
 ///|
@@ -389,13 +424,44 @@ pub impl @p5.Surface for ToyCanvasSurface with fn draw_image(
   tint,
 ) {
   let _ = self
-  let _ = image
-  let _ = x
-  let _ = y
-  let _ = width
-  let _ = height
-  let _ = opacity
-  let _ = tint
+  if image.width() <= 0 || image.height() <= 0 {
+    return
+  }
+  let handle = host_begin_image(image.width(), image.height())
+  let bytes = image.to_rgba()
+  let length = bytes.length()
+  let chunks = (length + 31) / 32
+  for chunk in 0..<chunks {
+    let base = chunk * 32
+    let word = fn(index : Int32) {
+      let offset = base + index * 4
+      let b0 = if offset + 0 < length { bytes[offset + 0].to_int() } else { 0 }
+      let b1 = if offset + 1 < length { bytes[offset + 1].to_int() } else { 0 }
+      let b2 = if offset + 2 < length { bytes[offset + 2].to_int() } else { 0 }
+      let b3 = if offset + 3 < length { bytes[offset + 3].to_int() } else { 0 }
+      b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+    }
+    host_image_chunk(
+      handle,
+      chunk,
+      word(0),
+      word(1),
+      word(2),
+      word(3),
+      word(4),
+      word(5),
+      word(6),
+      word(7),
+    )
+  }
+  let (has_tint, tr, tg, tb, ta) = match tint {
+    Some(color) => (1, color.r, color.g, color.b, color.a)
+    None => (0, 0.0, 0.0, 0.0, 0.0)
+  }
+  host_draw_image(
+    handle, x, y, width, height, opacity, has_tint, tr, tg, tb, ta,
+  )
+  host_end_image(handle)
 }
 
 ///|
