@@ -143,7 +143,7 @@ jobs:
     name: Browser smoke
     needs: quality
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -175,12 +175,23 @@ jobs:
       - name: Run browser smoke
         run: node scripts/browser-smoke.mjs
 
-      - name: Upload browser smoke evidence
+      - name: Run performance smoke
+        if: always()
+        run: node scripts/perf-smoke.mjs
+
+      - name: Run accessibility smoke
+        if: always()
+        run: node scripts/a11y-smoke.mjs
+
+      - name: Upload browser quality evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-smoke-evidence
-          path: artifacts/browser-smoke.json
+          name: browser-quality-evidence
+          path: |
+            artifacts/browser-smoke.json
+            artifacts/perf-smoke.json
+            artifacts/a11y-smoke.json
           if-no-files-found: warn
 
   platform-matrix:

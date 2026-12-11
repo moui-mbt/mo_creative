@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#030712" />
     <title>Host Frame Player · Mo Creative</title>
@@ -12,14 +12,21 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main class="stage">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Host Frame Player · Mo Creative 创意示例</h1>
+    </header>
+    <main id="main-content" class="stage">
       <section class="sketch-shell" aria-label="Host Frame Player">
         <canvas
           id="game"
           width="960"
           height="540"
           tabindex="0"
-          aria-label="Host Frame Player，浏览器逐帧生成 RGBA 并交给 MoonBit 绘制。"
+          role="img"
+          aria-label="Host Frame Player 动画画面"
+          aria-describedby="frame-description frame-source-label"
+          aria-keyshortcuts="Space"
         ></canvas>
         <div id="loading" class="loading" role="status" aria-live="polite">
           <span class="loading-mark">◐</span>
@@ -70,7 +77,15 @@
       <p id="export-status" class="export-status" role="status" aria-live="polite">
         检查浏览器导出能力…
       </p>
+      <p id="frame-description" class="sr-only">
+        Canvas 画面显示浏览器逐帧生成的渐变、等离子或轨道 RGBA 图像，MoonBit
+        不包含解码器。键盘路径：Tab 到播放/暂停按钮后按空格或回车播放；聚焦画面
+        后按空格也可暂停或继续。
+      </p>
     </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Host Frame Player</p>
+    </footer>
     <script
       type="module"
       src="./toy.js"

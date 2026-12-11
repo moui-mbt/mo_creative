@@ -20,8 +20,8 @@ moon version --all
 moon check
 ```
 
-The MoonBit toolchain is pinned by `.moonbit-toolchain`. Node.js 20 or newer is
-needed only for Toy packaging, showcase construction, and Playwright smoke.
+The MoonBit toolchain is pinned by `.moonbit-toolchain`. Node.js 22.12 or newer
+is needed only for Toy packaging, showcase construction, and Playwright smoke.
 Python 3 is needed only if you want to serve `_site/` locally.
 
 ```sh

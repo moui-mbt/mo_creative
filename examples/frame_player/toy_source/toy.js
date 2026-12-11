@@ -21,9 +21,13 @@ const FRAME_SIZES = {
   "320x180": [320, 180],
 };
 const FRAME_INTERVAL_MS = 1000 / 30;
+const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+const reducedMotion = Boolean(reduceMotionMedia?.matches);
+
+window.__moCreativeOwnsMotionKeys = true;
 
 let instance = null;
-let playing = true;
+let playing = !reducedMotion;
 let speed = 1;
 let pattern = 0;
 let frameWidth = 240;
@@ -148,11 +152,12 @@ function uploadFrame() {
 }
 
 function syncPlayButton() {
-  if (!playToggle) {
-    return;
+  if (playToggle) {
+    playToggle.textContent = playing ? "暂停" : "播放";
+    playToggle.setAttribute("aria-pressed", String(playing));
   }
-  playToggle.textContent = playing ? "暂停" : "播放";
-  playToggle.setAttribute("aria-pressed", String(playing));
+  window.__moCreativeMotion = { reduced: reducedMotion, paused: !playing };
+  window.__moCreativeSetMotionPaused?.(!playing);
 }
 
 function syncSpeedLabel() {
@@ -198,6 +203,15 @@ function bindControls() {
     lastUploadMs = 0;
   });
 
+  canvas?.addEventListener("keydown", event => {
+    if (event.code === "Space" || event.code === "KeyP") {
+      event.preventDefault();
+      if (!event.repeat) {
+        playToggle?.click();
+      }
+    }
+  });
+
   speedInput?.addEventListener("input", () => {
     speed = Math.max(0.1, Math.min(4, Number(speedInput.value) || 1));
     syncSpeedLabel();
@@ -213,6 +227,13 @@ function bindControls() {
   frameSizeSelect?.addEventListener("change", () => {
     readFrameSize();
     renderHostFrame();
+  });
+
+  reduceMotionMedia?.addEventListener?.("change", event => {
+    if (event.matches && playing) {
+      playing = instance?.exports.toy_toggle_playing?.() === 1;
+      syncPlayButton();
+    }
   });
 }
 
@@ -303,6 +324,9 @@ window.addEventListener("pagehide", () => {
 window.__moCreativeRegisterReadyHook?.(async ({ instance: wasmInstance }) => {
   instance = wasmInstance;
   readFrameSize();
+  if (!playing) {
+    playing = instance.exports.toy_toggle_playing?.() === 1;
+  }
   syncPlayButton();
   syncSpeedLabel();
   bindControls();

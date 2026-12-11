@@ -24,12 +24,60 @@ const imageScratchContext = imageScratch.getContext("2d");
 const imageTintScratch = document.createElement("canvas");
 const imageTintContext = imageTintScratch.getContext("2d");
 const readyHooks = [];
+const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+const motionToggle = document.querySelector("[data-motion-toggle]");
+let motionPaused = Boolean(reduceMotionMedia?.matches);
+let frameLoopStarted = false;
+let lastFrameMs = -1;
+const keyboardPointer = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2 };
 
 window.__moCreativeRegisterReadyHook = hook => {
   if (typeof hook === "function") {
     readyHooks.push(hook);
   }
 };
+
+function publishMotionState(reduced = Boolean(reduceMotionMedia?.matches)) {
+  window.__moCreativeMotion = { reduced, paused: motionPaused };
+}
+
+function syncMotionControl() {
+  if (!motionToggle) {
+    return;
+  }
+  motionToggle.textContent = motionPaused ? "播放" : "暂停";
+  motionToggle.setAttribute("aria-pressed", String(!motionPaused));
+}
+
+function startFrameLoop() {
+  if (frameLoopStarted || !instance) {
+    return;
+  }
+  frameLoopStarted = true;
+  lastFrameMs = -1;
+  const frame = now => {
+    const next = Math.max(now, lastFrameMs);
+    lastFrameMs = next;
+    if (!motionPaused) {
+      instance.exports.toy_tick?.(next);
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function setMotionPaused(paused) {
+  motionPaused = paused;
+  publishMotionState();
+  syncMotionControl();
+  if (!motionPaused) {
+    startFrameLoop();
+  }
+}
+
+window.__moCreativeSetMotionPaused = setMotionPaused;
+publishMotionState();
+syncMotionControl();
 
 function setState(value) {
   window[stateKey] = value;
@@ -358,6 +406,43 @@ function bindInput() {
     instance?.exports.toy_pointer_leave?.();
   });
   canvas.addEventListener("contextmenu", event => event.preventDefault());
+  canvas.addEventListener("blur", () => {
+    instance?.exports.toy_pointer_leave?.();
+  });
+  canvas.addEventListener("keydown", event => {
+    if (event.code === "Space" || event.code === "KeyP") {
+      if (!window.__moCreativeOwnsMotionKeys) {
+        event.preventDefault();
+        setMotionPaused(!motionPaused);
+      }
+      return;
+    }
+    let dx = 0;
+    let dy = 0;
+    if (event.code === "ArrowLeft") dx = -24;
+    if (event.code === "ArrowRight") dx = 24;
+    if (event.code === "ArrowUp") dy = -24;
+    if (event.code === "ArrowDown") dy = 24;
+    if (dx === 0 && dy === 0) {
+      return;
+    }
+    event.preventDefault();
+    keyboardPointer.x = Math.max(0, Math.min(LOGICAL_WIDTH, keyboardPointer.x + dx));
+    keyboardPointer.y = Math.max(0, Math.min(LOGICAL_HEIGHT, keyboardPointer.y + dy));
+    instance?.exports.toy_pointer_move?.(keyboardPointer.x, keyboardPointer.y);
+  });
+  if (motionToggle) {
+    motionToggle.addEventListener("click", () => {
+      setMotionPaused(!motionPaused);
+    });
+  }
+  reduceMotionMedia?.addEventListener?.("change", event => {
+    if (event.matches) {
+      setMotionPaused(true);
+    } else {
+      publishMotionState(false);
+    }
+  });
 }
 
 async function boot() {
@@ -379,14 +464,10 @@ async function boot() {
   }
   loading?.classList.add("is-hidden");
   setState("running");
-  let last = -1;
-  const frame = now => {
-    const next = Math.max(now, last);
-    last = next;
-    instance.exports.toy_tick?.(next);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  syncMotionControl();
+  if (!motionPaused) {
+    startFrameLoop();
+  }
 }
 
 window.addEventListener("resize", () => {

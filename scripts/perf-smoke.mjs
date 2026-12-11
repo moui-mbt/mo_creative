@@ -1,0 +1,321 @@
+#!/usr/bin/env node
+
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { chromium } from "playwright";
+import {
+  fail,
+  readManifestEntries,
+  repoRoot,
+  siteDir,
+  startServer,
+  waitForRunning,
+} from "./showcase-harness.mjs";
+
+const reportPath = join(repoRoot, "artifacts", "perf-smoke.json");
+const WARMUP_FRAMES = 45;
+const MEASURE_FRAMES = 120;
+const SOAK_FRAMES = 600;
+const LONG_RUN_IDS = new Set(["frame-player", "particle-type"]);
+const THRESHOLDS = {
+  avgFpsMin: 20,
+  p95FrameMsMax: 100,
+  maxFrameMsMax: 500,
+  soakMemoryGrowthBytesMax: 24 * 1024 * 1024,
+};
+
+function writeReport(report) {
+  mkdirSync(dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+}
+
+function quantile(sorted, q) {
+  if (sorted.length === 0) {
+    return 0;
+  }
+  const index = Math.min(
+    sorted.length - 1,
+    Math.max(0, Math.ceil(q * sorted.length) - 1),
+  );
+  return sorted[index];
+}
+
+function summarizeFrames(samples) {
+  if (samples.length < 2) {
+    fail("not enough animation frames were observed");
+  }
+  const intervals = [];
+  for (let index = 1; index < samples.length; index += 1) {
+    intervals.push(samples[index] - samples[index - 1]);
+  }
+  const sorted = intervals.slice().sort((a, b) => a - b);
+  const durationMs = samples[samples.length - 1] - samples[0];
+  const meanFrameMs = durationMs / intervals.length;
+  const avgFps = meanFrameMs > 0 ? 1000 / meanFrameMs : 0;
+  const mean = intervals.reduce((sum, value) => sum + value, 0) / intervals.length;
+  return {
+    sampledFrames: samples.length,
+    intervals: intervals.length,
+    durationMs: Number(durationMs.toFixed(3)),
+    avgFps: Number(avgFps.toFixed(2)),
+    meanFrameMs: Number(mean.toFixed(3)),
+    p50FrameMs: Number(quantile(sorted, 0.5).toFixed(3)),
+    p95FrameMs: Number(quantile(sorted, 0.95).toFixed(3)),
+    maxFrameMs: Number(sorted[sorted.length - 1].toFixed(3)),
+    minFrameMs: Number(sorted[0].toFixed(3)),
+  };
+}
+
+async function startRecording(page) {
+  await page.evaluate(() => {
+    const perf = window.__moPerf;
+    if (!perf) {
+      throw new Error("frame recorder was not installed");
+    }
+    perf.samples = [];
+    perf.recording = true;
+  });
+}
+
+async function waitForFrames(page, count, timeoutMs) {
+  await page.waitForFunction(
+    expected => window.__moPerf?.samples.length >= expected,
+    count,
+    { timeout: timeoutMs, polling: "raf" },
+  );
+}
+
+async function stopRecording(page) {
+  return page.evaluate(() => {
+    const perf = window.__moPerf;
+    perf.recording = false;
+    return perf.samples.slice();
+  });
+}
+
+async function collectGarbage(cdp) {
+  await cdp.send("HeapProfiler.collectGarbage");
+  const usage = await cdp.send("Runtime.getHeapUsage");
+  const performanceMemory = await cdp.send("Performance.getMetrics").catch(() => null);
+  const metrics = performanceMemory?.metrics ?? [];
+  const metric = name => {
+    const entry = metrics.find(item => item.name === name);
+    return entry ? Math.round(entry.value) : null;
+  };
+  return {
+    available: true,
+    source: "cdp-runtime-heap-after-gc",
+    usedBytes: Math.round(usage.usedSize),
+    totalBytes: Math.round(usage.totalSize),
+    jsHeapUsedBytes: metric("JSHeapUsedSize"),
+    jsHeapTotalBytes: metric("JSHeapTotalSize"),
+  };
+}
+
+async function collectMemory(cdp, page) {
+  const cdpMemory = await collectGarbage(cdp);
+  const performanceMemory = await page.evaluate(() => {
+    if (!performance.memory) {
+      return {
+        available: false,
+        reason: "performance.memory is not exposed in this browser context",
+      };
+    }
+    return {
+      available: true,
+      usedBytes: performance.memory.usedJSHeapSize ?? null,
+      totalBytes: performance.memory.totalJSHeapSize ?? null,
+      limitBytes: performance.memory.jsHeapSizeLimit ?? null,
+    };
+  });
+  return {
+    ...cdpMemory,
+    performanceMemory,
+  };
+}
+
+function validateEntry(entry, result) {
+  const failures = [];
+  if (entry.pageErrors.length > 0) {
+    failures.push(`page errors: ${entry.pageErrors.join("; ")}`);
+  }
+  if (entry.failedRequests.length > 0) {
+    failures.push(`failed requests: ${entry.failedRequests.join("; ")}`);
+  }
+  if (!result.stats) {
+    failures.push("missing frame statistics");
+    return failures;
+  }
+  if (result.stats.avgFps < THRESHOLDS.avgFpsMin) {
+    failures.push(
+      `average FPS ${result.stats.avgFps} is below ${THRESHOLDS.avgFpsMin}`,
+    );
+  }
+  if (result.stats.p95FrameMs > THRESHOLDS.p95FrameMsMax) {
+    failures.push(
+      `p95 frame interval ${result.stats.p95FrameMs}ms exceeds ${THRESHOLDS.p95FrameMsMax}ms`,
+    );
+  }
+  if (result.stats.maxFrameMs > THRESHOLDS.maxFrameMsMax) {
+    failures.push(
+      `longest frame interval ${result.stats.maxFrameMs}ms exceeds ${THRESHOLDS.maxFrameMsMax}ms`,
+    );
+  }
+  if (result.longRun && result.memory?.available) {
+    const growth = result.memory.after.usedBytes - result.memory.before.usedBytes;
+    result.memory.growthBytes = growth;
+    if (growth > THRESHOLDS.soakMemoryGrowthBytesMax) {
+      failures.push(
+        `JS heap grew by ${growth} bytes, above the ${THRESHOLDS.soakMemoryGrowthBytesMax} byte soak limit`,
+      );
+    }
+  }
+  return failures;
+}
+
+async function measureEntry(context, entry, origin) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  const failedRequests = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => {
+    failedRequests.push(`${request.url()}: ${request.failure()?.errorText ?? "failed"}`);
+  });
+  await page.addInitScript(() => {
+    const original = window.requestAnimationFrame.bind(window);
+    const perf = { recording: false, samples: [] };
+    window.__moPerf = perf;
+    window.requestAnimationFrame = callback =>
+      original(time => {
+        if (perf.recording) {
+          const previous = perf.samples[perf.samples.length - 1];
+          if (previous === undefined || time !== previous) {
+            perf.samples.push(time);
+          }
+        }
+        callback(time);
+      });
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Runtime.enable");
+  await cdp.send("Performance.enable");
+  const result = {
+    title: entry.title,
+    path: entry.path,
+    category: entry.category,
+    creative: entry.creative,
+    longRun: LONG_RUN_IDS.has(entry.id),
+    targetFrames: LONG_RUN_IDS.has(entry.id) ? SOAK_FRAMES : MEASURE_FRAMES,
+    pageErrors,
+    failedRequests,
+  };
+  try {
+    await waitForRunning(page, entry, origin);
+    await startRecording(page);
+    await waitForFrames(page, WARMUP_FRAMES, 45_000);
+    await stopRecording(page);
+    const memoryBefore = await collectMemory(cdp, page);
+
+    await startRecording(page);
+    await waitForFrames(page, result.targetFrames, result.longRun ? 60_000 : 45_000);
+    const samples = await stopRecording(page);
+    const memoryAfter = await collectMemory(cdp, page);
+    result.stats = summarizeFrames(samples);
+    result.memory = {
+      available: memoryBefore.available && memoryAfter.available,
+      source: memoryBefore.source,
+      before: memoryBefore,
+      after: memoryAfter,
+    };
+    result.memory.growthBytes =
+      memoryAfter.usedBytes - memoryBefore.usedBytes;
+    result.memory.performanceMemory = {
+      before: memoryBefore.performanceMemory,
+      after: memoryAfter.performanceMemory,
+    };
+    result.failures = validateEntry({ pageErrors, failedRequests }, result);
+    result.passed = result.failures.length === 0;
+  } catch (error) {
+    result.error = error.message;
+    result.failures = [`measurement failed: ${error.message}`];
+    result.passed = false;
+  } finally {
+    await page.close();
+  }
+  return result;
+}
+
+async function main() {
+  if (!existsSync(join(siteDir, "index.html"))) {
+    fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
+  }
+  const { entries } = readManifestEntries();
+  const { server, origin } = await startServer();
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+  const browser = await chromium.launch({
+    args: ["--no-sandbox", "--enable-precise-memory-info"],
+    ...(executablePath ? { executablePath } : {}),
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+    reducedMotion: "no-preference",
+  });
+  const report = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    origin,
+    warmupFrames: WARMUP_FRAMES,
+    measureFrames: MEASURE_FRAMES,
+    soakFrames: SOAK_FRAMES,
+    soakEntries: [...LONG_RUN_IDS],
+    thresholds: {
+      ...THRESHOLDS,
+      note:
+        "CI floor for headless Chromium; not a 60fps target. Memory is JS heap after forced GC, not wasm linear memory.",
+    },
+    entries: {},
+    failures: [],
+  };
+  try {
+    for (const entry of entries) {
+      console.log(`Perf: ${entry.title}`);
+      const result = await measureEntry(context, entry, origin);
+      report.entries[entry.id] = result;
+      if (!result.passed) {
+        report.failures.push(`${entry.title}: ${result.failures.join("; ")}`);
+        console.error(`  FAIL: ${result.failures.join("; ")}`);
+      } else {
+        console.log(
+          `  avg ${result.stats.avgFps} fps, p95 ${result.stats.p95FrameMs}ms, ` +
+            `max ${result.stats.maxFrameMs}ms, heap growth ${result.memory.growthBytes} B`,
+        );
+      }
+    }
+  } finally {
+    await context.close();
+    await browser.close();
+    server.close();
+  }
+  report.passed = report.failures.length === 0;
+  writeReport(report);
+  console.log(`Performance report: ${reportPath}`);
+  if (!report.passed) {
+    fail(report.failures.join("\n"));
+  }
+  console.log(`Performance smoke passed for ${entries.length} entries.`);
+}
+
+main().catch(error => {
+  const report = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    thresholds: THRESHOLDS,
+    passed: false,
+    failures: [error.message],
+    entries: {},
+  };
+  writeReport(report);
+  console.error(`performance smoke failed: ${error.message}`);
+  process.exit(1);
+});

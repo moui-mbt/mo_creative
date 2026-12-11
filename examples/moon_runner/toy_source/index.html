@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#050816" />
     <title>Moon Runner · Mo Creative</title>
@@ -12,14 +12,21 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main class="stage">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Moon Runner · Mo Creative 可玩示例</h1>
+    </header>
+    <main id="main-content" class="stage">
       <section class="game-shell" aria-label="Moon Runner 月球跑酷">
         <canvas
           id="game"
           width="960"
           height="540"
           tabindex="0"
-          aria-label="Moon Runner。点击、触摸或按空格跳跃；长按或再次点击冲刺。"
+          role="img"
+          aria-label="Moon Runner 月球跑酷画面"
+          aria-describedby="game-description game-hint"
+          aria-keyshortcuts="Space ArrowUp W D Shift P Escape R"
         ></canvas>
         <div id="loading" class="loading" role="status" aria-live="polite">
           <span class="loading-mark">◐</span>
@@ -27,10 +34,18 @@
         </div>
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
-      <p class="hint">
+      <p id="game-hint" class="hint">
         单指跑酷 · 点击/空格跳跃 · 长按或再次点击冲刺 · P 暂停 · R 重开
       </p>
+      <p id="game-description" class="sr-only">
+        Canvas 画面显示月面跑酷中的角色、晶体、岩石与无人机，分数和状态也绘制在
+        画面内。键盘路径：空格或上方向键跳跃，D、Shift 或下方向键冲刺，P 或
+        Escape 暂停，R 重开。
+      </p>
     </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Moon Runner</p>
+    </footer>
     <script
       type="module"
       src="./toy.js"

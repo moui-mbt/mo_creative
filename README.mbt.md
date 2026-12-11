@@ -72,7 +72,7 @@ never imports `examples/`, `p5/`, or `sketch/`.
 Requirements:
 
 - MoonBit CLI pinned by `.moonbit-toolchain`;
-- Node.js 20+ for showcase, packaging, and Playwright smoke;
+- Node.js 22.12+ for showcase, packaging, and Playwright smoke/axe;
 - Python 3 for the local static server.
 
 > **Release status:** `0.2.0` is merged on `main` but has no tag, GitHub
@@ -338,6 +338,8 @@ npm ci
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
 npm run smoke
+npm run perf
+npm run a11y
 ```
 
 Root tests cover geometry/collision, math interpolation, `Vec2`, `Camera`,
@@ -345,7 +347,12 @@ Root tests cover geometry/collision, math interpolation, `Vec2`, `Camera`,
 normalization. `p5/` tests cover color and path/transform behavior, sketch
 lifecycle, `Recorder`, and `NullSurface`. Moon Runner rule tests moved with
 `examples/moon_runner/game`; paint smoke tests live in
-`examples/moon_runner/sketch`.
+`examples/moon_runner/sketch`. New soak coverage exercises 100k particle
+updates, image copy/export churn around the 64 MiB boundary, and 100k recorder
+commands under native and wasm-gc. See
+[`docs/performance.md`](docs/performance.md) and
+[`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
+floors, and known limits.
 
 CI jobs:
 
@@ -354,7 +361,9 @@ CI jobs:
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
   all seven manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
-  label, playback control, and export capability detection;
+  label, playback control, and export capability detection, then the job runs
+  `npm run perf` and `npm run a11y` and uploads all three JSON reports as the
+  `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
   seven Toys; the outcome is written to the job summary.
@@ -367,6 +376,10 @@ CI jobs:
   reporting route.
 - [Roadmap](docs/roadmap.md): completed P0.1/P0.2 work and later candidates,
   with no dates promised.
+- [Performance gate](docs/performance.md): performance smoke, CI floors, local
+  baseline, and soak coverage.
+- [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
+  reduced-motion behavior, and known limits for the seven entries.
 - [Release runbook](docs/release.md): 0.2.0 tagging, draft GitHub release,
   mooncakes prerequisites, and failure handling; release actions remain
   owner-only.

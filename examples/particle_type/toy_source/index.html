@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#030712" />
     <title>Particle Type · Mo Creative</title>
@@ -12,14 +12,21 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main class="stage">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Particle Type · Mo Creative 创意示例</h1>
+    </header>
+    <main id="main-content" class="stage">
       <section class="sketch-shell" aria-label="Particle Type 粒子文字">
         <canvas
           id="game"
           width="960"
           height="540"
           tabindex="0"
-          aria-label="Particle Type，用指针扰动粒子文字。"
+          role="img"
+          aria-label="Particle Type 粒子文字画面"
+          aria-describedby="sketch-description sketch-hint"
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Space"
         ></canvas>
         <div id="loading" class="loading" role="status" aria-live="polite">
           <span class="loading-mark">◐</span>
@@ -27,8 +34,28 @@
         </div>
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
-      <p class="hint">移动指针穿过粒子文字 · p5 input / particles / lifecycle</p>
+      <div class="hint-row">
+        <p id="sketch-hint" class="hint">
+          移动指针穿过粒子文字 · p5 input / particles / lifecycle
+        </p>
+        <button
+          id="motion-toggle"
+          class="motion-toggle"
+          type="button"
+          aria-pressed="true"
+          data-motion-toggle
+        >
+          暂停
+        </button>
+      </div>
+      <p id="sketch-description" class="sr-only">
+        Canvas 画面显示由粒子组成的 “MO” 字样，指针会排斥粒子并在移开后回弹。
+        键盘路径：方向键移动虚拟指针，空格暂停或继续，也可使用下方按钮。
+      </p>
     </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Particle Type</p>
+    </footer>
     <script
       type="module"
       src="./toy.js"

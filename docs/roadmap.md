@@ -11,7 +11,7 @@ MoonBit capabilities. No dates are promised.
 - Two non-game creative sketches: Generative Orbit and Particle Type.
 - p5 unit tests, including color, paths, transforms, lifecycle, and recorder
   behavior.
-- Playwright browser smoke coverage for the showcase and all six entries.
+- Playwright browser smoke coverage for the showcase and all seven entries.
 - Cross-platform CI on Ubuntu, macOS, and Windows.
 - README screenshots, showcase entries, Toy packaging, and browser evidence.
 
@@ -37,6 +37,23 @@ MoonBit capabilities. No dates are promised.
 - Added the seventh showcase entry, manifest category, native/wasm-gc tests,
   browser smoke coverage, screenshots, and [`video.md`](video.md).
 
+### P2.2: Performance and accessibility quality gates
+
+- Added the Playwright performance smoke for all seven entries, with frame
+  interval statistics and 600-frame sustained runs for Particle Type and Host
+  Frame Player.
+- Added forced-GC heap sampling where Chromium exposes it, plus explicit
+  unavailable-memory reporting instead of fabricated measurements.
+- Added deterministic particle, image-boundary, and recorder soak coverage in
+  the root package and `p5/`, run under native and wasm-gc.
+- Added landmarks, one page heading, skip links, canvas names and descriptions,
+  keyboard paths, visible focus styles, and reduced-motion handling across the
+  seven showcase pages.
+- Added the axe serious/critical gate and structural accessibility assertions,
+  with `artifacts/a11y-smoke.json` uploaded by CI.
+- Documented the methodology and limits in [`performance.md`](performance.md)
+  and [`accessibility.md`](accessibility.md).
+
 ## Next
 
 ### P1: Publish 0.2.0 — owner action pending
@@ -59,16 +76,11 @@ mooncakes.
 
 These items are candidates, not commitments. Their order is indicative.
 
-### P2.2: Performance, accessibility, and remaining host work
+### Remaining P2 host work
 
-- Add repeatable long-run performance/soak tests for particle systems, cameras,
-  image uploads, and game loops, then publish evidence rather than an unfounded
-  budget.
-- Measure allocation and frame-pacing behavior across native and wasm-gc.
-- Audit showcase keyboard navigation, focus order, contrast, reduced-motion
-  behavior, and mobile touch affordances; document and test the useful subset.
-- Add image file loading at the host boundary and a native export design, with a
+- Add host image file loading (`loadImage`) and a native export design, with a
   clear contract, fixtures, and tests.
+- Add image filters, text metrics, and a host resource-loading contract.
 - Keep video decoding optional and outside the root simulation API.
 
 ### Audio and assets

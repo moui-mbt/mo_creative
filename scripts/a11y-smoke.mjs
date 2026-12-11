@@ -1,0 +1,447 @@
+#!/usr/bin/env node
+
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "playwright";
+import {
+  fail,
+  readManifestEntries,
+  repoRoot,
+  siteDir,
+  startServer,
+  waitForRunning,
+} from "./showcase-harness.mjs";
+
+const reportPath = join(repoRoot, "artifacts", "a11y-smoke.json");
+
+function writeReport(report) {
+  mkdirSync(dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+}
+
+async function inspectStructure(page) {
+  return page.evaluate(() => {
+    const text = element => element?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    const describedBy = element => {
+      const ids = (element?.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter(Boolean);
+      return ids.map(id => text(document.getElementById(id))).filter(Boolean).join(" ");
+    };
+    const canvas = document.querySelector("#game");
+    const canvasName =
+      canvas?.getAttribute("aria-label")?.trim() ||
+      text(document.getElementById(canvas?.getAttribute("aria-labelledby") ?? "")) ||
+      "";
+    const focusableSelector =
+      'a[href], button, input, select, textarea, canvas[tabindex], [tabindex]:not([tabindex="-1"])';
+    const focusables = [...document.querySelectorAll(focusableSelector)]
+      .filter(element => {
+        const style = getComputedStyle(element);
+        return (
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          element.getAttribute("aria-hidden") !== "true" &&
+          !element.hasAttribute("disabled")
+        );
+      })
+      .map(element => ({
+        tag: element.tagName.toLowerCase(),
+        id: element.id,
+        className: element.className,
+        name:
+          element.getAttribute("aria-label")?.trim() ||
+          text(document.getElementById(element.getAttribute("aria-labelledby") ?? "")) ||
+          text(element).slice(0, 120),
+        tabIndex: element.tabIndex,
+      }));
+    const buttons = [...document.querySelectorAll("button")].map(button => ({
+      id: button.id,
+      text: text(button),
+      ariaLabel: button.getAttribute("aria-label") ?? "",
+      labelledBy: button.getAttribute("aria-labelledby") ?? "",
+      disabled: button.disabled,
+      tabIndex: button.tabIndex,
+    }));
+    return {
+      lang: document.documentElement.lang,
+      landmarks: {
+        header: document.querySelectorAll("header").length,
+        main: document.querySelectorAll("main").length,
+        footer: document.querySelectorAll("footer").length,
+      },
+      h1: [...document.querySelectorAll("h1")].map(text),
+      skipLink: text(document.querySelector(".skip-link")),
+      canvas: canvas
+        ? {
+            role: canvas.getAttribute("role"),
+            label: canvasName,
+            description: describedBy(canvas),
+            tabIndex: canvas.tabIndex,
+            ariaKeyshortcuts: canvas.getAttribute("aria-keyshortcuts") ?? "",
+          }
+        : null,
+      buttons,
+      focusables,
+      positiveTabIndex: focusables.filter(item => item.tabIndex > 0),
+      loadingVisible: (() => {
+        const loading = document.querySelector("#loading");
+        if (!loading) {
+          return false;
+        }
+        const style = getComputedStyle(loading);
+        return style.display !== "none" && style.visibility !== "hidden";
+      })(),
+    };
+  });
+}
+
+async function inspectKeyboardFocus(page, expectedFocusables) {
+  const order = [];
+  for (let index = 0; index < expectedFocusables.length; index += 1) {
+    await page.keyboard.press("Tab");
+    order.push(
+      await page.evaluate(() => {
+        const element = document.activeElement;
+        const style = getComputedStyle(element);
+        return {
+          id: element?.id ?? "",
+          tag: element?.tagName.toLowerCase() ?? "",
+          className: String(element?.className ?? ""),
+          focusVisible: element?.matches(":focus-visible") ?? false,
+          outlineWidth: Number.parseFloat(style.outlineWidth) || 0,
+          outlineStyle: style.outlineStyle,
+          boxShadow: style.boxShadow,
+        };
+      }),
+    );
+  }
+  return { skip: order[0], second: order[1], order };
+}
+
+function structureFailures(entry, structure, focus) {
+  const failures = [];
+  if (!structure.lang) {
+    failures.push("html lang is missing");
+  }
+  if (
+    structure.landmarks.header < 1 ||
+    structure.landmarks.main !== 1 ||
+    structure.landmarks.footer < 1
+  ) {
+    failures.push(
+      `expected header/main/footer landmarks, got ${JSON.stringify(structure.landmarks)}`,
+    );
+  }
+  if (structure.h1.length !== 1 || !structure.h1[0]) {
+    failures.push(`expected exactly one non-empty h1, got ${JSON.stringify(structure.h1)}`);
+  }
+  if (!structure.skipLink) {
+    failures.push("skip link has no readable text");
+  }
+  if (!structure.canvas) {
+    failures.push("#game canvas is missing");
+  } else {
+    if (structure.canvas.role !== "img") {
+      failures.push(`canvas role is ${structure.canvas.role ?? "missing"}, expected img`);
+    }
+    if (!structure.canvas.label) {
+      failures.push("canvas accessible name is missing");
+    }
+    if (!structure.canvas.description) {
+      failures.push("canvas accessible description is missing");
+    }
+    if (!structure.canvas.ariaKeyshortcuts) {
+      failures.push("canvas keyboard shortcut metadata is missing");
+    }
+    if (structure.canvas.tabIndex < 0) {
+      failures.push("canvas is not reachable by keyboard");
+    }
+  }
+  for (const button of structure.buttons) {
+    if (!button.text && !button.ariaLabel && !button.labelledBy) {
+      failures.push(`button ${button.id || "(anonymous)"} has no accessible name`);
+    }
+    if (button.tabIndex < 0) {
+      failures.push(`button ${button.id || "(anonymous)"} is not keyboard reachable`);
+    }
+  }
+  if (structure.positiveTabIndex.length > 0) {
+    failures.push("positive tabindex values disturb the natural focus order");
+  }
+  if (!focus.skip.focusVisible || focus.skip.outlineWidth < 2) {
+    failures.push(
+      `skip link focus is not visibly outlined (focus-visible=${focus.skip.focusVisible}, ` +
+        `outlineWidth=${focus.skip.outlineWidth})`,
+    );
+  }
+  if (focus.order.length !== structure.focusables.length) {
+    failures.push(
+      `expected ${structure.focusables.length} tab stops, observed ${focus.order.length}`,
+    );
+  }
+  for (const [index, item] of focus.order.entries()) {
+    if (!item.focusVisible) {
+      failures.push(`tab stop ${index + 1} (${item.tag} ${item.id}) is not :focus-visible`);
+    }
+    if (item.outlineWidth < 2 && item.boxShadow === "none") {
+      failures.push(`tab stop ${index + 1} (${item.tag} ${item.id}) has no visible focus style`);
+    }
+  }
+  return failures;
+}
+
+async function sampleCanvas(page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) {
+      return { available: false, reason: "canvas 2D context is unavailable" };
+    }
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let nonBlackPixels = 0;
+    let hash = 2166136261;
+    for (let index = 0; index < data.length; index += 1) {
+      if (index % 4 !== 3 && data[index] !== 0) {
+        nonBlackPixels += 1;
+      }
+      if (index % 97 === 0) {
+        hash ^= data[index];
+        hash = Math.imul(hash, 16777619);
+      }
+    }
+    return {
+      available: true,
+      nonBlackPixels,
+      hash: hash >>> 0,
+    };
+  });
+}
+
+async function inspectReducedMotion(context, entry, origin) {
+  const requiresMotionToggle = ["frame-player", "generative-orbit", "particle-type"].includes(
+    entry.id,
+  );
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitForRunning(page, entry, origin);
+    await page.waitForTimeout(350);
+    const canvasBefore = await sampleCanvas(page);
+    await page.waitForTimeout(300);
+    const canvasAfter = await sampleCanvas(page);
+    const result = await page.evaluate(() => {
+      const loadingMark = document.querySelector(".loading-mark");
+      const motionToggle = document.querySelector("[data-motion-toggle]");
+      const playToggle = document.querySelector("#play-toggle");
+      const toggle = motionToggle ?? playToggle;
+      const style = loadingMark ? getComputedStyle(loadingMark) : null;
+      return {
+        motion: window.__moCreativeMotion ?? null,
+        loadingAnimationName: style?.animationName ?? null,
+        loadingAnimationDuration: style?.animationDuration ?? null,
+        toggle: toggle
+          ? {
+              id: toggle.id,
+              text: toggle.textContent?.trim() ?? "",
+              pressed: toggle.getAttribute("aria-pressed"),
+            }
+          : null,
+      };
+    });
+    const failures = [];
+    if (errors.length > 0) {
+      failures.push(`page errors under reduced motion: ${errors.join("; ")}`);
+    }
+    if (!result.motion || result.motion.reduced !== true) {
+      failures.push("reduced-motion preference was not detected");
+    }
+    if (!result.motion || result.motion.paused !== true) {
+      failures.push("animation was not paused under reduced motion");
+    }
+    if (result.loadingAnimationName !== "none") {
+      failures.push(
+        `loading animation is not disabled (name=${result.loadingAnimationName}, ` +
+          `duration=${result.loadingAnimationDuration})`,
+      );
+    }
+    if (!canvasBefore.available || !canvasAfter.available) {
+      failures.push(
+        `reduced-motion canvas sample is unavailable: ${
+          canvasBefore.reason ?? canvasAfter.reason ?? "unknown reason"
+        }`,
+      );
+    } else {
+      if (canvasBefore.nonBlackPixels === 0) {
+        failures.push("reduced-motion canvas has no visible pixels");
+      }
+      if (canvasBefore.hash !== canvasAfter.hash) {
+        failures.push("reduced-motion canvas is still changing over time");
+      }
+    }
+    if (requiresMotionToggle && !result.toggle) {
+      failures.push("the paused animation control is missing");
+    }
+    if (
+      result.toggle &&
+      (result.toggle.pressed !== "false" || result.toggle.text !== "播放")
+    ) {
+      failures.push(
+        `motion toggle does not expose a paused state: ${JSON.stringify(result.toggle)}`,
+      );
+    }
+    return {
+      ...result,
+      canvas: {
+        before: canvasBefore,
+        after: canvasAfter,
+        static: canvasBefore.hash === canvasAfter.hash,
+      },
+      pageErrors: errors,
+      failures,
+      passed: failures.length === 0,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
+async function inspectEntry(context, entry, origin) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  const failedRequests = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => {
+    failedRequests.push(`${request.url()}: ${request.failure()?.errorText ?? "failed"}`);
+  });
+  try {
+    await waitForRunning(page, entry, origin);
+    const structure = await inspectStructure(page);
+    const focus = await inspectKeyboardFocus(page, structure.focusables);
+    const axeResults = await new AxeBuilder({ page }).analyze();
+    const serious = axeResults.violations
+      .filter(violation => ["serious", "critical"].includes(violation.impact))
+      .map(violation => ({
+        id: violation.id,
+        impact: violation.impact,
+        help: violation.help,
+        nodes: violation.nodes.map(node => ({
+          target: node.target,
+          summary: node.failureSummary,
+        })),
+      }));
+    const failures = structureFailures(entry, structure, focus);
+    for (const violation of serious) {
+      failures.push(
+        `axe ${violation.impact}: ${violation.id} — ${violation.help} ` +
+          `(${violation.nodes.length} node${violation.nodes.length === 1 ? "" : "s"})`,
+      );
+    }
+    if (pageErrors.length > 0) {
+      failures.push(`page errors: ${pageErrors.join("; ")}`);
+    }
+    if (failedRequests.length > 0) {
+      failures.push(`failed requests: ${failedRequests.join("; ")}`);
+    }
+    const reducedMotion = await inspectReducedMotion(context, entry, origin);
+    failures.push(...reducedMotion.failures);
+    return {
+      title: entry.title,
+      path: entry.path,
+      category: entry.category,
+      structure,
+      focus,
+      axe: {
+        violationCount: axeResults.violations.length,
+        seriousOrCritical: serious,
+        passes: axeResults.passes.length,
+        incomplete: axeResults.incomplete.length,
+      },
+      reducedMotion,
+      pageErrors,
+      failedRequests,
+      failures,
+      passed: failures.length === 0,
+    };
+  } catch (error) {
+    return {
+      title: entry.title,
+      path: entry.path,
+      category: entry.category,
+      pageErrors,
+      failedRequests,
+      failures: [error.message],
+      passed: false,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
+async function main() {
+  if (!existsSync(join(siteDir, "index.html"))) {
+    fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
+  }
+  const { entries } = readManifestEntries();
+  const { server, origin } = await startServer();
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+  const browser = await chromium.launch({
+    args: ["--no-sandbox"],
+    ...(executablePath ? { executablePath } : {}),
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+  });
+  const report = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    origin,
+    engine: "axe-core via @axe-core/playwright",
+    failOnImpacts: ["serious", "critical"],
+    entries: {},
+    failures: [],
+  };
+  try {
+    for (const entry of entries) {
+      console.log(`A11y: ${entry.title}`);
+      const result = await inspectEntry(context, entry, origin);
+      report.entries[entry.id] = result;
+      if (!result.passed) {
+        report.failures.push(`${entry.title}: ${result.failures.join("; ")}`);
+        console.error(`  FAIL: ${result.failures.join("; ")}`);
+      } else {
+        console.log(
+          `  axe serious/critical=0, landmarks=ok, keyboard=ok, reduced-motion=ok`,
+        );
+      }
+    }
+  } finally {
+    await context.close();
+    await browser.close();
+    server.close();
+  }
+  report.passed = report.failures.length === 0;
+  writeReport(report);
+  console.log(`Accessibility report: ${reportPath}`);
+  if (!report.passed) {
+    fail(report.failures.join("\n"));
+  }
+  console.log(`Accessibility smoke passed for ${entries.length} entries.`);
+}
+
+main().catch(error => {
+  const report = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    passed: false,
+    failures: [error.message],
+    entries: {},
+  };
+  writeReport(report);
+  console.error(`accessibility smoke failed: ${error.message}`);
+  process.exit(1);
+});

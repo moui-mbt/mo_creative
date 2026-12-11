@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#050816" />
     <title>Moon Snake · Mo Creative</title>
@@ -12,14 +12,21 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main class="stage">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Moon Snake · Mo Creative 可玩示例</h1>
+    </header>
+    <main id="main-content" class="stage">
       <section class="game-shell" aria-label="Moon Snake 月球贪吃蛇">
         <canvas
           id="game"
           width="960"
           height="540"
           tabindex="0"
-          aria-label="Moon Snake 月球贪吃蛇。方向键或 WASD 转向，滑动也可以转向，按 R 重开。"
+          role="img"
+          aria-label="Moon Snake 月球贪吃蛇画面"
+          aria-describedby="game-description game-hint"
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D R"
         ></canvas>
         <div id="loading" class="loading" role="status" aria-live="polite">
           <span class="loading-mark">◐</span>
@@ -27,8 +34,17 @@
         </div>
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
-      <p class="hint">方向键 / WASD · 手机滑动转向 · R 重开 · 收集月壤补给</p>
+      <p id="game-hint" class="hint">
+        方向键 / WASD · 手机滑动转向 · R 重开 · 收集月壤补给
+      </p>
+      <p id="game-description" class="sr-only">
+        Canvas 画面显示月面网格、蛇身与补给，分数和碰撞反馈仅以像素绘制。
+        键盘路径：方向键或 WASD 转向，R 重开。
+      </p>
     </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Moon Snake</p>
+    </footer>
     <script
       type="module"
       src="./toy.js"
