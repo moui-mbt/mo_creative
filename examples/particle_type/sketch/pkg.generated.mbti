@@ -1,0 +1,48 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/particle_type/sketch"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct ParticleType {
+  seed : Double
+  mut pointer_x : Double
+  mut pointer_y : Double
+  mut pointer_active : Bool
+  mut frame_count : Int32
+  mut time : Double
+  particles : Array[TypeParticle]
+}
+pub fn ParticleType::draw(Self, @p5.Sketch) -> Unit
+pub fn ParticleType::frame_count(Self) -> Int32
+pub fn ParticleType::new(seed? : Double) -> Self
+pub fn ParticleType::particle_count(Self) -> Int32
+pub fn ParticleType::pointer_offset(Self) -> (Double, Double)
+pub fn ParticleType::set_pointer(Self, Double, Double, Bool) -> Unit
+pub fn ParticleType::setup(Self, @p5.Sketch) -> Unit
+pub fn ParticleType::snapshot(Self) -> Array[TypeParticle]
+pub fn ParticleType::time(Self) -> Double
+pub fn ParticleType::update(Self, Double) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TypeParticle {
+  mut home_x : Double
+  mut home_y : Double
+  mut x : Double
+  mut y : Double
+  mut vx : Double
+  mut vy : Double
+  mut size : Double
+  mut hue : Double
+}
+
+// Type aliases
+
+// Traits

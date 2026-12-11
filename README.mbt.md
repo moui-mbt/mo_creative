@@ -1,198 +1,282 @@
 # Mo Creative
 
-`moui-mbt/mo_creative` is a small, renderer-neutral MoonBit creative coding kit
-for 2D sketches and games. It owns simulation and presentation inputs, not a
-platform host:
+**Mo Creative** is a MoonBit creative coding kit. It owns a p5-style drawing
+layer, deterministic randomness, color/path/math primitives, a transform stack,
+input state, and a testable sketch lifecycle. The repository also ships two
+non-game creative sketches and four playable examples; the games demonstrate
+the kit, but they are not the product identity.
 
-- fixed-step/delta loop support for sketches and games;
-- scene entities, transforms, AABB/circle collision, and a camera;
-- seeded level generation and deterministic random numbers;
-- portable pointer/keyboard input mapping;
-- score, crystal combo, and a compact particle system;
-- a `p5` sketch layer and a headless test renderer.
+Online showcase: **https://moui-mbt.github.io/mo_creative/**
 
-The kit intentionally does not include an ECS, editor, audio pipeline, asset
-loader, backend, or renderer package. Hosts provide the surface, event loop, and
-I/O. The p5-style drawing subset is an in-repo package, so the repository has
-no external MoUI-family dependency. It ships with four playable examples—Moon
-Runner, Star Merge, Meteor Break, and Moon Snake—built from the same simulation
-and drawing primitives.
+## Gallery
+
+| Creative sketch | Creative sketch |
+|---|---|
+| ![Generative Orbit](docs/images/generative-orbit.png) | ![Particle Type](docs/images/particle-type.png) |
+| Seed-driven noise orbits and HSB color | Pointer-reactive particle lettering |
+
+| Playable example | Playable example |
+|---|---|
+| ![Moon Runner](docs/images/moon-runner.png) | ![Star Merge](docs/images/star-merge.png) |
+| One-thumb lunar runner with seeded levels | 4×4 merge puzzle with score and restart |
+
+| Playable example | Playable example |
+|---|---|
+| ![Meteor Break](docs/images/meteor-break.png) | ![Moon Snake](docs/images/moon-snake.png) |
+| Paddle, meteor ball, brick waves, and lives | Grid snake with growth and collision |
+
+The PNGs are generated from the built `_site/` by `npm run smoke:screenshots`;
+they are not hand-supplied marketing images.
 
 ## Packages
 
 | Package | Role |
 |---|---|
-| `moui-mbt/mo_creative` | Simulation, math, collision, input mapping, level, score, particles, camera |
-| `moui-mbt/mo_creative/p5` | In-repo p5-style color, path, surface, typography, and sketch subset |
-| `moui-mbt/mo_creative/sketch` | `Runner` clock/input helper and the Moon Runner p5 paint layer |
+| `moui-mbt/mo_creative` | Renderer-neutral math, collision, fixed step, level, score, particles, camera |
+| `moui-mbt/mo_creative/p5` | In-repo p5-style color, math, path, transform, surface, text, `Image`, `Sketch`, `Recorder` |
+| `moui-mbt/mo_creative/sketch` | Moon Runner p5 paint layer and fixed-step `Runner` input/clock adapter |
+| `examples/creative_canvas` | Shared Canvas2D Toy host for the two creative sketches |
+| `examples/generative_orbit` | Non-game seeded orbit sketch, tests, Toy entry |
+| `examples/particle_type` | Non-game particle-lettering sketch, tests, Toy entry |
+| `examples/toy_canvas` | Shared Canvas2D surface for the four games |
+| `examples/moon_runner` | Playable Moon Runner example and Toy |
+| `examples/star_merge` | Playable Star Merge example and Toy |
+| `examples/meteor_break` | Playable Meteor Break example and Toy |
+| `examples/moon_snake` | Playable Moon Snake example and Toy |
 
-The root package imports only MoonBit core math. The sketch and Toy packages
-import the in-repo `moui-mbt/mo_creative/p5` package; none of them import a
-platform backend or a concrete renderer.
+The root package imports only MoonBit core math. `p5` does not depend on the
+root package. Only `sketch/` and Toy composition roots connect simulation,
+drawing, and a host surface.
 
 ## Quickstart
 
-```moonbit nocheck
-import {
-  "moui-mbt/mo_creative" @game,
-}
+Requirements:
 
-let config = @game.GameConfig::new(seed=0xB11B)
-let game = @game.Game::new(config=config)
-game.handle(@game.Press) // start from attract + jump
-
-for _ in 0..<240 {
-  game.update(1.0 / 60.0)
-}
-
-println(game.score().score())
-println(game.phase())
-```
-
-Use a fixed-step accumulator when the host calls at an irregular frame rate:
-
-```moonbit nocheck
-let step = @game.FixedStep::new(
-  steps_per_second=60.0,
-  max_frame_ms=100.0,
-  max_steps=4,
-)
-let steps = step.push(delta_ms)
-for _ in 0..<steps {
-  game.update(step.step_seconds())
-}
-```
-
-`FixedStep::push` rejects negative/NaN deltas, clamps long host stalls, and
-retains leftover time for the next frame.
-
-## State and input
-
-`GamePhase` is `Attract`, `Playing`, `Paused`, or `GameOver`. Attract mode uses
-the same seeded world and a procedural autopilot, so it is useful for an
-attract loop or recording. Pressing during attract starts the run immediately;
-a press after game over restarts after the short input lockout.
-
-`InputCode` is the host-neutral layer. `InputCode::action()` and
-`code_for_key`/`code_for_pointer` map browser-style events:
-
-| Event | Code | Action |
-|---|---|---|
-| pointer/touch down, `Space`, `ArrowUp`, `W` | `PrimaryDown` | `Press` |
-| pointer/touch up | `PrimaryUp` | `Release` |
-| `D`, `Shift`, `ArrowDown` | `DashDown` | `Dash` |
-| `R` down | `RestartDown` | `Restart` |
-| `P`/`Escape` down | `PauseDown` | `Pause` |
-
-The first tap jumps. A second tap while airborne, or holding the primary input
-for 0.16 s, starts a dash. Dash has a cooldown, grants collision immunity while
-active, and increases run speed. There is one air dash per jump.
-
-## Geometry and collision
-
-```moonbit nocheck
-let body = @game.Aabb::new(10.0, 20.0, 38.0, 58.0)
-let rock = @game.Aabb::new(30.0, 40.0, 20.0, 20.0)
-assert_true(body.overlaps(rock))
-
-let pickup = @game.Circle::new(44.0, 48.0, 7.0)
-assert_true(pickup.overlaps_aabb(rock))
-```
-
-`Aabb::overlaps` rejects touching edges. `Circle::overlaps_aabb` uses the
-closest point on the rectangle, so corner hits are exact. The game uses the
-logical playfield `960 x 540`, ground at `y = 432`, and a `214`-pixel player
-anchor by default.
-
-## Seeded level generation
-
-```moonbit nocheck
-///|
-let level = @game.LevelGenerator::new(0xB11B, ground_y=432.0)
-
-///|
-let chunk = level.next_chunk()
-```
-
-`LevelGenerator` emits low rocks, spires, drones, crystal arcs, and optional
-second beats. The same seed and chunk count produce identical obstacles and
-crystals. Runs use seed `0xB11B` by default; pass `GameConfig::new(seed=...)`
-for a different repeatable demo. `Rng` is a deterministic 32-bit LCG shared by
-level and particle generation.
-
-## Score, combo, particles, camera
-
-`ScoreState::register_crystal(base_points)` awards points with a multiplier
-that steps up every three crystals and caps at `5`. The combo expires after
-`2.4 s`; `finish()` records the best score and breaks the combo.
-
-`ParticleSystem::emit` supports `Dust`, `Spark`, `Crystal`, and `Debris` with
-lifetime, size, gravity, and drag. `Camera::shake(strength, duration_s)` returns
-a decaying `Vec2` from `Camera::offset()`. `parallax_offset` wraps scroll for
-star/dust layers.
-
-## Rendering with p5
-
-`@game_sketch.paint(sketch, game)` paints the complete Moon Runner scene:
-parallax space, moon ground, astronaut, obstacles, crystals, particles, HUD,
-combos, score, and state overlays. A host supplies any `@p5.Surface`
-implementation; the same paint call works with `@p5.Recorder` in tests.
-
-For the Toy entrypoint:
-
-```moonbit nocheck
-let runner = @game_sketch.Runner::new(seed=0xB11B)
-runner.advance(now_ms)
-runner.handle(@game.PrimaryDown)
-@game_sketch.paint(sketch, runner.game())
-```
-
-`Runner` owns the fixed-step accumulator and maps portable input to game
-actions. It does not own a window, backend, or canvas; those stay in the
-composition root.
-
-## Moon Runner usage
-
-`examples/moon_runner` is the playable product demo:
-
-- `toy_wasm/` exports five wasm entrypoints and implements a minimal Canvas2D
-  `ToyCanvasSurface`;
-- `toy_source/` is the relative-path HTML/CSS/JS host;
-- `package-toy.mjs` builds, stages, zips, and validates the Bilibili Toy.
-
-The Toy imports `mo_creative`, `mo_creative/sketch`, and the in-repo
-`mo_creative/p5` package only at that composition root. It uses wasm-gc,
-Canvas2D, and no WebGPU, backend, network API, UGC, chat, or LLM call.
-
-## Tests
-
-Focused headless tests cover:
-
-- AABB/circle collision and touching-edge behavior;
-- fixed-step clamping;
-- seeded reproducibility and jumpable chunk spacing;
-- keyboard/pointer input mapping;
-- score/combo multiplication and decay;
-- attract/play/pause/game-over/restart transitions;
-- tap jump, air dash, and hold dash;
-- a 600-frame headless game smoke run;
-- a 240-frame p5 paint smoke and deterministic rerun.
+- MoonBit CLI pinned by `.moonbit-toolchain`;
+- Node.js 20+ for showcase, packaging, and Playwright smoke;
+- Python 3 for the local static server.
 
 ```sh
+npm ci
+moon version --all
+moon check
+```
+
+A deterministic headless sketch:
+
+```moonbit nocheck
+import {
+  "moui-mbt/mo_creative/p5" @p5,
+}
+
+let recorder = @p5.Recorder::new()
+let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 960.0, 540.0)
+sketch.noise_seed(0xB11B)
+sketch.setup(fn(p) {
+  p.background(@p5.Color::rgb(5.0, 8.0, 22.0))
+})
+sketch.draw(fn(p) {
+  p.translate(480.0, 270.0)
+  p.rotate(p.millis() / 1000.0)
+  p.fill(@p5.Color::rgb(121.0, 230.0, 255.0))
+  p.circle(0.0, 0.0, 120.0)
+})
+ignore(sketch.frame(0.0))
+ignore(sketch.frame(16.6667))
+for event in recorder.snapshot() {
+  println(event)
+}
+```
+
+Build and preview the showcase:
+
+```sh
+node scripts/package-all-toys.mjs
+node scripts/build-showcase.mjs
+python3 -m http.server 8080 --directory _site
+```
+
+Open `http://127.0.0.1:8080/`; `app.wasm` must be loaded over HTTP, not
+`file://`. Browser checks and screenshots:
+
+```sh
+npx playwright install chromium
+npm run smoke
+npm run smoke:screenshots
+```
+
+`npm run smoke` uses Playwright Chromium to load the index, both creative
+sketches, and all four playable examples. `npm run smoke:screenshots` also
+refreshes the `docs/images/*.png` files referenced above.
+
+## Creative sketches
+
+### Generative Orbit
+
+`examples/generative_orbit` uses 84 particles in a seeded noise flow field.
+Each frame updates orbit radius, HSB hue, size, and rotation. The same seed
+produces identical particle snapshots and `Recorder` output.
+
+APIs: `noise_seed`, `noise`, `Random::range`, `ColorMode::HSB`, `fill`,
+`background`, `push`/`pop`, `translate`/`rotate`, `ellipse`, `circle`, `rect`.
+
+### Particle Type
+
+`examples/particle_type` derives particle targets from an “MO” bitmap mask.
+Pointer movement repels particles; spring forces restore the lettering. It has
+no score, level, win/loss, or game rules.
+
+APIs: `setup`/`draw`/`frame`, `pointer_move`/`pointer_down`/`pointer_up`,
+`Random::range`, `dist`, `constrain`, HSB color, input state, and circle
+particles.
+
+Both sketches package as independent Toys and have native and wasm-gc tests.
+
+## Playable examples
+
+| Example | Rules | Input |
+|---|---|---|
+| Moon Runner | One-thumb endless runner, crystal combo, obstacles, acceleration | Tap / Space jump, second tap or hold to dash, P pause, R restart |
+| Star Merge | 4×4 merge puzzle, score, restart | Arrows / WASD / swipe, R restart |
+| Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
+| Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
+
+They share fixed step, seeded state, AABB/circle collision, particles, and the
+Canvas2D Toy bridge. They remain examples rather than a separate product layer.
+
+## p5 drawing layer
+
+- **Color**: `Color` stores normalized sRGB and alpha; `color_mode` controls
+  input interpretation. Hex/named parsing, RGB/HSB/HSL conversion, channel
+  accessors, alpha clamping, and `Color::lerp` are covered by tests.
+- **Math**: `degrees`, `radians`, `map`, `lerp`, `constrain`, `norm`, `dist`,
+  `dist3`, `mag`, `fract`, `round`, `Random`, `Noise`, `Vector`, and 2D
+  `Matrix` composition/inversion.
+- **Path**: `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `Close`; polygon, rect,
+  rounded rect, ellipse, arc (`Open`/`Chord`/`Pie`), Bézier, and bounds.
+- **Transforms**: `push`/`pop`, `translate`, `rotate`, `scale`, `shear`,
+  `apply_matrix`, `reset_matrix`, with the current `Matrix` observable through
+  `get_matrix`.
+- **Sketch lifecycle**: `setup` once, `draw` per frame, frame/delta/millis,
+  looping, redraw scheduling, pointer/touch/key/text state, and frame timing.
+- **Surfaces**: `Surface` is the host protocol. `Recorder` logs deterministic
+  drawing calls for tests; `NullSurface` is the no-op fallback.
+- **Image**: a minimal handle with `Image::new`, `copy`, `width`, `height`.
+  There is no pixel access or image decoder.
+
+## Engine core
+
+The root package provides:
+
+- `FixedStep` with clamped host stalls;
+- `Aabb`/`Circle` collision;
+- `Rng`, `LevelGenerator`, and seed-reproducible chunks;
+- `InputCode`/`GamePhase` mapping for pointer and keyboard input;
+- `ScoreState`, combo decay, particles, and `Camera`;
+- the shared `Game` API retained by the four playable examples.
+
+## Showcase and Toy packages
+
+![Mo Creative showcase](docs/images/showcase.png)
+
+`node scripts/build-showcase.mjs` packages all six Toys and stages:
+
+```text
+_site/sketches/generative-orbit/
+_site/sketches/particle-type/
+_site/games/moon-runner/
+_site/games/star-merge/
+_site/games/meteor-break/
+_site/games/moon-snake/
+```
+
+It writes `_site/games.json` with the original `games` entries plus a new
+`sketches` array. Validation rejects missing or absolute assets, external
+runtime URLs, source maps, forbidden files, and packages over 50 MiB.
+
+Each example has its own packager:
+
+```sh
+node examples/generative_orbit/package-toy.mjs
+node examples/particle_type/package-toy.mjs
+node examples/moon_runner/package-toy.mjs
+node examples/star_merge/package-toy.mjs
+node examples/meteor_break/package-toy.mjs
+node examples/moon_snake/package-toy.mjs
+```
+
+Outputs are `artifacts/<id>-toy.zip` with JSON reports containing sizes and
+SHA-256.
+
+## Supported targets
+
+| Package | Targets |
+|---|---|
+| Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
+| Creative sketch cores | `native`, `wasm-gc`, `wasm` |
+| Four game cores | `native`, `wasm-gc`, `wasm` |
+| `examples/toy_canvas/` and six `toy_wasm/` roots | `wasm-gc` |
+
+## Tests and CI
+
+```sh
+moon fmt --check
 moon check
 moon test --target native
 moon test --target wasm-gc
-moon check sketch --target native
 moon test sketch --target native
 moon test sketch --target wasm-gc
-moon check examples/moon_runner/toy_wasm --target wasm-gc
+moon test p5 --target native
+moon test p5 --target wasm-gc
+moon test examples/star_merge/game --target native
+moon test examples/star_merge/game --target wasm-gc
+moon test examples/meteor_break/game --target native
+moon test examples/meteor_break/game --target wasm-gc
+moon test examples/moon_snake/game --target native
+moon test examples/moon_snake/game --target wasm-gc
+moon test examples/generative_orbit/sketch --target native
+moon test examples/generative_orbit/sketch --target wasm-gc
+moon test examples/particle_type/sketch --target native
+moon test examples/particle_type/sketch --target wasm-gc
+npm ci
+node scripts/package-all-toys.mjs
+node scripts/build-showcase.mjs
+npm run smoke
 ```
 
-## Boundary
+CI jobs:
 
-Game rules, progression, seeded chunks, and draw-friendly state belong here.
-Hosts and concrete renderers belong outside the kit. The p5 paint layer is a
-presentation adapter, not a second source of game rules. Only `sketch/`, the
-shared `examples/toy_canvas/` Canvas2D host, and each Toy composition root may
-import the in-repo `mo_creative/p5` package; the engine root stays independent of
-renderers and platform backends.
+- `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
+  native/wasm-gc package tests, Toy packaging, and showcase build;
+- `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
+  all six entries load, canvas dimensions are 16:9 and reasonable, and rendered
+  pixels are non-blank;
+- `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
+- `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
+  six Toys; the outcome is written to the job summary.
+
+## Current limitations
+
+- No video decoding, video playback, or video export.
+- No audio pipeline and no asset loader.
+- `Image` only supports `new`, `copy`, `width`, and `height`; no pixel access,
+  filters, or `loadImage`.
+- No WebGPU/backend switching or native window API; the host supplies a
+  `Surface`.
+- Browser smoke covers Chromium in CI. macOS covers native tests; Windows
+  covers `moon check` and wasm-gc Toy packaging, with native tests covered by
+  Ubuntu and macOS.
+- Bilibili Toy upload, preview, video publication, and exclusivity remain owner
+  actions; this repository does not claim they are complete.
+- The root package still contains the shared `Game` API used by the four
+  playable examples. Moving the root package further away from Moon Runner is
+  deferred to the next stage.
+
+The future video route is host decoding plus frame delivery through
+`Surface.draw_image` or export, not an in-core MoonBit decoder. That capability
+does not exist yet.
+
+## License
+
+Apache-2.0. See [`LICENSE`](LICENSE). Vendored p5 notices are in
+[`p5/THIRD_PARTY.md`](p5/THIRD_PARTY.md).

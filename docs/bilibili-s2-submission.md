@@ -1,9 +1,10 @@
 # Bilibili AI创造公开赛 S2：Mo Creative
 
 本页是提交、录制与独占检查清单，不是平台已审核证明。当前仓库已通过本地
-MoonBit 测试、wasm-gc 构建、浏览器 smoke 和 zip 约束验证；**B站 Toy 尚未
-上传，B站预览页和视频也尚未验证**。上传、预览、发布和视频首发均由 owner
-完成。
+MoonBit 测试、wasm-gc 构建和 zip 约束验证；**浏览器 smoke 由本次 PR 新增的
+CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执行**。
+**B站 Toy 尚未上传，B站预览页和视频也尚未验证**。上传、预览、发布和视频
+首发均由 owner 完成。
 
 ## 产品与版本说明
 
@@ -12,15 +13,19 @@ MoonBit 测试、wasm-gc 构建、浏览器 smoke 和 zip 约束验证；**B站 
 - 开源仓库：`https://github.com/moui-mbt/mo_creative`
 - 在线 Showcase：`https://moui-mbt.github.io/mo_creative/`
 - 仓库形态：独立 MoonBit 项目，`wasm-gc` + Canvas2D，无外部运行时依赖
-- 本次作品：
+- S2 本次作品（仍保留四游戏提交材料）：
   - **Moon Runner**：单指月球无尽跑酷；
   - **Star Merge**：4×4 合成/2048-like 拼图；
   - **Meteor Break**：打砖块/breakout arcade；
   - **Moon Snake**：网格贪吃蛇/survival classic
+- P0.1 产品更新新增的非游戏 creative sketches：
+  - **Generative Orbit**：种子驱动的 p5 生成式轨道动画；
+  - **Particle Type**：指针交互的 p5 粒子文字
 
 四个游戏共用一套渲染无关的小引擎：固定步长、种子随机、AABB/圆碰撞、输入
-映射、粒子、相机和 Canvas2D Toy 桥。每个示例都有独立核心测试、Toy 页面和
-`package-toy.mjs`，可分别打包上传。
+映射、粒子、相机和 Canvas2D Toy 桥。两个 creative sketch 只依赖 p5 绘制层，
+展示 `noise`、颜色、变换、粒子和 sketch 生命周期。六个示例都有独立 Toy 页面
+和 `package-toy.mjs`；四游戏继续作为 S2 提交材料。
 
 **产品/版本更新说明**：`0.1.0` 是 Mo Creative 的 B站 S2 首发版本，
 包含四个可玩短局和统一 Showcase。后续更新继续沿用同一产品与合集，不因每次
@@ -33,27 +38,35 @@ autopilot，应明确称为 procedural demo。
 ## Showcase 与 Toy 的关系
 
 - `https://moui-mbt.github.io/mo_creative/` 是 GitHub Pages **网页演示**，
-  内嵌 Moon Runner 并提供另外三个游戏的入口。
+  先展示 Generative Orbit 与 Particle Type 两个 creative sketches，再内嵌
+  Moon Runner 并提供另外三个游戏的入口。
 - Showcase 不是 B站 Toy 上传页，也不是 Toy 的 zip 本身；它不依赖 CDN、
   后端或运行外部服务。
-- 每个游戏仍是独立的 Toy：
+- 四个游戏仍是独立的 Toy：
   `artifacts/moon-runner-toy.zip`、`star-merge-toy.zip`、
   `meteor-break-toy.zip`、`moon-snake-toy.zip`。
+- 两个 creative sketch 也可独立打包：
+  `artifacts/generative-orbit-toy.zip`、`particle-type-toy.zip`；
+  它们不是 S2 四游戏提交材料的替代品。
 - 在线 Showcase 可播放不代表 B站 Toy 已上传；两者必须分开记录证据。
 
 ## 标题与标签建议
 
-标题候选：
+标题候选（前三条保留 S2 四游戏口径，后两条用于 P0.1 之后的 creative coding
+产品介绍）：
 
 1. `Mo Creative：四个小游戏，一拇指就能玩`
 2. `我用 MoonBit 写了四个月球小游戏，浏览器直接玩`
 3. `Mo Creative｜B站 S2 可玩 Toy 四连发`
+4. `Mo Creative：用 MoonBit 画生成式轨道与粒子文字`
+5. `不只是游戏：Mo Creative 的 MoonBit creative coding kit`
 
 简介开头建议：
 
-> Mo Creative 是一个用 MoonBit 写的 2D 创意编程套件，内置 p5 风格绘制层；
-> 这次带来 Moon Runner、Star Merge、Meteor Break 和 Moon Snake 四个短局。
-> 浏览器打开即玩，每个游戏也都能作为独立 Toy 上传。套件与游戏由 AI agents
+> Mo Creative 是一个用 MoonBit 写的 creative coding kit，内置 p5 风格绘制层；
+> 这次新增 Generative Orbit 与 Particle Type 两个非游戏 sketch，同时保留
+> Moon Runner、Star Merge、Meteor Break 和 Moon Snake 四个可玩示例。
+> 浏览器打开即玩，每个示例也都能作为独立 Toy 打包。套件与示例由 AI agents
 > 协作完成。
 
 Hashtag 候选（选 3–5 个）：`#B站AI创造公开赛#`、`#AI创造公开赛S2#`、
@@ -108,6 +121,13 @@ node examples/meteor_break/package-toy.mjs
 node examples/moon_snake/package-toy.mjs
 ```
 
+P0.1 的两个 creative sketch 可选打包（不替代四游戏 S2 材料）：
+
+```sh
+node examples/generative_orbit/package-toy.mjs
+node examples/particle_type/package-toy.mjs
+```
+
 每个 zip 位于 `artifacts/<game>-toy.zip`，对应 size/hash 报告为
 `artifacts/<game>-toy-package.json`。
 
@@ -147,8 +167,11 @@ node examples/moon_snake/package-toy.mjs
 
 - `moon check`、`moon test` 与四个 `package-toy.mjs` 通过，表示**本地代码
   和包约束已通过**。
-- GitHub Pages Showcase 在线且 Playwright smoke 通过，表示**网页演示已在
-  本次 Chromium 中启动并渲染**，不代表 B站 Toy 上传、预览、转码或审核
-  已通过。
+- 本次 PR 的 CI `browser-smoke` job 在 GitHub Actions 的 Chromium 中加载
+  构建后的 `_site/`，检查首页 200、无 pageerror、两个 creative sketch 与四款
+  游戏 canvas 尺寸合理且渲染非空白。该证据只表示**网页演示在当前 CI
+  Chromium 中启动并渲染**，不代表 B站 Toy 上传、预览、转码或审核已通过。
+- `node scripts/browser-smoke.mjs`（或 `npm run smoke`）是可复现的本地等价
+  检查；`npm run smoke:screenshots` 生成 `docs/images/` 中的真实截图。
 - “Toy upload verified”只能由 owner 在 B站后台上传并打开预览页后确认。
 - 视频首发、独家状态和获奖后的其他平台下架，也只能由 owner 在发布当天确认。

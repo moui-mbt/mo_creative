@@ -19,6 +19,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const showcaseDir = join(repoRoot, "showcase");
 const siteDir = join(repoRoot, "_site");
 const gamesDir = join(siteDir, "games");
+const sketchesDir = join(siteDir, "sketches");
 const artifactsDir = join(repoRoot, "artifacts");
 const reportPath = join(artifactsDir, "showcase-build.json");
 
@@ -58,6 +59,24 @@ const games = [
     packageScript: "examples/moon_snake/package-toy.mjs",
     report: "moon-snake-toy-package.json",
     tags: ["贪吃蛇", "wasm-gc", "Canvas2D", "MoonBit"],
+  },
+];
+const sketches = [
+  {
+    id: "generative-orbit",
+    title: "Generative Orbit",
+    example: "generative_orbit",
+    packageScript: "examples/generative_orbit/package-toy.mjs",
+    report: "generative-orbit-toy-package.json",
+    tags: ["生成式", "noise", "HSB", "逐帧动画"],
+  },
+  {
+    id: "particle-type",
+    title: "Particle Type",
+    example: "particle_type",
+    packageScript: "examples/particle_type/package-toy.mjs",
+    report: "particle-type-toy-package.json",
+    tags: ["粒子文字", "指针输入", "spring", "生命周期"],
   },
 ];
 const allowedExtensions = new Set([
@@ -116,18 +135,16 @@ function copyShowcase() {
   }
 }
 
-function copyToy(game, packageReport) {
-  const toyDir = join(artifactsDir, `${game.id}-toy`);
-  const gameDir = join(gamesDir, game.id);
-  mkdirSync(gameDir, { recursive: true });
+function copyToy(entry, targetDir) {
+  const toyDir = join(artifactsDir, `${entry.id}-toy`);
+  mkdirSync(targetDir, { recursive: true });
   for (const name of toyFiles) {
     const source = join(toyDir, name);
     if (!existsSync(source)) {
-      fail(`${game.title} Toy is missing ${name}: ${source}`);
+      fail(`${entry.title} Toy is missing ${name}: ${source}`);
     }
-    cpSync(source, join(gameDir, name));
+    cpSync(source, join(targetDir, name));
   }
-  return packageReport;
 }
 
 function sha256(path) {
@@ -227,36 +244,36 @@ function validateAssets(dir, allowExternal) {
   }
 }
 
-function validateGames() {
-  const gameDirectories = readdirSync(gamesDir, { withFileTypes: true })
+function validateEntries(dir, expected, label) {
+  const directories = readdirSync(dir, { withFileTypes: true })
     .filter(entry => entry.isDirectory())
-    .map(entry => join(gamesDir, entry.name))
+    .map(entry => join(dir, entry.name))
     .sort();
-  if (gameDirectories.length !== games.length) {
+  if (directories.length !== expected.length) {
     fail(
-      `expected ${games.length} game directories in _site/games, found ${gameDirectories.length}`,
+      `expected ${expected.length} ${label} directories in _site/${label}, found ${directories.length}`,
     );
   }
-  for (const gameDir of gameDirectories) {
-    const name = relative(gamesDir, gameDir);
-    const entry = join(gameDir, "index.html");
+  for (const entryDir of directories) {
+    const name = relative(dir, entryDir);
+    const entry = join(entryDir, "index.html");
     if (!existsSync(entry)) {
-      fail(`game ${name} is missing index.html`);
+      fail(`${label} ${name} is missing index.html`);
     }
-    const files = walk(gameDir);
+    const files = walk(entryDir);
     const entryBytes = statSync(entry).size;
-    const gameBytes = totalBytes(files);
+    const packageBytes = totalBytes(files);
     if (entryBytes > maxEntryBytes) {
       fail(
-        `game ${name} entry is ${entryBytes} B; the limit is ${maxEntryBytes} B`,
+        `${label} ${name} entry is ${entryBytes} B; the limit is ${maxEntryBytes} B`,
       );
     }
-    if (gameBytes > maxPackageBytes) {
+    if (packageBytes > maxPackageBytes) {
       fail(
-        `game ${name} is ${gameBytes} B; the limit is ${maxPackageBytes} B`,
+        `${label} ${name} is ${packageBytes} B; the limit is ${maxPackageBytes} B`,
       );
     }
-    validateAssets(gameDir, false);
+    validateAssets(entryDir, false);
   }
 }
 
@@ -277,9 +294,9 @@ function validateSite() {
   return { indexBytes, siteBytes };
 }
 
-function writeManifest(packageReports) {
+function writeManifest(gameReports, sketchReports) {
   const manifest = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     site: "https://moui-mbt.github.io/mo_creative/",
     stage: 2,
     games: games.map(game => ({
@@ -289,7 +306,16 @@ function writeManifest(packageReports) {
       entry: `./games/${game.id}/index.html`,
       source: `https://github.com/moui-mbt/mo_creative/tree/main/examples/${game.example}`,
       tags: game.tags,
-      toySha256: packageReports[game.id].sha256,
+      toySha256: gameReports[game.id].sha256,
+    })),
+    sketches: sketches.map(sketch => ({
+      id: sketch.id,
+      title: sketch.title,
+      status: "runnable",
+      entry: `./sketches/${sketch.id}/index.html`,
+      source: `https://github.com/moui-mbt/mo_creative/tree/main/examples/${sketch.example}`,
+      tags: sketch.tags,
+      toySha256: sketchReports[sketch.id].sha256,
     })),
     planned: [],
   };
@@ -300,7 +326,7 @@ function writeManifest(packageReports) {
 }
 
 function main() {
-  const packageReports = {};
+  const gameReports = {};
   for (const game of games) {
     runNode(game.packageScript, `${game.title} packager`);
     const reportPath = join(artifactsDir, game.report);
@@ -308,35 +334,60 @@ function main() {
       fail(`${game.title} package report was not written`);
     }
     const packageReport = JSON.parse(readFileSync(reportPath, "utf8"));
-    packageReports[game.id] = packageReport;
+    gameReports[game.id] = packageReport;
+  }
+  const sketchReports = {};
+  for (const sketch of sketches) {
+    runNode(sketch.packageScript, `${sketch.title} packager`);
+    const reportPath = join(artifactsDir, sketch.report);
+    if (!existsSync(reportPath)) {
+      fail(`${sketch.title} package report was not written`);
+    }
+    const packageReport = JSON.parse(readFileSync(reportPath, "utf8"));
+    sketchReports[sketch.id] = packageReport;
   }
 
   copyShowcase();
   for (const game of games) {
-    copyToy(game, packageReports[game.id]);
+    copyToy(game, join(gamesDir, game.id));
   }
-  const manifestPath = writeManifest(packageReports);
+  mkdirSync(sketchesDir, { recursive: true });
+  for (const sketch of sketches) {
+    copyToy(sketch, join(sketchesDir, sketch.id));
+  }
+  const manifestPath = writeManifest(gameReports, sketchReports);
   const siteSizes = validateSite();
-  validateGames();
+  validateEntries(gamesDir, games, "games");
+  validateEntries(sketchesDir, sketches, "sketches");
 
-  const gameEvidence = {};
-  for (const game of games) {
-    const gameDir = join(gamesDir, game.id);
-    const files = walk(gameDir);
-    const zipPath = join(artifactsDir, `${game.id}-toy.zip`);
-    const packageReport = packageReports[game.id];
-    gameEvidence[game.id] = {
-      directory: relative(repoRoot, gameDir),
-      entry: `https://moui-mbt.github.io/mo_creative/games/${game.id}/index.html`,
-      entryBytes: statSync(join(gameDir, "index.html")).size,
-      totalBytes: totalBytes(files),
-      files: files.map(file => relative(gameDir, file)).sort(),
-      zip: relative(repoRoot, zipPath),
-      zipBytes: statSync(zipPath).size,
-      zipSha256: sha256(zipPath),
-      unpackedToyBytes: packageReport.unpackedBytes,
-    };
-  }
+  const collectEvidence = (entries, baseDir, kind, reports) => {
+    const evidence = {};
+    for (const item of entries) {
+      const entryDir = join(baseDir, item.id);
+      const files = walk(entryDir);
+      const zipPath = join(artifactsDir, `${item.id}-toy.zip`);
+      const packageReport = reports[item.id];
+      evidence[item.id] = {
+        directory: relative(repoRoot, entryDir),
+        entry: `https://moui-mbt.github.io/mo_creative/${kind}/${item.id}/index.html`,
+        entryBytes: statSync(join(entryDir, "index.html")).size,
+        totalBytes: totalBytes(files),
+        files: files.map(file => relative(entryDir, file)).sort(),
+        zip: relative(repoRoot, zipPath),
+        zipBytes: statSync(zipPath).size,
+        zipSha256: sha256(zipPath),
+        unpackedToyBytes: packageReport.unpackedBytes,
+      };
+    }
+    return evidence;
+  };
+  const gameEvidence = collectEvidence(games, gamesDir, "games", gameReports);
+  const sketchEvidence = collectEvidence(
+    sketches,
+    sketchesDir,
+    "sketches",
+    sketchReports,
+  );
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -347,6 +398,7 @@ function main() {
     showcaseIndexBytes: siteSizes.indexBytes,
     siteBytes: siteSizes.siteBytes,
     games: gameEvidence,
+    sketches: sketchEvidence,
     limits: {
       entryBytes: maxEntryBytes,
       packageBytes: maxPackageBytes,
@@ -364,6 +416,13 @@ function main() {
     const evidence = gameEvidence[game.id];
     console.log(
       `${game.title}: entry ${evidence.entryBytes} B, unpacked ${evidence.totalBytes} B, ` +
+        `zip ${evidence.zipBytes} B, SHA-256 ${evidence.zipSha256}`,
+    );
+  }
+  for (const sketch of sketches) {
+    const evidence = sketchEvidence[sketch.id];
+    console.log(
+      `${sketch.title}: entry ${evidence.entryBytes} B, unpacked ${evidence.totalBytes} B, ` +
         `zip ${evidence.zipBytes} B, SHA-256 ${evidence.zipSha256}`,
     );
   }

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#030712" />
+    <title>Particle Type · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <section class="sketch-shell" aria-label="Particle Type 粒子文字">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          aria-label="Particle Type，用指针扰动粒子文字。"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 Particle Type…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+      <p class="hint">移动指针穿过粒子文字 · p5 input / particles / lifecycle</p>
+    </main>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__particleTypeState"
+      data-title="Particle Type"
+    ></script>
+  </body>
+</html>

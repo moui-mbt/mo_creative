@@ -3,7 +3,7 @@ import {
   "moui-mbt/mo_creative/examples/moon_snake/game" @snake,
   "moui-mbt/mo_creative/examples/toy_canvas" @canvas,
   "moonbitlang/core/math" @cmath,
-  "moui-mbt/mo_creative/p5" @p5,
+  "moui-mbt/mo_creative/p5",
 }
 
 supported_targets = "wasm-gc"

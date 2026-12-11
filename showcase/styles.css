@@ -554,6 +554,7 @@ main {
 }
 
 .play-section,
+.sketch-section,
 .runner-card,
 .roadmap,
 .resource-links {
@@ -667,6 +668,93 @@ main {
   height: 100%;
   border: 0;
   background: #050816;
+}
+
+.sketch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sketch-card {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(160deg, rgba(16, 27, 55, 0.72), rgba(6, 11, 27, 0.86)),
+    rgba(11, 18, 39, 0.55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease;
+}
+
+.sketch-card:hover {
+  border-color: rgba(121, 230, 255, 0.4);
+  transform: translateY(-3px);
+}
+
+.sketch-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 50% 44%, rgba(37, 62, 138, 0.42), transparent 62%),
+    #02050d;
+}
+
+.sketch-stage iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #030712;
+}
+
+.sketch-copy {
+  padding: 22px 22px 20px;
+}
+
+.sketch-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sketch-index {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.sketch-copy h3 {
+  margin: 18px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.sketch-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.sketch-copy .card-tags {
+  margin: 16px 0 0;
+}
+
+.sketch-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 18px;
 }
 
 .frame-note {
@@ -1109,6 +1197,10 @@ main {
   }
 
   .runner-card {
+    grid-template-columns: 1fr;
+  }
+
+  .sketch-grid {
     grid-template-columns: 1fr;
   }
 

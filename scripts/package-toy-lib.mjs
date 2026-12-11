@@ -14,6 +14,7 @@ import {
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { unzipSync, zipSync } from "fflate";
 
 export const repoRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -164,8 +165,7 @@ function validateTextAssets(packageDir, names) {
 }
 
 function validateZip(packageDir, packageZip, names) {
-  const listing = run("unzip", ["-Z1", packageZip], { capture: true })
-    .split(/\r?\n/)
+  const listing = Object.keys(unzipSync(readFileSync(packageZip)))
     .map(line => line.trim())
     .filter(Boolean);
   const expected = [...names].sort();
@@ -219,6 +219,8 @@ export function packageToy({
   slug,
   title,
   extraSourceFiles = [],
+  toyScript = "",
+  styleSheet = "",
 }) {
   const moduleDir = join(repoRoot, "examples", example);
   const sourceDir = join(moduleDir, "toy_source");
@@ -247,8 +249,14 @@ export function packageToy({
 
   const files = [
     ["index.html", join(sourceDir, "index.html")],
-    ["style.css", join(sourceDir, "style.css")],
-    ["toy.js", join(sourceDir, "toy.js")],
+    [
+      "style.css",
+      styleSheet ? join(repoRoot, styleSheet) : join(sourceDir, "style.css"),
+    ],
+    [
+      "toy.js",
+      toyScript ? join(repoRoot, toyScript) : join(sourceDir, "toy.js"),
+    ],
     ["favicon.svg", join(sourceDir, "favicon.svg")],
     ...extraSourceFiles.map(([name, source]) => [name, join(repoRoot, source)]),
     ["app.wasm", wasmCandidates[0]],
@@ -266,9 +274,14 @@ export function packageToy({
   }
 
   validateTextAssets(artifactBase, names);
-  run("zip", ["-q", "-r", `${artifactBase}.zip`, ...names], {
-    cwd: artifactBase,
-  });
+  const archive = {};
+  for (const name of names) {
+    archive[name] = readFileSync(join(artifactBase, name));
+  }
+  writeFileSync(
+    `${artifactBase}.zip`,
+    Buffer.from(zipSync(archive, { level: 6 })),
+  );
   const sizes = validateZip(artifactBase, `${artifactBase}.zip`, names);
   const report = {
     product: "Mo Creative",
