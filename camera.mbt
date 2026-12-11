@@ -1,6 +1,6 @@
 ///|
-/// A tiny camera with a decaying directional shake. The game renders in
-/// logical coordinates and applies `offset` once at the composition root.
+/// A tiny camera with a decaying directional shake. Sketches render in logical
+/// coordinates and apply `offset` once at the composition root.
 pub struct Camera {
   priv mut time : Double
   priv mut shake_time : Double

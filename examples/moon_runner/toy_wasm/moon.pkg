@@ -1,6 +1,7 @@
 import {
-  "moui-mbt/mo_creative" @game,
-  "moui-mbt/mo_creative/sketch" @game_sketch,
+  "moui-mbt/mo_creative" @engine,
+  "moui-mbt/mo_creative/examples/moon_runner/game",
+  "moui-mbt/mo_creative/examples/moon_runner/sketch" @game_sketch,
   "moui-mbt/mo_creative/p5",
 }
 

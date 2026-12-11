@@ -1,4 +1,14 @@
 ///|
+using @engine {
+  type Aabb,
+  type Camera,
+  type Circle,
+  type ParticleSystem,
+  type Rng,
+  lerp,
+}
+
+///|
 /// Product-facing phase of a runner run.
 #derive(Eq, Debug)
 pub(all) enum GamePhase {
@@ -130,7 +140,7 @@ pub fn Game::new(config~ : GameConfig = GameConfig::new()) -> Game {
 }
 
 ///|
-pub fn Game::handle(self : Game, action : InputAction) -> Unit {
+pub fn Game::handle(self : Game, action : RunnerAction) -> Unit {
   match action {
     Press => self.press()
     Release => self.release()
@@ -186,7 +196,7 @@ fn Game::jump(self : Game) -> Unit {
   self.player.on_ground = false
   self.player.air_dash_used = false
   self.particles.emit(
-    Dust,
+    @engine.Dust,
     self.config.player_x,
     self.config.ground_y - 4.0,
     9,
@@ -211,7 +221,7 @@ fn Game::start_dash(self : Game) -> Bool {
   self.player.dash_cooldown = DASH_COOLDOWN
   self.camera.shake(4.0, 0.20)
   self.particles.emit(
-    Spark,
+    @engine.Spark,
     self.config.player_x - 20.0,
     self.player.y - 28.0,
     14,
@@ -310,7 +320,7 @@ fn Game::update_player(self : Game, delta_s : Double) -> Unit {
       self.player.on_ground = true
       self.player.air_dash_used = false
       self.particles.emit(
-        Dust,
+        @engine.Dust,
         self.config.player_x,
         self.config.ground_y - 6.0,
         7,
@@ -333,7 +343,7 @@ fn Game::update_player(self : Game, delta_s : Double) -> Unit {
   self.player.lean = lerp(self.player.lean, target_lean, delta_s * 10.0)
   if self.player.dash_time > 0.0 && self.phase == Playing {
     self.particles.emit(
-      Spark,
+      @engine.Spark,
       self.config.player_x - 18.0,
       self.player.y - 26.0,
       1,
@@ -393,7 +403,7 @@ fn Game::resolve_pickups(self : Game) -> Unit {
       self.last_pickup_points = points
       self.pickup_flash = 0.28
       self.particles.emit(
-        Crystal,
+        @engine.Glow,
         screen_x,
         crystal.y,
         12,
@@ -438,7 +448,7 @@ fn Game::end_run(self : Game) -> Unit {
   self.collision_flash = 1.0
   self.camera.shake(18.0, 0.55)
   self.particles.emit(
-    Debris,
+    @engine.Debris,
     self.config.player_x,
     self.player.y - 28.0,
     26,

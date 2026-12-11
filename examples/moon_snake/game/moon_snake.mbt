@@ -304,7 +304,7 @@ fn MoonSnake::step(self : MoonSnake) -> Unit {
     self.flash = 0.22
     self.particles.emit(
       if self.food.golden {
-        @engine.Crystal
+        @engine.Glow
       } else {
         @engine.Spark
       },

@@ -39,8 +39,8 @@ pub fn Aabb::center_y(self : Aabb) -> Double {
 }
 
 ///|
-/// Touching edges do not count as an overlap, so a player standing exactly on
-/// the ground can never collide with a ground obstacle through rounding.
+/// Touching edges do not count as an overlap, so adjacent shapes sharing an
+/// edge do not produce false-positive collisions through rounding.
 pub fn Aabb::overlaps(self : Aabb, other : Aabb) -> Bool {
   self.x < other.right() &&
   self.right() > other.x &&

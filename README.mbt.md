@@ -1,10 +1,12 @@
 # Mo Creative
 
-**Mo Creative** is a MoonBit creative coding kit. It owns a p5-style drawing
-layer, deterministic randomness, color/path/math primitives, a transform stack,
-input state, and a testable sketch lifecycle. The repository also ships two
-non-game creative sketches and four playable examples; the games demonstrate
-the kit, but they are not the product identity.
+**Mo Creative** is a MoonBit creative coding kit. The root package provides
+game-independent math, geometry, fixed-step timing, deterministic randomness,
+particles, a camera, and portable input events. `p5/` provides a p5-style
+drawing layer with color, transforms, paths, text, and a testable sketch
+lifecycle. The repository also ships two non-game creative sketches and four
+playable examples; the games demonstrate the kit but are not the product
+identity.
 
 Online showcase: **https://moui-mbt.github.io/mo_creative/**
 
@@ -28,25 +30,27 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 The PNGs are generated from the built `_site/` by `npm run smoke:screenshots`;
 they are not hand-supplied marketing images.
 
-## Packages
+## Layers
 
-| Package | Role |
-|---|---|
-| `moui-mbt/mo_creative` | Renderer-neutral math, collision, fixed step, level, score, particles, camera |
-| `moui-mbt/mo_creative/p5` | In-repo p5-style color, math, path, transform, surface, text, `Image`, `Sketch`, `Recorder` |
-| `moui-mbt/mo_creative/sketch` | Moon Runner p5 paint layer and fixed-step `Runner` input/clock adapter |
-| `examples/creative_canvas` | Shared Canvas2D Toy host for the two creative sketches |
-| `examples/generative_orbit` | Non-game seeded orbit sketch, tests, Toy entry |
-| `examples/particle_type` | Non-game particle-lettering sketch, tests, Toy entry |
-| `examples/toy_canvas` | Shared Canvas2D surface for the four games |
-| `examples/moon_runner` | Playable Moon Runner example and Toy |
-| `examples/star_merge` | Playable Star Merge example and Toy |
-| `examples/meteor_break` | Playable Meteor Break example and Toy |
-| `examples/moon_snake` | Playable Moon Snake example and Toy |
+- **Root `moui-mbt/mo_creative`**: the generic creative core. Its public API is
+  `Aabb`, `Circle`, `Vec2`, math/interpolation helpers, `Camera`, `FixedStep`,
+  deterministic `Rng`, `ParticleSystem`, `InputEvent`, and key/pointer
+  normalization. It contains no `Game`, `Player`, level, score, or Moon Runner
+  rules.
+- **`p5/`**: the in-repo p5-style color, math, path, transform, surface, text,
+  `Image`, `Sketch`, and headless `Recorder` layer.
+- **`sketch/`**: a generic host-side fixed-step `FrameClock`; no game rules or
+  game-specific paint functions.
+- **`examples/`**: two creative sketches, four playable examples, and their Toy
+  hosts. Moon Runner rules live in `examples/moon_runner/game/`; its p5 paint
+  layer lives in `examples/moon_runner/sketch/`.
+- **`showcase/`**: the GitHub Pages site. The build stages all six Toys into
+  `_site/`.
 
-The root package imports only MoonBit core math. `p5` does not depend on the
-root package. Only `sketch/` and Toy composition roots connect simulation,
-drawing, and a host surface.
+Dependencies point one way: the root package imports only MoonBit core, `p5/`
+does not depend on the root package, `sketch/` depends on the root, and examples
+may depend on the root, `p5/`, and the generic parts of `sketch/`. The root
+never imports `examples/`, `p5/`, or `sketch/`.
 
 ## Quickstart
 
@@ -57,30 +61,46 @@ Requirements:
 - Python 3 for the local static server.
 
 ```sh
+git clone https://github.com/moui-mbt/mo_creative.git
+cd mo_creative
 npm ci
 moon version --all
 moon check
 ```
 
-A deterministic headless sketch:
+A minimal generic creative sketch using the root core and `p5` (headless, and
+usable directly in a native test):
 
 ```moonbit nocheck
 import {
+  "moui-mbt/mo_creative" @core,
   "moui-mbt/mo_creative/p5" @p5,
 }
 
 let recorder = @p5.Recorder::new()
 let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 960.0, 540.0)
-sketch.noise_seed(0xB11B)
+let clock = @core.FixedStep::new()
+let rng = @core.Rng::new(0xB11B)
+let camera = @core.Camera::new()
+
 sketch.setup(fn(p) {
   p.background(@p5.Color::rgb(5.0, 8.0, 22.0))
+  camera.shake(8.0, 0.5)
 })
 sketch.draw(fn(p) {
-  p.translate(480.0, 270.0)
-  p.rotate(p.millis() / 1000.0)
+  let steps = clock.push(16.6667)
+  for _ in 0..<steps {
+    camera.update(clock.step_seconds())
+  }
+  let offset = camera.offset()
+  p.background(@p5.Color::rgb(5.0, 8.0, 22.0))
+  p.push()
+  p.translate(480.0 + offset.x, 270.0 + offset.y)
   p.fill(@p5.Color::rgb(121.0, 230.0, 255.0))
-  p.circle(0.0, 0.0, 120.0)
+  p.circle(rng.range(-160.0, 160.0), rng.range(-90.0, 90.0), 28.0)
+  p.pop()
 })
+
 ignore(sketch.frame(0.0))
 ignore(sketch.frame(16.6667))
 for event in recorder.snapshot() {
@@ -109,6 +129,38 @@ npm run smoke:screenshots
 sketches, and all four playable examples. `npm run smoke:screenshots` also
 refreshes the `docs/images/*.png` files referenced above.
 
+## Version and migration
+
+`0.2.0` is a breaking release. The root package has been narrowed from a Moon
+Runner-specific API to a generic creative core. `Game`, `Player`,
+`LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`, `Obstacle`,
+`Crystal`, `Chunk`, `ObstacleKind`, and `InputCode`/`InputAction` are no longer
+defined by the root package.
+
+- Moon Runner rules and its `Runner` driver: `examples/moon_runner/game`;
+- Moon Runner p5 paint: `examples/moon_runner/sketch`;
+- `ParticleKind::Crystal` is now the reusable `ParticleKind::Glow`;
+- root input is `InputEvent` plus `key_event`/`pointer_event`/`normalize_key`;
+  each game maps those events to its own semantic actions.
+
+See [`docs/migration-0.2.md`](docs/migration-0.2.md) for the full symbol map,
+a generic sketch example, and a Moon Runner migration example. No compatibility
+aliases for the old root symbols are provided in 0.2.0.
+
+## Supported targets
+
+| Package | Targets |
+|---|---|
+| Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
+| Creative sketch cores | `native`, `wasm-gc`, `wasm` |
+| `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
+| The other three game cores | `native`, `wasm-gc`, `wasm` |
+| `examples/toy_canvas/` and six `toy_wasm/` roots | `wasm-gc` |
+
+CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
+other three game cores, and both creative sketch cores under native and
+wasm-gc. Toys are built and packaged under wasm-gc only.
+
 ## Creative sketches
 
 ### Generative Orbit
@@ -131,6 +183,7 @@ APIs: `setup`/`draw`/`frame`, `pointer_move`/`pointer_down`/`pointer_up`,
 particles.
 
 Both sketches package as independent Toys and have native and wasm-gc tests.
+They use `p5` and generic host/root capabilities, not the Moon Runner packages.
 
 ## Playable examples
 
@@ -141,8 +194,10 @@ Both sketches package as independent Toys and have native and wasm-gc tests.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 
-They share fixed step, seeded state, AABB/circle collision, particles, and the
-Canvas2D Toy bridge. They remain examples rather than a separate product layer.
+They reuse the generic root capabilities for fixed step, seeded state,
+AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
+game owns its rules package. They remain examples and do not define the kit's
+public API.
 
 ## p5 drawing layer
 
@@ -164,16 +219,21 @@ Canvas2D Toy bridge. They remain examples rather than a separate product layer.
 - **Image**: a minimal handle with `Image::new`, `copy`, `width`, `height`.
   There is no pixel access or image decoder.
 
-## Engine core
+## Creative core
 
-The root package provides:
+The root package exposes:
 
-- `FixedStep` with clamped host stalls;
-- `Aabb`/`Circle` collision;
-- `Rng`, `LevelGenerator`, and seed-reproducible chunks;
-- `InputCode`/`GamePhase` mapping for pointer and keyboard input;
-- `ScoreState`, combo decay, particles, and `Camera`;
-- the shared `Game` API retained by the four playable examples.
+- `Aabb`, `Circle`, `Vec2`, `clamp`, `lerp`, `ease_out_cubic`, `smoothstep`,
+  and `parallax_offset`;
+- `Camera` and its deterministic decaying shake;
+- `FixedStep`, including host-stall clamping and retained leftover time;
+- deterministic `Rng` and seeded `ParticleSystem`;
+- `ParticleKind::{Dust, Spark, Glow, Debris}`;
+- `InputEvent::{KeyDown, KeyUp, PointerDown, PointerUp}` with
+  `key_event`, `pointer_event`, and `normalize_key`.
+
+Game rules, level generation, scoring, and semantic runner input are deliberately
+kept in examples. `sketch/` only adds the host-facing `FrameClock`.
 
 ## Showcase and Toy packages
 
@@ -190,7 +250,7 @@ _site/games/meteor-break/
 _site/games/moon-snake/
 ```
 
-It writes `_site/games.json` with the original `games` entries plus a new
+It writes `_site/games.json` with the original `games` entries plus a
 `sketches` array. Validation rejects missing or absolute assets, external
 runtime URLs, source maps, forbidden files, and packages over 50 MiB.
 
@@ -208,15 +268,6 @@ node examples/moon_snake/package-toy.mjs
 Outputs are `artifacts/<id>-toy.zip` with JSON reports containing sizes and
 SHA-256.
 
-## Supported targets
-
-| Package | Targets |
-|---|---|
-| Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
-| Creative sketch cores | `native`, `wasm-gc`, `wasm` |
-| Four game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/toy_canvas/` and six `toy_wasm/` roots | `wasm-gc` |
-
 ## Tests and CI
 
 ```sh
@@ -228,6 +279,10 @@ moon test sketch --target native
 moon test sketch --target wasm-gc
 moon test p5 --target native
 moon test p5 --target wasm-gc
+moon test examples/moon_runner/game --target native
+moon test examples/moon_runner/game --target wasm-gc
+moon test examples/moon_runner/sketch --target native
+moon test examples/moon_runner/sketch --target wasm-gc
 moon test examples/star_merge/game --target native
 moon test examples/star_merge/game --target wasm-gc
 moon test examples/meteor_break/game --target native
@@ -243,6 +298,13 @@ node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
 npm run smoke
 ```
+
+Root tests cover geometry/collision, math interpolation, `Vec2`, `Camera`,
+`FixedStep`, deterministic `Rng`, particle emission/update/replay, and input
+normalization. `p5/` tests cover color and path/transform behavior, sketch
+lifecycle, `Recorder`, and `NullSurface`. Moon Runner rule tests moved with
+`examples/moon_runner/game`; paint smoke tests live in
+`examples/moon_runner/sketch`.
 
 CI jobs:
 
@@ -266,11 +328,10 @@ CI jobs:
 - Browser smoke covers Chromium in CI. macOS covers native tests; Windows
   covers `moon check` and wasm-gc Toy packaging, with native tests covered by
   Ubuntu and macOS.
+- The root intentionally provides no general game framework. Moon Runner rules
+  are an example package, not part of the core public API.
 - Bilibili Toy upload, preview, video publication, and exclusivity remain owner
   actions; this repository does not claim they are complete.
-- The root package still contains the shared `Game` API used by the four
-  playable examples. Moving the root package further away from Moon Runner is
-  deferred to the next stage.
 
 The future video route is host decoding plus frame delivery through
 `Surface.draw_image` or export, not an in-core MoonBit decoder. That capability
