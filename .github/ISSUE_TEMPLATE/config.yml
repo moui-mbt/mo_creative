@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: API and package guide
+    url: https://github.com/moui-mbt/mo_creative/blob/main/docs/api.md
+    about: Check the package map, public entry points, and generated interfaces.
+  - name: Install from a checkout
+    url: https://github.com/moui-mbt/mo_creative/blob/main/docs/install.md
+    about: 0.2.0 is not on mooncakes yet; use the current workspace instructions.
+  - name: 0.2 migration guide
+    url: https://github.com/moui-mbt/mo_creative/blob/main/docs/migration-0.2.md
+    about: Find the old-to-new symbol map and migration examples.

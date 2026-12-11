@@ -1,5 +1,8 @@
 # Mo Creative
 
+[![CI](https://github.com/moui-mbt/mo_creative/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moui-mbt/mo_creative/actions/workflows/ci.yml)
+[![Pages](https://github.com/moui-mbt/mo_creative/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/moui-mbt/mo_creative/actions/workflows/pages.yml)
+
 **Mo Creative** is a MoonBit creative coding kit. The root package provides
 game-independent math, geometry, fixed-step timing, deterministic randomness,
 particles, a camera, and portable input events. `p5/` provides a p5-style
@@ -9,6 +12,11 @@ playable examples; the games demonstrate the kit but are not the product
 identity.
 
 Online showcase: **https://moui-mbt.github.io/mo_creative/**
+
+**Docs:** [API](docs/api.md) · [Install](docs/install.md) ·
+[Compatibility](docs/compatibility.md) · [Contributing](CONTRIBUTING.md) ·
+[Roadmap](docs/roadmap.md) · [Release runbook](docs/release.md) ·
+[0.2 migration](docs/migration-0.2.md) · [Changelog](CHANGELOG.md)
 
 ## Gallery
 
@@ -59,6 +67,11 @@ Requirements:
 - MoonBit CLI pinned by `.moonbit-toolchain`;
 - Node.js 20+ for showcase, packaging, and Playwright smoke;
 - Python 3 for the local static server.
+
+> **Release status:** `0.2.0` is merged on `main` but has no tag, GitHub
+> release, or mooncakes publication yet. Use the repository checkout or local
+> workspace instructions in [`docs/install.md`](docs/install.md); `moon add` is
+> a post-release command only.
 
 ```sh
 git clone https://github.com/moui-mbt/mo_creative.git
@@ -145,7 +158,9 @@ defined by the root package.
 
 See [`docs/migration-0.2.md`](docs/migration-0.2.md) for the full symbol map,
 a generic sketch example, and a Moon Runner migration example. No compatibility
-aliases for the old root symbols are provided in 0.2.0.
+aliases for the old root symbols are provided in 0.2.0. The version and
+deprecation policy is in [`docs/compatibility.md`](docs/compatibility.md);
+historical changes are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Supported targets
 
@@ -273,6 +288,7 @@ SHA-256.
 ```sh
 moon fmt --check
 moon check
+moon doc
 moon test --target native
 moon test --target wasm-gc
 moon test sketch --target native
@@ -316,6 +332,23 @@ CI jobs:
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
   six Toys; the outcome is written to the job summary.
+
+## Community and support
+
+- [Contributing guide](CONTRIBUTING.md): environment, layout, local checks,
+  adding sketches/games/Toys, and pull-request rules.
+- [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
+  reporting route.
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2 work and later candidates,
+  with no dates promised.
+- [Release runbook](docs/release.md): 0.2.0 tagging, draft GitHub release,
+  mooncakes prerequisites, and failure handling; release actions remain
+  owner-only.
+- [API guide](docs/api.md), [install guide](docs/install.md), and
+  [compatibility policy](docs/compatibility.md) document the public entry
+  points and version rules.
+- Use the GitHub issue templates for bugs and feature requests; do not post
+  sensitive information in a public issue.
 
 ## Current limitations
 

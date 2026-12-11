@@ -1,0 +1,311 @@
+name: Release draft assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing annotated release tag, for example v0.2.0
+        required: true
+        type: string
+      version:
+        description: Module version without the leading v, for example 0.2.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-draft-assets
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate and build ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact tag
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate tag and module versions
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag must look like vMAJOR.MINOR.PATCH (got: $TAG)"
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must look like MAJOR.MINOR.PATCH (got: $VERSION)"
+            exit 1
+          fi
+          if [[ "$TAG" != "v$VERSION" ]]; then
+            echo "::error::tag $TAG does not match version $VERSION"
+            exit 1
+          fi
+
+          mod_version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' moon.mod)"
+          package_version="$(node -p 'require("./package.json").version')"
+          lock_version="$(node -p 'require("./package-lock.json").version')"
+          if [[ "$mod_version" != "$VERSION" ]]; then
+            echo "::error::moon.mod version is '$mod_version', expected '$VERSION'"
+            exit 1
+          fi
+          if [[ "$package_version" != "$VERSION" ]]; then
+            echo "::error::package.json version is '$package_version', expected '$VERSION'"
+            exit 1
+          fi
+          if [[ "$lock_version" != "$VERSION" ]]; then
+            echo "::error::package-lock.json version is '$lock_version', expected '$VERSION'"
+            exit 1
+          fi
+
+          if [[ "$(git cat-file -t "$TAG")" != "tag" ]]; then
+            echo "::error::$TAG must be an annotated tag"
+            exit 1
+          fi
+          tag_commit="$(git rev-parse "${TAG}^{commit}")"
+          head_commit="$(git rev-parse HEAD)"
+          if [[ "$tag_commit" != "$head_commit" ]]; then
+            echo "::error::checked-out HEAD is not the commit for $TAG"
+            exit 1
+          fi
+          exact_tag="$(git describe --tags --exact-match HEAD)"
+          if [[ "$exact_tag" != "$TAG" ]]; then
+            echo "::error::HEAD resolves to tag '$exact_tag', expected '$TAG'"
+            exit 1
+          fi
+          echo "Validated annotated tag $TAG at $head_commit (version $VERSION)."
+
+      - name: Install Wayland prebuild dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwayland-dev libwayland-bin wayland-protocols \
+            libglib2.0-dev zlib1g-dev
+
+      - name: Set up MoonBit
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(".moonbit-toolchain", "utf8")).moonc || "")')"
+          if [ -z "$version" ]; then
+            echo "::error::.moonbit-toolchain is missing moonc" >&2
+            exit 1
+          fi
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s "$version"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon version --all
+          for attempt in 1 2 3; do
+            if moon update; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::moon update failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+
+      - name: Install npm tooling
+        run: npm ci
+
+      - name: Check formatting
+        run: moon fmt --check
+
+      - name: Check packages
+        run: moon check
+
+      - name: Generate documentation
+        run: moon doc
+
+      - name: Test native packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          moon test --target native
+          for pkg in \
+            sketch p5 \
+            examples/moon_runner/game \
+            examples/moon_runner/sketch \
+            examples/star_merge/game \
+            examples/meteor_break/game \
+            examples/moon_snake/game \
+            examples/generative_orbit/sketch \
+            examples/particle_type/sketch
+          do
+            echo "::group::moon test $pkg --target native"
+            moon test "$pkg" --target native
+            echo "::endgroup::"
+          done
+
+      - name: Test wasm-gc packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          moon test --target wasm-gc
+          for pkg in \
+            sketch p5 \
+            examples/moon_runner/game \
+            examples/moon_runner/sketch \
+            examples/star_merge/game \
+            examples/meteor_break/game \
+            examples/moon_snake/game \
+            examples/generative_orbit/sketch \
+            examples/particle_type/sketch
+          do
+            echo "::group::moon test $pkg --target wasm-gc"
+            moon test "$pkg" --target wasm-gc
+            echo "::endgroup::"
+          done
+
+      - name: Package all Toys
+        run: node scripts/package-all-toys.mjs
+
+      - name: Build showcase
+        run: node scripts/build-showcase.mjs
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser smoke
+        run: npm run smoke
+
+      - name: Stage release assets
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp artifacts/*-toy.zip release-assets/
+          cp artifacts/*-toy-package.json release-assets/
+          (
+            cd release-assets
+            sha256sum ./*-toy.zip > SHA256SUMS
+          )
+          {
+            echo "## Release build passed: $TAG"
+            echo ""
+            echo "| Asset | Bytes |"
+            echo "| --- | ---: |"
+            for file in release-assets/*-toy.zip; do
+              echo "| \`$(basename "$file")\` | $(stat -c%s "$file") |"
+            done
+            echo ""
+            echo '```'
+            cat release-assets/SHA256SUMS
+            echo '```'
+            echo ""
+            echo "No tag or release was created by this workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release-assets workflow artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: mo-creative-release-assets
+          path: release-assets
+          if-no-files-found: error
+
+      - name: Record build failure
+        if: failure()
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          {
+            echo "## Release build failed: $TAG"
+            echo ""
+            echo "Nothing was uploaded to a GitHub release. Check the failing step log above."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  upload-draft:
+    name: Upload assets to the existing draft release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v6
+        with:
+          name: mo-creative-release-assets
+          path: release-assets
+
+      - name: Verify and upload to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,tagName,url > draft-release.json; then
+            echo "::error::No GitHub release found for $TAG. Create the draft release manually with --draft --verify-tag before running this workflow."
+            exit 1
+          fi
+          is_draft="$(jq -r '.isDraft' draft-release.json)"
+          release_tag="$(jq -r '.tagName' draft-release.json)"
+          release_url="$(jq -r '.url' draft-release.json)"
+          if [[ "$is_draft" != "true" ]]; then
+            echo "::error::$TAG is no longer a draft. Refusing to upload assets."
+            exit 1
+          fi
+          if [[ "$release_tag" != "$TAG" ]]; then
+            echo "::error::draft release tag is '$release_tag', expected '$TAG'"
+            exit 1
+          fi
+
+          (
+            cd release-assets
+            sha256sum -c SHA256SUMS
+          )
+
+          gh release upload "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber \
+            release-assets/*-toy.zip \
+            release-assets/SHA256SUMS
+
+          {
+            echo "## Draft release assets uploaded: $TAG"
+            echo ""
+            echo "Draft: $release_url"
+            echo ""
+            echo "| Asset | Bytes |"
+            echo "| --- | ---: |"
+            for file in release-assets/*-toy.zip release-assets/SHA256SUMS; do
+              echo "| \`$(basename "$file")\` | $(stat -c%s "$file") |"
+            done
+            echo ""
+            echo "The release remains a draft. No tag was created and mooncakes was not touched."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record upload failure
+        if: failure()
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          {
+            echo "## Draft asset upload failed: $TAG"
+            echo ""
+            echo "No release was published and no tag was created. Check the failing step log above."
+            echo "Confirm that the draft release exists, is still a draft, and has the expected tag."
+          } >> "$GITHUB_STEP_SUMMARY"
