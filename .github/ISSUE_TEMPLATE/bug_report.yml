@@ -1,0 +1,117 @@
+name: Bug report
+description: Report a reproducible bug in Mo Creative
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include a minimal reproduction and the
+        exact package, version, and target. Do not paste private data or
+        security-sensitive exploit details into a public issue.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One sentence describing the bug.
+      placeholder: The p5 recorder drops a transform after a nested save/restore.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Exact commands or a minimal code sample that reproduces the issue.
+      placeholder: |
+        1. Check out commit ...
+        2. Run `moon test ...`
+        3. Observe ...
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the full error message or unexpected output if available.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target
+      description: Which part of the project is affected?
+      options:
+        - Root creative core
+        - p5 drawing layer
+        - sketch / FrameClock
+        - Moon Runner game, sketch, or Toy
+        - Generative Orbit creative sketch
+        - Particle Type creative sketch
+        - Star Merge, Meteor Break, or Moon Snake
+        - Showcase or GitHub Pages
+        - CI, packaging, or build tooling
+        - Documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform_target
+    attributes:
+      label: MoonBit target
+      description: Which build target shows the bug?
+      options:
+        - native
+        - wasm-gc
+        - wasm
+        - Browser Chromium smoke
+        - Build tooling only
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The module version or commit SHA you tested.
+      placeholder: 0.2.0 / commit abcdef0
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, MoonBit `moon version --all`, Node version, and browser if applicable.
+      placeholder: Ubuntu 24.04, moonc 1.0.0-rc1, Node 22, Chromium
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Example, screenshot, or recording
+      description: Add a code link, screenshot URL, or short recording that shows the problem. You can paste text or image links here.
+      placeholder: |
+        Minimal example:
+        ...
+
+        Screenshot or recording:
+        ...
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Related issues, regression details, or anything else that helps reproduce the bug.

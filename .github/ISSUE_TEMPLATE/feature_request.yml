@@ -1,0 +1,97 @@
+name: Feature request
+description: Suggest an addition or improvement for Mo Creative
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mo Creative is pre-1.0 and keeps examples separate from the reusable
+        core. Please explain which layer the request belongs to and whether it
+        affects the public API.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One sentence describing the request.
+      placeholder: Add a documented image-pixel access API to the p5 layer.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to build, and what blocks you today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, behavior, or workflow you want. Include a small example if useful.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What workarounds or other designs did you try?
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which layer should own this feature?
+      options:
+        - Root creative core
+        - p5 drawing layer
+        - sketch / FrameClock
+        - Moon Runner example
+        - Creative sketch example
+        - Other playable example
+        - Toy packaging or host adapter
+        - Showcase or GitHub Pages
+        - CI, documentation, or community
+    validations:
+      required: true
+
+  - type: dropdown
+    id: api_impact
+    attributes:
+      label: Public API impact
+      description: Could this change the reusable library API or compatibility policy?
+      options:
+        - No public API change
+        - Additive public API change
+        - Breaking public API change
+        - Example-only change
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The version or commit you are requesting this against.
+      placeholder: 0.2.0 / commit abcdef0
+
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples or screenshots
+      description: Link comparable APIs, sketches, games, or screenshots that illustrate the request.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I checked existing issues and the roadmap for a duplicate request.
+          required: true
+        - label: I understand that this repository does not promise dates or a specific API shape for roadmap items.
+          required: true

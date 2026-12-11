@@ -1,0 +1,190 @@
+# API guide
+
+This is the public entry-point map for Mo Creative `0.2.0`. The module is on
+`main` but is still unreleased; see [`install.md`](install.md) for the current
+checkout and workspace setup.
+
+## Package map
+
+| Package | Role | Generated interface |
+|---|---|---|
+| `moui-mbt/mo_creative` | Generic creative core | [`pkg.generated.mbti`](../pkg.generated.mbti) |
+| `moui-mbt/mo_creative/p5` | p5-style drawing layer and headless recorder | [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/sketch` | Host-facing fixed-step `FrameClock` | [`sketch/pkg.generated.mbti`](../sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/moon_runner/game` | Moon Runner rules and `Runner` | [`examples/moon_runner/game/pkg.generated.mbti`](../examples/moon_runner/game/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/moon_runner/sketch` | Moon Runner p5 paint entry | [`examples/moon_runner/sketch/pkg.generated.mbti`](../examples/moon_runner/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/star_merge/game` | Star Merge rules | [`examples/star_merge/game/pkg.generated.mbti`](../examples/star_merge/game/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/meteor_break/game` | Meteor Break rules | [`examples/meteor_break/game/pkg.generated.mbti`](../examples/meteor_break/game/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/moon_snake/game` | Moon Snake rules | [`examples/moon_snake/game/pkg.generated.mbti`](../examples/moon_snake/game/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/generative_orbit/sketch` | Generative Orbit sketch core | [`examples/generative_orbit/sketch/pkg.generated.mbti`](../examples/generative_orbit/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/particle_type/sketch` | Particle Type sketch core | [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti) |
+
+The examples are maintained as runnable reference packages. They are tested and
+kept buildable, but they are not a promise that their internal layout will never
+change; see [`compatibility.md`](compatibility.md).
+
+## Root creative core
+
+Import the root package with an alias such as `@core`:
+
+```moonbit
+import {
+  "moui-mbt/mo_creative" @core,
+}
+```
+
+The root public surface is grouped as follows. The exact signatures are in
+[`pkg.generated.mbti`](../pkg.generated.mbti).
+
+### Math, geometry, and camera
+
+- `Vec2`, `Aabb`, and `Circle` with overlap and distance helpers.
+- `clamp`, `lerp`, `ease_out_cubic`, `smoothstep`, and `parallax_offset`.
+- `Camera` with deterministic decaying shake and offset updates.
+
+### Timing and deterministic state
+
+- `FixedStep` with retained accumulator time and host-stall clamping.
+- `Rng` with deterministic seeded ranges, integer ranges, and chance checks.
+- `ParticleSystem` and `ParticleKind::{Dust, Spark, Glow, Debris}`.
+
+### Portable input
+
+- `InputEvent::{KeyDown, KeyUp, PointerDown, PointerUp}`.
+- `key_event`, `pointer_event`, and `normalize_key` for host event
+  normalization.
+
+The root package imports only MoonBit core. It does not import `p5/`,
+`sketch/`, `examples/`, or a concrete platform backend.
+
+## p5 drawing layer
+
+Import the layer with an alias such as `@p5`:
+
+```moonbit
+import {
+  "moui-mbt/mo_creative/p5" @p5,
+}
+```
+
+The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
+
+- **Color:** `Color`, `ColorMode` (`RGB`, `HSB`, `HSL`), `ColorRanges`,
+  parsing, conversion, alpha, and interpolation.
+- **Math:** `degrees`, `radians`, `map`, `lerp`, `constrain`, `norm`, `dist`,
+  `dist3`, `mag`, `fract`, `round`, `Random`, `Noise`, `Vector`, and 2D
+  `Matrix` composition/inversion.
+- **Paths:** move/line/quadratic/cubic commands, close, polygons, rectangles,
+  rounded rectangles, ellipses, arcs, Bézier curves, and bounds.
+- **Transforms:** `push`/`pop`, `translate`, `rotate`, `scale`, `shear`, and
+  matrix application.
+- **Sketch lifecycle:** `Sketch`, setup/draw callbacks, frame/delta/millis,
+  loop/redraw control, pointer/touch/key/text state, and frame timing.
+- **Surfaces:** the host `Surface` trait, deterministic `Recorder`, and
+  `NullSurface`.
+- **Images:** an `Image` handle with construction, copy, width, and height.
+  There is no image decoder or pixel API in 0.2.0.
+
+`p5/` does not depend on the root creative core. It is an in-repository subset,
+not a declaration that every upstream p5 API is implemented.
+
+## Host clock
+
+Import the generic host clock with an alias such as `@host`:
+
+```moonbit
+import {
+  "moui-mbt/mo_creative/sketch" @host,
+}
+```
+
+[`sketch/pkg.generated.mbti`](../sketch/pkg.generated.mbti) exposes only
+`FrameClock`:
+
+- `FrameClock::new(steps_per_second?, max_frame_ms?, max_steps?)`
+- `FrameClock::advance(delta_ms) -> Int32`
+- `FrameClock::frames()`, `started()`, and `step_seconds()`
+
+Moon Runner's `Runner` and p5 paint functions are not in this package. They live
+in the Moon Runner example packages.
+
+## Moon Runner entry points
+
+### Rules and runner
+
+`examples/moon_runner/game` owns `Game`, `Player`, `LevelGenerator`,
+`ScoreState`, `GameConfig`, `GamePhase`, obstacles, crystals, semantic
+`RunnerAction`, and the fixed-step `Runner`. Its generated interface is
+[`pkg.generated.mbti`](../examples/moon_runner/game/pkg.generated.mbti).
+
+### Paint
+
+`examples/moon_runner/sketch` exposes `paint(@p5.Sketch, @game.Game)`. See
+[`pkg.generated.mbti`](../examples/moon_runner/sketch/pkg.generated.mbti).
+
+### Toy host
+
+`examples/moon_runner/toy_wasm/` is a wasm-gc `foreign_library` that exports
+`_start`, `toy_tick`, `toy_primary`, `toy_dash`, `toy_pause`, and
+`toy_restart`. It is a composition root and host adapter, not a second source of
+game rules. The browser controller is
+`examples/moon_runner/toy_source/toy.js`.
+
+## Creative sketch entry points
+
+### Generative Orbit
+
+`GenerativeOrbit` is defined in
+`examples/generative_orbit/sketch/generative_orbit.mbt`. Its interface covers
+`new(seed?)`, `setup`, `update`, `draw`, `snapshot`, `particle_count`, `time`,
+and `frame_count`. The Toy entry is `examples/generative_orbit/toy_wasm/main.mbt`
+with `_start` and `toy_tick`.
+
+Generated interface:
+[`examples/generative_orbit/sketch/pkg.generated.mbti`](../examples/generative_orbit/sketch/pkg.generated.mbti).
+
+### Particle Type
+
+`ParticleType` is defined in
+`examples/particle_type/sketch/particle_type.mbt`. Its interface covers setup,
+update, draw, pointer state, snapshots, and particle counts. The Toy entry is
+`examples/particle_type/toy_wasm/main.mbt` with `_start`, `toy_tick`, and
+pointer exports.
+
+Generated interface:
+[`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti).
+
+## Other playable examples
+
+Each game has an independent rules package and a Toy composition root:
+
+| Example | Rules | Generated interface | Toy entry |
+|---|---|---|---|
+| Star Merge | `examples/star_merge/game/` | [`pkg.generated.mbti`](../examples/star_merge/game/pkg.generated.mbti) | `examples/star_merge/toy_wasm/main.mbt` |
+| Meteor Break | `examples/meteor_break/game/` | [`pkg.generated.mbti`](../examples/meteor_break/game/pkg.generated.mbti) | `examples/meteor_break/toy_wasm/main.mbt` |
+| Moon Snake | `examples/moon_snake/game/` | [`pkg.generated.mbti`](../examples/moon_snake/game/pkg.generated.mbti) | `examples/moon_snake/toy_wasm/main.mbt` |
+
+The shared game Canvas2D surface is `examples/toy_canvas/`. The shared creative
+Canvas2D surface is `examples/creative_canvas/`. Both are host adapters; rules
+stay in the example game or sketch packages.
+
+## Generated interfaces and documentation
+
+The `.mbti` files are generated by `moon info` and committed for review. Do not
+hand-edit them. After changing a public interface:
+
+```sh
+moon info
+moon check
+```
+
+`moon doc` is supported by the pinned toolchain and generates documentation in
+the ignored `_build/doc` directory. CI runs it as a read-only generation check;
+the project does not publish a documentation site.
+
+## Compatibility
+
+The root, `p5/`, and `sketch/` packages follow the module version and the 0.x
+policy in [`compatibility.md`](compatibility.md). The 0.1 root symbols are not
+present in 0.2.0; use [`migration-0.2.md`](migration-0.2.md) for the old-to-new
+map and migration examples.

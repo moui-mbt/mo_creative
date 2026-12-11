@@ -1,11 +1,19 @@
 # Mo Creative
 
+[![CI](https://github.com/moui-mbt/mo_creative/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moui-mbt/mo_creative/actions/workflows/ci.yml)
+[![Pages](https://github.com/moui-mbt/mo_creative/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/moui-mbt/mo_creative/actions/workflows/pages.yml)
+
 **Mo Creative** 是一个 MoonBit 写的 creative coding kit：根包提供与具体游戏无关的
 数学、几何、时间步进、确定性随机、粒子、相机和输入事件；`p5/` 提供 p5 风格的
 颜色、变换、路径、文字与 sketch 生命周期。仓库里的四款游戏是 examples，不是
 套件的全部，产品第一眼先展示两个**非游戏 creative sketches**。
 
 在线 Showcase：**https://moui-mbt.github.io/mo_creative/**
+
+**文档：** [API](docs/api.md) · [安装](docs/install.md) ·
+[兼容策略](docs/compatibility.md) · [贡献](CONTRIBUTING.md) ·
+[路线图](docs/roadmap.md) · [发布手册](docs/release.md) ·
+[0.2 迁移](docs/migration-0.2.md) · [变更记录](CHANGELOG.md)
 
 ## Gallery
 
@@ -56,6 +64,10 @@
 - MoonBit CLI；版本固定在 `.moonbit-toolchain`；
 - Node.js 20+，用于 showcase、Toy 打包和 Playwright smoke；
 - Python 3，仅用于本地静态文件服务器。
+
+> **发布状态：** `0.2.0` 已合入 `main`，但还没有 tag、GitHub release 或
+> mooncakes 发布。当前请从本仓库或本地 workspace 使用；`moon add` 是发布后
+> 命令，不能当作现在可用的安装方式。详见 [`docs/install.md`](docs/install.md)。
 
 ```sh
 git clone https://github.com/moui-mbt/mo_creative.git
@@ -140,7 +152,8 @@ core。`Game`、`Player`、`LevelGenerator`、`ScoreState`、`GameConfig`、
 
 完整符号映射、最小 sketch 与 Moon Runner 迁移示例见
 [`docs/migration-0.2.md`](docs/migration-0.2.md)。0.2.0 不提供旧根包符号的
-兼容别名。
+兼容别名。版本与弃用政策见 [`docs/compatibility.md`](docs/compatibility.md)，
+历史变更见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 支持的 target
 
@@ -237,6 +250,7 @@ node examples/moon_snake/package-toy.mjs
 ```sh
 moon fmt --check
 moon check
+moon doc
 
 moon test --target native
 moon test --target wasm-gc
@@ -279,6 +293,19 @@ CI 结构：
 - `platform-matrix`：Ubuntu 与 macOS 跑 check、native 测试与打包；
 - `windows`：Windows 上执行 `moon check` 与全部 Toy 的 wasm-gc 编译/打包，
   结果写入 job summary；native 测试由 Ubuntu/macOS 覆盖。
+
+## 社区与支持
+
+- [贡献指南](CONTRIBUTING.md)：开发环境、目录结构、本地检查、如何新增
+  sketch/游戏/Toy，以及 PR 规则。
+- [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
+  可用的举报方式。
+- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2 与后续候选方向，不承诺日期。
+- [发布手册](docs/release.md)：0.2.0 的 tag、GitHub draft release、
+  mooncakes 前置条件和失败处理；正式动作由 owner 执行。
+- [API 指南](docs/api.md)、[安装说明](docs/install.md) 和
+  [兼容策略](docs/compatibility.md) 提供公开入口与版本规则。
+- Bug 与功能建议请使用 GitHub issue 模板；不要在公开 issue 中粘贴敏感信息。
 
 ## Current limitations / 当前限制
 

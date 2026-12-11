@@ -1,0 +1,79 @@
+# Compatibility and deprecation policy
+
+Mo Creative is pre-1.0. This document describes the 0.x policy; it does not
+promise that every future idea will be implemented.
+
+## Versioning
+
+- Versions follow Semantic Versioning 2.0.0: `MAJOR.MINOR.PATCH`.
+- While the major version is `0`, a minor release may contain a breaking
+  change. `0.2.0` is such a release: the root package changed from a Moon
+  Runner-specific game engine to a generic creative core.
+- Patch releases should not intentionally break the public API, but 0.x
+  releases are not a stability guarantee. Fixes that require a breaking
+  change should use a new minor version.
+- There is no long-term-support or fixed support-window promise before 1.0.
+  Support decisions are made by the maintainers.
+
+The canonical public surface is the generated `.mbti` interface for each
+package, linked from [`docs/api.md`](api.md). README examples and prose are
+guides; the generated interface and compiled tests are authoritative.
+
+## What is covered
+
+The root package `moui-mbt/mo_creative`, `moui-mbt/mo_creative/p5`, and
+`moui-mbt/mo_creative/sketch` are the library API covered by the module
+version. Examples and Toy composition packages are maintained reference
+implementations: they are tested and kept buildable, but their internal package
+structure may change as demos evolve. If an example package is intentionally
+published as a reusable API, document that decision here and in
+[`docs/api.md`](api.md).
+
+The in-repository p5 layer is a deliberately smaller subset of p5. Its missing
+features are not compatibility bugs. Current limitations include no video
+decoding, no audio pipeline, no asset loader, and no image pixel access.
+
+## Breaking changes
+
+A change is breaking when it removes or renames a public symbol, changes a
+public function signature or required behavior, changes a supported target, or
+forces existing users to rewrite working code.
+
+For a breaking change:
+
+1. Record it under `Breaking changes` in [`CHANGELOG.md`](../CHANGELOG.md).
+2. Add or update a migration guide with the old-to-new mapping.
+3. Update examples, tests, and documentation so the new path is exercised.
+4. Keep the old path only if it can be implemented honestly and without
+   preserving a misleading API.
+
+`0.2.0` does not provide compatibility aliases for the 0.1 root package API.
+`Game`, `Player`, `LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`,
+`Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`, `InputCode`, and
+`InputAction` are absent from the root package. Moon Runner symbols live in
+`examples/moon_runner/game`; see [`docs/migration-0.2.md`](migration-0.2.md).
+
+Adding compatibility aliases is an owner decision. If requested later, aliases
+would need a separate design, tests, and migration documentation; they must not
+be invented as part of an unrelated change.
+
+## Deprecation process
+
+When a replacement exists and keeping the old entry point is practical:
+
+1. Document the replacement and the reason for deprecation.
+2. Add a deprecation notice in the API documentation and changelog.
+3. Keep the old entry point for at least one minor release where feasible and
+   mark it clearly in the generated interface.
+4. Remove it in a later minor release and link the migration notes.
+
+The 0.x policy means a deprecation window is a courtesy, not an unconditional
+guarantee. Security, correctness, and platform constraints may require a
+faster removal; that must be called out in the changelog.
+
+## Reporting a compatibility problem
+
+Open an issue with the package or import path, the version or commit, a
+minimal reproduction, and the target (`native`, `wasm-gc`, `wasm`, browser, or
+CI tooling). Do not describe a version as released unless a tag and release
+exist.

@@ -4,6 +4,8 @@ version = "0.2.0"
 
 preferred_target = "native"
 
+readme = "README.mbt.md"
+
 repository = "https://github.com/moui-mbt/mo_creative"
 
 license = "Apache-2.0"

@@ -63,6 +63,9 @@ jobs:
       - name: Check packages
         run: moon check
 
+      - name: Generate documentation
+        run: moon doc
+
       - name: Test native packages
         run: |
           set -euo pipefail
@@ -120,6 +123,19 @@ jobs:
           name: mo-creative-site
           path: _site
           if-no-files-found: error
+
+  workflow-lint:
+    name: Workflow YAML lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Lint workflows with actionlint
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
 
   browser-smoke:
     name: Browser smoke
