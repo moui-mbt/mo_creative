@@ -22,7 +22,7 @@ By participating, you agree to follow the
 
 - MoonBit CLI. The repository pins the expected toolchain in
   `.moonbit-toolchain`; check it with `moon version --all`.
-- Node.js 20 or newer. CI uses Node 22.
+- Node.js 22.12 or newer. CI uses Node 22.
 - Python 3 for serving a built static site locally. It is not needed to build
   or test the MoonBit packages.
 - Git and a GitHub account for pull requests.

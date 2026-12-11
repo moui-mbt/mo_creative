@@ -1,0 +1,144 @@
+# Performance and soak quality gates
+
+This page documents the repeatable performance checks for the seven showcase
+entries and the deterministic native/wasm-gc soak checks for the reusable core.
+The checks are regression gates, not a claim that every device or host reaches a
+particular frame rate.
+
+## Browser performance smoke
+
+`scripts/perf-smoke.mjs` builds no data of its own: it reads the built
+`_site/games.json`, serves `_site/` from a local static server, and opens every
+entry in headless Chromium with Playwright at 1280×720, device scale factor 1,
+and normal (non-reduced) motion.
+
+For each entry the script:
+
+1. waits for the page's `data-state-key` to become `running`;
+2. records `requestAnimationFrame` timestamps for 45 warmup frames, then discards
+   them;
+3. records 120 measured frame intervals and reports average FPS, p50, p95, and
+   the longest interval;
+4. for `frame-player` and `particle-type`, runs an additional 600 target frames
+   as a short sustained soak;
+5. records page errors and failed requests;
+6. takes a forced-GC heap sample before and after the sustained run through the
+   Chromium DevTools Protocol (`HeapProfiler.collectGarbage` followed by
+   `Runtime.getHeapUsage`), and records `performance.memory` when Chromium
+   exposes it.
+
+The measured FPS is derived from the observed rAF interval, not from a
+wall-clock FPS counter. Intervals are sorted before the nearest-rank p50 and p95
+calculation. `maxFrameMs` is the longest observed interval, so it catches a
+single visible stall even when the average is acceptable.
+
+## CI floor
+
+The following values are the blocking floor in `scripts/perf-smoke.mjs`. A
+violation exits non-zero and fails the browser job. The values are intentionally
+looser than a desktop animation target because CI runners are headless,
+shared, and occasionally noisy.
+
+| Gate | CI floor |
+| --- | ---: |
+| Entry loads and has no page errors or failed requests | required |
+| Average FPS | ≥ 20 |
+| p95 frame interval | ≤ 100 ms |
+| Longest frame interval | ≤ 500 ms |
+| Sustained JS heap growth (`frame-player`, `particle-type`) | ≤ 24 MiB |
+
+The heap figure is the change in the post-GC JavaScript heap between the start
+and end of the 600-frame run. It is not wasm linear memory, native allocation,
+GPU memory, or device memory. A browser that does not expose
+`performance.memory` is recorded as unavailable rather than being given
+invented data; the CDP heap sample remains the primary source.
+
+## Local 60 FPS target
+
+The CI floor is not the product target. On a local 60 Hz desktop, the six
+non-frame-player entries should normally run near 60 FPS with p95 interval near
+one display interval. A reasonable local regression target is average FPS near
+60 and p95 below roughly two display intervals (33.3 ms), but this target is not
+used as a pass/fail condition because it is display- and runner-dependent.
+
+`frame-player` intentionally uploads host-generated frames at about 30 FPS
+(`FRAME_INTERVAL_MS = 1000 / 30`). Its local target is therefore that host
+cadence, not 60 FPS for every rAF callback.
+
+### Reference baseline
+
+The following is a local reference run on 2026-12-12, not a cross-device
+guarantee. The complete machine-readable result is
+`artifacts/perf-smoke.json`; CI produces its own artifact on each run.
+
+| Entry | Measured intervals | Average FPS | p50 | p95 | Longest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Moon Runner | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
+| Star Merge | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
+| Meteor Break | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Moon Snake | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
+| Generative Orbit | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Particle Type (600-frame soak) | 600 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Host Frame Player (600-frame soak) | 600 | 38.69 | 33.3 ms | 33.4 ms | 33.5 ms |
+
+The two sustained entries showed positive heap growth of 5,044 B for Particle
+Type and 79,876 B for Host Frame Player in that reference run, well below the
+24 MiB CI floor. Heap values vary between runs and should be read from the
+artifact rather than treated as a fixed benchmark.
+
+### Running it locally
+
+```sh
+npm ci
+node scripts/build-showcase.mjs
+npm run perf
+```
+
+The script writes `artifacts/perf-smoke.json`. It exits non-zero for a threshold
+failure, a page error, or a failed request. In CI the report is uploaded with
+the browser quality evidence.
+
+Common sources of variance include headless Chromium startup, runner CPU
+contention, display refresh behavior, forced-GC timing, the 30 FPS host cadence
+of `frame-player`, and thermal/background throttling. Treat the CI artifact as
+the authoritative run for the commit that produced it.
+
+## Native and wasm-gc soak
+
+The soak tests are deterministic and avoid wall-clock pass/fail assertions so
+they remain useful on slow runners.
+
+| Area | Coverage | Location |
+| --- | --- | --- |
+| Particle system | 100,000 deterministic updates; repeated emit/death cycles; live count stays bounded; sampled positions remain finite; final long update clears the pool | `soak_test.mbt` |
+| Image | 2,000 `from_rgba`/`copy`/`to_rgba`/`set_pixel` churn cycles; copy independence and pixel round trips; 4096×4096 exactly at the 64 MiB limit; 4097×4096 rejected as oversize; exact-limit `from_rgba` length validation | `p5/soak_test.mbt` |
+| Recorder | 100,000 recorded commands in ten batches; repeated `take`/reset; no stale snapshot or unbounded batch growth | `p5/soak_test.mbt` |
+
+Run the same checks under both supported test targets:
+
+```sh
+moon test --target native
+moon test p5 --target native
+moon test --target wasm-gc
+moon test p5 --target wasm-gc
+```
+
+The 64 MiB image boundary case deliberately allocates one full-size image only
+once rather than copying it in the churn loop, keeping the package tests within
+the normal CI budget. The tests assert behavior and bounds, not elapsed time.
+
+### Not covered
+
+- native allocator/RSS behavior, real-device memory pressure, and long-running
+  native process residency;
+- wasm linear-memory retention or GC behavior beyond the package tests;
+- GPU framebuffer growth, driver behavior, or rendering correctness on real
+  devices;
+- browser sessions much longer than the 600-frame smoke, multiple tabs, device
+  sleep/resume, thermal throttling, and network variability;
+- CPU sampling and allocation profiling; the JS heap gate is a coarse
+  regression signal, not a leak proof.
+
+Future work can add per-entry budgets, longer opt-in soak runs, allocation
+profiling, and native memory instrumentation once the host and device matrix is
+stable enough to make them useful gates.

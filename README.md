@@ -74,7 +74,7 @@ frame player。
 环境要求：
 
 - MoonBit CLI；版本固定在 `.moonbit-toolchain`；
-- Node.js 20+，用于 showcase、Toy 打包和 Playwright smoke；
+- Node.js 22.12+，用于 showcase、Toy 打包和 Playwright smoke/axe；
 - Python 3，仅用于本地静态文件服务器。
 
 > **发布状态：** `0.2.0` 已合入 `main`，但还没有 tag、GitHub release 或
@@ -316,19 +316,27 @@ npm ci
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
 npm run smoke
+npm run perf
+npm run a11y
 ```
 
 根包测试覆盖几何/碰撞、数学插值、`Vec2`、`Camera`、`FixedStep`、确定性
 `Rng`、粒子发射/更新/复现和输入事件归一化。`p5/` 测试覆盖颜色解析/模式与
 插值、路径/变换、`Sketch` 生命周期、`Recorder` 与 `NullSurface`；Moon Runner
 规则测试随 `examples/moon_runner/game` 移动，paint smoke 位于
-`examples/moon_runner/sketch`。
+`examples/moon_runner/sketch`。新增 soak 覆盖粒子系统的 100k 次更新、Image
+的 64 MiB 边界与反复复制/导出、Recorder 的 100k 命令重置，并在 native 与
+wasm-gc 下运行。性能与可访问性门禁的测量方法、CI 地板和已知限制见
+[`docs/performance.md`](docs/performance.md) 与
+[`docs/accessibility.md`](docs/accessibility.md)。
 
 CI 结构：
 
 - `quality`：格式、`moon check`、全包 native/wasm-gc 测试、Toy 打包、Showcase；
 - `browser-smoke`：Playwright Chromium 动态读取 manifest，检查首页、三个
-  非游戏示例、四款游戏，以及 frame player 的 host 标签、控件和导出能力检测；
+  非游戏示例、四款游戏、frame player 的 host 标签、控件和导出能力检测，
+  并运行 `npm run perf` 与 `npm run a11y`；三类 JSON 报告作为
+  `browser-quality-evidence` artifact 上传；
 - `platform-matrix`：Ubuntu 与 macOS 跑 check、native 测试与打包；
 - `windows`：Windows 上执行 `moon check` 与全部 Toy 的 wasm-gc 编译/打包，
   结果写入 job summary；native 测试由 Ubuntu/macOS 覆盖。
@@ -340,6 +348,10 @@ CI 结构：
 - [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
   可用的举报方式。
 - [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2 与后续候选方向，不承诺日期。
+- [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
+  覆盖范围。
+- [可访问性说明](docs/accessibility.md)：七个入口的 landmark、键盘路径、
+  reduced-motion 行为与已知限制。
 - [发布手册](docs/release.md)：0.2.0 的 tag、GitHub draft release、
   mooncakes 前置条件和失败处理；正式动作由 owner 执行。
 - [API 指南](docs/api.md)、[安装说明](docs/install.md) 和

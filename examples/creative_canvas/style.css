@@ -32,6 +32,37 @@ body {
     max(10px, env(safe-area-inset-left));
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 20;
+  top: 8px;
+  left: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f4f8ff;
+  color: #030712;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
 .stage {
   width: min(100%, calc((100vh - 52px) * 16 / 9));
   display: grid;
@@ -71,6 +102,11 @@ canvas:focus-visible {
   box-shadow: 0 0 0 3px var(--cyan) inset;
 }
 
+:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 3px;
+}
+
 .loading,
 .failure {
   position: absolute;
@@ -90,6 +126,7 @@ canvas:focus-visible {
 
 .loading.is-hidden {
   opacity: 0;
+  visibility: hidden;
 }
 
 .loading-mark {
@@ -117,6 +154,31 @@ canvas:focus-visible {
   white-space: nowrap;
 }
 
+.hint-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.motion-toggle {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid rgba(136, 216, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(9, 27, 45, 0.88);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.motion-toggle:hover {
+  border-color: var(--cyan);
+}
+
 @keyframes orbit {
   to {
     transform: rotate(360deg);
@@ -130,5 +192,23 @@ canvas:focus-visible {
 
   .hint {
     font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .loading-mark {
+    animation: none !important;
+  }
+
+  .skip-link {
+    transition: none !important;
   }
 }

@@ -1,6 +1,7 @@
 const LOGICAL_WIDTH = 960;
 const LOGICAL_HEIGHT = 540;
 const MAX_DPR = 2;
+const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
 const canvas = document.querySelector("#game");
 const loading = document.querySelector("#loading");
@@ -12,6 +13,7 @@ const ctx = canvas.getContext("2d", {
 
 let dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
 let instance = null;
+let motionPaused = Boolean(reduceMotionMedia?.matches);
 let textHandles = new Map();
 let nextTextHandle = 1;
 let imageHandles = new Map();
@@ -20,6 +22,21 @@ const imageScratch = document.createElement("canvas");
 const imageScratchContext = imageScratch.getContext("2d");
 const imageTintScratch = document.createElement("canvas");
 const imageTintContext = imageTintScratch.getContext("2d");
+
+function publishMotionState() {
+  window.__moCreativeMotion = {
+    reduced: Boolean(reduceMotionMedia?.matches),
+    paused: motionPaused,
+  };
+}
+
+publishMotionState();
+reduceMotionMedia?.addEventListener?.("change", event => {
+  if (event.matches) {
+    motionPaused = true;
+    publishMotionState();
+  }
+});
 
 function fail(error) {
   console.error(error);
@@ -391,14 +408,17 @@ async function boot() {
   instance.exports._start?.();
   loading?.classList.add("is-hidden");
   window.__moonRunnerState = "running";
-  let last = 0;
-  const frame = now => {
-    const next = Math.max(now, last);
-    last = next;
-    instance.exports.toy_tick?.(next);
+  publishMotionState();
+  if (!motionPaused) {
+    let last = 0;
+    const frame = now => {
+      const next = Math.max(now, last);
+      last = next;
+      instance.exports.toy_tick?.(next);
+      requestAnimationFrame(frame);
+    };
     requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  }
 }
 
 window.addEventListener("resize", () => {

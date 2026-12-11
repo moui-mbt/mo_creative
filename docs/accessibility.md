@@ -1,0 +1,143 @@
+# Accessibility quality gate
+
+This page describes the accessibility work and automated checks for the seven
+showcase entries. It is a scoped engineering report, not a claim of complete
+WCAG conformance or equivalent gameplay for every input method.
+
+## Scope
+
+The checks cover the built pages for:
+
+- four games: Moon Runner, Star Merge, Meteor Break, Moon Snake;
+- two generative sketches: Generative Orbit, Particle Type;
+- the host frame demo: Host Frame Player.
+
+The source pages are under `examples/*/toy_source/`; the browser checks run
+against the packaged showcase in `_site/`, so the shipped assets are what CI
+tests.
+
+## Automated browser gate
+
+`scripts/a11y-smoke.mjs` uses Playwright Chromium and the pinned package
+`@axe-core/playwright@4.14.1`. For every entry it:
+
+- runs axe and fails on `serious` or `critical` violations;
+- requires `header`, one `main`, and `footer` landmarks;
+- requires one non-empty `h1` and a readable skip link;
+- requires `#game` to have `role="img"`, an accessible name, an accessible
+  description through `aria-describedby`, keyboard shortcut metadata, and a
+  keyboard-reachable tab index;
+- checks that every button has a readable name and that no positive `tabindex`
+  disturbs focus order;
+- tabs through every focusable element and requires `:focus-visible` plus a
+  visible outline or an equivalent inset focus treatment;
+- emulates `prefers-reduced-motion: reduce` and requires the page motion state
+  to report `reduced: true` and `paused: true`;
+- samples the canvas twice 300 ms apart and requires a non-empty static image
+  under reduced motion;
+- requires the paused control for the two sketches and the frame player, checks
+  its label and `aria-pressed` state, and checks that the loading animation is
+  disabled.
+
+The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
+performance and browser evidence. Any listed failure exits the command
+non-zero.
+
+Run it locally after building the showcase:
+
+```sh
+npm ci
+node scripts/build-showcase.mjs
+npm run a11y
+```
+
+## Shared page structure
+
+All seven pages now provide:
+
+- a skip link to `#main-content`;
+- a `header`, one `main#main-content`, and a `footer` (the visible heading and
+  footer text may be screen-reader-only where the visual design already carries
+  the title);
+- a single `h1` that names the page;
+- a focusable canvas with `role="img"`, a concise `aria-label`, and a longer
+  `aria-describedby` description that explains what the visual contains;
+- visible hint text and a hidden description that gives the keyboard path;
+- a 3 px high-contrast `:focus-visible` treatment for controls, with an inset
+  cyan ring for the canvas;
+- no positive `tabindex`;
+- a viewport that permits browser zoom instead of disabling user scaling.
+
+The controls use native buttons, range, and select elements. Their accessible
+names come from visible text or wrapping labels, and they remain in normal
+document order.
+
+## Keyboard paths
+
+The canvas is the primary keyboard target. The two sketches and the frame player
+also expose a visible pause/play button.
+
+| Entry | Keyboard controls |
+| --- | --- |
+| Generative Orbit | Focus the canvas, then Space or P pauses/resumes; the visible pause button also toggles motion. |
+| Particle Type | Arrow keys move the virtual pointer; Space or P pauses/resumes; the visible pause button also toggles motion. |
+| Host Frame Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, speed range, pattern select, frame-size select, and export buttons. |
+| Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses; R restarts. |
+| Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts. |
+| Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts. |
+| Moon Snake | Arrow keys or WASD turn; Space or Enter performs the primary action; R restarts. |
+
+The keyboard paths are descriptions of the existing controls; this work does
+not add a new game framework or claim that every game is fully playable with
+every assistive technology.
+
+## Reduced motion
+
+All pages query `matchMedia("(prefers-reduced-motion: reduce)")` at startup and
+publish the resulting state through `window.__moCreativeMotion`. CSS reduced-motion
+rules remove decorative transitions and load-spinner animation.
+
+- Generative Orbit, Particle Type, and Host Frame Player start paused. Their
+  visible controls switch to the paused/play state, and the sketches/frame player
+  can be resumed explicitly.
+- The four games do not start their rAF game loop when reduced motion is active.
+  The game controls remain bound, but there is currently no in-page resume
+  control for those four games. After changing the operating-system preference,
+  reload the page to start a normal-motion session.
+
+The automated check verifies the reported state, the disabled loading animation,
+and a non-empty canvas sample that remains unchanged across two reads under
+emulated reduced motion. The hash comparison is a smoke check, not a full
+animation audit.
+
+## Contrast and state
+
+The automated axe run passes its color-contrast checks for rendered DOM text and
+controls in the local reference run. The gate treats serious/critical axe
+findings as failures, but axe is not a full WCAG validator. Canvas-rendered
+colors, game state, and graphical contrast remain outside automated DOM
+contrast checking.
+
+The pages avoid relying only on color for the controls: buttons have text and
+pressed state, and the game hints describe the available actions. That is not a
+complete audit of every in-canvas status cue or game mechanic.
+
+## Known limitations
+
+- A screen reader cannot perceive the graphical contents of a canvas. The
+  accessible name and description provide a static overview, not a live
+  equivalent of every particle, score, obstacle, or collision.
+- Gameplay accessibility is not fully audited. Keyboard paths exist, but audio
+  cues, screen-reader announcements, alternative gameplay modes, and complete
+  input equivalence are out of scope.
+- Reduced-motion support pauses animation but does not provide a reduced-motion
+  gameplay mode for the four games.
+- The browser gate runs only Chromium in CI. Safari/Firefox behavior, mobile
+  screen readers, switch control, and OS-level accessibility settings beyond
+  reduced motion have not been exhaustively tested.
+- Automated axe coverage can miss context-dependent issues; manual review
+  remains necessary before making a formal conformance claim.
+
+These limitations are intentional and should be read before describing the
+showcase as "accessible". The repository makes no claim of complete WCAG
+compliance.
