@@ -260,7 +260,9 @@ jobs:
         run: |
           $env:MOONBIT_INSTALL_VERSION = "1.0.0-rc1+3c0520448"
           Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
-          Invoke-Expression (Invoke-WebRequest -UseBasicParsing https://cli.moonbitlang.com/install/powershell.ps1).Content
+          $installer = Join-Path $env:TEMP "moonbit-install.ps1"
+          Invoke-WebRequest -UseBasicParsing https://cli.moonbitlang.com/install/powershell.ps1 -OutFile $installer
+          & $installer
           "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
           $env:PATH = "$env:USERPROFILE\.moon\bin;$env:PATH"
           moon version --all
