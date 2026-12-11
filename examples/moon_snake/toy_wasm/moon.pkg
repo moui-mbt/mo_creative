@@ -1,0 +1,11 @@
+import {
+  "moui-mbt/moui_game" @engine,
+  "moui-mbt/moui_game/examples/moon_snake/game" @snake,
+  "moui-mbt/moui_game/examples/toy_canvas" @canvas,
+  "moonbitlang/core/math" @cmath,
+  "wzzc-dev/moui_p5" @p5,
+}
+
+supported_targets = "wasm-gc"
+
+pkgtype(kind: "foreign_library")

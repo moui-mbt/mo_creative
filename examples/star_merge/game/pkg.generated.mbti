@@ -1,0 +1,60 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/moui_game/examples/star_merge/game"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/moui_game",
+}
+
+// Values
+pub fn direction_for_key(String) -> MergeDirection?
+
+pub fn direction_for_swipe(Double, Double) -> MergeDirection?
+
+pub fn slide_values(Array[Int32]) -> (Array[Int32], Int32, Int32)
+
+pub fn tile_value(Int32) -> Int32
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum MergeDirection {
+  Left
+  Right
+  Up
+  Down
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MergePhase {
+  Playing
+  GameOver
+}
+
+pub struct StarMerge {
+  // private fields
+}
+pub fn StarMerge::best(Self) -> Int32
+pub fn StarMerge::board(Self) -> Array[Int32]
+pub fn StarMerge::camera(Self) -> @moui_game.Camera
+pub fn StarMerge::flash(Self) -> Double
+pub fn StarMerge::from_cells(seed? : UInt32, Array[Int32]) -> Self
+pub fn StarMerge::handle_key(Self, String) -> Bool
+pub fn StarMerge::handle_swipe(Self, Double, Double) -> Bool
+pub fn StarMerge::hint_time(Self) -> Double
+pub fn StarMerge::last_gain(Self) -> Int32
+pub fn StarMerge::merges(Self) -> Int32
+pub fn StarMerge::moves(Self) -> Int32
+pub fn StarMerge::new(seed? : UInt32) -> Self
+pub fn StarMerge::particles(Self) -> @moui_game.ParticleSystem
+pub fn StarMerge::phase(Self) -> MergePhase
+pub fn StarMerge::restart(Self) -> Unit
+pub fn StarMerge::score(Self) -> Int32
+pub fn StarMerge::shift(Self, MergeDirection) -> Bool
+pub fn StarMerge::time(Self) -> Double
+pub fn StarMerge::update(Self, Double) -> Unit
+
+// Type aliases
+
+// Traits

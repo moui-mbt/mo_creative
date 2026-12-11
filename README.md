@@ -1,68 +1,41 @@
 # MoonBit Game Kit
 
-A small, renderer-neutral 2D game kit written in MoonBit, plus **Moon Runner**:
-a one-thumb endless runner on the moon that runs in a browser as a Bilibili Toy.
+MoonBit 写的 2D 游戏小引擎，加上四个可直接在浏览器试玩的短局。
+仓库是独立 MoonBit 项目：根包是渲染无关的引擎，`sketch/` 是 p5
+绘制适配层，`examples/` 放具体游戏与独立 Toy 打包入口。
 
-The repository is an independent MoonBit project. The root package is the game
-kit engine, `sketch/` is its p5 presentation adapter, and
-`examples/moon_runner/` is the playable composition demo.
+## 四个小游戏
+
+| 游戏 | 玩法 | 操作 |
+|---|---|---|
+| **Moon Runner** | 单指月球无尽跑酷，晶体连击、障碍、速度递增 | 点击 / Space 跳跃，再点或长按冲刺，P 暂停，R 重开 |
+| **Star Merge** | 4×4 星核合成，计分、合并、失败重开 | 方向键 / WASD / 滑动，R 重开 |
+| **Meteor Break** | 挡板、陨石、砖块、生命与波次 | 拖动 / A D 移动，点击 / Space 发球，R 重开 |
+| **Moon Snake** | 网格贪吃蛇，食物成长、碰撞与重开 | 方向键 / WASD / 滑动，R 重开 |
+
+四个游戏共用固定步长、种子随机、AABB/圆碰撞、粒子、相机和
+Canvas2D Toy 桥；差别只在各自的核心模拟与绘制层。
 
 ## Showcase
 
-Live showcase: **https://moui-mbt.github.io/moui_game/**
+线上页面：**https://moui-mbt.github.io/moui_game/**
 
-The showcase embeds Moon Runner as a responsive 16:9 playable frame, links to
-the source and Bilibili submission notes, and reserves a three-card roadmap for
-Star Merge, Meteor Break, and Moon Snake in Stage 2.
+页面内嵌 Moon Runner，并为 Star Merge、Meteor Break、Moon Snake
+提供独立试玩入口。每个游戏同时保持可独立打包为 B站 Toy；showcase
+本身是网页演示，不是 Toy 上传页。
 
-Build the deployable static site locally:
+本地构建与预览：
 
 ```sh
 node scripts/build-showcase.mjs
 python3 -m http.server 8080 --directory _site
 ```
 
-Open `http://127.0.0.1:8080/`. `_site/` is generated and gitignored. The Pages
-workflow rebuilds and deploys it from `main`.
+打开 `http://127.0.0.1:8080/`。`_site/` 由脚本生成并已 gitignore。
+构建脚本会打包全部四个 Toy、复制到 `_site/games/<id>/`、写入
+`games.json`，并验证入口大小、相对路径与 50 MiB 总包限制。
 
-Each example remains independently packageable as a Bilibili Toy. The showcase
-page itself is a web demo, not a Toy submission, and the current repository does
-not claim a Bilibili upload has been verified.
-
-## Engine boundary
-
-The engine owns simulation, not platform hosting:
-
-- fixed-step and delta game loop helpers, plus `Attract`/`Playing`/`Paused`/
-  `GameOver` transitions;
-- scene entities, transforms, camera and parallax math;
-- AABB and circle collision;
-- host-neutral pointer/touch/keyboard input mapping;
-- seeded level generation, score/combo, and particles;
-- a headless p5 `Recorder` path for tests.
-
-The engine root imports only MoonBit core math. Only `sketch/` and the Toy
-composition root import `wzzc-dev/moui_p5@0.10.7`, the sole external
-MoUI-family dependency. There is no ECS, editor, audio pipeline, backend,
-WebGPU requirement, network API, or platform package in this repository.
-
-## Moon Runner controls
-
-| Input | Action |
-|---|---|
-| tap/click, `Space`, `ArrowUp`, `W` | jump; first press starts the run |
-| second tap while airborne | air dash |
-| hold primary for 0.16 s | hold dash |
-| `D`, `Shift`, `ArrowDown` | dash |
-| `P`, `Escape` | pause/resume |
-| `R` | restart after a crash |
-
-The logical canvas is `960 x 540` (16:9) and scales from phone to desktop sizes.
-Runs use the default seed `0xB11B`; pass another seed to `GameConfig` for a
-different repeatable run. Attract mode uses a procedural autopilot so a demo
-can be recorded without input.
-
-## Quickstart
+## 快速开始
 
 ```moonbit nocheck
 import {
@@ -77,41 +50,86 @@ for _ in 0..<240 {
 println(game.score().score())
 ```
 
-See `README.mbt.md` for the API reference: fixed step, collision, input,
-seeded levels, score/combo, particles, camera, and the p5 paint layer.
+API 参考见 [`README.mbt.md`](README.mbt.md)：固定步长、场景/实体、
+相机/视差、输入映射、碰撞、粒子、计分与 p5 绘制层。
 
-## Test and build
+## 引擎边界
+
+引擎负责模拟，不负责平台宿主：
+
+- 固定步长与 delta 循环辅助；
+- 场景实体、transform、相机与 parallax 数学；
+- AABB 和圆碰撞；
+- host-neutral 的 pointer/touch/keyboard 输入映射；
+- 种子关卡、score/combo 与粒子；
+- headless p5 `Recorder` 测试路径。
+
+引擎根包只依赖 MoonBit 标准数学。只有 `sketch/`、共享 Canvas2D Toy
+桥 `examples/toy_canvas/` 和每个 Toy 的 composition root 导入
+`wzzc-dev/moui_p5@0.10.7`，这是唯一的外部 MoUI-family 依赖。仓库
+没有 ECS、编辑器、音频管线、后端、WebGPU 要求、网络 API 或平台包。
+
+## 测试
 
 ```sh
 moon check
 moon test --target native
 moon test --target wasm-gc
-moon check sketch --target native
 moon test sketch --target native
-moon check examples/moon_runner/toy_wasm --target wasm-gc
+moon test sketch --target wasm-gc
+
+moon test examples/star_merge/game --target native
+moon test examples/star_merge/game --target wasm-gc
+moon test examples/meteor_break/game --target native
+moon test examples/meteor_break/game --target wasm-gc
+moon test examples/moon_snake/game --target native
+moon test examples/moon_snake/game --target wasm-gc
 ```
 
-The Toy composition package is a `foreign_library`, so game logic is tested in
-the root and `sketch/` packages; there is no separate wasm test harness.
+核心测试覆盖碰撞、状态迁移、输入映射、score/combo、种子生成和
+多帧 headless smoke。Toy 的 `toy_wasm` 是 foreign library，由打包
+步骤做 wasm-gc release 构建与浏览器 smoke。
 
-## Package the Toy
+## 打包 Toy
+
+每个示例都有自己的打包脚本：
 
 ```sh
 node examples/moon_runner/package-toy.mjs
-cd artifacts/moon-runner-toy
+node examples/star_merge/package-toy.mjs
+node examples/meteor_break/package-toy.mjs
+node examples/moon_snake/package-toy.mjs
+```
+
+产物位于 `artifacts/<game>-toy.zip`，同时写出
+`artifacts/<game>-toy-package.json`。每个 zip 的 `index.html` 在根目录，
+资源全部使用 `./` 相对路径，只包含 HTML、CSS、JS、SVG favicon 和
+`app.wasm`。
+
+本地试玩一个 Toy：
+
+```sh
+cd artifacts/star-merge-toy
 python3 -m http.server 8080
 ```
 
-Open `http://127.0.0.1:8080/`. The packager builds the wasm-gc Toy, stages
-`index.html`, `style.css`, `toy.js`, `favicon.svg`, and `app.wasm`, validates
-relative paths and size limits, then writes `artifacts/moon-runner-toy.zip` and
-`artifacts/moon-runner-toy-package.json`.
+打开 `http://127.0.0.1:8080/`。B站 Toy 上传与视频录制仍由 owner
+完成；此仓库不声明 Toy 已上传或视频已验证。提交说明、分镜与独占
+检查见 [`docs/bilibili-s2-submission.md`](docs/bilibili-s2-submission.md)。
 
-The generated package is a local build artifact. Uploading it to Bilibili and
-recording the submission video remain owner steps; see
-[`docs/bilibili-s2-submission.md`](docs/bilibili-s2-submission.md) for the
-product note, video storyboard, upload checklist, and exclusivity rules.
+## 目录
+
+```text
+*.mbt                 引擎
+sketch/               p5 绘制与 headless 驱动
+examples/moon_runner/ Moon Runner 核心 + Toy
+examples/star_merge/  Star Merge 核心 + Toy
+examples/meteor_break/ Meteor Break 核心 + Toy
+examples/moon_snake/  Moon Snake 核心 + Toy
+showcase/             GitHub Pages 静态页
+scripts/              build-showcase.mjs 与 Toy 打包公共库
+```
 
 ## License
 
-Apache-2.0. See `LICENSE`.
+Apache-2.0。见 `LICENSE`。

@@ -1,0 +1,78 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/moui_game/examples/meteor_break/game"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/moui_game",
+}
+
+// Values
+pub fn ball_circle(Double, Double) -> @moui_game.Circle
+
+pub fn move_for_key(String) -> PaddleMove?
+
+// Errors
+
+// Types and methods
+#derive(Eq)
+pub(all) struct BreakBrick {
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+  row : Int32
+  mut hits : Int32
+}
+pub fn BreakBrick::aabb(Self) -> @moui_game.Aabb
+pub fn BreakBrick::new(Double, Double, Double, Double, Int32, hits? : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BreakPhase {
+  Ready
+  Playing
+  GameOver
+  Cleared
+}
+
+pub struct MeteorBreak {
+  // private fields
+}
+pub fn MeteorBreak::ball_attached(Self) -> Bool
+pub fn MeteorBreak::ball_speed(Self) -> Double
+pub fn MeteorBreak::ball_vx(Self) -> Double
+pub fn MeteorBreak::ball_vy(Self) -> Double
+pub fn MeteorBreak::ball_x(Self) -> Double
+pub fn MeteorBreak::ball_y(Self) -> Double
+pub fn MeteorBreak::best(Self) -> Int32
+pub fn MeteorBreak::bricks(Self) -> Array[BreakBrick]
+pub fn MeteorBreak::camera(Self) -> @moui_game.Camera
+pub fn MeteorBreak::field() -> @moui_game.Aabb
+pub fn MeteorBreak::flash(Self) -> Double
+pub fn MeteorBreak::handle_key(Self, String, Bool) -> Unit
+pub fn MeteorBreak::launch(Self) -> Unit
+pub fn MeteorBreak::lives(Self) -> Int32
+pub fn MeteorBreak::new(seed? : UInt32) -> Self
+pub fn MeteorBreak::next_wave(Self) -> Unit
+pub fn MeteorBreak::paddle() -> @moui_game.Aabb
+pub fn MeteorBreak::paddle_x(Self) -> Double
+pub fn MeteorBreak::particles(Self) -> @moui_game.ParticleSystem
+pub fn MeteorBreak::phase(Self) -> BreakPhase
+pub fn MeteorBreak::place_ball(Self, Double, Double, Double, Double) -> Unit
+pub fn MeteorBreak::primary(Self, Bool) -> Unit
+pub fn MeteorBreak::replace_bricks(Self, Array[BreakBrick]) -> Unit
+pub fn MeteorBreak::restart(Self) -> Unit
+pub fn MeteorBreak::score(Self) -> Int32
+pub fn MeteorBreak::set_pointer(Self, Double) -> Unit
+pub fn MeteorBreak::time(Self) -> Double
+pub fn MeteorBreak::update(Self, Double) -> Unit
+pub fn MeteorBreak::wave(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PaddleMove {
+  PaddleLeft
+  PaddleRight
+}
+
+// Type aliases
+
+// Traits

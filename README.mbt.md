@@ -187,6 +187,7 @@ moon check examples/moon_runner/toy_wasm --target wasm-gc
 
 Game rules, progression, seeded chunks, and draw-friendly state belong here.
 Hosts and concrete renderers belong outside the kit. The p5 paint layer is a
-presentation adapter, not a second source of game rules. Only `sketch/` and the
-Toy composition root may import `moui_p5`; the engine root stays independent of
-renderers and platform backends.
+presentation adapter, not a second source of game rules. Only `sketch/`, the
+shared `examples/toy_canvas/` Canvas2D host, and each Toy composition root may
+import `moui_p5`; the engine root stays independent of renderers and platform
+backends.

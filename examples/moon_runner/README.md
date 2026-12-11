@@ -79,10 +79,9 @@ entries: index.html, style.css, toy.js, favicon.svg, app.wasm
 index: 1250 B
 unpacked: 74072 B
 zip: 28247 B
-SHA-256: 59d0677b937118530b78347d9ffc30e5f1d6f376eb065c8c4d8a396f2679590c
 ```
 
-The exact hash and byte counts are recorded in
+The exact SHA-256 for the current build is recorded in
 `artifacts/moon-runner-toy-package.json`.
 
 ## Browser smoke

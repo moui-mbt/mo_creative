@@ -19,15 +19,47 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const showcaseDir = join(repoRoot, "showcase");
 const siteDir = join(repoRoot, "_site");
 const gamesDir = join(siteDir, "games");
-const toyDir = join(repoRoot, "artifacts/moon-runner-toy");
-const toyZip = join(repoRoot, "artifacts/moon-runner-toy.zip");
-const toyReportPath = join(repoRoot, "artifacts/moon-runner-toy-package.json");
-const reportPath = join(repoRoot, "artifacts/showcase-build.json");
+const artifactsDir = join(repoRoot, "artifacts");
+const reportPath = join(artifactsDir, "showcase-build.json");
 
 const megaByte = 1024 * 1024;
 const maxEntryBytes = megaByte;
 const maxPackageBytes = 50 * megaByte;
 const toyFiles = ["index.html", "style.css", "toy.js", "favicon.svg", "app.wasm"];
+const games = [
+  {
+    id: "moon-runner",
+    title: "Moon Runner",
+    example: "moon_runner",
+    packageScript: "examples/moon_runner/package-toy.mjs",
+    report: "moon-runner-toy-package.json",
+    tags: ["跑酷", "wasm-gc", "Canvas2D", "MoonBit"],
+  },
+  {
+    id: "star-merge",
+    title: "Star Merge",
+    example: "star_merge",
+    packageScript: "examples/star_merge/package-toy.mjs",
+    report: "star-merge-toy-package.json",
+    tags: ["2048", "wasm-gc", "Canvas2D", "MoonBit"],
+  },
+  {
+    id: "meteor-break",
+    title: "Meteor Break",
+    example: "meteor_break",
+    packageScript: "examples/meteor_break/package-toy.mjs",
+    report: "meteor-break-toy-package.json",
+    tags: ["打砖块", "wasm-gc", "Canvas2D", "MoonBit"],
+  },
+  {
+    id: "moon-snake",
+    title: "Moon Snake",
+    example: "moon_snake",
+    packageScript: "examples/moon_snake/package-toy.mjs",
+    report: "moon-snake-toy-package.json",
+    tags: ["贪吃蛇", "wasm-gc", "Canvas2D", "MoonBit"],
+  },
+];
 const allowedExtensions = new Set([
   ".html",
   ".css",
@@ -57,17 +89,16 @@ function fail(message) {
   throw new Error(message);
 }
 
-function runPackager() {
-  const result = spawnSync(
-    process.execPath,
-    [join(repoRoot, "examples/moon_runner/package-toy.mjs")],
-    { cwd: repoRoot, stdio: "inherit" },
-  );
+function runNode(script, label) {
+  const result = spawnSync(process.execPath, [join(repoRoot, script)], {
+    cwd: repoRoot,
+    stdio: "inherit",
+  });
   if (result.error) {
-    fail(`Moon Runner packager failed to start: ${result.error.message}`);
+    fail(`${label} failed to start: ${result.error.message}`);
   }
   if (result.status !== 0) {
-    fail(`Moon Runner packager exited with status ${result.status}`);
+    fail(`${label} exited with status ${result.status}`);
   }
 }
 
@@ -85,16 +116,18 @@ function copyShowcase() {
   }
 }
 
-function copyMoonRunner() {
-  const gameDir = join(gamesDir, "moon-runner");
+function copyToy(game, packageReport) {
+  const toyDir = join(artifactsDir, `${game.id}-toy`);
+  const gameDir = join(gamesDir, game.id);
   mkdirSync(gameDir, { recursive: true });
   for (const name of toyFiles) {
     const source = join(toyDir, name);
     if (!existsSync(source)) {
-      fail(`packaged Toy is missing ${name}: ${source}`);
+      fail(`${game.title} Toy is missing ${name}: ${source}`);
     }
     cpSync(source, join(gameDir, name));
   }
+  return packageReport;
 }
 
 function sha256(path) {
@@ -151,17 +184,15 @@ function checkAssetReference(reference, file, baseDir, allowExternal) {
 
 function validateHtml(file, allowExternal) {
   const text = readFileSync(file, "utf8");
-  const baseDir = dirname(file);
   for (const match of text.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/gi)) {
-    checkAssetReference(match[1], file, baseDir, allowExternal);
+    checkAssetReference(match[1], file, dirname(file), allowExternal);
   }
 }
 
 function validateCss(file) {
   const text = readFileSync(file, "utf8");
-  const baseDir = dirname(file);
   for (const match of text.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)) {
-    checkAssetReference(match[1], file, baseDir, false);
+    checkAssetReference(match[1], file, dirname(file), false);
   }
 }
 
@@ -177,7 +208,7 @@ function validateJs(file) {
 
 function validateAssets(dir, allowExternal) {
   for (const file of walk(dir)) {
-    const relativePath = relative(repoRoot, file);
+    const relativePath = relative(siteDir, file);
     const segments = relativePath.split(/[\\/]/);
     if (segments.some(segment => forbiddenSegments.has(segment))) {
       fail(`forbidden file in site: ${relativePath}`);
@@ -201,8 +232,10 @@ function validateGames() {
     .filter(entry => entry.isDirectory())
     .map(entry => join(gamesDir, entry.name))
     .sort();
-  if (gameDirectories.length === 0) {
-    fail("_site/games contains no game pages");
+  if (gameDirectories.length !== games.length) {
+    fail(
+      `expected ${games.length} game directories in _site/games, found ${gameDirectories.length}`,
+    );
   }
   for (const gameDir of gameDirectories) {
     const name = relative(gamesDir, gameDir);
@@ -244,43 +277,21 @@ function validateSite() {
   return { indexBytes, siteBytes };
 }
 
-function writeManifest(packageReport) {
+function writeManifest(packageReports) {
   const manifest = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     site: "https://moui-mbt.github.io/moui_game/",
-    stage: 1,
-    games: [
-      {
-        id: "moon-runner",
-        title: "Moon Runner",
-        status: "playable",
-        entry: "./games/moon-runner/index.html",
-        source:
-          "https://github.com/moui-mbt/moui_game/tree/main/examples/moon_runner",
-        tags: ["跑酷", "wasm-gc", "Canvas2D", "MoonBit"],
-        toySha256: packageReport.sha256,
-      },
-    ],
-    planned: [
-      {
-        id: "star-merge",
-        title: "Star Merge",
-        status: "planned",
-        stage: 2,
-      },
-      {
-        id: "meteor-break",
-        title: "Meteor Break",
-        status: "planned",
-        stage: 2,
-      },
-      {
-        id: "moon-snake",
-        title: "Moon Snake",
-        status: "planned",
-        stage: 2,
-      },
-    ],
+    stage: 2,
+    games: games.map(game => ({
+      id: game.id,
+      title: game.title,
+      status: "playable",
+      entry: `./games/${game.id}/index.html`,
+      source: `https://github.com/moui-mbt/moui_game/tree/main/examples/${game.example}`,
+      tags: game.tags,
+      toySha256: packageReports[game.id].sha256,
+    })),
+    planned: [],
   };
   const manifestPath = join(siteDir, "games.json");
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -289,42 +300,53 @@ function writeManifest(packageReport) {
 }
 
 function main() {
-  runPackager();
-  if (!existsSync(toyReportPath)) {
-    fail("Moon Runner package report was not written");
+  const packageReports = {};
+  for (const game of games) {
+    runNode(game.packageScript, `${game.title} packager`);
+    const reportPath = join(artifactsDir, game.report);
+    if (!existsSync(reportPath)) {
+      fail(`${game.title} package report was not written`);
+    }
+    const packageReport = JSON.parse(readFileSync(reportPath, "utf8"));
+    packageReports[game.id] = packageReport;
   }
-  const packageReport = JSON.parse(readFileSync(toyReportPath, "utf8"));
+
   copyShowcase();
-  copyMoonRunner();
-  const manifestPath = writeManifest(packageReport);
+  for (const game of games) {
+    copyToy(game, packageReports[game.id]);
+  }
+  const manifestPath = writeManifest(packageReports);
   const siteSizes = validateSite();
   validateGames();
 
-  const runnerDir = join(gamesDir, "moon-runner");
-  const runnerFiles = walk(runnerDir);
-  const runnerBytes = totalBytes(runnerFiles);
-  const runnerEntryBytes = statSync(join(runnerDir, "index.html")).size;
+  const gameEvidence = {};
+  for (const game of games) {
+    const gameDir = join(gamesDir, game.id);
+    const files = walk(gameDir);
+    const zipPath = join(artifactsDir, `${game.id}-toy.zip`);
+    const packageReport = packageReports[game.id];
+    gameEvidence[game.id] = {
+      directory: relative(repoRoot, gameDir),
+      entry: `https://moui-mbt.github.io/moui_game/games/${game.id}/index.html`,
+      entryBytes: statSync(join(gameDir, "index.html")).size,
+      totalBytes: totalBytes(files),
+      files: files.map(file => relative(gameDir, file)).sort(),
+      zip: relative(repoRoot, zipPath),
+      zipBytes: statSync(zipPath).size,
+      zipSha256: sha256(zipPath),
+      unpackedToyBytes: packageReport.unpackedBytes,
+    };
+  }
+
   const report = {
     generatedAt: new Date().toISOString(),
     site: "https://moui-mbt.github.io/moui_game/",
+    stage: 2,
     output: relative(repoRoot, siteDir),
     manifest: relative(repoRoot, manifestPath),
     showcaseIndexBytes: siteSizes.indexBytes,
     siteBytes: siteSizes.siteBytes,
-    games: {
-      "moon-runner": {
-        directory: relative(repoRoot, runnerDir),
-        entryBytes: runnerEntryBytes,
-        totalBytes: runnerBytes,
-        files: runnerFiles.map(file => relative(runnerDir, file)).sort(),
-        toySha256: packageReport.sha256,
-      },
-    },
-    toyZip: {
-      path: relative(repoRoot, toyZip),
-      bytes: statSync(toyZip).size,
-      sha256: sha256(toyZip),
-    },
+    games: gameEvidence,
     limits: {
       entryBytes: maxEntryBytes,
       packageBytes: maxPackageBytes,
@@ -336,11 +358,15 @@ function main() {
   console.log(`Showcase site: ${siteDir}`);
   console.log(`Games manifest: ${manifestPath}`);
   console.log(
-    `Sizes: showcase index ${siteSizes.indexBytes} B, Moon Runner entry ${runnerEntryBytes} B, Moon Runner total ${runnerBytes} B, site total ${siteSizes.siteBytes} B`,
+    `Site sizes: showcase index ${siteSizes.indexBytes} B, total ${siteSizes.siteBytes} B`,
   );
-  console.log(
-    `Toy zip: ${toyZip} (${report.toyZip.bytes} B, SHA-256 ${report.toyZip.sha256})`,
-  );
+  for (const game of games) {
+    const evidence = gameEvidence[game.id];
+    console.log(
+      `${game.title}: entry ${evidence.entryBytes} B, unpacked ${evidence.totalBytes} B, ` +
+        `zip ${evidence.zipBytes} B, SHA-256 ${evidence.zipSha256}`,
+    );
+  }
   console.log(`Build report: ${reportPath}`);
 }
 

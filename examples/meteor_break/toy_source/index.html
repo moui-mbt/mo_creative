@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#050816" />
+    <title>Meteor Break · MoonBit Game Kit</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <section class="game-shell" aria-label="Meteor Break 陨石打砖块">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          aria-label="Meteor Break 陨石打砖块。拖动挡板，点击或按空格发射，A D 或方向键移动，R 重开。"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 Meteor Break…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+      <p class="hint">拖动 / A D 移动挡板 · 点击 / Space 发球 · R 重开</p>
+    </main>
+    <script type="module" src="./toy.js"></script>
+  </body>
+</html>

@@ -881,6 +881,17 @@ main {
   text-transform: uppercase;
 }
 
+.playable-badge {
+  padding: 3px 8px;
+  border: 1px solid rgba(121, 230, 255, 0.42);
+  border-radius: 999px;
+  background: rgba(121, 230, 255, 0.1);
+  color: var(--cyan-soft);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
 .roadmap-card h3 {
   margin: 32px 0 3px;
   font-family: var(--font-display);
@@ -913,6 +924,40 @@ main {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.13em;
+}
+
+.game-card {
+  min-height: 326px;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 20px 0 42px;
+  padding: 0;
+  list-style: none;
+}
+
+.card-tags li {
+  padding: 4px 8px;
+  border: 1px solid rgba(146, 183, 255, 0.18);
+  border-radius: 999px;
+  color: var(--muted-strong);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.play-hint {
+  position: absolute;
+  right: 25px;
+  bottom: 23px;
+  left: 25px;
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 
 .roadmap-footnote {
@@ -1100,7 +1145,7 @@ main {
     font-size: 12px;
   }
 
-  .site-nav a[href="#roadmap"] {
+  .site-nav a[href="#games"] {
     display: none;
   }
 
@@ -1148,6 +1193,10 @@ main {
 
   .roadmap-card {
     min-height: 245px;
+  }
+
+  .game-card {
+    min-height: 304px;
   }
 
   .site-footer {

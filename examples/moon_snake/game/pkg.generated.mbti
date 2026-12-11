@@ -1,0 +1,75 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/moui_game/examples/moon_snake/game"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/moui_game",
+}
+
+// Values
+pub const GRID_COLUMNS : Int32 = 24
+
+pub const GRID_ROWS : Int32 = 16
+
+pub fn direction_for_key(String) -> SnakeDirection?
+
+pub fn direction_for_swipe(Double, Double) -> SnakeDirection?
+
+// Errors
+
+// Types and methods
+pub struct MoonSnake {
+  // private fields
+}
+pub fn MoonSnake::best(Self) -> Int32
+pub fn MoonSnake::body(Self) -> Array[SnakeCell]
+pub fn MoonSnake::camera(Self) -> @moui_game.Camera
+pub fn MoonSnake::direction(Self) -> SnakeDirection
+pub fn MoonSnake::flash(Self) -> Double
+pub fn MoonSnake::food(Self) -> SnakeFood
+pub fn MoonSnake::foods(Self) -> Int32
+pub fn MoonSnake::from_state(seed? : UInt32, Array[SnakeCell], SnakeDirection, food? : SnakeFood) -> Self
+pub fn MoonSnake::handle_key(Self, String) -> Bool
+pub fn MoonSnake::handle_swipe(Self, Double, Double) -> Bool
+pub fn MoonSnake::last_gain(Self) -> Int32
+pub fn MoonSnake::new(seed? : UInt32) -> Self
+pub fn MoonSnake::particles(Self) -> @moui_game.ParticleSystem
+pub fn MoonSnake::phase(Self) -> SnakePhase
+pub fn MoonSnake::primary(Self, Bool) -> Unit
+pub fn MoonSnake::restart(Self) -> Unit
+pub fn MoonSnake::score(Self) -> Int32
+pub fn MoonSnake::step_interval(Self) -> Double
+pub fn MoonSnake::time(Self) -> Double
+pub fn MoonSnake::turn(Self, SnakeDirection) -> Bool
+pub fn MoonSnake::update(Self, Double) -> Unit
+
+#derive(Eq)
+pub(all) struct SnakeCell {
+  x : Int32
+  y : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SnakeDirection {
+  Up
+  Right
+  Down
+  Left
+}
+
+#derive(Eq)
+pub(all) struct SnakeFood {
+  x : Int32
+  y : Int32
+  golden : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SnakePhase {
+  Playing
+  GameOver
+}
+
+// Type aliases
+
+// Traits

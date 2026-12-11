@@ -61,12 +61,16 @@ jobs:
           moon test --target wasm-gc
           moon test sketch --target wasm-gc
 
-      - name: Package Toy
-        run: node examples/moon_runner/package-toy.mjs
+      - name: Package Toys
+        run: |
+          node examples/moon_runner/package-toy.mjs
+          node examples/star_merge/package-toy.mjs
+          node examples/meteor_break/package-toy.mjs
+          node examples/moon_snake/package-toy.mjs
 
-      - name: Upload Toy package
+      - name: Upload Toy packages
         uses: actions/upload-artifact@v6
         with:
-          name: moon-runner-toy
-          path: artifacts/moon-runner-toy.zip
+          name: moonbit-game-kit-toys
+          path: artifacts/*-toy.zip
           if-no-files-found: error

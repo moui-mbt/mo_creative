@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#050816" />
+    <title>Moon Snake · MoonBit Game Kit</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <section class="game-shell" aria-label="Moon Snake 月球贪吃蛇">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          aria-label="Moon Snake 月球贪吃蛇。方向键或 WASD 转向，滑动也可以转向，按 R 重开。"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 Moon Snake…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+      <p class="hint">方向键 / WASD · 手机滑动转向 · R 重开 · 收集月壤补给</p>
+    </main>
+    <script type="module" src="./toy.js"></script>
+  </body>
+</html>
