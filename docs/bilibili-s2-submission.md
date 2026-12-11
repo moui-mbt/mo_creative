@@ -102,7 +102,7 @@ Hashtag 候选（选 3–5 个，实际以活动页支持为准）：
 - zip 根目录有 `index.html`，五文件均为相对路径；
 - 无 `.map`、`.git`、`node_modules`、iframe 或外部运行时 URL；
 - `index.html` 1250 B，解包 74072 B，zip 28247 B；
-- SHA-256：`c461b3f869286f8d62c089752ab0ece61260ccb91aad66fc6472122e43311b1f`；
+- SHA-256：`df40d8e79a6bbe368c632c44aa54a18f2af8f807f6467bbb10eef5d0cc4319df`；
 - `app.wasm` 61728 B；
 - 浏览器 smoke：桌面 `1280x720` 与手机 `390x844` 均 running，无 console error。
 
