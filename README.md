@@ -64,10 +64,12 @@ API 参考见 [`README.mbt.md`](README.mbt.md)：固定步长、场景/实体、
 - 种子关卡、score/combo 与粒子；
 - headless p5 `Recorder` 测试路径。
 
-引擎根包只依赖 MoonBit 标准数学。只有 `sketch/`、共享 Canvas2D Toy
-桥 `examples/toy_canvas/` 和每个 Toy 的 composition root 导入
-`wzzc-dev/moui_p5@0.10.7`，这是唯一的外部 MoUI-family 依赖。仓库
-没有 ECS、编辑器、音频管线、后端、WebGPU 要求、网络 API 或平台包。
+引擎根包只依赖 MoonBit 标准数学。p5 风格绘制子集已内置为仓库里的
+`p5/` 子包（`moui-mbt/moui_game/p5`）；`sketch/`、共享 Canvas2D
+Toy 桥 `examples/toy_canvas/` 和每个 Toy 的 composition root 都从
+该子包导入。仓库是自包含的独立 MoonBit 项目，没有外部 MoUI-family
+依赖，也没有 ECS、编辑器、音频管线、后端、WebGPU 要求、网络 API 或
+平台包。
 
 ## 测试
 
@@ -121,6 +123,7 @@ python3 -m http.server 8080
 
 ```text
 *.mbt                 引擎
+p5/                    仓库内 p5 风格绘制子集
 sketch/               p5 绘制与 headless 驱动
 examples/moon_runner/ Moon Runner 核心 + Toy
 examples/star_merge/  Star Merge 核心 + Toy
@@ -132,4 +135,5 @@ scripts/              build-showcase.mjs 与 Toy 打包公共库
 
 ## License
 
-Apache-2.0。见 `LICENSE`。
+Apache-2.0。见 `LICENSE`。内置 p5 子集的来源与许可见
+`p5/THIRD_PARTY.md`。

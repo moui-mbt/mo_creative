@@ -4,10 +4,6 @@ version = "0.1.0"
 
 preferred_target = "native"
 
-import {
-  "wzzc-dev/moui_p5@0.10.7",
-}
-
 repository = "https://github.com/moui-mbt/moui_game"
 
 license = "Apache-2.0"

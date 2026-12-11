@@ -12,18 +12,20 @@ owns simulation and presentation inputs, not a platform host:
 
 The kit intentionally does not include an ECS, editor, audio pipeline, asset
 loader, backend, or renderer package. Hosts provide the surface, event loop, and
-I/O.
+I/O. The p5-style drawing subset is an in-repo package, so the repository has
+no external MoUI-family dependency.
 
 ## Packages
 
 | Package | Role |
 |---|---|
 | `moui-mbt/moui_game` | Simulation, math, collision, input mapping, level, score, particles, camera |
+| `moui-mbt/moui_game/p5` | In-repo p5-style color, path, surface, typography, and sketch subset |
 | `moui-mbt/moui_game/sketch` | `Runner` clock/input helper and the Moon Runner p5 paint layer |
 
-The root package imports only MoonBit core math. The sketch package imports
-`wzzc-dev/moui_p5`; neither package imports a platform backend or a concrete
-renderer.
+The root package imports only MoonBit core math. The sketch and Toy packages
+import the in-repo `moui-mbt/moui_game/p5` package; none of them import a
+platform backend or a concrete renderer.
 
 ## Quickstart
 
@@ -155,9 +157,9 @@ composition root.
 - `toy_source/` is the relative-path HTML/CSS/JS host;
 - `package-toy.mjs` builds, stages, zips, and validates the Bilibili Toy.
 
-The Toy imports `moui_game`, `moui_game/sketch`, and `moui_p5` only at that
-composition root. It uses wasm-gc, Canvas2D, and no WebGPU, backend, network
-API, UGC, chat, or LLM call.
+The Toy imports `moui_game`, `moui_game/sketch`, and the in-repo
+`moui_game/p5` package only at that composition root. It uses wasm-gc,
+Canvas2D, and no WebGPU, backend, network API, UGC, chat, or LLM call.
 
 ## Tests
 
@@ -189,5 +191,5 @@ Game rules, progression, seeded chunks, and draw-friendly state belong here.
 Hosts and concrete renderers belong outside the kit. The p5 paint layer is a
 presentation adapter, not a second source of game rules. Only `sketch/`, the
 shared `examples/toy_canvas/` Canvas2D host, and each Toy composition root may
-import `moui_p5`; the engine root stays independent of renderers and platform
-backends.
+import the in-repo `moui_game/p5` package; the engine root stays independent of
+renderers and platform backends.
