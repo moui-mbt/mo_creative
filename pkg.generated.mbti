@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moui-mbt/moui_game"
+package "moui-mbt/mo_creative"
 
 import {
   "moonbitlang/core/debug",

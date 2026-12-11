@@ -280,14 +280,14 @@ function validateSite() {
 function writeManifest(packageReports) {
   const manifest = {
     schemaVersion: 2,
-    site: "https://moui-mbt.github.io/moui_game/",
+    site: "https://moui-mbt.github.io/mo_creative/",
     stage: 2,
     games: games.map(game => ({
       id: game.id,
       title: game.title,
       status: "playable",
       entry: `./games/${game.id}/index.html`,
-      source: `https://github.com/moui-mbt/moui_game/tree/main/examples/${game.example}`,
+      source: `https://github.com/moui-mbt/mo_creative/tree/main/examples/${game.example}`,
       tags: game.tags,
       toySha256: packageReports[game.id].sha256,
     })),
@@ -327,7 +327,7 @@ function main() {
     const packageReport = packageReports[game.id];
     gameEvidence[game.id] = {
       directory: relative(repoRoot, gameDir),
-      entry: `https://moui-mbt.github.io/moui_game/games/${game.id}/index.html`,
+      entry: `https://moui-mbt.github.io/mo_creative/games/${game.id}/index.html`,
       entryBytes: statSync(join(gameDir, "index.html")).size,
       totalBytes: totalBytes(files),
       files: files.map(file => relative(gameDir, file)).sort(),
@@ -340,7 +340,7 @@ function main() {
 
   const report = {
     generatedAt: new Date().toISOString(),
-    site: "https://moui-mbt.github.io/moui_game/",
+    site: "https://moui-mbt.github.io/mo_creative/",
     stage: 2,
     output: relative(repoRoot, siteDir),
     manifest: relative(repoRoot, manifestPath),

@@ -1,13 +1,13 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moui-mbt/moui_game/sketch"
+package "moui-mbt/mo_creative/sketch"
 
 import {
-  "moui-mbt/moui_game",
-  "moui-mbt/moui_game/p5",
+  "moui-mbt/mo_creative",
+  "moui-mbt/mo_creative/p5",
 }
 
 // Values
-pub fn paint(@p5.Sketch, @moui_game.Game) -> Unit
+pub fn paint(@p5.Sketch, @mo_creative.Game) -> Unit
 
 // Errors
 
@@ -17,9 +17,9 @@ pub struct Runner {
 }
 pub fn Runner::advance(Self, Double) -> Unit
 pub fn Runner::frames(Self) -> Int32
-pub fn Runner::game(Self) -> @moui_game.Game
-pub fn Runner::handle(Self, @moui_game.InputCode) -> Unit
-pub fn Runner::handle_action(Self, @moui_game.InputAction) -> Unit
+pub fn Runner::game(Self) -> @mo_creative.Game
+pub fn Runner::handle(Self, @mo_creative.InputCode) -> Unit
+pub fn Runner::handle_action(Self, @mo_creative.InputAction) -> Unit
 pub fn Runner::handle_key(Self, String, Bool) -> Unit
 pub fn Runner::new(seed? : UInt32) -> Self
 

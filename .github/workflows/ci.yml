@@ -71,6 +71,6 @@ jobs:
       - name: Upload Toy packages
         uses: actions/upload-artifact@v6
         with:
-          name: moonbit-game-kit-toys
+          name: mo-creative-toys
           path: artifacts/*-toy.zip
           if-no-files-found: error

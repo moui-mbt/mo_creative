@@ -1,10 +1,10 @@
 # Moon Runner
 
-Moon Runner is the playable Bilibili S2 Toy demo for the MoonBit Game Kit. It is
-a one-thumb endless runner on the moon: auto-run, jump, air-dash, collect
+Moon Runner is the playable Bilibili S2 Toy demo for Mo Creative. It is a
+one-thumb endless runner on the moon: auto-run, jump, air-dash, collect
 crystals, build a combo, and restart after a crash.
 
-This directory is a package inside the repository's root `moui-mbt/moui_game`
+This directory is a package inside the repository's root `moui-mbt/mo_creative`
 module:
 
 | Path | Role |
@@ -13,8 +13,8 @@ module:
 | `toy_source/` | `index.html`, CSS, Toy controller, favicon |
 | `package-toy.mjs` | build + stage + zip + package validation |
 
-The engine is the repository's root `moui-mbt/moui_game` package. The Toy
-imports the engine, its p5 sketch layer, and the in-repo `moui_game/p5`
+The engine is the repository's root `moui-mbt/mo_creative` package. The Toy
+imports the engine, its p5 sketch layer, and the in-repo `mo_creative/p5`
 package only here; there is no backend, WebGPU, server, network API, or
 external runtime dependency.
 

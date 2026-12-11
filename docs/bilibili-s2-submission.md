@@ -1,4 +1,4 @@
-# Bilibili AI创造公开赛 S2：MoonBit Game Kit
+# Bilibili AI创造公开赛 S2：Mo Creative
 
 本页是提交、录制与独占检查清单，不是平台已审核证明。当前仓库已通过本地
 MoonBit 测试、wasm-gc 构建、浏览器 smoke 和 zip 约束验证；**B站 Toy 尚未
@@ -7,10 +7,10 @@ MoonBit 测试、wasm-gc 构建、浏览器 smoke 和 zip 约束验证；**B站 
 
 ## 产品与版本说明
 
-- 产品名：**MoonBit Game Kit**
+- 产品名：**Mo Creative**
 - 版本：`0.1.0`（B站 S2 / Stage 2 四游戏更新）
-- 开源仓库：`https://github.com/moui-mbt/moui_game`
-- 在线 Showcase：`https://moui-mbt.github.io/moui_game/`
+- 开源仓库：`https://github.com/moui-mbt/mo_creative`
+- 在线 Showcase：`https://moui-mbt.github.io/mo_creative/`
 - 仓库形态：独立 MoonBit 项目，`wasm-gc` + Canvas2D，无外部运行时依赖
 - 本次作品：
   - **Moon Runner**：单指月球无尽跑酷；
@@ -22,7 +22,7 @@ MoonBit 测试、wasm-gc 构建、浏览器 smoke 和 zip 约束验证；**B站 
 映射、粒子、相机和 Canvas2D Toy 桥。每个示例都有独立核心测试、Toy 页面和
 `package-toy.mjs`，可分别打包上传。
 
-**产品/版本更新说明**：`0.1.0` 是 MoonBit Game Kit 的 B站 S2 首发版本，
+**产品/版本更新说明**：`0.1.0` 是 Mo Creative 的 B站 S2 首发版本，
 包含四个可玩短局和统一 Showcase。后续更新继续沿用同一产品与合集，不因每次
 补丁新建作品。
 
@@ -32,7 +32,7 @@ autopilot，应明确称为 procedural demo。
 
 ## Showcase 与 Toy 的关系
 
-- `https://moui-mbt.github.io/moui_game/` 是 GitHub Pages **网页演示**，
+- `https://moui-mbt.github.io/mo_creative/` 是 GitHub Pages **网页演示**，
   内嵌 Moon Runner 并提供另外三个游戏的入口。
 - Showcase 不是 B站 Toy 上传页，也不是 Toy 的 zip 本身；它不依赖 CDN、
   后端或运行外部服务。
@@ -45,15 +45,16 @@ autopilot，应明确称为 procedural demo。
 
 标题候选：
 
-1. `MoonBit Game Kit：四个小游戏，一拇指就能玩`
+1. `Mo Creative：四个小游戏，一拇指就能玩`
 2. `我用 MoonBit 写了四个月球小游戏，浏览器直接玩`
-3. `MoonBit Game Kit｜B站 S2 可玩 Toy 四连发`
+3. `Mo Creative｜B站 S2 可玩 Toy 四连发`
 
 简介开头建议：
 
-> MoonBit Game Kit 是一个用 MoonBit 写的 2D 小引擎，带 Moon Runner、
-> Star Merge、Meteor Break 和 Moon Snake 四个短局。浏览器打开即玩，
-> 每个游戏也都能作为独立 Toy 上传。引擎与游戏由 AI agents 协作完成。
+> Mo Creative 是一个用 MoonBit 写的 2D 创意编程套件，内置 p5 风格绘制层；
+> 这次带来 Moon Runner、Star Merge、Meteor Break 和 Moon Snake 四个短局。
+> 浏览器打开即玩，每个游戏也都能作为独立 Toy 上传。套件与游戏由 AI agents
+> 协作完成。
 
 Hashtag 候选（选 3–5 个）：`#B站AI创造公开赛#`、`#AI创造公开赛S2#`、
 `#MoonBit#`、`#独立游戏#`、`#游戏开发#`、`#Toy#`。不要堆无关标签。
@@ -111,7 +112,7 @@ node examples/moon_snake/package-toy.mjs
 `artifacts/<game>-toy-package.json`。
 
 1. 登录 B站，进入 AI创造公开赛 S2 活动页，选择 Toy/小游戏上传入口。
-2. 产品名填 `MoonBit Game Kit`；作品名按本次上传填对应游戏名，例如
+2. 产品名填 `Mo Creative`；作品名按本次上传填对应游戏名，例如
    `Moon Runner`、`Star Merge`、`Meteor Break` 或 `Moon Snake`。
 3. 上传该游戏的 zip，不要上传仓库、`toy_source/`、`_build/` 或 Showcase
    页面源码目录。

@@ -1,7 +1,7 @@
 ///|
 /// Minimal image handle for the vendored p5 surface.
 ///
-/// The game kit does not load or decode images. This placeholder preserves
+/// The p5 subset does not load or decode images. This placeholder preserves
 /// `Surface::draw_image` and lets the Toy hosts ignore image draws explicitly.
 pub struct Image {
   priv width_ : Int32

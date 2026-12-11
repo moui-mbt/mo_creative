@@ -8,5 +8,5 @@ licensed under Apache-2.0:
 - License: Apache-2.0
 
 The vendored subset is limited to the color, math, path, surface, typography,
-and sketch code needed by `moui_game`. Image decoding, file I/O, graphics
+and sketch code needed by `mo_creative`. Image decoding, file I/O, graphics
 buffers, and MoUI adapters are not included.

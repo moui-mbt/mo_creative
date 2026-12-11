@@ -1,5 +1,5 @@
 import {
-  "moui-mbt/moui_game" @engine,
+  "moui-mbt/mo_creative" @engine,
   "moonbitlang/core/math" @cmath,
 }
 

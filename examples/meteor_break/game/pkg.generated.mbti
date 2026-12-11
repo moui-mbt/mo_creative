@@ -1,13 +1,13 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "moui-mbt/moui_game/examples/meteor_break/game"
+package "moui-mbt/mo_creative/examples/meteor_break/game"
 
 import {
   "moonbitlang/core/debug",
-  "moui-mbt/moui_game",
+  "moui-mbt/mo_creative",
 }
 
 // Values
-pub fn ball_circle(Double, Double) -> @moui_game.Circle
+pub fn ball_circle(Double, Double) -> @mo_creative.Circle
 
 pub fn move_for_key(String) -> PaddleMove?
 
@@ -23,7 +23,7 @@ pub(all) struct BreakBrick {
   row : Int32
   mut hits : Int32
 }
-pub fn BreakBrick::aabb(Self) -> @moui_game.Aabb
+pub fn BreakBrick::aabb(Self) -> @mo_creative.Aabb
 pub fn BreakBrick::new(Double, Double, Double, Double, Int32, hits? : Int32) -> Self
 
 #derive(Eq, @debug.Debug)
@@ -45,17 +45,17 @@ pub fn MeteorBreak::ball_x(Self) -> Double
 pub fn MeteorBreak::ball_y(Self) -> Double
 pub fn MeteorBreak::best(Self) -> Int32
 pub fn MeteorBreak::bricks(Self) -> Array[BreakBrick]
-pub fn MeteorBreak::camera(Self) -> @moui_game.Camera
-pub fn MeteorBreak::field() -> @moui_game.Aabb
+pub fn MeteorBreak::camera(Self) -> @mo_creative.Camera
+pub fn MeteorBreak::field() -> @mo_creative.Aabb
 pub fn MeteorBreak::flash(Self) -> Double
 pub fn MeteorBreak::handle_key(Self, String, Bool) -> Unit
 pub fn MeteorBreak::launch(Self) -> Unit
 pub fn MeteorBreak::lives(Self) -> Int32
 pub fn MeteorBreak::new(seed? : UInt32) -> Self
 pub fn MeteorBreak::next_wave(Self) -> Unit
-pub fn MeteorBreak::paddle() -> @moui_game.Aabb
+pub fn MeteorBreak::paddle() -> @mo_creative.Aabb
 pub fn MeteorBreak::paddle_x(Self) -> Double
-pub fn MeteorBreak::particles(Self) -> @moui_game.ParticleSystem
+pub fn MeteorBreak::particles(Self) -> @mo_creative.ParticleSystem
 pub fn MeteorBreak::phase(Self) -> BreakPhase
 pub fn MeteorBreak::place_ball(Self, Double, Double, Double, Double) -> Unit
 pub fn MeteorBreak::primary(Self, Bool) -> Unit
