@@ -62,6 +62,38 @@ pub fn Sketch::get_text_leading(self : Sketch) -> Double {
 }
 
 ///|
+/// Draws an RGBA image with the current transform and blend mode.
+///
+/// `width` and `height` default to the image's pixel dimensions. `opacity` is
+/// clamped to `0..=1`; `tint` multiplies the image channels on backends that
+/// support tint composition. Backends scale the image to the requested
+/// rectangle using their smoothing setting.
+pub fn Sketch::image(
+  self : Sketch,
+  image : Image,
+  x : Double,
+  y : Double,
+  width~ : Double = -1.0,
+  height~ : Double = -1.0,
+  opacity~ : Double = 1.0,
+  tint~ : Color? = None,
+) -> Unit {
+  let width = if width >= 0.0 { width } else { image.width().to_double() }
+  let height = if height >= 0.0 { height } else { image.height().to_double() }
+  self.surface.set_transform(self.style.matrix)
+  self.surface.set_blend_mode(self.style.blend)
+  self.surface.draw_image(
+    image,
+    x,
+    y,
+    width,
+    height,
+    opacity.max(0.0).min(1.0),
+    tint,
+  )
+}
+
+///|
 pub fn Sketch::text_align(
   self : Sketch,
   horizontal : HAlign,

@@ -59,6 +59,12 @@ pub fn sq(Double) -> Double
 pub fn to_uint32(Double) -> UInt32
 
 // Errors
+pub(all) suberror ImageError {
+  InvalidSize(Int32, Int32)
+  InvalidLength(Int64, Int32)
+  OutOfBounds(Int32, Int32)
+}
+pub impl Show for ImageError
 
 // Types and methods
 #derive(Eq)
@@ -188,8 +194,12 @@ pub struct Image {
   // private fields
 }
 pub fn Image::copy(Self) -> Self
+pub fn Image::from_rgba(Int32, Int32, Bytes) -> Self raise ImageError
+pub fn Image::get_pixel(Self, Int32, Int32) -> Rgba raise ImageError
 pub fn Image::height(Self) -> Int32
 pub fn Image::new(Int32, Int32) -> Self
+pub fn Image::set_pixel(Self, Int32, Int32, Rgba) -> Unit raise ImageError
+pub fn Image::to_rgba(Self) -> Bytes
 pub fn Image::width(Self) -> Int32
 
 #derive(Eq)
@@ -312,6 +322,16 @@ pub fn Recorder::take(Self) -> Array[String]
 pub fn Recorder::text_metrics(Self, FontSpec) -> TextMetrics
 pub impl Surface for Recorder
 
+#derive(Eq, @debug.Debug)
+pub(all) struct Rgba {
+  r : Int32
+  g : Int32
+  b : Int32
+  a : Int32
+}
+pub fn Rgba::new(Int32, Int32, Int32, a? : Int32) -> Self
+pub impl Show for Rgba
+
 #derive(Eq)
 pub(all) enum ShapeMode {
   Corner
@@ -400,6 +420,7 @@ pub fn Sketch::get_text_leading(Self) -> Double
 pub fn Sketch::get_text_size(Self) -> Double
 pub fn[C : ColorArg] Sketch::green(Self, C) -> Double
 pub fn[C : ColorArg] Sketch::hue(Self, C) -> Double
+pub fn Sketch::image(Self, Image, Double, Double, width? : Double, height? : Double, opacity? : Double, tint? : Color?) -> Unit
 pub fn Sketch::is_looping(Self) -> Bool
 pub fn Sketch::key_down(Self, String, code? : String, key_code? : Int32) -> Unit
 pub fn Sketch::key_is_down(Self, String) -> Bool

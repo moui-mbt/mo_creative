@@ -14,6 +14,12 @@ let dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
 let instance = null;
 let textHandles = new Map();
 let nextTextHandle = 1;
+let imageHandles = new Map();
+let nextImageHandle = 1;
+const imageScratch = document.createElement("canvas");
+const imageScratchContext = imageScratch.getContext("2d");
+const imageTintScratch = document.createElement("canvas");
+const imageTintContext = imageTintScratch.getContext("2d");
 
 function fail(error) {
   console.error(error);
@@ -132,6 +138,71 @@ const canvasImports = {
 
   clear_rect(x, y, w, h) {
     ctx.clearRect(x, y, w, h);
+  },
+
+  begin_image(width, height) {
+    const handle = nextImageHandle++;
+    const imageData = new ImageData(
+      Math.max(1, Number(width) || 0),
+      Math.max(1, Number(height) || 0),
+    );
+    imageHandles.set(handle, {
+      width: imageData.width,
+      height: imageData.height,
+      data: imageData.data,
+      imageData,
+    });
+    return handle;
+  },
+
+  image_chunk(handle, chunk, w0, w1, w2, w3, w4, w5, w6, w7) {
+    const entry = imageHandles.get(handle);
+    if (!entry) {
+      return;
+    }
+    const words = [w0, w1, w2, w3, w4, w5, w6, w7];
+    const view = new DataView(entry.data.buffer);
+    const base = Number(chunk) * 32;
+    for (let index = 0; index < words.length; index += 1) {
+      const offset = base + index * 4;
+      if (offset + 4 <= entry.data.length) {
+        view.setInt32(offset, words[index] | 0, true);
+      }
+    }
+  },
+
+  draw_image(handle, x, y, width, height, opacity, hasTint, tr, tg, tb, ta) {
+    const entry = imageHandles.get(handle);
+    if (!entry || width <= 0 || height <= 0) {
+      return;
+    }
+    imageScratch.width = entry.width;
+    imageScratch.height = entry.height;
+    imageScratchContext.putImageData(entry.imageData, 0, 0);
+    let source = imageScratch;
+    if (Number(hasTint)) {
+      imageTintScratch.width = entry.width;
+      imageTintScratch.height = entry.height;
+      imageTintContext.clearRect(0, 0, entry.width, entry.height);
+      imageTintContext.drawImage(imageScratch, 0, 0);
+      imageTintContext.globalCompositeOperation = "multiply";
+      imageTintContext.globalAlpha = alpha(ta);
+      imageTintContext.fillStyle = colorChannels(tr, tg, tb);
+      imageTintContext.fillRect(0, 0, entry.width, entry.height);
+      imageTintContext.globalCompositeOperation = "destination-in";
+      imageTintContext.globalAlpha = 1;
+      imageTintContext.drawImage(imageScratch, 0, 0);
+      imageTintContext.globalCompositeOperation = "source-over";
+      source = imageTintScratch;
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha(opacity);
+    ctx.drawImage(source, x, y, width, height);
+    ctx.restore();
+  },
+
+  end_image(handle) {
+    imageHandles.delete(handle);
   },
 
   begin_path() {

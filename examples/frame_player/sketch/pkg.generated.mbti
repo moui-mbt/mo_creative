@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/frame_player/sketch"
+
+import {
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct FramePlayer {
+  // private fields
+}
+pub fn FramePlayer::advance(Self, Double) -> Unit
+pub fn FramePlayer::digest(Self) -> UInt32
+pub fn FramePlayer::draw(Self, @p5.Sketch) -> Unit
+pub fn FramePlayer::frame_count(Self) -> Int32
+pub fn FramePlayer::has_frame(Self) -> Bool
+pub fn FramePlayer::height(Self) -> Int32
+pub fn FramePlayer::is_playing(Self) -> Bool
+pub fn FramePlayer::new() -> Self
+pub fn FramePlayer::pattern(Self) -> Int32
+pub fn FramePlayer::set_frame(Self, Int32, Int32, Bytes) -> Unit raise @p5.ImageError
+pub fn FramePlayer::set_pattern(Self, Int32) -> Unit
+pub fn FramePlayer::set_playing(Self, Bool) -> Unit
+pub fn FramePlayer::set_speed(Self, Double) -> Unit
+pub fn FramePlayer::speed(Self) -> Double
+pub fn FramePlayer::time_ms(Self) -> Double
+pub fn FramePlayer::toggle_playing(Self) -> Bool
+pub fn FramePlayer::width(Self) -> Int32
+
+// Type aliases
+
+// Traits

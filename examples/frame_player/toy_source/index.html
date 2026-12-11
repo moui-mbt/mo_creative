@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#030712" />
+    <title>Host Frame Player · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <section class="sketch-shell" aria-label="Host Frame Player">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          aria-label="Host Frame Player，浏览器逐帧生成 RGBA 并交给 MoonBit 绘制。"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 Host Frame Player…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+
+      <p id="frame-source-label" class="host-label">
+        host-supplied frames, no built-in decoder
+        <span>浏览器生成 RGBA 帧 · MoonBit 只负责绘制</span>
+      </p>
+
+      <form class="controls" aria-label="Frame player 控件">
+        <button
+          id="play-toggle"
+          class="button button-primary"
+          type="button"
+          aria-pressed="true"
+        >
+          暂停
+        </button>
+        <label class="control">
+          <span>速度</span>
+          <input id="speed" type="range" min="0.25" max="3" step="0.05" value="1" />
+          <output id="speed-output" for="speed">1.00×</output>
+        </label>
+        <label class="control">
+          <span>图案</span>
+          <select id="pattern">
+            <option value="0">Gradient</option>
+            <option value="1">Plasma</option>
+            <option value="2">Orbit</option>
+          </select>
+        </label>
+        <label class="control">
+          <span>帧尺寸</span>
+          <select id="frame-size">
+            <option value="160x90">160 × 90</option>
+            <option value="240x135" selected>240 × 135</option>
+            <option value="320x180">320 × 180</option>
+          </select>
+        </label>
+        <button id="export-png" class="button" type="button">导出 PNG</button>
+        <button id="export-webm" class="button" type="button">录制 WebM</button>
+      </form>
+
+      <p id="export-status" class="export-status" role="status" aria-live="polite">
+        检查浏览器导出能力…
+      </p>
+    </main>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__framePlayerState"
+      data-title="Host Frame Player"
+    ></script>
+  </body>
+</html>

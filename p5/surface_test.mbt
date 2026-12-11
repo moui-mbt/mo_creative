@@ -86,6 +86,31 @@ test "recorder captures transforms, state, text, and images" {
 }
 
 ///|
+test "recorder draw_image carries real RGBA pixels and scaling parameters" {
+  let recorder = @p5.Recorder::new()
+  let surface = recorder as &@p5.Surface
+  let image = @p5.Image::from_rgba(1, 1, b"\x0A\x14\x1E\x80")
+  surface.draw_image(image, 0.0, 0.0, 100.0, 50.0, 0.5, None)
+  let events = recorder.snapshot()
+  assert_true(events[0].contains("image 1x1 at 0,0 size=100x50"))
+  assert_true(events[0].contains("opacity=0.5 tint=none"))
+  assert_true(events[0].contains("first=10,20,30,128"))
+  assert_true(!events[0].contains("first=0,0,0,0"))
+}
+
+///|
+test "sketch image defaults to the image pixel size" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 10.0, 10.0)
+  let image = @p5.Image::from_rgba(2, 1, b"\x01\x02\x03\xFF\x04\x05\x06\x40")
+  sketch.image(image, 3.0, 4.0, opacity=1.5)
+  let events = recorder.snapshot()
+  let event = events[events.length() - 1]
+  assert_true(event.contains("image 2x1 at 3,4 size=2x1 opacity=1"))
+  assert_true(event.contains("first=1,2,3,255"))
+}
+
+///|
 test "recorder take clears the log while snapshot preserves it" {
   let recorder = @p5.Recorder::new()
   let surface = recorder as &@p5.Surface
