@@ -1,27 +1,19 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "moui-mbt/mo_creative/sketch"
 
-import {
-  "moui-mbt/mo_creative",
-  "moui-mbt/mo_creative/p5",
-}
-
 // Values
-pub fn paint(@p5.Sketch, @mo_creative.Game) -> Unit
 
 // Errors
 
 // Types and methods
-pub struct Runner {
+pub struct FrameClock {
   // private fields
 }
-pub fn Runner::advance(Self, Double) -> Unit
-pub fn Runner::frames(Self) -> Int32
-pub fn Runner::game(Self) -> @mo_creative.Game
-pub fn Runner::handle(Self, @mo_creative.InputCode) -> Unit
-pub fn Runner::handle_action(Self, @mo_creative.InputAction) -> Unit
-pub fn Runner::handle_key(Self, String, Bool) -> Unit
-pub fn Runner::new(seed? : UInt32) -> Self
+pub fn FrameClock::advance(Self, Double) -> Int32
+pub fn FrameClock::frames(Self) -> Int32
+pub fn FrameClock::new(steps_per_second? : Double, max_frame_ms? : Double, max_steps? : Int32) -> Self
+pub fn FrameClock::started(Self) -> Bool
+pub fn FrameClock::step_seconds(Self) -> Double
 
 // Type aliases
 

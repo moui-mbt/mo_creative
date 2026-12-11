@@ -1,0 +1,150 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/moon_runner/game"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/mo_creative",
+}
+
+// Values
+pub fn action_for_event(@mo_creative.InputEvent) -> RunnerAction?
+
+pub fn key_action(String, Bool) -> RunnerAction?
+
+// Errors
+
+// Types and methods
+pub(all) struct Chunk {
+  start_x : Double
+  end_x : Double
+  obstacles : Array[Obstacle]
+  crystals : Array[Crystal]
+}
+
+pub(all) struct Crystal {
+  x : Double
+  y : Double
+  radius : Double
+}
+
+pub struct Game {
+  // private fields
+}
+pub fn Game::base_speed(Self) -> Double
+pub fn Game::camera(Self) -> @mo_creative.Camera
+pub fn Game::collision_flash(Self) -> Double
+pub fn Game::config(Self) -> GameConfig
+pub fn Game::crystals(Self) -> Array[Crystal]
+pub fn Game::current_speed(Self) -> Double
+pub fn Game::distance_m(Self) -> Double
+pub fn Game::distance_px(Self) -> Double
+pub fn Game::handle(Self, RunnerAction) -> Unit
+pub fn Game::last_pickup_points(Self) -> Int32
+pub fn Game::new(config? : GameConfig) -> Self
+pub fn Game::obstacles(Self) -> Array[Obstacle]
+pub fn Game::particles(Self) -> @mo_creative.ParticleSystem
+pub fn Game::phase(Self) -> GamePhase
+pub fn Game::phase_time(Self) -> Double
+pub fn Game::pickup_flash(Self) -> Double
+pub fn Game::player(Self) -> Player
+pub fn Game::run_time(Self) -> Double
+pub fn Game::score(Self) -> ScoreState
+pub fn Game::screen_x(Self, Double) -> Double
+pub fn Game::start_playing(Self) -> Unit
+pub fn Game::update(Self, Double) -> Unit
+
+pub(all) struct GameConfig {
+  seed : UInt32
+  width : Double
+  height : Double
+  ground_y : Double
+  player_x : Double
+}
+pub fn GameConfig::new(seed? : UInt32, width? : Double, height? : Double, ground_y? : Double, player_x? : Double) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GamePhase {
+  Attract
+  Playing
+  Paused
+  GameOver
+}
+
+pub struct LevelGenerator {
+  // private fields
+}
+pub fn LevelGenerator::index(Self) -> Int32
+pub fn LevelGenerator::new(UInt32, ground_y? : Double, first_x? : Double) -> Self
+pub fn LevelGenerator::next_chunk(Self) -> Chunk
+pub fn LevelGenerator::next_x(Self) -> Double
+
+pub(all) struct Obstacle {
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+  kind : ObstacleKind
+}
+pub fn Obstacle::aabb(Self) -> @mo_creative.Aabb
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ObstacleKind {
+  LowRock
+  Spire
+  Drone
+}
+
+pub(all) struct Player {
+  mut y : Double
+  mut vy : Double
+  mut on_ground : Bool
+  mut dash_time : Double
+  mut dash_cooldown : Double
+  mut run_phase : Double
+  mut lean : Double
+  mut air_dash_used : Bool
+}
+pub fn Player::is_dashing(Self) -> Bool
+pub fn Player::new(Double) -> Self
+
+pub struct Runner {
+  // private fields
+}
+pub fn Runner::advance(Self, Double) -> Unit
+pub fn Runner::frames(Self) -> Int32
+pub fn Runner::game(Self) -> Game
+pub fn Runner::handle_action(Self, RunnerAction) -> Unit
+pub fn Runner::handle_event(Self, @mo_creative.InputEvent) -> Unit
+pub fn Runner::handle_key(Self, String, Bool) -> Unit
+pub fn Runner::new(seed? : UInt32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RunnerAction {
+  Press
+  Release
+  Dash
+  Restart
+  Pause
+}
+
+pub struct ScoreState {
+  // private fields
+}
+pub fn ScoreState::add_distance(Self, Int32) -> Unit
+pub fn ScoreState::best(Self) -> Int32
+pub fn ScoreState::break_combo(Self) -> Unit
+pub fn ScoreState::combo(Self) -> Int32
+pub fn ScoreState::combo_timer(Self) -> Double
+pub fn ScoreState::crystals(Self) -> Int32
+pub fn ScoreState::finish(Self) -> Unit
+pub fn ScoreState::max_combo(Self) -> Int32
+pub fn ScoreState::multiplier(Self) -> Int32
+pub fn ScoreState::new() -> Self
+pub fn ScoreState::register_crystal(Self, Int32) -> Int32
+pub fn ScoreState::reset_run(Self) -> Unit
+pub fn ScoreState::score(Self) -> Int32
+pub fn ScoreState::update(Self, Double) -> Unit
+
+// Type aliases
+
+// Traits

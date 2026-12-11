@@ -9,7 +9,7 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
 ## 产品与版本说明
 
 - 产品名：**Mo Creative**
-- 版本：`0.1.0`（B站 S2 / Stage 2 四游戏更新）
+- 版本：`0.2.0`（B站 S2 四游戏示例，根包已分层为通用 creative core）
 - 开源仓库：`https://github.com/moui-mbt/mo_creative`
 - 在线 Showcase：`https://moui-mbt.github.io/mo_creative/`
 - 仓库形态：独立 MoonBit 项目，`wasm-gc` + Canvas2D，无外部运行时依赖
@@ -22,14 +22,16 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
   - **Generative Orbit**：种子驱动的 p5 生成式轨道动画；
   - **Particle Type**：指针交互的 p5 粒子文字
 
-四个游戏共用一套渲染无关的小引擎：固定步长、种子随机、AABB/圆碰撞、输入
-映射、粒子、相机和 Canvas2D Toy 桥。两个 creative sketch 只依赖 p5 绘制层，
-展示 `noise`、颜色、变换、粒子和 sketch 生命周期。六个示例都有独立 Toy 页面
-和 `package-toy.mjs`；四游戏继续作为 S2 提交材料。
+四个游戏共用根包的通用 creative core：固定步长、种子随机、AABB/圆碰撞、
+输入事件、粒子、相机和 Canvas2D Toy 桥；各游戏的规则、关卡与计分位于自己的
+`examples/<game>/game` 包。两个 creative sketch 只依赖 p5 绘制层与通用宿主
+能力，展示 `noise`、颜色、变换、粒子和 sketch 生命周期。六个示例都有独立
+Toy 页面和 `package-toy.mjs`；四游戏继续作为 S2 提交材料。
 
 **产品/版本更新说明**：`0.1.0` 是 Mo Creative 的 B站 S2 首发版本，
 包含四个可玩短局和统一 Showcase。后续更新继续沿用同一产品与合集，不因每次
-补丁新建作品。
+补丁新建作品；`0.2.0` 将根包收敛为通用 creative core，Moon Runner 规则与
+paint 下沉到 `examples/moon_runner/`，六个 Showcase/Toy URL 保持不变。
 
 AI story 只描述**产品由 AI agents 参与开发**。Toy 内没有 LLM、生成式 AI
 API、聊天或假装成模型的功能；Moon Runner 的 attract mode 是本地程序化

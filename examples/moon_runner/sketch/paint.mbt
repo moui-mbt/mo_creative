@@ -1,6 +1,6 @@
 ///|
-/// p5 sketch layer for Moon Runner. The game kit itself owns no drawing code;
-/// this package is the reference presentation for the example game.
+/// p5 sketch layer for Moon Runner. The root package owns no drawing code; this
+/// example package is the reference presentation for the game.
 
 ///|
 let star_far : Array[(Double, Double, Double)] = [
@@ -494,10 +494,10 @@ fn draw_particles(sketch : @p5.Sketch, game : @game.Game) -> Unit {
       1.0,
     )
     let color = match particle.kind {
-      @game.Dust => rgba(180.0, 194.0, 220.0, alpha * 130.0)
-      @game.Spark => rgba(255.0, 168.0, 92.0, alpha * 220.0)
-      @game.Crystal => rgba(120.0, 250.0, 255.0, alpha * 220.0)
-      @game.Debris => rgba(255.0, 112.0, 92.0, alpha * 210.0)
+      @engine.Dust => rgba(180.0, 194.0, 220.0, alpha * 130.0)
+      @engine.Spark => rgba(255.0, 168.0, 92.0, alpha * 220.0)
+      @engine.Glow => rgba(120.0, 250.0, 255.0, alpha * 220.0)
+      @engine.Debris => rgba(255.0, 112.0, 92.0, alpha * 210.0)
     }
     sketch.fill(color)
     sketch.circle(particle.x, particle.y, particle.size * (0.5 + alpha))

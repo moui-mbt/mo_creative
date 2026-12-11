@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/moon_runner/sketch"
+
+import {
+  "moui-mbt/mo_creative/examples/moon_runner/game",
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+pub fn paint(@p5.Sketch, @game.Game) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

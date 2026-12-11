@@ -264,7 +264,7 @@ pub fn StarMerge::shift(self : StarMerge, direction : MergeDirection) -> Bool {
   self.spawn_tile()
   if gain > 0 {
     self.particles.emit(
-      @engine.Crystal,
+      @engine.Glow,
       480.0,
       250.0,
       10 + line_merges.min(6),

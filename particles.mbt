@@ -1,11 +1,11 @@
 ///|
 /// Small deterministic particle layer. It deliberately covers only pooled
 /// point particles with velocity, gravity, drag, and a finite lifetime.
-#derive(Eq)
+#derive(Eq, Debug)
 pub(all) enum ParticleKind {
   Dust
   Spark
-  Crystal
+  Glow
   Debris
 }
 
@@ -89,14 +89,14 @@ pub fn ParticleSystem::update(self : ParticleSystem, delta_s : Double) -> Unit {
     let gravity = match particle.kind {
       Dust => 90.0
       Spark => 520.0
-      Crystal => 160.0
+      Glow => 160.0
       Debris => 900.0
     }
     particle.vy = particle.vy + gravity * delta_s
     let drag = match particle.kind {
       Dust => 0.92
       Spark => 0.80
-      Crystal => 0.88
+      Glow => 0.88
       Debris => 0.94
     }
     particle.vx = particle.vx * drag

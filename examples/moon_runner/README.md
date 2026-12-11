@@ -9,14 +9,19 @@ module:
 
 | Path | Role |
 |---|---|
+| `game/` | Moon Runner rules, levels, scoring, semantic input, fixed-step `Runner` |
+| `sketch/` | Moon Runner p5 paint layer |
 | `toy_wasm/` | wasm-gc composition root and minimal Canvas2D `Surface` |
 | `toy_source/` | `index.html`, CSS, Toy controller, favicon |
 | `package-toy.mjs` | build + stage + zip + package validation |
 
-The engine is the repository's root `moui-mbt/mo_creative` package. The Toy
-imports the engine, its p5 sketch layer, and the in-repo `mo_creative/p5`
-package only here; there is no backend, WebGPU, server, network API, or
-external runtime dependency.
+The repository root `moui-mbt/mo_creative` is now a generic creative core:
+math, geometry, fixed step, seeded RNG, particles, camera, and portable input
+events. Moon Runner's `Game`, `Player`, `LevelGenerator`, `ScoreState`,
+`GameConfig`, `GamePhase`, `Obstacle`, `Crystal`, and `RunnerAction` live in
+`game/`, while `sketch/` owns only the p5 paint layer and Toy composition imports
+both packages plus the in-repo `mo_creative/p5`. There is no backend, WebGPU,
+server, network API, or external runtime dependency.
 
 ## Controls
 
@@ -96,14 +101,16 @@ remain owner steps; see `../../docs/bilibili-s2-submission.md`.
 
 ```sh
 moon check examples/moon_runner/toy_wasm --target wasm-gc
-moon test --target native
-moon test --target wasm-gc
-moon test sketch --target native
-moon test sketch --target wasm-gc
+moon test examples/moon_runner/game --target native
+moon test examples/moon_runner/game --target wasm-gc
+moon test examples/moon_runner/sketch --target native
+moon test examples/moon_runner/sketch --target wasm-gc
 ```
 
-`toy_wasm` is a `foreign_library` composition package, so its testable logic is
-in the engine and sketch packages; there is no separate wasm test harness.
+`game/` covers seeded level generation, scoring/combo behavior, game phases,
+input mapping, restart/pause, and the fixed-step `Runner`. `sketch/` covers the
+headless paint smoke and deterministic replay. `toy_wasm` is a
+`foreign_library` composition package, so it has no separate wasm test harness.
 
 ## Submission
 

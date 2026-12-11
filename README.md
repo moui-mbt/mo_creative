@@ -1,8 +1,9 @@
 # Mo Creative
 
-**Mo Creative** 是一个 MoonBit 写的 creative coding kit：内置 p5 风格绘制层、
-确定性随机、变换栈、路径/颜色/文字原语与 sketch 生命周期。仓库里的四款游戏是
-可玩示例之一，不是产品全部；第一眼先看到的是两个**非游戏 creative sketches**。
+**Mo Creative** 是一个 MoonBit 写的 creative coding kit：根包提供与具体游戏无关的
+数学、几何、时间步进、确定性随机、粒子、相机和输入事件；`p5/` 提供 p5 风格的
+颜色、变换、路径、文字与 sketch 生命周期。仓库里的四款游戏是 examples，不是
+套件的全部，产品第一眼先展示两个**非游戏 creative sketches**。
 
 在线 Showcase：**https://moui-mbt.github.io/mo_creative/**
 
@@ -30,15 +31,23 @@
 截图由 `npm run smoke:screenshots` 从构建后的 `_site/` 自动生成，写入
 `docs/images/`，不是手工放置的封面图。
 
-## 这是什么
+## 分层
 
-- `p5/`：仓库内的 p5 风格绘制子集，覆盖颜色解析/模式、数学、路径、变换、
+- **根包 `moui-mbt/mo_creative`**：通用 creative core，只提供 `Aabb`、`Circle`、
+  `Vec2`、数学/插值、`Camera`、`FixedStep`、确定性 `Rng`、
+  `ParticleSystem`、`InputEvent` 与按键/指针归一化。这里没有 `Game`、
+  `Player`、关卡、计分或 Moon Runner 规则。
+- **`p5/`**：仓库内的 p5 风格绘制子集，覆盖颜色解析/模式、数学、路径、变换、
   surface、文本、`Image` 句柄、`Sketch` 生命周期和 headless `Recorder`。
-- `sketch/`：Moon Runner 的 p5 绘制适配层，同时提供 fixed-step `Runner` 驱动。
-- 根包：渲染无关的数学、固定步长、碰撞、种子关卡、计分与粒子核心。
-- `examples/`：两个非游戏 creative sketch、四款可玩示例，以及共享 Canvas2D
-  Toy 宿主。
-- `showcase/`：GitHub Pages 静态页；构建时把六个 Toy 复制进 `_site/`。
+- **`sketch/`**：宿主侧通用 fixed-step `FrameClock`，不含具体游戏或 paint 代码。
+- **`examples/`**：两个 creative sketch、四款可玩示例，以及各自的 Toy 宿主。
+  Moon Runner 的规则在 `examples/moon_runner/game/`，p5 paint 在
+  `examples/moon_runner/sketch/`。
+- **`showcase/`**：GitHub Pages 静态页；构建时把六个 Toy 复制进 `_site/`。
+
+依赖方向是单向的：根包只依赖 MoonBit core；`p5/` 不依赖根包；
+`sketch/` 依赖根包；examples 可依赖根包、`p5/` 和 `sketch/` 的通用部分。
+根包不 import `examples/`、`p5/` 或 `sketch/`。
 
 ## 快速开始
 
@@ -56,25 +65,38 @@ moon version --all
 moon check
 ```
 
-最小 p5 sketch（headless，可直接在 native 测试中运行）：
+最小通用 creative sketch（根包 + p5，headless，可直接放进 native 测试）：
 
-```moonbit nocheck
+```moonbit
 import {
+  "moui-mbt/mo_creative" @core,
   "moui-mbt/mo_creative/p5" @p5,
 }
 
 let recorder = @p5.Recorder::new()
 let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 960.0, 540.0)
-sketch.noise_seed(0xB11B)
+let clock = @core.FixedStep::new()
+let rng = @core.Rng::new(0xB11B)
+let camera = @core.Camera::new()
+
 sketch.setup(fn(p) {
   p.background(@p5.Color::rgb(5.0, 8.0, 22.0))
+  camera.shake(8.0, 0.5)
 })
 sketch.draw(fn(p) {
-  p.translate(480.0, 270.0)
-  p.rotate(p.millis() / 1000.0)
+  let steps = clock.push(16.6667)
+  for _ in 0..<steps {
+    camera.update(clock.step_seconds())
+  }
+  let offset = camera.offset()
+  p.background(@p5.Color::rgb(5.0, 8.0, 22.0))
+  p.push()
+  p.translate(480.0 + offset.x, 270.0 + offset.y)
   p.fill(@p5.Color::rgb(121.0, 230.0, 255.0))
-  p.circle(0.0, 0.0, 120.0)
+  p.circle(rng.range(-160.0, 160.0), rng.range(-90.0, 90.0), 28.0)
+  p.pop()
 })
+
 ignore(sketch.frame(0.0))
 ignore(sketch.frame(16.6667))
 for event in recorder.snapshot() {
@@ -103,17 +125,35 @@ npm run smoke:screenshots
 四款游戏示例；`npm run smoke:screenshots` 会同时刷新 README 使用的
 `docs/images/*.png`。
 
+## 版本与迁移
+
+`0.2.0` 是 breaking release：根包从 Moon Runner 专用 API 收敛为通用 creative
+core。`Game`、`Player`、`LevelGenerator`、`ScoreState`、`GameConfig`、
+`GamePhase`、`Obstacle`、`Crystal`、`Chunk`、`ObstacleKind`、
+`InputCode`/`InputAction` 均不再位于根包。
+
+- Moon Runner 规则与 `Runner` 驱动：`examples/moon_runner/game`；
+- Moon Runner p5 paint：`examples/moon_runner/sketch`；
+- 粒子 `ParticleKind::Crystal` 改名为通用的 `ParticleKind::Glow`；
+- 根包输入改为 `InputEvent`/`key_event`/`pointer_event`/`normalize_key`，
+  游戏再把它映射成自己的语义动作。
+
+完整符号映射、最小 sketch 与 Moon Runner 迁移示例见
+[`docs/migration-0.2.md`](docs/migration-0.2.md)。0.2.0 不提供旧根包符号的
+兼容别名。
+
 ## 支持的 target
 
 | Package | Targets |
 |---|---|
 | 根包、`p5/`、`sketch/` | `native`、`wasm-gc`、`wasm` |
 | 两个 creative sketch 核心 | `native`、`wasm-gc`、`wasm` |
-| 四款游戏核心 | `native`、`wasm-gc`、`wasm` |
+| `examples/moon_runner/game` 与 `examples/moon_runner/sketch` | `native`、`wasm-gc`、`wasm` |
+| 其余三款游戏核心 | `native`、`wasm-gc`、`wasm` |
 | `examples/toy_canvas/` 与六个 `toy_wasm/` | `wasm-gc` |
 
-CI 在 native 与 wasm-gc 下显式测试根包、`sketch/`、`p5/`、两个 creative
-sketch 和四款游戏核心，Toy 仅做 wasm-gc 构建与打包。
+CI 在 native 与 wasm-gc 下显式测试根包、`p5/`、`sketch/`、Moon Runner 的
+game/sketch、其余三款游戏和两个 creative sketch；Toy 仅做 wasm-gc 构建与打包。
 
 ## 示例
 
@@ -124,8 +164,8 @@ sketch 和四款游戏核心，Toy 仅做 wasm-gc 构建与打包。
 | [`generative_orbit`](examples/generative_orbit) | 84 个粒子沿种子流场旋转，逐帧改变轨道与颜色 | `noise`、`Random`、HSB、`push/pop`、`translate/rotate` |
 | [`particle_type`](examples/particle_type) | “MO” 粒子文字，指针推开、弹簧回位 | `setup/draw`、`frame`、pointer 输入、`dist`、`constrain` |
 
-两者都没有计分、关卡、胜负或 Moon Runner 类型，只依赖 `p5` 与通用数学/绘制
-API。各自带 Toy 入口、打包脚本和 native/wasm-gc 测试。
+两者都没有计分、关卡、胜负或 Moon Runner 类型，只依赖 `p5`、根包通用能力与
+宿主 surface。各自带 Toy 入口、打包脚本和 native/wasm-gc 测试。
 
 ### Playable examples
 
@@ -136,30 +176,31 @@ API。各自带 Toy 入口、打包脚本和 native/wasm-gc 测试。
 | **Meteor Break** | 挡板、陨石、砖块、生命与波次 | 拖动 / A D 移动，点击 / Space 发球，R 重开 |
 | **Moon Snake** | 网格贪吃蛇，食物成长、碰撞与重开 | 方向键 / WASD / 滑动，R 重开 |
 
-四款游戏共用固定步长、种子随机、AABB/圆碰撞、粒子和 Canvas2D Toy 桥；
-它们展示绘制层的能力，但仍是示例层，不定义套件的产品身份。
+四款游戏复用根包的固定步长、种子随机、AABB/圆碰撞、粒子、相机和
+Canvas2D Toy 桥，但各自拥有独立的规则包；它们仍是 examples，不定义套件的
+public API。
 
 ## 架构与目录
 
 ```text
-p5/                         p5 风格颜色、数学、路径、surface、Sketch、Recorder
-sketch/                     Moon Runner 的 p5 paint 层与 fixed-step Runner
-*.mbt                       根包：数学、碰撞、关卡、计分、粒子、相机
-examples/creative_canvas/   两个 creative sketch 共用的 Canvas2D Toy 宿主
-examples/generative_orbit/  非游戏生成式轨道 sketch + Toy
-examples/particle_type/     非游戏粒子文字 sketch + Toy
-examples/toy_canvas/        四款游戏共享的 Canvas2D Surface
-examples/moon_runner/       Moon Runner 示例 + Toy
-examples/star_merge/        Star Merge 示例 + Toy
-examples/meteor_break/      Meteor Break 示例 + Toy
-examples/moon_snake/        Moon Snake 示例 + Toy
-showcase/                   Pages 首页、creative sketches 与 game 入口
-scripts/                    打包、Showcase 构建、Playwright smoke、截图
-docs/                       提交文档、自动生成截图
+moon.mod                      MoonBit module 0.2.0
+*.mbt                         根包：通用数学、几何、Camera、FixedStep、Rng、粒子、输入
+p5/                           p5 风格颜色、数学、路径、surface、Sketch、Recorder
+sketch/                       通用 host 侧 FrameClock
+examples/creative_canvas/     两个 creative sketch 共用的 Canvas2D Toy 宿主
+examples/generative_orbit/    非游戏生成式轨道 sketch + Toy
+examples/particle_type/       非游戏粒子文字 sketch + Toy
+examples/toy_canvas/          四款游戏共享的 Canvas2D Surface
+examples/moon_runner/game/    Moon Runner 规则、关卡、计分、输入映射、Runner
+examples/moon_runner/sketch/  Moon Runner p5 paint
+examples/moon_runner/toy_wasm/ Moon Runner Toy composition root
+examples/star_merge/          Star Merge 规则 + Toy
+examples/meteor_break/        Meteor Break 规则 + Toy
+examples/moon_snake/          Moon Snake 规则 + Toy
+showcase/                     Pages 首页、creative sketches 与 game 入口
+scripts/                      打包、Showcase 构建、Playwright smoke、截图
+docs/                         迁移文档、提交文档、自动生成截图
 ```
-
-依赖方向是单向的：`p5` 不依赖根包；根包不依赖具体 renderer；`sketch/` 与
-Toy composition root 才把模拟、p5 和宿主接起来。
 
 ## Showcase 与 Toy
 
@@ -174,7 +215,7 @@ Toy composition root 才把模拟、p5 和宿主接起来。
 - `_site/games/meteor-break/`
 - `_site/games/moon-snake/`
 
-同时写入 `_site/games.json`，其中保留全部旧游戏入口并新增 `sketches` 数组。
+同时写入 `_site/games.json`，其中保留全部旧游戏入口并包含 `sketches` 数组。
 构建脚本校验 HTML/CSS/JS 相对路径、包大小和缺失资源；浏览器 smoke 再检查真实
 页面加载、canvas 尺寸、非空白像素和未捕获异常。
 
@@ -204,6 +245,10 @@ moon test sketch --target wasm-gc
 moon test p5 --target native
 moon test p5 --target wasm-gc
 
+moon test examples/moon_runner/game --target native
+moon test examples/moon_runner/game --target wasm-gc
+moon test examples/moon_runner/sketch --target native
+moon test examples/moon_runner/sketch --target wasm-gc
 moon test examples/star_merge/game --target native
 moon test examples/star_merge/game --target wasm-gc
 moon test examples/meteor_break/game --target native
@@ -221,9 +266,13 @@ node scripts/build-showcase.mjs
 npm run smoke
 ```
 
-`p5/` 测试覆盖颜色解析/模式与插值、`map/lerp/constrain`/角度数学、路径命令与
-bounds、变换栈与矩阵、`Sketch` 生命周期/输入/帧计数、`Recorder` 日志和
-`NullSurface` 回退。CI 结构：
+根包测试覆盖几何/碰撞、数学插值、`Vec2`、`Camera`、`FixedStep`、确定性
+`Rng`、粒子发射/更新/复现和输入事件归一化。`p5/` 测试覆盖颜色解析/模式与
+插值、路径/变换、`Sketch` 生命周期、`Recorder` 与 `NullSurface`；Moon Runner
+规则测试随 `examples/moon_runner/game` 移动，paint smoke 位于
+`examples/moon_runner/sketch`。
+
+CI 结构：
 
 - `quality`：格式、`moon check`、全包 native/wasm-gc 测试、Toy 打包、Showcase；
 - `browser-smoke`：Playwright Chromium 检查首页、两个 creative sketch、四款游戏；
@@ -239,9 +288,9 @@ bounds、变换栈与矩阵、`Sketch` 生命周期/输入/帧计数、`Recorder
 - 没有 WebGPU、后端切换或平台窗口 API；surface 由宿主提供。
 - 浏览器 smoke 只覆盖 CI 中的 Chromium；macOS 覆盖 native 测试，Windows
   覆盖 `moon check` 与 wasm-gc Toy 打包，native 测试由 Ubuntu/macOS 覆盖。
+- 根包有意不提供通用游戏框架；Moon Runner 的规则是 example，不在 core public
+  API 中。
 - B站 Toy 上传、预览、视频首发与独占状态仍由 owner 完成，仓库不声明已完成。
-- 根包仍保留四款游戏共用的 `Game` API；把根包进一步去 Moon Runner 化不在
-  本阶段范围。
 
 未来视频路线可以是宿主解码并提供帧，再通过 `Surface.draw_image` 绘制或导出，
 而不是在 MoonBit 核心内做解码器；该能力目前尚未实现。

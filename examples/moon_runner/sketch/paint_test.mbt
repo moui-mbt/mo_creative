@@ -1,13 +1,16 @@
 ///|
+using @sketch {paint}
+
+///|
 test "headless paint smoke advances the runner and emits UI" {
   let recorder = @p5.Recorder::new()
   let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 960.0, 540.0)
-  let runner = @sketch.Runner::new(seed=0xB11B)
-  runner.handle(@game.PrimaryDown)
-  runner.handle(@game.PrimaryUp)
+  let runner = @game.Runner::new(seed=0xB11B)
+  runner.handle_key("Space", true)
+  runner.handle_key("Space", false)
   for frame in 0..<240 {
     runner.advance(frame.to_double() * 16.6667)
-    @sketch.paint(sketch, runner.game())
+    paint(sketch, runner.game())
   }
   let events = recorder.snapshot()
   assert_true(events.length() > 1000)
@@ -29,8 +32,8 @@ test "headless paint smoke advances the runner and emits UI" {
 
 ///|
 test "same seed and input timeline is repeatable" {
-  let left = @sketch.Runner::new(seed=0xB11B)
-  let right = @sketch.Runner::new(seed=0xB11B)
+  let left = @game.Runner::new(seed=0xB11B)
+  let right = @game.Runner::new(seed=0xB11B)
   for frame in 0..<180 {
     let now = frame.to_double() * 16.6667
     left.advance(now)

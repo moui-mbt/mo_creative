@@ -1,6 +1,6 @@
 ///|
-/// A two-dimensional vector used by game code and the example runner.
-#derive(Eq)
+/// A two-dimensional vector used by creative sketches and simulations.
+#derive(Eq, Debug)
 pub(all) struct Vec2 {
   x : Double
   y : Double

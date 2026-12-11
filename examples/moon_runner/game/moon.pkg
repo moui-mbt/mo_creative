@@ -1,0 +1,6 @@
+import {
+  "moui-mbt/mo_creative" @engine,
+  "moui-mbt/mo_creative/sketch" @sketch_host,
+}
+
+supported_targets = "+native+wasm-gc+wasm"
