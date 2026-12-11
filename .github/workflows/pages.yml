@@ -1,0 +1,78 @@
+name: Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build showcase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Install Wayland prebuild dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwayland-dev libwayland-bin wayland-protocols \
+            libglib2.0-dev zlib1g-dev
+
+      - name: Set up MoonBit
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(".moonbit-toolchain", "utf8")).moonc || "")')"
+          if [ -z "$version" ]; then
+            echo "::error::.moonbit-toolchain is missing moonc" >&2
+            exit 1
+          fi
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s "$version"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon version --all
+          for attempt in 1 2 3; do
+            if moon update; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::moon update failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+
+      - name: Build showcase
+        run: node scripts/build-showcase.mjs
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy showcase
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

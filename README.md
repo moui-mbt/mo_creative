@@ -7,6 +7,28 @@ The repository is an independent MoonBit project. The root package is the game
 kit engine, `sketch/` is its p5 presentation adapter, and
 `examples/moon_runner/` is the playable composition demo.
 
+## Showcase
+
+Live showcase: **https://moui-mbt.github.io/moui_game/**
+
+The showcase embeds Moon Runner as a responsive 16:9 playable frame, links to
+the source and Bilibili submission notes, and reserves a three-card roadmap for
+Star Merge, Meteor Break, and Moon Snake in Stage 2.
+
+Build the deployable static site locally:
+
+```sh
+node scripts/build-showcase.mjs
+python3 -m http.server 8080 --directory _site
+```
+
+Open `http://127.0.0.1:8080/`. `_site/` is generated and gitignored. The Pages
+workflow rebuilds and deploys it from `main`.
+
+Each example remains independently packageable as a Bilibili Toy. The showcase
+page itself is a web demo, not a Toy submission, and the current repository does
+not claim a Bilibili upload has been verified.
+
 ## Engine boundary
 
 The engine owns simulation, not platform hosting:

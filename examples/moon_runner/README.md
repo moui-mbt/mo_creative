@@ -79,7 +79,7 @@ entries: index.html, style.css, toy.js, favicon.svg, app.wasm
 index: 1250 B
 unpacked: 74072 B
 zip: 28247 B
-SHA-256: df40d8e79a6bbe368c632c44aa54a18f2af8f807f6467bbb10eef5d0cc4319df
+SHA-256: 59d0677b937118530b78347d9ffc30e5f1d6f376eb065c8c4d8a396f2679590c
 ```
 
 The exact hash and byte counts are recorded in

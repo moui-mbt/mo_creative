@@ -10,6 +10,7 @@
 - 作品名：**Moon Runner（月球跑酷）**
 - 版本：`0.1.0`，MoonBit Game Kit 首发构建 / B站 S2 演示
 - 开源仓库：`https://github.com/moui-mbt/moui_game`
+- 在线 Showcase：`https://moui-mbt.github.io/moui_game/`（网页演示，不是 Toy 上传页）
 - 形态：横屏 16:9、单指可玩、wasm-gc + Canvas2D、无外部运行时依赖
 - 更新说明：首版包含固定步长游戏循环、种子关卡、跳跃/冲刺、晶体连击、
   粒子与相机震动、失败/重开循环，以及程序化 attract mode。
@@ -85,6 +86,7 @@ Hashtag 候选（选 3–5 个，实际以活动页支持为准）：
 1. 在本地仓库运行 `node examples/moon_runner/package-toy.mjs`。
 2. 使用生成的 `artifacts/moon-runner-toy.zip`，不要上传整个仓库、
    `toy_source/` 源码目录或 `_build/`。
+   Showcase 页面和其在线 URL 只是网页演示，不是 B站 Toy 的 zip 或预览页。
 3. 登录 B站，进入 AI创造公开赛 S2 活动页，选择 Toy/小游戏创作或上传入口。
 4. 产品名填 `MoonBit Game Kit`，作品名填 `Moon Runner`，按活动页要求选择
    游戏/互动作品分类、横屏和移动端适配。
@@ -102,7 +104,7 @@ Hashtag 候选（选 3–5 个，实际以活动页支持为准）：
 - zip 根目录有 `index.html`，五文件均为相对路径；
 - 无 `.map`、`.git`、`node_modules`、iframe 或外部运行时 URL；
 - `index.html` 1250 B，解包 74072 B，zip 28247 B；
-- SHA-256：`df40d8e79a6bbe368c632c44aa54a18f2af8f807f6467bbb10eef5d0cc4319df`；
+- SHA-256：`59d0677b937118530b78347d9ffc30e5f1d6f376eb065c8c4d8a396f2679590c`；
 - `app.wasm` 61728 B；
 - 浏览器 smoke：桌面 `1280x720` 与手机 `390x844` 均 running，无 console error。
 
@@ -123,6 +125,8 @@ Hashtag 候选（选 3–5 个，实际以活动页支持为准）：
 
 - `moon test`、`moon check` 和 `package-toy.mjs` 通过表示**本地代码与包约束
   已通过**。
+- GitHub Pages Showcase 在线表示网页演示已部署；它**不代表** B站 Toy 已上传
+  或已通过 B站预览/审核。
 - Playwright 本地 smoke 表示**页面在本次 Chromium 中能启动并渲染**，不代表
   B站活动页的 iframe、审核、转码、CDN 或 Toy 预览已通过。
 - “Toy upload verified”只能由 owner 在 B站后台上传并打开预览页后勾选。

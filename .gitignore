@@ -1,5 +1,6 @@
 _build/
 artifacts/
+_site/
 .mooncakes/
 .DS_Store
 *.log
