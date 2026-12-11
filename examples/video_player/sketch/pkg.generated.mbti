@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/video_player/sketch"
+
+import {
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct VideoPlayer {
+  // private fields
+}
+pub fn VideoPlayer::digest(Self) -> UInt32
+pub fn VideoPlayer::draw(Self, @p5.Sketch) -> Unit
+pub fn VideoPlayer::frame_count(Self) -> Int32
+pub fn VideoPlayer::has_frame(Self) -> Bool
+pub fn VideoPlayer::height(Self) -> Int32
+pub fn VideoPlayer::media_time_ms(Self) -> Double
+pub fn VideoPlayer::new() -> Self
+pub fn VideoPlayer::set_frame(Self, Int32, Int32, Bytes, Double) -> Unit raise @p5.ImageError
+pub fn VideoPlayer::set_media_time(Self, Double) -> Unit
+pub fn VideoPlayer::width(Self) -> Int32
+
+// Type aliases
+
+// Traits

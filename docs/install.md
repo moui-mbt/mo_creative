@@ -21,19 +21,21 @@ moon check
 ```
 
 The MoonBit toolchain is pinned by `.moonbit-toolchain`. Node.js 22.12 or newer
-is needed only for Toy packaging, showcase construction, and Playwright smoke.
-Python 3 is needed only if you want to serve `_site/` locally.
+is needed only for Toy packaging, showcase construction, Playwright smoke, and
+the local showcase server.
 
 ```sh
 moon test --target native
 moon test --target wasm-gc
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
-python3 -m http.server 8080 --directory _site
+npm run serve
 ```
 
 Open `http://127.0.0.1:8080/`. `app.wasm` must be loaded over HTTP; opening a
-Toy's `index.html` through `file://` is not supported.
+Toy's `index.html` through `file://` is not supported. `npm run serve` also
+supports HTTP byte ranges, which the video player needs for reliable WebM
+seeking; Python's built-in `http.server` does not.
 
 ## Option 2: use a checkout from another MoonBit module
 

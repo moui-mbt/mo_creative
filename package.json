@@ -10,6 +10,7 @@
   "scripts": {
     "package:toys": "node scripts/package-all-toys.mjs",
     "build:showcase": "node scripts/build-showcase.mjs",
+    "serve": "node scripts/serve-showcase.mjs",
     "smoke": "node scripts/browser-smoke.mjs",
     "smoke:screenshots": "node scripts/browser-smoke.mjs --screenshots",
     "perf": "node scripts/perf-smoke.mjs",

@@ -1,0 +1,94 @@
+# Video Player
+
+一个不使用 MoonBit 解码器的真实视频播放示例：隐藏的 `<video>` 元素加载本地
+VP9 WebM，浏览器负责加载、解码、播放时钟与 seek；每帧通过 Canvas2D
+`drawImage(video, ...)` 采样为 320×180 RGBA8，再经 wasm 边界送入 MoonBit。
+MoonBit 只用 `p5.Image` 与 `Surface.draw_image` 绘制到 960×540 canvas。
+
+页面明确标注 **“browser `<video>` decode → RGBA frames → p5.Image”**。
+MoonBit 不读取或解码 WebM，也不包含内置 codec。
+
+## 运行
+
+```sh
+node examples/video_player/package-toy.mjs
+node scripts/build-showcase.mjs
+npm run serve
+```
+
+打开 `http://127.0.0.1:8080/demos/video-player/index.html`。也可以直接进入
+`artifacts/video-player-toy/` 并用支持 HTTP byte range 的静态服务器打开；
+页面不能通过 `file://` 加载 `app.wasm`。
+
+> WebM seek 依赖 HTTP `Range` 请求。仓库的 `npm run serve` 支持
+> `Accept-Ranges: bytes` 与 `206 Partial Content`；Python 的
+> `http.server` 不支持，所以用它本地预览时进度滑杆可能只能回到 0。
+
+## 控件与行为
+
+- 播放/暂停（按钮，或 canvas 聚焦时 Space/P）；
+- 进度滑杆（方向键调整，浏览器负责 seek）；
+- `loop` 开关；
+- PNG 快照下载；
+- WebM 录制开始/停止并下载。
+
+自动播放被浏览器阻止时，页面显示 **播放视频** 入口；不会静默留下空白
+canvas。加载或解码失败时，页面按 `MediaError` 给出 codec、文件或网络说明。
+在 `prefers-reduced-motion: reduce` 下默认暂停并保留第一帧静态画面，用户可
+显式播放。
+
+PNG/WebM 导出复用
+[`examples/creative_canvas/export-tools.js`](../creative_canvas/export-tools.js)。
+若浏览器缺少 `MediaRecorder`、`captureStream` 或支持的 WebM MIME 类型，
+导出按钮会禁用并在状态行说明原因。
+
+## Host 解码契约
+
+- `<video muted playsinline loop preload="auto">` 加载
+  [`assets/sample.webm`](assets/sample.webm)；
+- 优先使用 `requestVideoFrameCallback`，不支持时退化为节流到约 30 fps 的
+  `requestAnimationFrame`；
+- 视频帧先绘制到 320×180 的 offscreen Canvas2D，再读取 RGBA8；
+- 浏览器通过 `toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` 上传，
+  每 chunk 携带 32 字节（8 个小端 word）；
+- `toy_set_media_time` 传入浏览器媒体时钟；MoonBit 侧 `VideoPlayer` 保存
+  最新 `p5.Image`、frame count、媒体时间与 FNV-1a digest；
+- 失败时保留旧帧并返回错误码，不崩溃。
+
+完整 ABI、codec/autoplay 边界与导出说明见
+[`docs/video.md`](../../docs/video.md)。
+
+## 视频资产
+
+`assets/sample.webm` 是仓库自生成的 3.2 秒 VP9 WebM（480×270、30 fps、
+无音频、36,176 bytes）。内容为程序化螺旋渐变与文字动画，不含第三方视频、
+音乐或图片素材；以 Apache-2.0 随仓库分发。生成脚本：
+
+```sh
+node scripts/generate-video-asset.mjs
+```
+
+脚本需要本机 FFmpeg 的 `libvpx-vp9` 与 `drawtext`；CI 不依赖 FFmpeg，直接
+使用已提交的资产。更多来源与复现说明见
+[`assets/README.md`](assets/README.md)。
+
+程序化源动画是确定性的，但 libvpx/Matroska 不保证逐字节稳定：不同
+FFmpeg/libvpx 版本可能产生不同的编码决策与 Segment/Track UID。已提交文件
+的 SHA-256 是资产标识，不承诺重新生成时字节完全一致。
+
+## 测试
+
+```sh
+moon test examples/video_player/sketch --target native
+moon test examples/video_player/sketch --target wasm-gc
+```
+
+原生测试用合成 RGBA 帧验证尺寸/长度校验、`draw_image` 像素参数、失败时保留
+旧帧、媒体时钟归一化与 digest。浏览器 smoke 额外验证 `readyState >= 2`、
+播放推进 `currentTime`、seek、loop 与导出控件；perf/a11y 动态覆盖全部 8 个
+入口。
+
+## 限制
+
+MoonBit 内仍没有视频/图片解码器、音频、资源加载、过滤器、`loadImage`、
+文本度量或原生导出；浏览器 codec 支持与自动播放策略因平台而异。

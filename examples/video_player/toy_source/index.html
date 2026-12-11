@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#030712" />
+    <title>Video Player · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Video Player · Mo Creative 创意示例</h1>
+    </header>
+    <main id="main-content" class="stage">
+      <section class="sketch-shell" aria-label="Video Player">
+        <video
+          id="video-source"
+          class="source-video"
+          src="./assets/sample.webm"
+          muted
+          playsinline
+          loop
+          preload="auto"
+          aria-hidden="true"
+          tabindex="-1"
+        ></video>
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          role="img"
+          aria-label="Video Player 视频帧画面"
+          aria-describedby="video-description video-source-label"
+          aria-keyshortcuts="Space"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在加载本地 WebM 并启动 Video Player…</span>
+        </div>
+        <div id="autoplay-gate" class="autoplay-gate" hidden>
+          <p id="autoplay-message" class="autoplay-message">
+            浏览器阻止了自动播放。点击下面的按钮开始。
+          </p>
+          <button id="start-playback" class="button button-primary" type="button">
+            播放视频
+          </button>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+
+      <p id="video-source-label" class="host-label">
+        browser &lt;video&gt; decode → RGBA frames → p5.Image
+        <span>浏览器解码 VP9 WebM · MoonBit 接收 320×180 RGBA 帧并绘制</span>
+      </p>
+
+      <form class="controls" aria-label="Video player 控件">
+        <button
+          id="play-toggle"
+          class="button button-primary"
+          type="button"
+          aria-pressed="true"
+        >
+          暂停
+        </button>
+        <label class="control control-seek">
+          <span>进度</span>
+          <input
+            id="seek"
+            type="range"
+            min="0"
+            max="3.2"
+            step="0.01"
+            value="0"
+            aria-label="视频进度"
+          />
+          <output id="time-output" for="seek">0:00 / 0:00</output>
+        </label>
+        <label class="control control-loop">
+          <span>循环</span>
+          <input id="loop-toggle" type="checkbox" checked />
+        </label>
+        <button id="export-png" class="button" type="button">导出 PNG</button>
+        <button id="export-webm" class="button" type="button">录制 WebM</button>
+      </form>
+
+      <p id="video-status" class="status-line" role="status" aria-live="polite">
+        正在加载 sample.webm…
+      </p>
+      <p id="export-status" class="status-line" role="status" aria-live="polite">
+        检查浏览器导出能力…
+      </p>
+      <p id="video-description" class="sr-only">
+        Canvas 显示浏览器从本地 sample.webm 解码出的视频帧。帧由浏览器
+        &lt;video&gt; 元素解码，通过 wasm 边界作为 RGBA 像素送入 MoonBit，
+        MoonBit 只使用 p5.Image 和 Surface.draw_image 绘制。键盘路径：
+        Tab 到播放按钮后按空格或回车播放；聚焦画面后按空格暂停或继续；
+        进度滑杆支持方向键调整。
+      </p>
+    </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Video Player</p>
+    </footer>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__videoPlayerRunState"
+      data-title="Video Player"
+    ></script>
+  </body>
+</html>

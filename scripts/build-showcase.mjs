@@ -90,6 +90,15 @@ const demos = [
     tags: ["host frames", "p5.Image", "PNG / WebM", "无解码器"],
     extraFiles: ["runtime.js", "export-tools.js"],
   },
+  {
+    id: "video-player",
+    title: "Video Player",
+    example: "video_player",
+    packageScript: "examples/video_player/package-toy.mjs",
+    report: "video-player-toy-package.json",
+    tags: ["<video> decode", "p5.Image", "VP9 WebM", "PNG / WebM"],
+    extraFiles: ["runtime.js", "export-tools.js", "assets/sample.webm"],
+  },
 ];
 const allowedExtensions = new Set([
   ".html",
@@ -113,6 +122,7 @@ const allowedExtensions = new Set([
   ".wav",
   ".m4a",
   ".aac",
+  ".webm",
 ]);
 const forbiddenSegments = new Set([".git", "node_modules"]);
 
@@ -155,7 +165,9 @@ function copyToy(entry, targetDir) {
     if (!existsSync(source)) {
       fail(`${entry.title} Toy is missing ${name}: ${source}`);
     }
-    cpSync(source, join(targetDir, name));
+    const target = join(targetDir, name);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(source, target);
   }
 }
 

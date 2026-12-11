@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#050816" />
     <meta
       name="description"
-      content="Mo Creative 是一个 MoonBit 写的 creative coding kit：p5 风格绘制层、确定性 sketch 生命周期、host 帧与 PNG/WebM 导出、三个非游戏示例与四个可玩示例。"
+      content="Mo Creative 是一个 MoonBit 写的 creative coding kit：p5 风格绘制层、确定性 sketch 生命周期、host 帧与浏览器 video 解码、PNG/WebM 导出、四个非游戏示例与四个可玩示例。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Mo Creative · MoonBit creative coding kit" />
@@ -63,7 +63,7 @@
           </h1>
           <p class="lede">
             Mo Creative 把 p5 风格的绘制层、确定性随机、变换栈与输入生命周期
-            收进一个小而可测试的 MoonBit 套件。这里先看三个非游戏 sketch，
+            收进一个小而可测试的 MoonBit 套件。这里先看四个非游戏 sketch，
             再玩四个由同一套绘制层驱动的示例。
           </p>
           <div class="hero-actions">
@@ -86,7 +86,7 @@
           <ul class="spec-list" aria-label="套件特性">
             <li><span>01</span>P5-STYLE DRAWING</li>
             <li><span>02</span>WASM-GC / CANVAS2D</li>
-            <li><span>03</span>7 RUNNABLE EXAMPLES</li>
+            <li><span>03</span>8 RUNNABLE EXAMPLES</li>
           </ul>
         </div>
 
@@ -115,8 +115,9 @@
             <h2 id="sketches-title">不是游戏，也能逐帧生成。</h2>
           </div>
           <p class="section-note">
-            两个确定性 sketch，再加一个 host 逐帧供给 RGBA、MoonBit 负责绘制与
-            浏览器侧导出的帧播放器。三者都可独立打包为 Toy。
+            两个确定性 sketch，再加程序化 host 帧与浏览器 &lt;video&gt; 解码
+            两条 host 路径；MoonBit 接收 RGBA 并绘制，导出留在浏览器。四个
+            示例都可独立打包为 Toy。
           </p>
         </div>
 
@@ -270,9 +271,66 @@
               </div>
             </div>
           </article>
+
+          <article class="sketch-card frame-demo-card" id="video-player">
+            <div class="sketch-stage">
+              <iframe
+                src="./demos/video-player/index.html"
+                title="Video Player：浏览器 <video> 解码 VP9 WebM，MoonBit 使用 p5.Image 绘制帧"
+                loading="lazy"
+                allow="fullscreen"
+                referrerpolicy="no-referrer"
+              ></iframe>
+            </div>
+            <div class="sketch-copy">
+              <div class="sketch-meta">
+                <span class="playable-badge">可播放 / 可导出</span>
+                <span class="sketch-index">SKETCH 04 · DEMO</span>
+              </div>
+              <h3>Video Player</h3>
+              <p>
+                隐藏的 <code>&lt;video&gt;</code> 元素加载本地 VP9 WebM，浏览器
+                解码后取帧为 RGBA；MoonBit 只通过 <code>p5.Image</code> +
+                <code>Surface.draw_image</code> 绘制，不包含解码器。
+              </p>
+              <ul class="card-tags" aria-label="Video Player 标签">
+                <li>&lt;video&gt; decode</li>
+                <li>VP9 WebM</li>
+                <li>p5.Image</li>
+                <li>PNG / WebM</li>
+                <li>无 MoonBit 解码器</li>
+              </ul>
+              <div class="sketch-links">
+                <a
+                  class="text-link"
+                  href="./demos/video-player/index.html"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  全屏运行 <span aria-hidden="true">↗</span>
+                </a>
+                <a
+                  class="text-link"
+                  href="https://github.com/moui-mbt/mo_creative/tree/main/examples/video_player"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  源码 <span aria-hidden="true">↗</span>
+                </a>
+                <a
+                  class="text-link"
+                  href="https://github.com/moui-mbt/mo_creative/blob/main/docs/video.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  host 解码文档 <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+            </div>
+          </article>
         </div>
         <p class="roadmap-footnote">
-          三个非游戏示例都有 native / wasm-gc 测试，并进入 Pages 构建与浏览器
+          四个非游戏示例都有 native / wasm-gc 测试，并进入 Pages 构建与浏览器
           smoke；这里展示的是构建产物中的真实页面。
         </p>
       </section>
@@ -444,7 +502,7 @@
           </a>
         </div>
         <p class="roadmap-footnote">
-          Moon Runner、Star Merge、Meteor Break、Moon Snake 与三个非游戏示例
+          Moon Runner、Star Merge、Meteor Break、Moon Snake 与四个非游戏示例
           都使用相同的 wasm-gc + Canvas2D Toy 运行时。
         </p>
       </section>

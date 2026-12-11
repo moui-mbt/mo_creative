@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -11,6 +11,16 @@ const siteDir = join(repoRoot, "_site");
 const reportPath = join(repoRoot, "artifacts", "browser-smoke.json");
 const screenshotsDir = join(repoRoot, "docs", "images");
 const withScreenshots = process.argv.includes("--screenshots");
+const expectedEntries = [
+  ["moon-runner", "./games/moon-runner/index.html"],
+  ["star-merge", "./games/star-merge/index.html"],
+  ["meteor-break", "./games/meteor-break/index.html"],
+  ["moon-snake", "./games/moon-snake/index.html"],
+  ["generative-orbit", "./sketches/generative-orbit/index.html"],
+  ["particle-type", "./sketches/particle-type/index.html"],
+  ["frame-player", "./demos/frame-player/index.html"],
+  ["video-player", "./demos/video-player/index.html"],
+];
 
 function readManifestEntries() {
   const manifestPath = join(siteDir, "games.json");
@@ -42,8 +52,26 @@ function readManifestEntries() {
       });
     }
   }
-  if (entries.length !== 7) {
-    fail(`manifest exposes ${entries.length} entries; expected 7`);
+  const ids = new Set();
+  for (const entry of entries) {
+    if (ids.has(entry.id)) {
+      fail(`manifest exposes duplicate entry id: ${entry.id}`);
+    }
+    ids.add(entry.id);
+  }
+  if (entries.length !== expectedEntries.length) {
+    fail(
+      `manifest exposes ${entries.length} entries; expected ${expectedEntries.length}`,
+    );
+  }
+  for (const [id, entryPath] of expectedEntries) {
+    const entry = entries.find(item => item.id === id);
+    if (!entry) {
+      fail(`manifest is missing required entry: ${id}`);
+    }
+    if (entry.path !== entryPath.replace(/^\.\//, "")) {
+      fail(`entry ${id} moved from ${entryPath} to ${entry.path}`);
+    }
   }
   return { manifest, entries };
 }
@@ -57,6 +85,7 @@ const mimeTypes = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".webm": "video/webm",
 };
 
 function fail(message) {
@@ -81,8 +110,49 @@ function startServer() {
         return;
       }
       const body = readFileSync(file);
+      const contentType =
+        mimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream";
+      const size = statSync(file).size;
+      const range = request.headers.range;
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!match) {
+          response.writeHead(416, { "content-range": `bytes */${size}` });
+          response.end();
+          return;
+        }
+        const suffixLength = !match[1] && match[2] ? Number(match[2]) : 0;
+        const start = match[1]
+          ? Number(match[1])
+          : suffixLength > 0
+            ? Math.max(0, size - suffixLength)
+            : 0;
+        const requestedEnd = match[2] ? Number(match[2]) : size - 1;
+        const end = Math.min(requestedEnd, size - 1);
+        if (
+          !Number.isFinite(start) ||
+          !Number.isFinite(end) ||
+          start > end ||
+          start >= size
+        ) {
+          response.writeHead(416, { "content-range": `bytes */${size}` });
+          response.end();
+          return;
+        }
+        response.writeHead(206, {
+          "content-type": contentType,
+          "content-range": `bytes ${start}-${end}/${size}`,
+          "content-length": end - start + 1,
+          "accept-ranges": "bytes",
+          "cache-control": "no-store",
+        });
+        response.end(body.subarray(start, end + 1));
+        return;
+      }
       response.writeHead(200, {
-        "content-type": mimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream",
+        "content-type": contentType,
+        "content-length": size,
+        "accept-ranges": "bytes",
         "cache-control": "no-store",
       });
       response.end(body);
@@ -269,6 +339,158 @@ async function inspectFramePlayer(page, label) {
   return ui;
 }
 
+async function inspectVideoPlayer(page, label) {
+  const ui = await page.evaluate(() => {
+    const video = document.querySelector("#video-source");
+    const sourceLabel = document.querySelector("#video-source-label");
+    const playToggle = document.querySelector("#play-toggle");
+    const seek = document.querySelector("#seek");
+    const loopToggle = document.querySelector("#loop-toggle");
+    const exportStatus = document.querySelector("#export-status");
+    const pngButton = document.querySelector("#export-png");
+    const webmButton = document.querySelector("#export-webm");
+    const failure = document.querySelector("#failure");
+    const seekStyle = seek ? getComputedStyle(seek) : null;
+    return {
+      hasVideo: video instanceof HTMLVideoElement,
+      readyState: video?.readyState ?? -1,
+      networkState: video?.networkState ?? -1,
+      src: video?.currentSrc ?? video?.src ?? "",
+      muted: Boolean(video?.muted),
+      playsInline: Boolean(video?.playsInline),
+      loop: Boolean(video?.loop),
+      duration: Number.isFinite(video?.duration) ? video.duration : 0,
+      currentTime: video?.currentTime ?? 0,
+      videoWidth: video?.videoWidth ?? 0,
+      videoHeight: video?.videoHeight ?? 0,
+      error: video?.error
+        ? { code: video.error.code, message: video.error.message ?? "" }
+        : null,
+      failureVisible: Boolean(failure && !failure.hidden),
+      sourceLabel: sourceLabel?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      playText: playToggle?.textContent?.trim() ?? "",
+      playPressed: playToggle?.getAttribute("aria-pressed") ?? "",
+      seekLabel: seek?.getAttribute("aria-label") ?? "",
+      seekDisabled: Boolean(seek?.disabled),
+      seekDisplay: seekStyle?.display ?? "",
+      seekMax: Number(seek?.max ?? 0),
+      loopLabel: loopToggle?.closest("label")?.textContent?.trim() ?? "",
+      loopChecked: Boolean(loopToggle?.checked),
+      exportStatus: exportStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      pngDisabled: Boolean(pngButton?.disabled),
+      webmDisabled: Boolean(webmButton?.disabled),
+      support: window.__videoPlayerExportSupport ?? null,
+      frameCount: window.__videoPlayerFrameCount ?? 0,
+    };
+  });
+  if (!ui.hasVideo) {
+    fail(`${label}: hidden source video is missing`);
+  }
+  if (ui.readyState < 2) {
+    fail(`${label}: video.readyState is ${ui.readyState}, expected at least 2`);
+  }
+  if (!ui.src.endsWith("/assets/sample.webm")) {
+    fail(`${label}: unexpected video source ${ui.src}`);
+  }
+  if (!ui.muted || !ui.playsInline || !ui.loop) {
+    fail(`${label}: source video must be muted, playsInline, and looping`);
+  }
+  if (ui.error) {
+    fail(`${label}: video decode error ${JSON.stringify(ui.error)}`);
+  }
+  if (ui.failureVisible) {
+    fail(`${label}: video failure overlay is visible`);
+  }
+  if (ui.videoWidth <= 0 || ui.videoHeight <= 0 || ui.duration <= 0) {
+    fail(`${label}: video metadata is incomplete`);
+  }
+  if (!ui.sourceLabel.toLowerCase().includes("video") ||
+      !ui.sourceLabel.toLowerCase().includes("p5.image")) {
+    fail(`${label}: host video decode label is missing`);
+  }
+  if (!ui.playText || !["播放", "暂停"].includes(ui.playText)) {
+    fail(`${label}: play/pause control is missing or has unexpected text`);
+  }
+  if (!ui.seekLabel || ui.seekDisabled || ui.seekDisplay === "none") {
+    fail(`${label}: seek slider is missing, unnamed, or disabled`);
+  }
+  if (ui.seekMax <= 1) {
+    fail(`${label}: seek slider has no usable duration`);
+  }
+  if (!ui.loopLabel.includes("循环") || !ui.loopChecked) {
+    fail(`${label}: loop control is missing or not checked`);
+  }
+  if (!ui.support || typeof ui.support.png !== "boolean" || typeof ui.support.webm !== "boolean") {
+    fail(`${label}: export capability detection was not published`);
+  }
+  if (!ui.exportStatus.includes("PNG")) {
+    fail(`${label}: export status does not report PNG capability`);
+  }
+  if (ui.pngDisabled === ui.support.png) {
+    fail(`${label}: PNG button state does not match capability detection`);
+  }
+  if (ui.webmDisabled === ui.support.webm) {
+    fail(`${label}: WebM button state does not match capability detection`);
+  }
+  if (!ui.support.webm && !ui.support.reason) {
+    fail(`${label}: WebM unsupported state has no explicit reason`);
+  }
+  if (ui.frameCount < 1) {
+    fail(`${label}: no decoded video frame reached MoonBit`);
+  }
+
+  const startedPlaying = ui.playPressed === "true";
+  await page.locator("#play-toggle").click();
+  await page.waitForTimeout(120);
+  if (startedPlaying) {
+    const pausedAt = await page.locator("#play-toggle").getAttribute("aria-pressed");
+    if (pausedAt !== "false") {
+      fail(`${label}: play/pause control did not pause`);
+    }
+    await page.locator("#play-toggle").click();
+  }
+  const before = await page.evaluate(
+    () => document.querySelector("#video-source")?.currentTime ?? 0,
+  );
+  await page.waitForFunction(
+    previous => {
+      const video = document.querySelector("#video-source");
+      return video && video.currentTime > previous + 0.05;
+    },
+    before,
+    { timeout: 8_000 },
+  );
+  const afterPlay = await page.evaluate(() => ({
+    currentTime: document.querySelector("#video-source")?.currentTime ?? 0,
+    pressed: document.querySelector("#play-toggle")?.getAttribute("aria-pressed"),
+  }));
+  if (afterPlay.pressed !== "true") {
+    fail(`${label}: play control does not report playing state`);
+  }
+
+  await page.locator("#play-toggle").click();
+  await page.waitForTimeout(80);
+  const seekTarget = Math.min(2.4, Math.max(0.2, ui.duration * 0.6));
+  await page.evaluate(target => {
+    const seek = document.querySelector("#seek");
+    seek.value = String(target);
+    seek.dispatchEvent(new Event("input", { bubbles: true }));
+  }, seekTarget);
+  await page.waitForFunction(
+    target => {
+      const video = document.querySelector("#video-source");
+      return video && Math.abs(video.currentTime - target) < 0.35;
+    },
+    seekTarget,
+    { timeout: 5_000 },
+  );
+  return {
+    ...ui,
+    currentTimeAfterPlay: afterPlay.currentTime,
+    seekTarget,
+  };
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -304,6 +526,7 @@ async function main() {
       "创意示例",
       "Moon Runner",
       "Host Frame Player",
+      "Video Player",
     ]) {
       if (!homeText.toLowerCase().includes(phrase.toLowerCase())) {
         fail(`showcase index is missing expected text: ${phrase}`);
@@ -338,11 +561,14 @@ async function main() {
         );
         const frameUi =
           entry.id === "frame-player" ? await inspectFramePlayer(page, entry.title) : undefined;
+        const videoUi =
+          entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
         results[entry.id] = {
           status: 200,
           creative: entry.creative,
           ...metrics,
           ...(frameUi ? { framePlayer: frameUi } : {}),
+          ...(videoUi ? { videoPlayer: videoUi } : {}),
         };
         if (withScreenshots) {
           mkdirSync(screenshotsDir, { recursive: true });

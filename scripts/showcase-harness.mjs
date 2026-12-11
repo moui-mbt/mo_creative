@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createServer } from "node:http";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,7 +17,18 @@ const mimeTypes = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".webm": "video/webm",
 };
+const expectedEntries = [
+  ["moon-runner", "./games/moon-runner/index.html"],
+  ["star-merge", "./games/star-merge/index.html"],
+  ["meteor-break", "./games/meteor-break/index.html"],
+  ["moon-snake", "./games/moon-snake/index.html"],
+  ["generative-orbit", "./sketches/generative-orbit/index.html"],
+  ["particle-type", "./sketches/particle-type/index.html"],
+  ["frame-player", "./demos/frame-player/index.html"],
+  ["video-player", "./demos/video-player/index.html"],
+];
 
 export function fail(message) {
   throw new Error(message);
@@ -53,13 +64,31 @@ export function readManifestEntries() {
       });
     }
   }
-  if (entries.length !== 7) {
-    fail(`manifest exposes ${entries.length} entries; expected 7`);
+  const ids = new Set();
+  for (const entry of entries) {
+    if (ids.has(entry.id)) {
+      fail(`manifest exposes duplicate entry id: ${entry.id}`);
+    }
+    ids.add(entry.id);
+  }
+  if (entries.length !== expectedEntries.length) {
+    fail(
+      `manifest exposes ${entries.length} entries; expected ${expectedEntries.length}`,
+    );
+  }
+  for (const [id, entryPath] of expectedEntries) {
+    const entry = entries.find(item => item.id === id);
+    if (!entry) {
+      fail(`manifest is missing required entry: ${id}`);
+    }
+    if (entry.path !== entryPath.replace(/^\.\//, "")) {
+      fail(`entry ${id} moved from ${entryPath} to ${entry.path}`);
+    }
   }
   return { manifest, entries };
 }
 
-export async function startServer() {
+export async function startServer({ port = 0, host = "127.0.0.1" } = {}) {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
   }
@@ -80,8 +109,49 @@ export async function startServer() {
         return;
       }
       const body = readFileSync(file);
+      const contentType =
+        mimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream";
+      const size = statSync(file).size;
+      const range = request.headers.range;
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!match) {
+          response.writeHead(416, { "content-range": `bytes */${size}` });
+          response.end();
+          return;
+        }
+        const suffixLength = !match[1] && match[2] ? Number(match[2]) : 0;
+        const start = match[1]
+          ? Number(match[1])
+          : suffixLength > 0
+            ? Math.max(0, size - suffixLength)
+            : 0;
+        const requestedEnd = match[2] ? Number(match[2]) : size - 1;
+        const end = Math.min(requestedEnd, size - 1);
+        if (
+          !Number.isFinite(start) ||
+          !Number.isFinite(end) ||
+          start > end ||
+          start >= size
+        ) {
+          response.writeHead(416, { "content-range": `bytes */${size}` });
+          response.end();
+          return;
+        }
+        response.writeHead(206, {
+          "content-type": contentType,
+          "content-range": `bytes ${start}-${end}/${size}`,
+          "content-length": end - start + 1,
+          "accept-ranges": "bytes",
+          "cache-control": "no-store",
+        });
+        response.end(body.subarray(start, end + 1));
+        return;
+      }
       response.writeHead(200, {
-        "content-type": mimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream",
+        "content-type": contentType,
+        "content-length": size,
+        "accept-ranges": "bytes",
         "cache-control": "no-store",
       });
       response.end(body);
@@ -92,10 +162,10 @@ export async function startServer() {
   });
   return new Promise((resolvePromise, reject) => {
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(port, host, () => {
       resolvePromise({
         server,
-        origin: `http://127.0.0.1:${server.address().port}`,
+        origin: `http://${host}:${server.address().port}`,
       });
     });
   });

@@ -14,6 +14,7 @@ const packages = [
   ["generative_orbit", "Generative Orbit"],
   ["particle_type", "Particle Type"],
   ["frame_player", "Host Frame Player"],
+  ["video_player", "Video Player"],
 ];
 
 function fail(message) {

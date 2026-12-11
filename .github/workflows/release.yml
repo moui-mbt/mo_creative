@@ -147,7 +147,8 @@ jobs:
             examples/moon_snake/game \
             examples/generative_orbit/sketch \
             examples/particle_type/sketch \
-            examples/frame_player/sketch
+            examples/frame_player/sketch \
+            examples/video_player/sketch
           do
             echo "::group::moon test $pkg --target native"
             moon test "$pkg" --target native
@@ -168,7 +169,8 @@ jobs:
             examples/moon_snake/game \
             examples/generative_orbit/sketch \
             examples/particle_type/sketch \
-            examples/frame_player/sketch
+            examples/frame_player/sketch \
+            examples/video_player/sketch
           do
             echo "::group::moon test $pkg --target wasm-gc"
             moon test "$pkg" --target wasm-gc

@@ -30,9 +30,15 @@ async function inspectStructure(page) {
       return ids.map(id => text(document.getElementById(id))).filter(Boolean).join(" ");
     };
     const canvas = document.querySelector("#game");
+    const video = document.querySelector("#video-source");
     const canvasName =
       canvas?.getAttribute("aria-label")?.trim() ||
       text(document.getElementById(canvas?.getAttribute("aria-labelledby") ?? "")) ||
+      "";
+    const controlName = element =>
+      element.getAttribute("aria-label")?.trim() ||
+      text(document.getElementById(element.getAttribute("aria-labelledby") ?? "")) ||
+      text(element.closest("label")) ||
       "";
     const focusableSelector =
       'a[href], button, input, select, textarea, canvas[tabindex], [tabindex]:not([tabindex="-1"])';
@@ -42,6 +48,7 @@ async function inspectStructure(page) {
         return (
           style.display !== "none" &&
           style.visibility !== "hidden" &&
+          !element.closest("[hidden]") &&
           element.getAttribute("aria-hidden") !== "true" &&
           !element.hasAttribute("disabled")
         );
@@ -64,6 +71,17 @@ async function inspectStructure(page) {
       disabled: button.disabled,
       tabIndex: button.tabIndex,
     }));
+    const controls = [
+      ...document.querySelectorAll("input, select, textarea"),
+    ].map(element => ({
+      id: element.id,
+      tag: element.tagName.toLowerCase(),
+      type: element.type ?? "",
+      name: controlName(element),
+      disabled: element.disabled,
+      tabIndex: element.tabIndex,
+      hidden: element.hidden,
+    }));
     return {
       lang: document.documentElement.lang,
       landmarks: {
@@ -83,6 +101,25 @@ async function inspectStructure(page) {
           }
         : null,
       buttons,
+      controls,
+      video: video
+        ? {
+            readyState: video.readyState,
+            muted: video.muted,
+            playsInline: video.playsInline,
+            loop: video.loop,
+            paused: video.paused,
+            currentTime: video.currentTime,
+            duration: video.duration,
+            videoWidth: video.videoWidth,
+            videoHeight: video.videoHeight,
+            ariaHidden: video.getAttribute("aria-hidden"),
+            tabIndex: video.tabIndex,
+            error: video.error
+              ? { code: video.error.code, message: video.error.message ?? "" }
+              : null,
+          }
+        : null,
       focusables,
       positiveTabIndex: focusables.filter(item => item.tabIndex > 0),
       loadingVisible: (() => {
@@ -167,6 +204,47 @@ function structureFailures(entry, structure, focus) {
       failures.push(`button ${button.id || "(anonymous)"} is not keyboard reachable`);
     }
   }
+  for (const control of structure.controls) {
+    if (!control.name) {
+      failures.push(
+        `${control.tag} ${control.id || "(anonymous)"} has no accessible name`,
+      );
+    }
+    if (!control.disabled && control.tabIndex < 0) {
+      failures.push(
+        `${control.tag} ${control.id || "(anonymous)"} is not keyboard reachable`,
+      );
+    }
+  }
+  if (structure.video) {
+    if (structure.video.readyState < 2) {
+      failures.push(
+        `source video readyState is ${structure.video.readyState}, expected at least 2`,
+      );
+    }
+    if (!structure.video.muted || !structure.video.playsInline || !structure.video.loop) {
+      failures.push("source video must be muted, playsInline, and looping");
+    }
+    if (structure.video.error) {
+      failures.push(`source video has a media error: ${JSON.stringify(structure.video.error)}`);
+    }
+    if (structure.video.ariaHidden !== "true" || structure.video.tabIndex >= 0) {
+      failures.push("hidden source video is exposed as an interactive control");
+    }
+    if (structure.video.videoWidth <= 0 || structure.video.videoHeight <= 0) {
+      failures.push("source video metadata is missing");
+    }
+    for (const id of ["play-toggle", "seek", "loop-toggle", "export-png", "export-webm"]) {
+      const control =
+        structure.controls.find(item => item.id === id) ??
+        structure.buttons.find(item => item.id === id);
+      if (!control) {
+        failures.push(`video control #${id} is missing`);
+      } else if (!control.name && !control.text) {
+        failures.push(`video control #${id} has no accessible name`);
+      }
+    }
+  }
   if (structure.positiveTabIndex.length > 0) {
     failures.push("positive tabindex values disturb the natural focus order");
   }
@@ -220,9 +298,12 @@ async function sampleCanvas(page) {
 }
 
 async function inspectReducedMotion(context, entry, origin) {
-  const requiresMotionToggle = ["frame-player", "generative-orbit", "particle-type"].includes(
-    entry.id,
-  );
+  const requiresMotionToggle = [
+    "frame-player",
+    "video-player",
+    "generative-orbit",
+    "particle-type",
+  ].includes(entry.id);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -231,8 +312,30 @@ async function inspectReducedMotion(context, entry, origin) {
     await waitForRunning(page, entry, origin);
     await page.waitForTimeout(350);
     const canvasBefore = await sampleCanvas(page);
+    const videoBefore = await page.evaluate(() => {
+      const video = document.querySelector("#video-source");
+      return video
+        ? {
+            present: true,
+            paused: video.paused,
+            currentTime: video.currentTime,
+            readyState: video.readyState,
+          }
+        : { present: false };
+    });
     await page.waitForTimeout(300);
     const canvasAfter = await sampleCanvas(page);
+    const videoAfter = await page.evaluate(() => {
+      const video = document.querySelector("#video-source");
+      return video
+        ? {
+            present: true,
+            paused: video.paused,
+            currentTime: video.currentTime,
+            readyState: video.readyState,
+          }
+        : { present: false };
+    });
     const result = await page.evaluate(() => {
       const loadingMark = document.querySelector(".loading-mark");
       const motionToggle = document.querySelector("[data-motion-toggle]");
@@ -282,6 +385,14 @@ async function inspectReducedMotion(context, entry, origin) {
         failures.push("reduced-motion canvas is still changing over time");
       }
     }
+    if (videoBefore.present) {
+      if (!videoBefore.paused || !videoAfter.paused) {
+        failures.push("source video is still playing under reduced motion");
+      }
+      if (Math.abs(videoAfter.currentTime - videoBefore.currentTime) > 0.02) {
+        failures.push("source video currentTime changed under reduced motion");
+      }
+    }
     if (requiresMotionToggle && !result.toggle) {
       failures.push("the paused animation control is missing");
     }
@@ -300,6 +411,7 @@ async function inspectReducedMotion(context, entry, origin) {
         after: canvasAfter,
         static: canvasBefore.hash === canvasAfter.hash,
       },
+      video: { before: videoBefore, after: videoAfter },
       pageErrors: errors,
       failures,
       passed: failures.length === 0,

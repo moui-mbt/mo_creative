@@ -6,9 +6,10 @@
 **Mo Creative** 是一个 MoonBit 写的 creative coding kit：根包提供与具体游戏无关的
 数学、几何、时间步进、确定性随机、粒子、相机和输入事件；`p5/` 提供 p5 风格的
 颜色、变换、路径、文字与 sketch 生命周期。仓库里的四款游戏是 examples，不是
-套件的全部，产品第一眼先展示三个**非游戏 creative 示例**：两个生成式
-sketch，以及一个由 host 提供 RGBA 帧、MoonBit 绘制并可在浏览器导出的
-frame player。
+套件的全部，产品第一眼先展示四个**非游戏 creative 示例**：两个生成式
+sketch、一个由 host 提供 RGBA 帧的 frame player，以及一个由浏览器
+`<video>` 解码本地 WebM 的 video player。视频解码与导出留在浏览器，MoonBit
+只接收 RGBA 帧并用 p5 绘制。
 
 在线 Showcase：**https://moui-mbt.github.io/mo_creative/**
 
@@ -27,12 +28,12 @@ frame player。
 | ![Generative Orbit 生成式轨道](docs/images/generative-orbit.png) | ![Particle Type 粒子文字](docs/images/particle-type.png) |
 | 种子驱动的 noise 轨道、HSB 色相与逐帧变换 | 指针排斥粒子文字，弹簧力重新聚合 |
 
-### Host frames / Host 帧
+### Host frames / Host 帧与视频解码
 
-| Host Frame Player |
-|---|
-| ![Host Frame Player](docs/images/frame-player.png) |
-| 浏览器逐帧生成 RGBA，MoonBit 用 `p5.Image` + `Surface.draw_image` 绘制；PNG / WebM 导出在浏览器 host 侧完成 |
+| Host Frame Player | Video Player |
+|---|---|
+| ![Host Frame Player](docs/images/frame-player.png) | ![Video Player](docs/images/video-player.png) |
+| 浏览器逐帧生成 RGBA，MoonBit 用 `p5.Image` + `Surface.draw_image` 绘制；PNG / WebM 导出在浏览器 host 侧完成 | 浏览器 `<video>` 解码本地 VP9 WebM，取帧为 RGBA 后交给同一 `p5.Image` 绘制路径；支持播放、seek、loop 与导出 |
 
 ### Playable examples / 可玩示例
 
@@ -59,11 +60,11 @@ frame player。
   surface、文本、RGBA `Image` 像素容器、`Sketch` 生命周期和 headless
   `Recorder`。
 - **`sketch/`**：宿主侧通用 fixed-step `FrameClock`，不含具体游戏或 paint 代码。
-- **`examples/`**：两个 creative sketch、一个 host frame player、四款可玩示例，
-  以及各自的 Toy 宿主。
+- **`examples/`**：两个 creative sketch、一个 host frame player、一个浏览器
+  video player、四款可玩示例，以及各自的 Toy 宿主。
   Moon Runner 的规则在 `examples/moon_runner/game/`，p5 paint 在
   `examples/moon_runner/sketch/`。
-- **`showcase/`**：GitHub Pages 静态页；构建时把七个 Toy 复制进 `_site/`。
+- **`showcase/`**：GitHub Pages 静态页；构建时把八个 Toy 复制进 `_site/`。
 
 依赖方向是单向的：根包只依赖 MoonBit core；`p5/` 不依赖根包；
 `sketch/` 依赖根包；examples 可依赖根包、`p5/` 和 `sketch/` 的通用部分。
@@ -74,8 +75,8 @@ frame player。
 环境要求：
 
 - MoonBit CLI；版本固定在 `.moonbit-toolchain`；
-- Node.js 22.12+，用于 showcase、Toy 打包和 Playwright smoke/axe；
-- Python 3，仅用于本地静态文件服务器。
+- Node.js 22.12+，用于 showcase、Toy 打包、Playwright smoke/axe 和本地
+  静态文件服务器。
 
 > **发布状态：** `0.2.0` 已合入 `main`，但还没有 tag、GitHub release 或
 > mooncakes 发布。当前请从本仓库或本地 workspace 使用；`moon add` 是发布后
@@ -133,11 +134,13 @@ for event in recorder.snapshot() {
 ```sh
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
-python3 -m http.server 8080 --directory _site
+npm run serve
 ```
 
 打开 `http://127.0.0.1:8080/`。页面必须通过 HTTP 加载 `app.wasm`，不能直接
-用 `file://` 打开。浏览器 smoke 与截图：
+用 `file://` 打开。`npm run serve` 支持 HTTP byte range，video player 的 seek
+可以在本地正常工作；Python 内置 `http.server` 不支持 Range。浏览器 smoke
+与截图：
 
 ```sh
 npx playwright install chromium
@@ -145,7 +148,7 @@ npm run smoke
 npm run smoke:screenshots
 ```
 
-`npm run smoke` 用 Playwright Chromium 检查首页、三个非游戏示例和四款游戏
+`npm run smoke` 用 Playwright Chromium 检查首页、四个非游戏示例和四款游戏
 示例；`npm run smoke:screenshots` 会同时刷新 README 使用的
 `docs/images/*.png`。
 
@@ -172,13 +175,13 @@ core。`Game`、`Player`、`LevelGenerator`、`ScoreState`、`GameConfig`、
 | Package | Targets |
 |---|---|
 | 根包、`p5/`、`sketch/` | `native`、`wasm-gc`、`wasm` |
-| 三个非游戏示例核心（含 frame player） | `native`、`wasm-gc`、`wasm` |
+| 四个非游戏示例核心（含 frame player 与 video player） | `native`、`wasm-gc`、`wasm` |
 | `examples/moon_runner/game` 与 `examples/moon_runner/sketch` | `native`、`wasm-gc`、`wasm` |
 | 其余三款游戏核心 | `native`、`wasm-gc`、`wasm` |
-| `examples/toy_canvas/` 与七个 `toy_wasm/` | `wasm-gc` |
+| `examples/toy_canvas/` 与八个 `toy_wasm/` | `wasm-gc` |
 
 CI 在 native 与 wasm-gc 下显式测试根包、`p5/`、`sketch/`、Moon Runner 的
-game/sketch、其余三款游戏和三个非游戏示例；Toy 仅做 wasm-gc 构建与打包。
+game/sketch、其余三款游戏和四个非游戏示例；Toy 仅做 wasm-gc 构建与打包。
 
 ## 示例
 
@@ -189,12 +192,13 @@ game/sketch、其余三款游戏和三个非游戏示例；Toy 仅做 wasm-gc �
 | [`generative_orbit`](examples/generative_orbit) | 84 个粒子沿种子流场旋转，逐帧改变轨道与颜色 | `noise`、`Random`、HSB、`push/pop`、`translate/rotate` |
 | [`particle_type`](examples/particle_type) | “MO” 粒子文字，指针推开、弹簧回位 | `setup/draw`、`frame`、pointer 输入、`dist`、`constrain` |
 | [`frame_player`](examples/frame_player) | host 逐帧生成 RGBA，`p5.Image` 绘制；播放/暂停、速度、图案、尺寸与导出 | `Image::from_rgba`、`Sketch::image`、`Surface.draw_image` |
+| [`video_player`](examples/video_player) | 浏览器 `<video>` 解码本地 VP9 WebM，取帧为 RGBA；播放/暂停、seek、loop 与导出 | `Image::from_rgba`、`Sketch::image`、`Surface.draw_image`、host frame ABI |
 
-三者都没有计分、关卡、胜负或 Moon Runner 规则。frame player 的帧由浏览器
-host 生成，MoonBit 只接收 RGBA 像素并绘制，不包含解码器。各自带 Toy 入口、
-打包脚本和 native/wasm-gc 测试。
+四者都没有计分、关卡、胜负或 Moon Runner 规则。frame player 的帧由浏览器
+host 生成，video player 的帧由浏览器 `<video>` 解码；MoonBit 只接收 RGBA
+像素并绘制，不包含解码器。各自带 Toy 入口、打包脚本和 native/wasm-gc 测试。
 
-### Host frames + export / Host 帧与导出
+### Host video/frames + export / Host 视频帧与导出
 
 `p5.Image` 现在是有真实 RGBA8 数据的像素容器。host 可以把已解码/已生成的
 帧交给 MoonBit，再由 `Sketch::image` / `Surface.draw_image` 缩放、透明度与
@@ -209,8 +213,16 @@ sketch.image(image, 0.0, 0.0, width=960.0, height=540.0)
 
 本仓库仍不内置解码器。PNG 快照与 WebM 录制由浏览器 host 的
 `examples/creative_canvas/export-tools.js` 使用 Canvas2D
-`toBlob` / `captureStream` + `MediaRecorder` 完成；支持边界、ABI 契约和最小
-示例见 [`docs/video.md`](docs/video.md)。
+`toBlob` / `captureStream` + `MediaRecorder` 完成。video player 则把隐藏
+`<video>` 的解码结果经 Canvas2D 采样为 RGBA 帧：
+
+```text
+browser <video> decode → drawImage(video) → RGBA8 chunks → p5.Image
+```
+
+视频文件加载、codec 支持、自动播放限制与 seek 都在浏览器；MoonBit 不读取
+WebM，也没有播放时钟或 codec 句柄。完整的两条 host 路径、ABI 契约、资产
+许可证和浏览器边界见 [`docs/video.md`](docs/video.md)。
 
 ### Playable examples
 
@@ -236,6 +248,7 @@ examples/creative_canvas/     共享 Canvas2D Toy 宿主与浏览器导出工具
 examples/generative_orbit/    非游戏生成式轨道 sketch + Toy
 examples/particle_type/       非游戏粒子文字 sketch + Toy
 examples/frame_player/        host 提供 RGBA 帧的播放器 + PNG/WebM 导出
+examples/video_player/        host <video> 解码 WebM 的帧播放器 + PNG/WebM 导出
 examples/toy_canvas/          四款游戏共享的 Canvas2D Surface
 examples/moon_runner/game/    Moon Runner 规则、关卡、计分、输入映射、Runner
 examples/moon_runner/sketch/  Moon Runner p5 paint
@@ -252,18 +265,20 @@ docs/                         迁移文档、提交文档、自动生成截图
 
 ![Mo Creative Showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` 会先打包七个 Toy，然后复制到：
+`node scripts/build-showcase.mjs` 会先打包八个 Toy，然后复制到：
 
 - `_site/sketches/generative-orbit/`
 - `_site/sketches/particle-type/`
 - `_site/demos/frame-player/`
+- `_site/demos/video-player/`
 - `_site/games/moon-runner/`
 - `_site/games/star-merge/`
 - `_site/games/meteor-break/`
 - `_site/games/moon-snake/`
 
 同时写入 `_site/games.json`，其中保留全部旧游戏入口与 `sketches` 数组，
-并新增 `demos` 数组；四个游戏与两个旧 sketch 的 URL 保持不变。
+并保留 `demos` 数组中的 frame-player 与新增 video-player；四个游戏、两个旧
+sketch 与旧 frame-player 的 URL 保持不变。
 构建脚本校验 HTML/CSS/JS 相对路径、包大小和缺失资源；浏览器 smoke 再检查真实
 页面加载、canvas 尺寸、非空白像素和未捕获异常。
 
@@ -273,6 +288,7 @@ docs/                         迁移文档、提交文档、自动生成截图
 node examples/generative_orbit/package-toy.mjs
 node examples/particle_type/package-toy.mjs
 node examples/frame_player/package-toy.mjs
+node examples/video_player/package-toy.mjs
 node examples/moon_runner/package-toy.mjs
 node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
@@ -311,6 +327,8 @@ moon test examples/particle_type/sketch --target native
 moon test examples/particle_type/sketch --target wasm-gc
 moon test examples/frame_player/sketch --target native
 moon test examples/frame_player/sketch --target wasm-gc
+moon test examples/video_player/sketch --target native
+moon test examples/video_player/sketch --target wasm-gc
 
 npm ci
 node scripts/package-all-toys.mjs
@@ -333,9 +351,10 @@ wasm-gc 下运行。性能与可访问性门禁的测量方法、CI 地板和已
 CI 结构：
 
 - `quality`：格式、`moon check`、全包 native/wasm-gc 测试、Toy 打包、Showcase；
-- `browser-smoke`：Playwright Chromium 动态读取 manifest，检查首页、三个
+- `browser-smoke`：Playwright Chromium 动态读取 manifest，检查首页、四个
   非游戏示例、四款游戏、frame player 的 host 标签、控件和导出能力检测，
-  并运行 `npm run perf` 与 `npm run a11y`；三类 JSON 报告作为
+  video player 的 `readyState`、播放推进、seek、loop 与导出控件，并运行
+  `npm run perf` 与 `npm run a11y`；三类 JSON 报告作为
   `browser-quality-evidence` artifact 上传；
 - `platform-matrix`：Ubuntu 与 macOS 跑 check、native 测试与打包；
 - `windows`：Windows 上执行 `moon check` 与全部 Toy 的 wasm-gc 编译/打包，
@@ -347,10 +366,11 @@ CI 结构：
   sketch/游戏/Toy，以及 PR 规则。
 - [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
   可用的举报方式。
-- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2 与后续候选方向，不承诺日期。
+- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P3.1 与后续候选方向，
+  不承诺日期。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
   覆盖范围。
-- [可访问性说明](docs/accessibility.md)：七个入口的 landmark、键盘路径、
+- [可访问性说明](docs/accessibility.md)：八个入口的 landmark、键盘路径、
   reduced-motion 行为与已知限制。
 - [发布手册](docs/release.md)：0.2.0 的 tag、GitHub draft release、
   mooncakes 前置条件和失败处理；正式动作由 owner 执行。
@@ -360,13 +380,14 @@ CI 结构：
 
 ## Current limitations / 当前限制
 
-- **没有内置视频/图片解码器或视频播放器**；不能读取视频文件、PNG/JPEG 或
-  调用 `decode`。视频类输入必须由 host 逐帧提供 RGBA，MoonBit 侧只绘制像素。
+- **MoonBit 内没有内置视频/图片解码器或播放器**，不能读取视频文件、
+  PNG/JPEG 或调用 `decode`。video player 示例由浏览器 `<video>` 负责加载、
+  codec 解码、播放时钟与 seek；MoonBit 只接收 RGBA 帧并用 p5 绘制。
 - PNG/WebM 导出只在浏览器 host 侧实现；原生 target 没有编码器。WebM 依赖
   `MediaRecorder`、`canvas.captureStream` 与受支持的 MIME 类型，不支持时会
   明确报告原因。
-- 没有音频、资源加载器、图片过滤器或 `loadImage`；`Image` 支持像素读写但不负责
-  文件加载。
+- 没有音频、资源加载器、图片过滤器、文本度量或 `loadImage`；`Image` 支持
+  像素读写但不负责文件加载。
 - 没有 WebGPU、后端切换或平台窗口 API；surface 由宿主提供。
 - 浏览器 smoke 只覆盖 CI 中的 Chromium；macOS 覆盖 native 测试，Windows
   覆盖 `moon check` 与 wasm-gc Toy 打包，native 测试由 Ubuntu/macOS 覆盖。
@@ -374,9 +395,10 @@ CI 结构：
   API 中。
 - B站 Toy 上传、预览、视频首发与独占状态仍由 owner 完成，仓库不声明已完成。
 
-host 帧路线已在 P2.1 落地：host 解码/生成帧，MoonBit 通过
-`p5.Image` 与 `Surface.draw_image` 绘制，导出留在浏览器。仍未实现的是
-MoonBit 内的解码/编码、原生导出、音频与资源加载。
+两条 host 路线已落地：P2.1 的程序化 host 帧与 P3.1 的浏览器 `<video>`
+解码帧都进入同一 `p5.Image` + `Surface.draw_image` 路径，导出留在浏览器。
+仍未实现的是 MoonBit 内的解码/编码、原生导出、音频、资源加载、过滤器、
+`loadImage` 与文本度量。
 
 ## License
 
