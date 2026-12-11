@@ -70,12 +70,39 @@ pub fn NullSurface::is_null(self : NullSurface) -> Bool {
 
 ///|
 fn surface_metrics_fallback(font : FontSpec) -> TextMetrics {
+  let size = if font.size.is_nan() || font.size.is_inf() {
+    14.0
+  } else {
+    font.size.max(0.0)
+  }
   TextMetrics::new(
     width=0.0,
-    height=font.size * 1.2,
-    ascent=font.size * 0.8,
-    descent=font.size * 0.2,
+    height=size * 1.2,
+    ascent=size * 0.8,
+    descent=size * 0.2,
+    line_gap=size * 0.2,
   )
+}
+
+///|
+fn fallback_text_advance(text : String, font : FontSpec) -> Double {
+  let size = if font.size.is_nan() || font.size.is_inf() {
+    14.0
+  } else {
+    font.size.max(0.0)
+  }
+  let characters = text_char_count(text)
+  let spacing = if font.letter_spacing.is_nan() || font.letter_spacing.is_inf() {
+    0.0
+  } else {
+    font.letter_spacing
+  }
+  let base = characters.to_double() * size * 0.5
+  if characters <= 1 {
+    base
+  } else {
+    (base + (characters - 1).to_double() * spacing).max(0.0)
+  }
 }
 
 ///|
@@ -154,7 +181,7 @@ pub impl Surface for NullSurface with fn fill_text(_, _, _, _, _, _, _, _, _, _)
 
 ///|
 pub impl Surface for NullSurface with fn measure_width(_, text, font) {
-  text.length().to_double() * font.size * 0.5
+  fallback_text_advance(text, font)
 }
 
 ///|
@@ -442,17 +469,12 @@ pub impl Surface for Recorder with fn fill_text(
 
 ///|
 pub impl Surface for Recorder with fn measure_width(_, text, font) {
-  text.length().to_double() * font.size * 0.5
+  fallback_text_advance(text, font)
 }
 
 ///|
 pub impl Surface for Recorder with fn text_metrics(_, font) {
-  TextMetrics::new(
-    width=0.0,
-    height=font.size * 1.2,
-    ascent=font.size * 0.8,
-    descent=font.size * 0.2,
-  )
+  surface_metrics_fallback(font)
 }
 
 ///|

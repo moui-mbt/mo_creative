@@ -29,6 +29,7 @@ const expectedEntries = [
   ["frame-player", "./demos/frame-player/index.html"],
   ["video-player", "./demos/video-player/index.html"],
   ["image-playground", "./demos/image-playground/index.html"],
+  ["typography-playground", "./demos/typography-playground/index.html"],
 ];
 
 export function fail(message) {

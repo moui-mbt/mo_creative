@@ -126,7 +126,7 @@ static check was performed.
 
 ## Toy assets
 
-`node scripts/package-all-toys.mjs` builds and validates eight packages:
+`node scripts/package-all-toys.mjs` builds and validates ten packages:
 
 | Toy | Zip |
 |---|---|
@@ -138,6 +138,8 @@ static check was performed.
 | Moon Snake | `artifacts/moon-snake-toy.zip` |
 | Host Frame Player | `artifacts/frame-player-toy.zip` |
 | Video Player | `artifacts/video-player-toy.zip` |
+| Image Playground | `artifacts/image-playground-toy.zip` |
+| Typography Playground | `artifacts/typography-playground-toy.zip` |
 
 Each package must contain `index.html` at the zip root and use relative paths.
 The packagers reject external runtime dependencies, iframes, source maps,
@@ -145,7 +147,7 @@ forbidden files, non-whitelisted extensions, an entry over 1 MiB, or a package
 over 50 MiB. The JSON reports in `artifacts/*-package.json` include the size and
 SHA-256 for each zip.
 
-The release workflow regenerates a `SHA256SUMS` file for the eight zips. Do not
+The release workflow regenerates a `SHA256SUMS` file for the ten zips. Do not
 hand-edit it.
 
 ## Showcase and Pages verification
@@ -157,14 +159,17 @@ node scripts/build-showcase.mjs
 npm run smoke
 ```
 
-The build stages the nine entries under `_site/sketches/`, `_site/demos/`, and
+The build stages the ten entries under `_site/sketches/`, `_site/demos/`, and
 `_site/games/`, writes `_site/games.json`, and validates relative assets. The
-smoke test reads the manifest and checks the index, all nine entries, canvas
+smoke test reads the manifest and checks the index, all ten entries, canvas
 dimensions, non-blank pixels, page errors, and failed requests. It also checks
 the frame player's host-frame label, playback control, and export capability
 detection, plus the video player's `readyState`, playback progress, seek, loop,
 and export controls, and the image playground's decoded upload, filter controls,
-pixel changes, and PNG export capability.
+pixel changes, and PNG export capability. The typography playground check
+verifies that host Canvas2D `measureText` metrics reached MoonBit, that text,
+font size, and alignment changes alter the canvas, that empty text has an
+explicit zero-layout state, and that PNG export is present.
 
 Then verify the production Pages deployment:
 
@@ -172,7 +177,7 @@ Then verify the production Pages deployment:
 curl -fsSI https://moui-mbt.github.io/mo_creative/
 ```
 
-Open the live showcase in a browser and check the nine entries and the README
+Open the live showcase in a browser and check the ten entries and the README
 gallery. Pages reflects the latest successful `main` deployment, not a tag. A
 green local build and a successful Pages workflow do not prove Bilibili upload
 or review.
@@ -214,7 +219,7 @@ The workflow:
    versions agree;
 3. runs formatting, checks, tests, `moon doc`, Toy packaging, showcase build,
    and browser smoke;
-4. uploads the eight Toy zips, package reports, and `SHA256SUMS` as a workflow
+4. uploads the ten Toy zips, package reports, and `SHA256SUMS` as a workflow
    artifact;
 5. verifies that the GitHub release for the tag exists and is still a draft;
 6. uploads the assets to that draft with `gh release upload`.
@@ -252,12 +257,12 @@ Confirm:
 
 - `isDraft` is `true`;
 - `tagName` is `v0.2.0`;
-- all nine Toy zips are attached;
+- all ten Toy zips are attached;
 - `SHA256SUMS` is attached;
 - the package reports match the workflow artifact and local files.
 
 The package reports are uploaded as workflow evidence, not necessarily as
-public release assets. The release asset set is the nine zips plus
+public release assets. The release asset set is the ten zips plus
 `SHA256SUMS`.
 
 ## Publish the GitHub release

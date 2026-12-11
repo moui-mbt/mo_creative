@@ -21,6 +21,7 @@ const expectedEntries = [
   ["frame-player", "./demos/frame-player/index.html"],
   ["video-player", "./demos/video-player/index.html"],
   ["image-playground", "./demos/image-playground/index.html"],
+  ["typography-playground", "./demos/typography-playground/index.html"],
 ];
 
 function readManifestEntries() {
@@ -659,6 +660,147 @@ async function inspectImagePlayground(page, label) {
   };
 }
 
+async function inspectTypographyPlayground(page, label) {
+  const ui = await page.evaluate(() => {
+    const state = window.__typographyPlaygroundState ?? null;
+    const host = window.__moCreativeHostTextMetrics ?? null;
+    const support = window.__typographyPlaygroundExportSupport ?? null;
+    const hostLabel = document.querySelector("#host-decode-label");
+    const failure = document.querySelector("#failure");
+    const layoutStatus = document.querySelector("#layout-status");
+    const fontStatus = document.querySelector("#font-status");
+    const png = document.querySelector("#export-png");
+    return {
+      state,
+      host,
+      support,
+      hostLabel: hostLabel?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      failureVisible: Boolean(failure && !failure.hidden),
+      layoutStatus: layoutStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      fontStatus: fontStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      pngExists: png instanceof HTMLButtonElement,
+      pngName: png?.getAttribute("aria-label") || png?.textContent?.trim() || "",
+      pngDisabled: Boolean(png?.disabled),
+    };
+  });
+  if (!ui.state) {
+    fail(`${label}: typography state was not published`);
+  }
+  if (!ui.state.ready || ui.state.error) {
+    fail(`${label}: typography playground was not ready: ${JSON.stringify(ui.state)}`);
+  }
+  if (ui.state.hostMetrics !== true || ui.state.metricCalls <= 0) {
+    fail(`${label}: host Canvas2D metrics were not delivered to MoonBit`);
+  }
+  if (ui.host?.engine !== "Canvas2D measureText") {
+    fail(`${label}: host text metrics engine is not Canvas2D measureText`);
+  }
+  if (
+    ui.state.layoutWidth <= 0 ||
+    ui.state.layoutHeight <= 0 ||
+    ui.state.lineCount <= 0 ||
+    ui.state.ascent <= 0 ||
+    ui.state.descent <= 0
+  ) {
+    fail(`${label}: host text metrics are incomplete: ${JSON.stringify(ui.state)}`);
+  }
+  if (!ui.hostLabel.toLowerCase().includes("host font metrics, no moonbit shaping")) {
+    fail(`${label}: host font metrics label is missing`);
+  }
+  if (ui.failureVisible) {
+    fail(`${label}: typography failure overlay is visible`);
+  }
+  if (!ui.pngExists || !ui.pngName) {
+    fail(`${label}: PNG export control is missing or unnamed`);
+  }
+  if (!ui.support || typeof ui.support.png !== "boolean") {
+    fail(`${label}: PNG export capability detection was not published`);
+  }
+  if (ui.pngDisabled === ui.support.png) {
+    fail(`${label}: PNG button state does not match capability detection`);
+  }
+  if (!ui.fontStatus) {
+    fail(`${label}: font status message is missing`);
+  }
+
+  const before = await sampleCanvasHash(page);
+  if (!before.available || before.distinctColors < 6) {
+    fail(`${label}: typography canvas is blank: ${JSON.stringify(before)}`);
+  }
+  const originalText = ui.state.text;
+
+  await page.locator("#text-input").fill(
+    "Browser metrics\ndrive honest line breaks.\nMoonBit wraps and aligns.",
+  );
+  await page.waitForFunction(
+    state => window.__typographyPlaygroundState?.text?.includes("wraps and aligns"),
+    null,
+    { timeout: 5_000 },
+  );
+  await page.waitForTimeout(160);
+  const afterText = await sampleCanvasHash(page);
+  if (afterText.hash === before.hash) {
+    fail(`${label}: editing text did not change canvas pixels`);
+  }
+
+  await page.locator("#font-size").evaluate(element => {
+    element.value = "64";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.fontSize === 64,
+    null,
+    { timeout: 5_000 },
+  );
+  await page.waitForTimeout(160);
+  const afterFontSize = await sampleCanvasHash(page);
+  if (afterFontSize.hash === afterText.hash) {
+    fail(`${label}: changing font size did not change canvas pixels`);
+  }
+
+  await page.locator("#align").selectOption("1");
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.alignment === "center",
+    null,
+    { timeout: 5_000 },
+  );
+  await page.waitForTimeout(160);
+  const afterAlign = await sampleCanvasHash(page);
+  if (afterAlign.hash === afterFontSize.hash) {
+    fail(`${label}: changing alignment did not change canvas pixels`);
+  }
+
+  await page.locator("#text-input").fill("");
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.empty === true,
+    null,
+    { timeout: 5_000 },
+  );
+  const emptyState = await page.evaluate(() => ({
+    state: window.__typographyPlaygroundState,
+    status: document.querySelector("#layout-status")?.textContent ?? "",
+  }));
+  if (
+    emptyState.state.lineCount !== 0 ||
+    emptyState.state.layoutWidth !== 0 ||
+    !emptyState.status.includes("空文本")
+  ) {
+    fail(`${label}: empty text does not have an explicit zero-layout state`);
+  }
+
+  await page.locator("#text-input").fill(originalText);
+  await page.waitForTimeout(140);
+  return {
+    ...ui,
+    canvas: { before, afterText, afterFontSize, afterAlign },
+    emptyState: {
+      lineCount: emptyState.state.lineCount,
+      layoutWidth: emptyState.state.layoutWidth,
+      status: emptyState.status,
+    },
+  };
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -735,6 +877,10 @@ async function main() {
           entry.id === "image-playground"
             ? await inspectImagePlayground(page, entry.title)
             : undefined;
+        const typographyUi =
+          entry.id === "typography-playground"
+            ? await inspectTypographyPlayground(page, entry.title)
+            : undefined;
         results[entry.id] = {
           status: 200,
           creative: entry.creative,
@@ -742,6 +888,7 @@ async function main() {
           ...(frameUi ? { framePlayer: frameUi } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
+          ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
         };
         if (withScreenshots) {
           mkdirSync(screenshotsDir, { recursive: true });

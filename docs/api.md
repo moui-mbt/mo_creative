@@ -21,6 +21,7 @@ checkout and workspace setup.
 | `moui-mbt/mo_creative/examples/frame_player/sketch` | Host-frame player and deterministic playback state | [`examples/frame_player/sketch/pkg.generated.mbti`](../examples/frame_player/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/video_player/sketch` | Browser-decoded video frame container and media-clock state | [`examples/video_player/sketch/pkg.generated.mbti`](../examples/video_player/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/image_playground/sketch` | Host-decoded image container, filter selection, and display state | [`examples/image_playground/sketch/pkg.generated.mbti`](../examples/image_playground/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/typography_playground/sketch` | Host-measured typography parameters, line layout, and display state | [`examples/typography_playground/sketch/pkg.generated.mbti`](../examples/typography_playground/sketch/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never
@@ -102,6 +103,17 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   image dimensions, applies the current transform/blend mode, clamps opacity,
   and forwards an optional tint to `Surface::draw_image`. Backends scale actual
   pixel data using their smoothing setting.
+- **Text and layout:** `FontSpec` stores family, size, weight, italic, leading,
+  and letter spacing; `TextMetrics` stores width, height, ascent, descent, and
+  line gap. `Sketch::measure_text`, `text_width`, `text_metrics`, `text_height`,
+  and `text_line_gap` query the active surface, while `Sketch::layout_text`
+  wraps by word or character, preserves explicit newlines, applies
+  left/center/right alignment and line height, and returns `TextLayout` with
+  anchor-relative `TextLine` offsets. `Sketch::text` uses the same layout path.
+  The browser host can implement `Surface::measure_width` and
+  `Surface::text_metrics` with Canvas2D `measureText`; `Recorder` and
+  `NullSurface` use a deterministic equal-advance fallback that is not real
+  font measurement. There is no font decoder or complex shaping.
 
 Minimal image construction and drawing:
 
@@ -126,6 +138,34 @@ image.filter_in_place(@p5.Filter::Invert)
 mutates the current image. Blur radius is rounded to whole pixels, must be in
 `0.0..=32.0`, and samples outside the image clamp to the nearest edge. See
 [`image.md`](image.md) for the full channel, alpha, rounding, and edge contract.
+
+Minimal text layout with an injected measurer:
+
+```moonbit
+let font = @p5.FontSpec::new("monospace", 16.0, leading=20.0)
+let metrics = @p5.TextMetrics::new(
+  width=0.0,
+  height=20.0,
+  ascent=16.0,
+  descent=4.0,
+  line_gap=0.0,
+)
+let layout = @p5.layout_text(
+  "alpha beta gamma",
+  font,
+  metrics,
+  fn(text) { text.length().to_double() * 8.0 },
+  max_width=64.0,
+  align=@p5.HAlign::HCenter,
+)
+for line in layout.lines {
+  sketch.text(line.text, 480.0 + line.x, 180.0)
+}
+```
+
+The measurer should include letter spacing in its advances. See
+[`typography.md`](typography.md) for the host contract, native fallback,
+whitespace/wrapping rules, browser font differences, and shaping limits.
 
 `p5/` does not depend on the root creative core. It is an in-repository subset,
 not a declaration that every upstream p5 API is implemented.
@@ -252,6 +292,24 @@ The Toy entry `examples/image_playground/toy_wasm/main.mbt` exports the staged
 fetches and decodes `examples/image_playground/assets/sample.png` with
 `loadImageRgba`, then uploads RGBA. MoonBit never opens the file. See
 [`image.md`](image.md).
+
+### Typography Playground
+
+`TypographyPlayground` in `examples/typography_playground/sketch/` stores the
+editable text, font size, line height, letter spacing, wrap width, alignment,
+family, and weight, applies the current `p5` text style, and draws the resulting
+lines. Its interface includes `text`, `set_text`, `font_size`, `set_font_size`,
+`line_height`, `set_line_height`, `letter_spacing`, `set_letter_spacing`,
+`wrap_width`, `set_wrap_width`, `align`, `set_align`, `family`, `set_family`,
+`weight`, `set_weight`, `frame_count`, `layout_width`, `layout_height`,
+`line_count`, `ascent`, `descent`, `line_gap`, `truncated`, and `draw`.
+
+The Toy entry `examples/typography_playground/toy_wasm/main.mbt` exports the
+UTF-16 text upload ABI (`toy_text_begin` / `toy_text_append` /
+`toy_text_commit`), parameter setters, layout diagnostics, and `toy_tick`. The
+browser surface measures each candidate line with Canvas2D `measureText` and
+draws with local system font stacks; MoonBit never opens a font file. See
+[`typography.md`](typography.md).
 
 ## Other playable examples
 

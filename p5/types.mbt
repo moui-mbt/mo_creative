@@ -9,6 +9,8 @@ pub(all) struct FontSpec {
   weight : Int32
   italic : Bool
   leading : Double
+  /// Additional advance between adjacent glyphs, in logical pixels.
+  letter_spacing : Double
 }
 
 ///|
@@ -18,8 +20,9 @@ pub fn FontSpec::new(
   weight~ : Int32 = 400,
   italic~ : Bool = false,
   leading~ : Double = 17.0,
+  letter_spacing~ : Double = 0.0,
 ) -> FontSpec {
-  { family, size, weight, italic, leading, }
+  { family, size, weight, italic, leading, letter_spacing, }
 }
 
 ///|
@@ -29,6 +32,8 @@ pub(all) struct TextMetrics {
   height : Double
   ascent : Double
   descent : Double
+  /// Gap between the descent of one line and the ascent of the next.
+  line_gap : Double
 }
 
 ///|
@@ -37,8 +42,9 @@ pub fn TextMetrics::new(
   height~ : Double,
   ascent~ : Double,
   descent~ : Double,
+  line_gap~ : Double = 0.0,
 ) -> TextMetrics {
-  { width, height, ascent, descent, }
+  { width, height, ascent, descent, line_gap, }
 }
 
 ///|

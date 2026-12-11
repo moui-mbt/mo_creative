@@ -62,6 +62,21 @@ pub fn Sketch::get_text_leading(self : Sketch) -> Double {
 }
 
 ///|
+/// Sets extra advance between adjacent glyphs for text measurement and drawing.
+pub fn Sketch::text_letter_spacing(self : Sketch, spacing : Double) -> Unit {
+  let spacing = if spacing.is_nan() || spacing.is_inf() { 0.0 } else { spacing }
+  self.style = {
+    ..self.style,
+    text_font: { ..self.style.text_font, letter_spacing: spacing, },
+  }
+}
+
+///|
+pub fn Sketch::get_text_letter_spacing(self : Sketch) -> Double {
+  self.style.text_font.letter_spacing
+}
+
+///|
 /// Draws an RGBA image with the current transform and blend mode.
 ///
 /// `width` and `height` default to the image's pixel dimensions. `opacity` is
@@ -121,64 +136,13 @@ fn Sketch::measure_line(
 }
 
 ///|
-fn Sketch::wrap_words(
-  self : Sketch,
-  line : String,
-  maximum : Double,
-  font : FontSpec,
-) -> Array[String] {
-  let words = line.split(" ").map(word => word.to_owned()).collect()
-  let output : Array[String] = []
-  let mut current = ""
-  for word in words {
-    let candidate = if current == "" { word } else { current + " " + word }
-    if current != "" && self.measure_line(candidate, font) > maximum {
-      output.push(current)
-      current = word
-    } else {
-      current = candidate
-    }
-  }
-  if current != "" {
-    output.push(current)
-  }
-  if output.is_empty() {
-    output.push("")
-  }
-  output
-}
-
-///|
-fn Sketch::wrap_chars(
-  self : Sketch,
-  line : String,
-  maximum : Double,
-  font : FontSpec,
-) -> Array[String] {
-  let output : Array[String] = []
-  let mut current = ""
-  for char in line {
-    let candidate = current + char.to_string()
-    if current != "" && self.measure_line(candidate, font) > maximum {
-      output.push(current)
-      current = char.to_string()
-    } else {
-      current = candidate
-    }
-  }
-  if current != "" {
-    output.push(current)
-  }
-  if output.is_empty() {
-    output.push("")
-  }
-  output
-}
-
-///|
 /// Draws text. `x`/`y` are interpreted through `text_align` and
 /// `text_size`/`text_leading`. Newlines are always honored; `max_width`
 /// additionally wraps by words (or characters under `TextWrap::Char`).
+///
+/// Measurement and wrapping are delegated to the active `Surface`; the
+/// browser host can therefore return real Canvas2D metrics without MoonBit
+/// reading font files or performing shaping. Empty content draws nothing.
 pub fn Sketch::text(
   self : Sketch,
   content : String,
@@ -198,53 +162,43 @@ pub fn Sketch::text(
     (None, Some(_)) => Color::transparent()
     (None, None) => return
   }
-  let lines : Array[String] = []
-  for raw_view in content.split("\n") {
-    let raw = raw_view.to_owned()
-    if max_width > 0.0 && self.measure_line(raw, font) > max_width {
-      let wrapped = match self.style.text_wrap {
-        Word => self.wrap_words(raw, max_width, font)
-        Char => self.wrap_chars(raw, max_width, font)
-      }
-      lines.append(wrapped)
-    } else {
-      lines.push(raw)
-    }
-  }
-  if lines.is_empty() {
-    lines.push("")
-  }
-  let line_height = if font.leading > 0.0 {
-    font.leading
-  } else {
-    font.size * 1.2
-  }
-  if max_height > 0.0 {
-    let allowed = (max_height / line_height).floor().to_int().max(1)
-    if lines.length() > allowed {
-      lines.truncate(allowed)
-    }
-  }
-  let total_height = line_height * lines.length().to_double()
   let metrics = self.surface.text_metrics(font)
+  let layout = layout_text(
+    content,
+    font,
+    metrics,
+    fn(line) { self.measure_line(line, font) },
+    max_width~,
+    max_height~,
+    align=self.style.text_align_h,
+    wrap=self.style.text_wrap,
+  )
+  if layout.lines.is_empty() {
+    return
+  }
   let top = match self.style.text_align_v {
     Top => y
-    VCenter => y - total_height / 2.0
-    Bottom => y - total_height
-    Baseline => y - metrics.ascent
+    VCenter => y - layout.height / 2.0
+    Bottom => y - layout.height
+    Baseline => y - layout.metrics.ascent
   }
-  for index, line in lines {
-    let baseline = top + line_height * index.to_double() + metrics.ascent
+  for index, line in layout.lines {
+    if line.text == "" {
+      continue
+    }
+    let baseline = top +
+      layout.line_height * index.to_double() +
+      layout.metrics.ascent
     self.surface.set_transform(self.style.matrix)
     self.surface.fill_text(
-      line,
-      x,
+      line.text,
+      x + line.x,
       baseline,
       color,
       stroke,
       self.style.stroke_weight,
       font,
-      self.style.text_align_h,
+      HAlign::Left,
       Baseline,
     )
   }
@@ -256,6 +210,39 @@ pub fn Sketch::text_width(self : Sketch, content : String) -> Double {
 }
 
 ///|
+/// Returns the host-measured single-line advance for `content`.
+/// The browser surface includes letter spacing; the deterministic fallback
+/// uses a monospace approximation.
+pub fn Sketch::measure_text(self : Sketch, content : String) -> TextMetrics {
+  let base = self.surface.text_metrics(self.style.text_font)
+  TextMetrics::new(
+    width=self.measure_line(content, self.style.text_font),
+    height=base.height,
+    ascent=base.ascent,
+    descent=base.descent,
+    line_gap=base.line_gap,
+  )
+}
+
+///|
+pub fn Sketch::text_metrics(self : Sketch) -> TextMetrics {
+  self.surface.text_metrics(self.style.text_font)
+}
+
+///|
+pub fn Sketch::text_height(self : Sketch) -> Double {
+  let metrics = self.surface.text_metrics(self.style.text_font)
+  let leading = self.style.text_font.leading
+  if leading > 0.0 && !leading.is_nan() && !leading.is_inf() {
+    leading
+  } else if metrics.height > 0.0 {
+    metrics.height
+  } else {
+    self.style.text_font.size.max(0.0) * 1.2
+  }
+}
+
+///|
 pub fn Sketch::text_ascent(self : Sketch) -> Double {
   self.surface.text_metrics(self.style.text_font).ascent
 }
@@ -263,6 +250,36 @@ pub fn Sketch::text_ascent(self : Sketch) -> Double {
 ///|
 pub fn Sketch::text_descent(self : Sketch) -> Double {
   self.surface.text_metrics(self.style.text_font).descent
+}
+
+///|
+pub fn Sketch::text_line_gap(self : Sketch) -> Double {
+  self.surface.text_metrics(self.style.text_font).line_gap
+}
+
+///|
+/// Measures and wraps text with the current style and backend.
+///
+/// The returned lines carry anchor-relative x offsets, so callers can draw
+/// them by passing `x + line.x` to the backend and using left alignment.
+pub fn Sketch::layout_text(
+  self : Sketch,
+  content : String,
+  max_width~ : Double = 0.0,
+  max_height~ : Double = 0.0,
+) -> TextLayout {
+  let font = self.style.text_font
+  let metrics = self.surface.text_metrics(font)
+  layout_text(
+    content,
+    font,
+    metrics,
+    fn(line) { self.measure_line(line, font) },
+    max_width~,
+    max_height~,
+    align=self.style.text_align_h,
+    wrap=self.style.text_wrap,
+  )
 }
 
 // ==== math ====

@@ -1,0 +1,268 @@
+# Typography: host metrics and MoonBit layout
+
+Mo Creative keeps font decoding, font shaping, and glyph rasterization in the
+browser host. MoonBit stores text parameters, asks the active `p5.Surface` for
+measurements, and performs simple line layout. It does not read font files,
+parse OpenType tables, or run a shaping engine.
+
+The reference implementation is
+[`examples/typography_playground`](../examples/typography_playground). Its
+runtime implements the measurement methods with Canvas2D `measureText`; the
+MoonBit side uses the same `p5` layout API available to tests and other hosts.
+
+## Host measurement contract
+
+The portable contract is on the `p5.Surface` trait:
+
+```moonbit
+fn measure_width(Self, String, FontSpec) -> Double
+fn text_metrics(Self, FontSpec) -> TextMetrics
+```
+
+`measure_width` returns the single-line advance for a string in logical pixels.
+It must include the font's `letter_spacing`. `text_metrics` returns font-wide
+ascent, descent, and line-gap values for the requested font; `width` is not used
+by the layout algorithm.
+
+The browser Toy surface uploads the UTF-16 code points of each measured string
+and fills these Canvas2D fields:
+
+| Host field | Canvas2D source |
+| --- | --- |
+| width | `measureText(text).width` |
+| ascent | `fontBoundingBoxAscent`, falling back to `actualBoundingBoxAscent` |
+| descent | `fontBoundingBoxDescent`, falling back to `actualBoundingBoxDescent` |
+| line gap | `1.2 * fontSize - ascent - descent`, clamped to zero |
+
+The ABI used by the bundled Canvas2D host is:
+
+```text
+host_measure_text(handle, fontSize, fontWeight, italic, familyCode,
+                  letterSpacing, field) -> Double
+```
+
+`field` is `0` for width, `1` for ascent, `2` for descent, and `3` for line
+gap. `familyCode` is `0` for the system sans-serif stack, `1` for monospace,
+and `2` for serif. The browser maps those presets to local system stacks; it
+does not download a web font. `host_fill_text` receives the same family code
+and letter spacing, so layout measurement and drawing use matching parameters.
+
+When `context.letterSpacing` is available, `measureText` includes tracking
+directly. Otherwise the host sums per-code-point advances plus tracking. The
+playground reports which path was used in
+`window.__moCreativeHostTextMetrics.letterSpacingApi`.
+
+## Style and metrics types
+
+`@p5.FontSpec` is the text style struct:
+
+```moonbit
+pub(all) struct FontSpec {
+  family : String
+  size : Double
+  weight : Int32
+  italic : Bool
+  leading : Double
+  letter_spacing : Double
+}
+```
+
+`FontSpec::new(family, size, weight~, italic~, leading~, letter_spacing~)`
+constructs a style. The existing `@p5.TextStyle` enum remains the p5-style
+weight/italic selector (`Normal`, `Italic`, `Bold`, `BoldItalic`); it is not a
+second font-family struct.
+
+`@p5.TextMetrics` carries measured values:
+
+```moonbit
+pub(all) struct TextMetrics {
+  width : Double
+  height : Double
+  ascent : Double
+  descent : Double
+  line_gap : Double
+}
+```
+
+`TextMetrics::new(width, height, ascent, descent, line_gap~)` validates no
+fonts on its own: callers provide the values, and layout sanitizes non-finite
+or negative values with deterministic fallbacks.
+
+## Measuring through a Sketch
+
+```moonbit
+sketch.text_font("sans-serif", size=42.0)
+sketch.text_size(42.0)
+sketch.text_leading(58.0)
+sketch.text_letter_spacing(1.5)
+sketch.text_style(@p5.TextStyle::Bold)
+
+let metrics = sketch.measure_text("hello 世界")
+let font_metrics = sketch.text_metrics()
+let single_line_width = sketch.text_width("hello 世界")
+let line_height = sketch.text_height()
+let gap = sketch.text_line_gap()
+```
+
+`measure_text` returns width plus the current font-wide metrics. `text_width`
+is the width-only shorthand. The browser surface supplies real Canvas2D
+measurements; `Recorder` and `NullSurface` use the deterministic fallback
+described below.
+
+## Layout API
+
+The public pure function is:
+
+```moonbit
+pub fn layout_text(
+  content : String,
+  font : FontSpec,
+  metrics : TextMetrics,
+  measure : (String) -> Double,
+  max_width~ : Double = 0.0,
+  max_height~ : Double = 0.0,
+  align~ : HAlign = Left,
+  wrap~ : TextWrap = Word,
+) -> TextLayout
+```
+
+`Sketch::layout_text(content, max_width~, max_height~)` calls it with the
+current style, alignment, and wrap mode. The result contains:
+
+- `lines : Array[TextLine]`, where each line has `text`, measured `width`, and
+  an anchor-relative `x` offset;
+- `width`, the widest retained line;
+- `height`, the number of retained lines multiplied by `line_height`;
+- `line_height`, the selected line advance;
+- `metrics`, sanitized font-wide measurements;
+- `align`, `wrap`, and `truncated`.
+
+`Sketch::text(content, x, y, ...)` uses the same layout path. Each line is
+drawn with `x + line.x` and left-aligned glyph drawing, so `Left`, `HCenter`,
+and `Right` can use one Canvas2D text baseline. Vertical alignment still
+supports top, center, bottom, and baseline.
+
+### Line height precedence
+
+`line_height` is selected in this order:
+
+1. positive finite `font.leading`;
+2. positive finite `metrics.height`;
+3. `font.size * 1.2`, with a `14 px` base if the size is invalid.
+
+The browser `text_metrics` path reports ascent/descent/line gap, so its default
+metrics height is normally `1.2 * size`.
+
+### Wrapping and whitespace behavior
+
+- LF and CRLF are explicit line breaks and are always preserved.
+- Empty content produces zero lines, zero width, and zero height.
+- A single newline (`"\n"`) produces two empty lines.
+- Word wrapping uses ASCII space as the break opportunity. Spaces at a wrap
+  boundary are omitted; spaces that fit on a line are preserved.
+- A word wider than `max_width` is split by Unicode characters. A single
+  character wider than the limit occupies its own line rather than looping.
+- Trailing spaces are retained only when the resulting line fits.
+- `TextWrap::Char` splits every line by character.
+- A non-positive or non-finite `max_width` disables wrapping.
+- A non-positive or non-finite `max_height` disables truncation. Otherwise
+  complete lines that do not fit are removed and `truncated` becomes true.
+- `max_height` always keeps at least one line when the input has content.
+
+The measurer is called with the candidate strings that will be drawn; a host
+that uses `measureText` therefore gets width decisions for the same font stack
+that draws the result.
+
+## Native fallback
+
+`Recorder` and `NullSurface` use a deterministic equal-advance approximation:
+
+- each Unicode character advances `0.5 * font.size`;
+- positive letter spacing adds `spacing` between adjacent characters;
+- ascent is `0.8 * size`, descent is `0.2 * size`;
+- line gap and metrics height are `0.2 * size` and `1.2 * size`.
+
+This fallback exists for native tests, headless recording, and hosts with no
+font backend. It is **not actual font measurement**, does not match browser
+glyph widths, and must not be used to make product claims about a particular
+font. It intentionally depends only on the text and `FontSpec`.
+
+## Browser and font differences
+
+Different operating systems and browsers ship different fonts, metrics,
+fallback order, and glyph advances. The same string and nominal font size can
+produce different line breaks across machines. This is expected: the host
+measurement contract makes MoonBit use the active browser's real metrics
+instead of hard-coded font assumptions.
+
+Mo Creative does not bundle or download fonts in CI. The bundled presets use
+local system stacks:
+
+```text
+system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif
+"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace
+Georgia, "Times New Roman", "Songti SC", "SimSun", serif
+```
+
+The playground waits for `document.fonts.ready` when the Font Loading API is
+available and reports a font-stack status. A font-status failure is surfaced as
+a warning; layout continues with the browser's local fallback rather than
+crashing.
+
+## Shaping and Unicode limits
+
+This is simple line layout, not a complete typesetting engine. MoonBit does not
+implement:
+
+- Arabic, Indic, or other contextual glyph joining;
+- bidirectional text ordering;
+- kerning/ligature shaping beyond what the browser does while drawing a line;
+- grapheme-cluster segmentation (combining marks and emoji ZWJ sequences may
+  be split as individual Unicode characters during wrapping);
+- font fallback selection, font decoding, or glyph atlas management.
+
+Canvas2D may apply the browser's own shaping when the host draws a line. The
+host's `measureText` result is the source of truth for line breaks, but no
+MoonBit code inspects glyph IDs or guarantees script-specific behavior. The
+UI labels the boundary explicitly as **host font metrics, no MoonBit shaping**.
+
+## Minimal testable example
+
+Inject measurements to test layout without a system font:
+
+```moonbit
+let metrics = @p5.TextMetrics::new(
+  width=0.0,
+  height=20.0,
+  ascent=16.0,
+  descent=4.0,
+  line_gap=0.0,
+)
+let font = @p5.FontSpec::new("monospace", 16.0, leading=20.0)
+let measure = fn(text) { text.length().to_double() * 8.0 }
+let layout = @p5.layout_text(
+  "alpha beta gamma",
+  font,
+  metrics,
+  measure,
+  max_width=64.0,
+  align=@p5.HAlign::HCenter,
+)
+```
+
+The reference tests are in
+[`p5/text_layout_test.mbt`](../p5/text_layout_test.mbt) and
+[`examples/typography_playground/sketch/typography_playground_test.mbt`](../examples/typography_playground/sketch/typography_playground_test.mbt).
+They cover injected metrics, explicit and wrapped lines, alignment offsets,
+letter spacing, line height, overlong words, whitespace, empty text, and
+max-width/max-height boundaries without asserting a concrete system font's
+glyph advances.
+
+Run them under both targets:
+
+```sh
+moon test p5 --target native
+moon test p5 --target wasm-gc
+moon test examples/typography_playground/sketch --target native
+moon test examples/typography_playground/sketch --target wasm-gc
+```

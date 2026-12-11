@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the nine
+This page describes the accessibility work and automated checks for the ten
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -11,8 +11,9 @@ The checks cover the built pages for:
 - four games: Moon Runner, Star Merge, Meteor Break, Moon Snake;
 - two generative sketches: Generative Orbit, Particle Type;
 - the host frame demo: Host Frame Player;
-- the browser video demo: Video Player.
-- the host image demo: Image Playground.
+- the browser video demo: Video Player;
+- the host image demo: Image Playground;
+- the host text-metrics demo: Typography Playground.
 
 The source pages are under `examples/*/toy_source/`; the browser checks run
 against the packaged showcase in `_site/`, so the shipped assets are what CI
@@ -45,6 +46,9 @@ tests.
   names, and verifies the source pauses under reduced motion.
 - for the image playground, requires the filter select, strength range, reset
   button, PNG export button, and motion toggle with accessible names.
+- for the typography playground, requires the text input, font-size range,
+  alignment select, letter-spacing range, line-height range, wrap-width range,
+  font-family select, and PNG export button with accessible names.
 
 The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
 performance and browser evidence. Any listed failure exits the command
@@ -60,7 +64,7 @@ npm run a11y
 
 ## Shared page structure
 
-All nine pages now provide:
+All ten pages now provide:
 
 - a skip link to `#main-content`;
 - a `header`, one `main#main-content`, and a `footer` (the visible heading and
@@ -91,6 +95,7 @@ and the video player also expose a visible pause/play button.
 | Host Frame Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, speed range, pattern select, frame-size select, and export buttons. |
 | Video Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, seek range, loop checkbox, and PNG/WebM export buttons. The seek slider supports arrow keys. |
 | Image Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the filter select, strength range, reset button, and PNG export button. Select and range support arrow keys. |
+| Typography Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the text input, font-size, line-height, letter-spacing and wrap-width ranges, alignment/font-family selects, and PNG export button. Ranges and selects support arrow keys. |
 | Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses; R restarts. |
 | Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts. |
 | Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts. |
@@ -106,12 +111,12 @@ All pages query `matchMedia("(prefers-reduced-motion: reduce)")` at startup and
 publish the resulting state through `window.__moCreativeMotion`. CSS reduced-motion
 rules remove decorative transitions and load-spinner animation.
 
-- Generative Orbit, Particle Type, Host Frame Player, Video Player, and Image
-  Playground start
-  paused. Their visible controls switch to the paused/play state, and they can
-  be resumed explicitly. The video player uploads the first decoded frame and
-  the image playground uploads and filters the PNG once, so their
-  reduced-motion canvas is not blank.
+- Generative Orbit, Particle Type, Host Frame Player, Video Player, Image
+  Playground, and Typography Playground start paused. Their visible controls
+  switch to the paused/play state, and they can be resumed explicitly. The video
+  player uploads the first decoded frame, the image playground uploads and
+  filters the PNG once, and the typography playground lays out its default text
+  once, so their reduced-motion canvas is not blank.
 - The four games do not start their rAF game loop when reduced motion is active.
   The game controls remain bound, but there is currently no in-page resume
   control for those four games. After changing the operating-system preference,
@@ -121,6 +126,10 @@ The automated check verifies the reported state, the disabled loading animation,
 and a non-empty canvas sample that remains unchanged across two reads under
 emulated reduced motion. The hash comparison is a smoke check, not a full
 animation audit.
+
+The typography playground also publishes whether the host font stack reported a
+load failure. A failure is shown as status text while the browser continues with
+its local fallback; it does not remove or disable the layout controls.
 
 ## Contrast and state
 

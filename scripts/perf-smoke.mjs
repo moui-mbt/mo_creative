@@ -17,7 +17,7 @@ const WARMUP_FRAMES = 45;
 const MEASURE_FRAMES = 120;
 const SOAK_FRAMES = 600;
 const LONG_RUN_IDS = new Set(["frame-player", "particle-type"]);
-const INTERACTION_IDS = new Set(["image-playground"]);
+const INTERACTION_IDS = new Set(["image-playground", "typography-playground"]);
 const THRESHOLDS = {
   avgFpsMin: 20,
   p95FrameMsMax: 100,
@@ -97,6 +97,58 @@ async function stopRecording(page) {
 async function startInteractions(page, entryId) {
   if (!INTERACTION_IDS.has(entryId)) {
     return null;
+  }
+  if (entryId === "typography-playground") {
+    await page.evaluate(() => {
+      const text = document.querySelector("#text-input");
+      const fontSize = document.querySelector("#font-size");
+      const align = document.querySelector("#align");
+      const spacing = document.querySelector("#letter-spacing");
+      if (
+        !(text instanceof HTMLTextAreaElement) ||
+        !(fontSize instanceof HTMLInputElement) ||
+        !(align instanceof HTMLSelectElement) ||
+        !(spacing instanceof HTMLInputElement)
+      ) {
+        throw new Error("typography playground controls are missing");
+      }
+      const samples = [
+        {
+          text: "Alpha beta gamma delta.\nSecond line wraps by host width.",
+          size: "48",
+          align: "0",
+          spacing: "0",
+        },
+        {
+          text: "Host measureText drives honest line breaks.",
+          size: "64",
+          align: "1",
+          spacing: "1.5",
+        },
+        {
+          text: "浏览器 metrics 与 MoonBit 布局协同工作。",
+          size: "36",
+          align: "2",
+          spacing: "-0.5",
+        },
+      ];
+      let index = 0;
+      window.__moPerfInteractionCount = 0;
+      window.__moPerfInteractionTimer = setInterval(() => {
+        index = (index + 1) % samples.length;
+        const sample = samples[index];
+        text.value = sample.text;
+        fontSize.value = sample.size;
+        align.value = sample.align;
+        spacing.value = sample.spacing;
+        text.dispatchEvent(new Event("input", { bubbles: true }));
+        fontSize.dispatchEvent(new Event("input", { bubbles: true }));
+        align.dispatchEvent(new Event("change", { bubbles: true }));
+        spacing.dispatchEvent(new Event("input", { bubbles: true }));
+        window.__moPerfInteractionCount += 1;
+      }, 120);
+    });
+    return { kind: "typography-text-size-align-cycle", intervalMs: 120 };
   }
   await page.evaluate(() => {
     const filter = document.querySelector("#filter");

@@ -21,22 +21,29 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
 - P0.1 产品更新新增的非游戏 creative sketches：
   - **Generative Orbit**：种子驱动的 p5 生成式轨道动画；
   - **Particle Type**：指针交互的 p5 粒子文字
+- P2.1/P3.1/P3.2/P3.3 新增的非游戏 host 能力示例：
+  - **Host Frame Player**：程序化 host RGBA 帧与浏览器导出；
+  - **Video Player**：浏览器 `<video>` 解码本地 WebM；
+  - **Image Playground**：浏览器 PNG 解码 + MoonBit 图片滤镜；
+  - **Typography Playground**：浏览器 `measureText` + MoonBit 文本布局
 
 四个游戏共用根包的通用 creative core：固定步长、种子随机、AABB/圆碰撞、
 输入事件、粒子、相机和 Canvas2D Toy 桥；各游戏的规则、关卡与计分位于自己的
 `examples/<game>/game` 包。两个 creative sketch 只依赖 p5 绘制层与通用宿主
 能力，展示 `noise`、颜色、变换、粒子和 sketch 生命周期。P2.1 新增的 frame
 player 同样只依赖 p5 与浏览器 host；P3.1 新增的 video player 由浏览器
-`<video>` 解码本地 WebM，MoonBit 仍只绘制 RGBA 帧。四游戏、两个既有
-creative sketch、frame player 与 video player 共八个示例都有独立 Toy 页面和
-`package-toy.mjs`；四游戏继续作为 S2 提交材料。
+`<video>` 解码本地 WebM，MoonBit 仍只绘制 RGBA 帧；P3.2 的 image
+playground 由浏览器解码 PNG，P3.3 的 typography playground 由浏览器
+Canvas2D `measureText` 提供度量。四游戏、两个既有 creative sketch 与四个
+host 示例共十个示例都有独立 Toy 页面和 `package-toy.mjs`；四游戏继续作为
+S2 提交材料。
 
 **产品/版本更新说明**：`0.1.0` 是 Mo Creative 的 B站 S2 首发版本，
 包含四个可玩短局和统一 Showcase。后续更新继续沿用同一产品与合集，不因每次
 补丁新建作品；`0.2.0` 将根包收敛为通用 creative core，Moon Runner 规则与
 paint 下沉到 `examples/moon_runner/`，四游戏与两个既有 sketch 的六个
 Showcase/Toy URL 保持不变；P2.1 另增 frame player，P3.1 再增 video player，
-形成第八个入口。
+P3.2/P3.3 再增 image playground 与 typography playground，形成第十个入口。
 
 AI story 只描述**产品由 AI agents 参与开发**。Toy 内没有 LLM、生成式 AI
 API、聊天或假装成模型的功能；Moon Runner 的 attract mode 是本地程序化
@@ -45,17 +52,19 @@ autopilot，应明确称为 procedural demo。
 ## Showcase 与 Toy 的关系
 
 - `https://moui-mbt.github.io/mo_creative/` 是 GitHub Pages **网页演示**，
-  先展示 Generative Orbit、Particle Type、Host Frame Player 与 Video Player
-  四个非游戏示例，再内嵌 Moon Runner 并提供另外三个游戏的入口。
+  先展示 Generative Orbit、Particle Type、Host Frame Player、Video Player、
+  Image Playground 与 Typography Playground 六个非游戏示例，再内嵌 Moon
+  Runner 并提供另外三个游戏的入口。
 - Showcase 不是 B站 Toy 上传页，也不是 Toy 的 zip 本身；它不依赖 CDN、
   后端或运行外部服务。
 - 四个游戏仍是独立的 Toy：
   `artifacts/moon-runner-toy.zip`、`star-merge-toy.zip`、
   `meteor-break-toy.zip`、`moon-snake-toy.zip`。
-- 两个既有 creative sketch、frame player 与 video player 也可独立打包：
+- 两个既有 creative sketch、frame player、video player、image playground 与
+  typography playground 也可独立打包：
   `artifacts/generative-orbit-toy.zip`、`particle-type-toy.zip`、
-  `frame-player-toy.zip`、`video-player-toy.zip`；它们不是 S2 四游戏提交材料
-  的替代品。
+  `frame-player-toy.zip`、`video-player-toy.zip`、`image-playground-toy.zip`、
+  `typography-playground-toy.zip`；它们不是 S2 四游戏提交材料的替代品。
 - 在线 Showcase 可播放不代表 B站 Toy 已上传；两者必须分开记录证据。
 
 ## 标题与标签建议
@@ -136,6 +145,8 @@ node examples/generative_orbit/package-toy.mjs
 node examples/particle_type/package-toy.mjs
 node examples/frame_player/package-toy.mjs
 node examples/video_player/package-toy.mjs
+node examples/image_playground/package-toy.mjs
+node examples/typography_playground/package-toy.mjs
 ```
 
 每个 zip 位于 `artifacts/<game>-toy.zip`，对应 size/hash 报告为
@@ -175,10 +186,10 @@ node examples/video_player/package-toy.mjs
 
 ## 证据边界
 
-- `moon check`、`moon test` 与八个 `package-toy.mjs` 通过，表示**本地代码
+- `moon check`、`moon test` 与十个 `package-toy.mjs` 通过，表示**本地代码
   和包约束已通过**。
 - 本次 PR 的 CI `browser-smoke` job 在 GitHub Actions 的 Chromium 中加载
-  构建后的 `_site/`，检查首页 200、无 pageerror、四个非游戏示例与四款游戏
+  构建后的 `_site/`，检查首页 200、无 pageerror、六个非游戏示例与四款游戏
   canvas 尺寸合理且渲染非空白。该证据只表示**网页演示在当前 CI Chromium
   中启动并渲染**，不代表 B站 Toy 上传、预览、转码或审核已通过。
 - `node scripts/browser-smoke.mjs`（或 `npm run smoke`）是可复现的本地等价

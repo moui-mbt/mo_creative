@@ -97,6 +97,30 @@ MoonBit capabilities. No dates are promised.
   README gallery, smoke, performance, and accessibility coverage now include
   all nine entries. [`image.md`](image.md) documents the host contract.
 
+### P3.3: Host text metrics and typography playground
+
+- Added host-injectable text measurement to `p5.Surface`: `measure_width` and
+  `text_metrics`, with `FontSpec`/`TextMetrics` carrying font size, weight,
+  leading, letter spacing, ascent, descent, and line gap.
+- Added `Sketch::measure_text`, `text_width`, `text_metrics`, `text_height`,
+  `text_line_gap`, and `Sketch::layout_text`. The shared pure layout function
+  preserves explicit LF/CRLF lines, wraps by word or character under a maximum
+  width, supports left/center/right alignment, line height, letter spacing,
+  empty text, overlong words, whitespace, and max-height truncation.
+- Added deterministic native/headless fallback metrics and advances for
+  `Recorder`/`NullSurface`; the fallback is explicitly documented as not being
+  real font measurement.
+- Added `examples/typography_playground`: Canvas2D `measureText` delivers real
+  browser metrics to MoonBit, which lays out the text while the browser draws
+  it with local system font stacks. The page has text, font size, alignment,
+  letter spacing, line height, wrap width, family, and weight controls plus PNG
+  snapshot export, with empty-text and font-stack statuses.
+- Added the tenth showcase entry under `_site/demos/typography-playground/`
+  without changing the existing nine URLs; manifest, Toy packaging, screenshot,
+  README gallery, smoke, performance, and accessibility coverage now include
+  all ten entries. [`typography.md`](typography.md) documents the host ABI,
+  fallback, browser/font differences, and the no-complex-shaping limitation.
+
 ## Next
 
 ### P1: Publish 0.2.0 — owner action pending
@@ -121,7 +145,7 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Remaining host work
 
-- Add text metrics and a host resource-loading/asset-pack contract.
+- Add a host resource-loading/asset-pack contract.
 - Add native export design and dedicated H.264/other-container fixtures only if
   owner review decides the asset-size and browser-support tradeoff is worth it.
 - Keep image/video decoding optional and outside the root simulation API;

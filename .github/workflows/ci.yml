@@ -81,7 +81,8 @@ jobs:
             examples/particle_type/sketch \
             examples/frame_player/sketch \
             examples/video_player/sketch \
-            examples/image_playground/sketch
+            examples/image_playground/sketch \
+            examples/typography_playground/sketch
           do
             echo "::group::moon test $pkg --target native"
             moon test "$pkg" --target native
@@ -103,7 +104,8 @@ jobs:
             examples/particle_type/sketch \
             examples/frame_player/sketch \
             examples/video_player/sketch \
-            examples/image_playground/sketch
+            examples/image_playground/sketch \
+            examples/typography_playground/sketch
           do
             echo "::group::moon test $pkg --target wasm-gc"
             moon test "$pkg" --target wasm-gc
@@ -269,7 +271,8 @@ jobs:
             examples/particle_type/sketch \
             examples/frame_player/sketch \
             examples/video_player/sketch \
-            examples/image_playground/sketch
+            examples/image_playground/sketch \
+            examples/typography_playground/sketch
           do
             moon test "$pkg" --target native
           done

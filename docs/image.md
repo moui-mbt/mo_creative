@@ -247,8 +247,12 @@ on every machine.
 - MoonBit has **no PNG/JPEG decoder, no `loadImage`, no file or URL access, and
   no native image loader**. It cannot read the asset by itself. The browser
   performs all file loading, decoding, and RGBA extraction.
-- There is no audio pipeline, text metrics, asset-pack system, native encoder,
-  or native export path yet.
+- There is no audio pipeline, asset-pack system, native encoder, or native
+  export path yet.
+- Text metrics are host-provided: the typography playground uses Canvas2D
+  `measureText`, and MoonBit performs simple line layout. There is no MoonBit
+  font decoder, complex shaping, or built-in text measurement; see
+  [`typography.md`](typography.md).
 - GIF/video/WebP behavior, color profiles, and animation frames are governed by
   the browser decoder; only the first decoded still image is uploaded.
 

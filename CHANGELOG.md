@@ -11,6 +11,30 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+**P3.3**
+
+- Host-injectable text measurement in `p5`: `Surface::measure_width` and
+  `Surface::text_metrics` return real advances and font-wide ascent, descent,
+  and line gap. `FontSpec` carries letter spacing; `TextMetrics` carries
+  `line_gap`; the deterministic `Recorder`/`NullSurface` fallback is documented
+  as an approximation, not real font measurement.
+- `Sketch::measure_text`, `text_width`, `text_metrics`, `text_height`,
+  `text_line_gap`, and `Sketch::layout_text`, plus the pure `layout_text`
+  function. Layout preserves explicit LF/CRLF lines, wraps words or characters
+  under a maximum width, supports left/center/right alignment, line height,
+  letter spacing, empty text, overlong words, whitespace, and max-height
+  truncation.
+- `examples/typography_playground`: Canvas2D `measureText` provides real browser
+  metrics to MoonBit, which lays out wrapping, alignment, line height, and
+  tracking while the browser draws with local font stacks. The page has
+  editable text and typography controls, explicit empty-text/font-stack
+  states, accessible keyboard controls, and browser PNG export; it is labeled
+  `host font metrics, no MoonBit shaping`.
+- A tenth showcase entry under `_site/demos/typography-playground/` without
+  changing the existing nine URLs; manifest, packaging, screenshots, README
+  gallery, dynamic smoke/performance/accessibility checks, and
+  [`docs/typography.md`](docs/typography.md) now cover all ten entries.
+
 **P3.2**
 
 - Real RGBA filters on `p5.Image`: BT.601 grayscale, invert, normalized
