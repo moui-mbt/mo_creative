@@ -99,6 +99,20 @@ const demos = [
     tags: ["<video> decode", "p5.Image", "VP9 WebM", "PNG / WebM"],
     extraFiles: ["runtime.js", "export-tools.js", "assets/sample.webm"],
   },
+  {
+    id: "image-playground",
+    title: "Image Playground",
+    example: "image_playground",
+    packageScript: "examples/image_playground/package-toy.mjs",
+    report: "image-playground-toy-package.json",
+    tags: ["host PNG decode", "p5.Image", "filters", "PNG export"],
+    extraFiles: [
+      "runtime.js",
+      "export-tools.js",
+      "image-loader.js",
+      "assets/sample.png",
+    ],
+  },
 ];
 const allowedExtensions = new Set([
   ".html",

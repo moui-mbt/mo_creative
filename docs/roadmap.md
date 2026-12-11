@@ -72,6 +72,31 @@ MoonBit capabilities. No dates are promised.
   assert the eight-entry URL contract, and cover the video source, playback,
   seek, loop, controls, focus, export, and reduced-motion behavior.
 
+### P3.2: Host image loading and `p5.Image` filters
+
+- Added `examples/image_playground` and a reusable browser `loadImageRgba(url)`
+  helper that fetches a PNG/JPEG, decodes it with `createImageBitmap` or an
+  `<img>` fallback, extracts straight RGBA8 through Canvas2D, validates a
+  64 MiB bound, and uploads it through the existing chunk ABI.
+- Implemented real CPU filters on `p5.Image`: BT.601 grayscale, invert,
+  normalized threshold, separable box blur with clamped edges, plus opaque,
+  posterize, erode, and dilate. `filter`/named wrappers return copies;
+  `filter_in_place` mutates; invalid parameters raise
+  `ImageError::InvalidFilter` before mutation.
+- Added native/wasm-gc filter tests with known 2×2/3×3 pixel results, parameter
+  boundaries, alpha preservation/blur, edge handling, copy semantics, and
+  atomic failure. The image playground also has a native synthetic host-frame
+  test that asserts real filtered `draw_image` pixels.
+- Added filter selection, strength, reset, reduced-motion behavior, and browser
+  PNG export, with keyboard-reachable accessible controls.
+- Added a self-generated 640×360 indexed PNG asset (21,845 bytes), a
+  reproducible Playwright/Node generator, and provenance/license notes. CI uses
+  the committed asset and never downloads external images.
+- Added the ninth showcase entry under `_site/demos/image-playground/` without
+  changing the existing eight URLs; manifest, Toy packaging, screenshots,
+  README gallery, smoke, performance, and accessibility coverage now include
+  all nine entries. [`image.md`](image.md) documents the host contract.
+
 ## Next
 
 ### P1: Publish 0.2.0 — owner action pending
@@ -96,13 +121,11 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Remaining host work
 
-- Add host image file loading (`loadImage`) and a native export design, with a
-  clear contract, fixtures, and tests.
-- Add image filters, text metrics, and a host resource-loading contract.
+- Add text metrics and a host resource-loading/asset-pack contract.
 - Add native export design and dedicated H.264/other-container fixtures only if
   owner review decides the asset-size and browser-support tradeoff is worth it.
-- Keep video decoding optional and outside the root simulation API; MoonBit
-  still has no built-in decoder, player, audio, or native encoder.
+- Keep image/video decoding optional and outside the root simulation API;
+  MoonBit still has no built-in decoder, player, audio, or native encoder.
 
 ### Audio and assets
 

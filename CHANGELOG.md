@@ -11,6 +11,34 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+**P3.2**
+
+- Real RGBA filters on `p5.Image`: BT.601 grayscale, invert, normalized
+  threshold, separable box blur with rounded radius and clamped edges, plus
+  opaque, posterize, erode, and dilate. `Image::filter` and named wrappers
+  return independent copies; `Image::filter_in_place` mutates; invalid
+  parameters raise `ImageError::InvalidFilter` before any pixel changes.
+- `examples/image_playground`: the browser fetches and decodes a committed PNG
+  with `loadImageRgba` (`createImageBitmap`, `<img>` fallback, Canvas2D RGBA
+  extraction, 64 MiB bound), uploads RGBA8 through the chunk ABI, and MoonBit
+  applies the selected filter and draws the result. The page provides filter
+  selection, strength, reset, reduced-motion behavior, and accessible PNG
+  export controls.
+- A reusable browser `loadImageRgba(url)` helper in
+  `examples/creative_canvas/image-loader.js`; it is host code, not a MoonBit
+  decoder.
+- Native/wasm-gc filter tests with known 2×2/3×3 results, parameter boundaries,
+  alpha handling, blur edges, copy semantics, and atomic failure, plus a native
+  image-playground synthetic host-frame test that asserts filtered
+  `draw_image` pixels.
+- A self-generated 640×360 indexed PNG asset (21,845 bytes), a reproducible
+  Playwright/Node generator, and provenance/license notes. CI uses the committed
+  asset and never downloads external images.
+- A ninth showcase entry under `_site/demos/image-playground/`; the existing
+  eight URLs and Toy paths are unchanged. Manifest, packaging, screenshots,
+  README gallery, dynamic smoke/perf/a11y coverage, and [`docs/image.md`](docs/image.md)
+  now cover all nine entries.
+
 **P3.1**
 
 - `examples/video_player`: a real browser-video demo where a hidden,

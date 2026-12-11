@@ -17,6 +17,7 @@ const WARMUP_FRAMES = 45;
 const MEASURE_FRAMES = 120;
 const SOAK_FRAMES = 600;
 const LONG_RUN_IDS = new Set(["frame-player", "particle-type"]);
+const INTERACTION_IDS = new Set(["image-playground"]);
 const THRESHOLDS = {
   avgFpsMin: 20,
   p95FrameMsMax: 100,
@@ -90,6 +91,49 @@ async function stopRecording(page) {
     const perf = window.__moPerf;
     perf.recording = false;
     return perf.samples.slice();
+  });
+}
+
+async function startInteractions(page, entryId) {
+  if (!INTERACTION_IDS.has(entryId)) {
+    return null;
+  }
+  await page.evaluate(() => {
+    const filter = document.querySelector("#filter");
+    const strength = document.querySelector("#strength");
+    if (!(filter instanceof HTMLSelectElement) || !(strength instanceof HTMLInputElement)) {
+      throw new Error("image playground filter controls are missing");
+    }
+    const selections = [
+      ["2", "1"],
+      ["3", "0.5"],
+      ["4", "0.5"],
+      ["1", "1"],
+    ];
+    let index = 0;
+    window.__moPerfInteractionCount = 0;
+    window.__moPerfInteractionTimer = setInterval(() => {
+      index = (index + 1) % selections.length;
+      const [kind, value] = selections[index];
+      filter.value = kind;
+      strength.value = value;
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+      window.__moPerfInteractionCount += 1;
+    }, 120);
+  });
+  return { kind: "filter-strength-cycle", intervalMs: 120 };
+}
+
+async function stopInteractions(page, entryId) {
+  if (!INTERACTION_IDS.has(entryId)) {
+    return null;
+  }
+  return page.evaluate(() => {
+    clearInterval(window.__moPerfInteractionTimer);
+    delete window.__moPerfInteractionTimer;
+    return {
+      count: window.__moPerfInteractionCount ?? 0,
+    };
   });
 }
 
@@ -216,11 +260,16 @@ async function measureEntry(context, entry, origin) {
     await stopRecording(page);
     const memoryBefore = await collectMemory(cdp, page);
 
+    const interactions = await startInteractions(page, entry.id);
     await startRecording(page);
     await waitForFrames(page, result.targetFrames, result.longRun ? 60_000 : 45_000);
     const samples = await stopRecording(page);
+    const interactionResult = await stopInteractions(page, entry.id);
     const memoryAfter = await collectMemory(cdp, page);
     result.stats = summarizeFrames(samples);
+    result.interactions = interactions
+      ? { ...interactions, ...interactionResult }
+      : null;
     result.memory = {
       available: memoryBefore.available && memoryAfter.available,
       source: memoryBefore.source,

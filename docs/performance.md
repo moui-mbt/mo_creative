@@ -1,6 +1,6 @@
 # Performance and soak quality gates
 
-This page documents the repeatable performance checks for the eight showcase
+This page documents the repeatable performance checks for the nine showcase
 entries and the deterministic native/wasm-gc soak checks for the reusable core.
 The checks are regression gates, not a claim that every device or host reaches a
 particular frame rate.
@@ -21,8 +21,11 @@ For each entry the script:
    the longest interval;
 4. for `frame-player` and `particle-type`, runs an additional 600 target frames
    as a short sustained soak;
-5. records page errors and failed requests;
-6. takes a forced-GC heap sample before and after the sustained run through the
+5. for `image-playground`, cycles Invert, Threshold, Blur, and Grayscale at
+   about 120 ms intervals during the measured run, so filter switching and
+   redraw are included in the frame statistics;
+6. records page errors and failed requests;
+7. takes a forced-GC heap sample before and after the sustained run through the
    Chromium DevTools Protocol (`HeapProfiler.collectGarbage` followed by
    `Runtime.getHeapUsage`), and records `performance.memory` when Chromium
    exposes it.
@@ -65,7 +68,9 @@ used as a pass/fail condition because it is display- and runner-dependent.
 (`FRAME_INTERVAL_MS = 1000 / 30`). `video-player` uploads decoded video frames
 from `requestVideoFrameCallback`, with a 30 FPS rAF fallback, so it also follows
 the source video cadence. Their local target is that cadence, not 60 FPS for
-every rAF callback.
+every rAF callback. `image-playground` has no fixed source cadence; its local
+target is normal rAF, but headless Chromium measured about 30 FPS while cycling
+filters, so its gate is the same CI floor rather than a 60 FPS target.
 
 ### Reference baseline
 
@@ -76,18 +81,19 @@ guarantee. The complete machine-readable result is
 | Entry | Measured intervals | Average FPS | p50 | p95 | Longest |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Moon Runner | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
-| Star Merge | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
+| Star Merge | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Meteor Break | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
-| Moon Snake | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
-| Generative Orbit | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
-| Particle Type (600-frame soak) | 600 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
-| Host Frame Player (600-frame soak) | 600 | 38.55 | 33.3 ms | 33.4 ms | 33.4 ms |
-| Video Player | 120 | 36.55 | 33.3 ms | 33.4 ms | 33.4 ms |
+| Moon Snake | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Generative Orbit | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
+| Particle Type (600-frame soak) | 600 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
+| Host Frame Player (600-frame soak) | 600 | 38.26 | 33.3 ms | 33.4 ms | 50.1 ms |
+| Video Player | 120 | 37.31 | 33.3 ms | 33.4 ms | 33.4 ms |
+| Image Playground (33 filter switches) | 120 | 30.13 | 33.3 ms | 50.0 ms | 66.7 ms |
 
-The two sustained entries showed positive heap growth of 5,044 B for Particle
-Type and 80,052 B for Host Frame Player in that reference run, well below the
-24 MiB CI floor. Video Player measured 479,924 B of JS heap growth over its
-120-frame run. Heap values vary between runs and should be read from the
+The two sustained entries showed 5,044 B for Particle Type and 79,888 B for
+Host Frame Player of JS heap change in that reference run, well below the 24 MiB
+CI floor. Video Player measured -473,768 B and Image Playground -16,376 B over
+their 120-frame runs. Heap values vary between runs and should be read from the
 artifact rather than treated as a fixed benchmark.
 
 ### Running it locally
@@ -104,8 +110,9 @@ the browser quality evidence.
 
 Common sources of variance include headless Chromium startup, runner CPU
 contention, display refresh behavior, forced-GC timing, the 30 FPS host cadence
-of `frame-player`, and thermal/background throttling. Treat the CI artifact as
-the authoritative run for the commit that produced it.
+of `frame-player`, the image filter-cycle timer, and thermal/background
+throttling. Treat the CI artifact as the authoritative run for the commit that
+produced it.
 
 ## Native and wasm-gc soak
 

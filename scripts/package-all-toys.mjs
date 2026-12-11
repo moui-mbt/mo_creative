@@ -15,6 +15,7 @@ const packages = [
   ["particle_type", "Particle Type"],
   ["frame_player", "Host Frame Player"],
   ["video_player", "Video Player"],
+  ["image_playground", "Image Playground"],
 ];
 
 function fail(message) {

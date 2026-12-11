@@ -50,6 +50,7 @@ pub(all) suberror ImageError {
   InvalidSize(Int32, Int32)
   InvalidLength(Int64, Int32)
   OutOfBounds(Int32, Int32)
+  InvalidFilter(String)
 }
 
 ///|
@@ -65,6 +66,8 @@ pub impl Show for ImageError with fn output(self, logger) {
       )
     OutOfBounds(x, y) =>
       logger.write_string("ImageError: pixel (\{x},\{y}) is outside the image")
+    InvalidFilter(message) =>
+      logger.write_string("ImageError: invalid filter parameter: \{message}")
   }
 }
 
@@ -200,4 +203,288 @@ pub fn Image::set_pixel(
   self.data_[offset + 1] = pixel.g.max(0).min(255).to_byte()
   self.data_[offset + 2] = pixel.b.max(0).min(255).to_byte()
   self.data_[offset + 3] = pixel.a.max(0).min(255).to_byte()
+}
+
+///|
+/// BT.601 luma weights, used by `Gray` and `Threshold`.
+///
+/// `0.299 R + 0.587 G + 0.114 B`, rounded to the nearest 8-bit value. These
+/// weights are deliberately named here instead of relying on a backend's
+/// color-management conventions.
+fn luma_601(r : Int32, g : Int32, b : Int32) -> Int32 {
+  (0.299 * r.to_double() + 0.587 * g.to_double() + 0.114 * b.to_double())
+  .round()
+  .to_int()
+  .max(0)
+  .min(255)
+}
+
+///|
+fn posterize_channel(value : Int32, levels : Int32) -> Int32 {
+  let maximum = levels - 1
+  let level = (value.to_double() * maximum.to_double() / 255.0)
+    .round()
+    .to_int()
+    .max(0)
+    .min(maximum)
+  (level * 255 + maximum / 2) / maximum
+}
+
+///|
+fn horizontal_blur(
+  source : FixedArray[Byte],
+  target : FixedArray[Byte],
+  width : Int32,
+  height : Int32,
+  radius : Int32,
+  channel : Int32,
+) -> Unit {
+  let window = radius * 2 + 1
+  let half = window / 2
+  let last = width - 1
+  for y in 0..<height {
+    let row = y * width * 4
+    let mut sum = 0
+    let mut sample = -radius
+    while sample <= radius {
+      let x = sample.max(0).min(last)
+      sum += source[row + x * 4 + channel].to_int()
+      sample += 1
+    }
+    for x in 0..<width {
+      target[row + x * 4 + channel] = ((sum + half) / window).to_byte()
+      let leaving = x - radius
+      let entering = x + radius + 1
+      let leave_index = row + leaving.max(0).min(last) * 4 + channel
+      let enter_index = row + entering.max(0).min(last) * 4 + channel
+      sum -= source[leave_index].to_int()
+      sum += source[enter_index].to_int()
+    }
+  }
+}
+
+///|
+fn vertical_blur(
+  source : FixedArray[Byte],
+  target : FixedArray[Byte],
+  width : Int32,
+  height : Int32,
+  radius : Int32,
+  channel : Int32,
+) -> Unit {
+  let window = radius * 2 + 1
+  let half = window / 2
+  let last = height - 1
+  for x in 0..<width {
+    let mut sum = 0
+    let mut sample = -radius
+    while sample <= radius {
+      let y = sample.max(0).min(last)
+      sum += source[(y * width + x) * 4 + channel].to_int()
+      sample += 1
+    }
+    for y in 0..<height {
+      target[(y * width + x) * 4 + channel] = ((sum + half) / window).to_byte()
+      let leaving = y - radius
+      let entering = y + radius + 1
+      let leave_index = (leaving.max(0).min(last) * width + x) * 4 + channel
+      let enter_index = (entering.max(0).min(last) * width + x) * 4 + channel
+      sum -= source[leave_index].to_int()
+      sum += source[enter_index].to_int()
+    }
+  }
+}
+
+///|
+fn Image::apply_blur(self : Image, radius : Int32) -> Unit {
+  if radius == 0 || self.data_.length() == 0 {
+    return
+  }
+  let width = self.width_
+  let height = self.height_
+  let horizontal = FixedArray::make(self.data_.length(), b'\x00')
+  let vertical = FixedArray::make(self.data_.length(), b'\x00')
+  for channel in 0..<4 {
+    horizontal_blur(self.data_, horizontal, width, height, radius, channel)
+    vertical_blur(horizontal, vertical, width, height, radius, channel)
+  }
+  for index in 0..<self.data_.length() {
+    self.data_[index] = vertical[index]
+  }
+}
+
+///|
+fn Image::apply_morphology(self : Image, erode : Bool) -> Unit {
+  if self.data_.length() == 0 {
+    return
+  }
+  let width = self.width_
+  let height = self.height_
+  let source = FixedArray::make(self.data_.length(), b'\x00')
+  for index in 0..<self.data_.length() {
+    source[index] = self.data_[index]
+  }
+  for y in 0..<height {
+    let start_y = (y - 1).max(0)
+    let end_y = (y + 1).min(height - 1)
+    for x in 0..<width {
+      let start_x = (x - 1).max(0)
+      let end_x = (x + 1).min(width - 1)
+      let mut value = if erode { 255 } else { 0 }
+      let mut sample_y = start_y
+      while sample_y <= end_y {
+        let mut sample_x = start_x
+        while sample_x <= end_x {
+          let alpha = source[(sample_y * width + sample_x) * 4 + 3].to_int()
+          value = if erode { value.min(alpha) } else { value.max(alpha) }
+          sample_x += 1
+        }
+        sample_y += 1
+      }
+      self.data_[(y * width + x) * 4 + 3] = value.to_byte()
+    }
+  }
+}
+
+///|
+/// Applies a CPU pixel filter in place.
+///
+/// This is the p5-style mutating entry point. Use `filter` when an independent
+/// result is preferred.
+///
+/// - `Gray` uses BT.601 luma `0.299 R + 0.587 G + 0.114 B`, rounded to the
+///   nearest integer; alpha is unchanged.
+/// - `Invert` maps each RGB channel to `255 - value`; alpha is unchanged.
+/// - `Threshold(level)` maps BT.601 luma greater than or equal to
+///   `level * 255` to white and the rest to black. `level` must be finite and
+///   in `0.0..=1.0`; alpha is unchanged.
+/// - `Blur(radius)` performs a separable box blur over all four channels,
+///   including alpha. `radius` is rounded to the nearest whole pixel, must be
+///   finite and in `0.0..=32.0`, and samples outside the image clamp to the
+///   nearest edge pixel. Each channel is rounded to the nearest 8-bit value.
+/// - `Opaque` sets alpha to 255. `Posterize(levels)` quantizes each RGB
+///   channel to `levels` evenly spaced values (`2..=255`) and leaves alpha
+///   unchanged. `Erode` and `Dilate` apply a 3×3 minimum/maximum to alpha
+///   with clamped edges; RGB is unchanged.
+///
+/// Every write is clamped to `0..=255` through `Byte`. Invalid parameters
+/// raise `ImageError::InvalidFilter` before any pixel is modified. A blur
+/// allocates temporary buffers of the same RGBA size, so filtering a
+/// near-limit image can temporarily use more than the 64 MiB pixel budget.
+pub fn Image::filter_in_place(
+  self : Image,
+  filter : Filter,
+) -> Unit raise ImageError {
+  match filter {
+    Threshold(level) => {
+      if level.is_nan() || level < 0.0 || level > 1.0 {
+        raise InvalidFilter(
+          "Threshold level must be finite and between 0.0 and 1.0",
+        )
+      }
+      let cutoff = level * 255.0
+      for pixel in 0..<(self.width_ * self.height_) {
+        let offset = pixel * 4
+        let value = luma_601(
+          self.data_[offset].to_int(),
+          self.data_[offset + 1].to_int(),
+          self.data_[offset + 2].to_int(),
+        )
+        let output = if value.to_double() >= cutoff { 255 } else { 0 }
+        self.data_[offset] = output.to_byte()
+        self.data_[offset + 1] = output.to_byte()
+        self.data_[offset + 2] = output.to_byte()
+      }
+    }
+    Gray =>
+      for pixel in 0..<(self.width_ * self.height_) {
+        let offset = pixel * 4
+        let value = luma_601(
+          self.data_[offset].to_int(),
+          self.data_[offset + 1].to_int(),
+          self.data_[offset + 2].to_int(),
+        )
+        self.data_[offset] = value.to_byte()
+        self.data_[offset + 1] = value.to_byte()
+        self.data_[offset + 2] = value.to_byte()
+      }
+    Opaque =>
+      for pixel in 0..<(self.width_ * self.height_) {
+        self.data_[pixel * 4 + 3] = b'\xFF'
+      }
+    Invert =>
+      for pixel in 0..<(self.width_ * self.height_) {
+        let offset = pixel * 4
+        self.data_[offset] = (255 - self.data_[offset].to_int()).to_byte()
+        self.data_[offset + 1] = (255 - self.data_[offset + 1].to_int()).to_byte()
+        self.data_[offset + 2] = (255 - self.data_[offset + 2].to_int()).to_byte()
+      }
+    Posterize(levels) => {
+      if levels < 2 || levels > 255 {
+        raise InvalidFilter("Posterize levels must be between 2 and 255")
+      }
+      for pixel in 0..<(self.width_ * self.height_) {
+        let offset = pixel * 4
+        self.data_[offset] = posterize_channel(
+          self.data_[offset].to_int(),
+          levels,
+        ).to_byte()
+        self.data_[offset + 1] = posterize_channel(
+          self.data_[offset + 1].to_int(),
+          levels,
+        ).to_byte()
+        self.data_[offset + 2] = posterize_channel(
+          self.data_[offset + 2].to_int(),
+          levels,
+        ).to_byte()
+      }
+    }
+    Blur(radius) => {
+      if radius.is_nan() || radius < 0.0 || radius > 32.0 {
+        raise InvalidFilter(
+          "Blur radius must be finite and between 0.0 and 32.0 pixels",
+        )
+      }
+      self.apply_blur(radius.round().to_int())
+    }
+    Erode => self.apply_morphology(true)
+    Dilate => self.apply_morphology(false)
+  }
+}
+
+///|
+/// Returns an independent filtered copy, leaving `self` unchanged.
+///
+/// See `filter_in_place` for the exact channel, alpha, edge, rounding, and
+/// parameter rules.
+pub fn Image::filter(self : Image, filter : Filter) -> Image raise ImageError {
+  let output = self.copy()
+  output.filter_in_place(filter)
+  output
+}
+
+///|
+/// Returns a copy converted to BT.601 grayscale.
+pub fn Image::grayscale(self : Image) -> Image raise ImageError {
+  self.filter(Gray)
+}
+
+///|
+/// Returns a copy with every RGB channel inverted.
+pub fn Image::invert(self : Image) -> Image raise ImageError {
+  self.filter(Invert)
+}
+
+///|
+/// Returns a thresholded copy using the same BT.601 luma rule as
+/// `Filter::Threshold`.
+pub fn Image::threshold(self : Image, level : Double) -> Image raise ImageError {
+  self.filter(Threshold(level))
+}
+
+///|
+/// Returns a box-blurred copy using the same edge and rounding rules as
+/// `Filter::Blur`.
+pub fn Image::blur(self : Image, radius : Double) -> Image raise ImageError {
+  self.filter(Blur(radius))
 }

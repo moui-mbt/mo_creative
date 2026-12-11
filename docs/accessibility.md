@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the eight
+This page describes the accessibility work and automated checks for the nine
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -12,6 +12,7 @@ The checks cover the built pages for:
 - two generative sketches: Generative Orbit, Particle Type;
 - the host frame demo: Host Frame Player;
 - the browser video demo: Video Player.
+- the host image demo: Image Playground.
 
 The source pages are under `examples/*/toy_source/`; the browser checks run
 against the packaged showcase in `_site/`, so the shipped assets are what CI
@@ -36,12 +37,14 @@ tests.
   to report `reduced: true` and `paused: true`;
 - samples the canvas twice 300 ms apart and requires a non-empty static image
   under reduced motion;
-- requires the paused control for the two sketches, frame player, and video
-  player, checks its label and `aria-pressed` state, and checks that the loading
-  animation is disabled;
+- requires the paused control for the two sketches, frame player, video player,
+  and image playground, checks its label and `aria-pressed` state, and checks
+  that the loading animation is disabled;
 - for the video player, requires a hidden non-interactive source video with
   readable metadata, play/pause, seek, loop, and export controls with accessible
   names, and verifies the source pauses under reduced motion.
+- for the image playground, requires the filter select, strength range, reset
+  button, PNG export button, and motion toggle with accessible names.
 
 The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
 performance and browser evidence. Any listed failure exits the command
@@ -57,7 +60,7 @@ npm run a11y
 
 ## Shared page structure
 
-All eight pages now provide:
+All nine pages now provide:
 
 - a skip link to `#main-content`;
 - a `header`, one `main#main-content`, and a `footer` (the visible heading and
@@ -87,6 +90,7 @@ and the video player also expose a visible pause/play button.
 | Particle Type | Arrow keys move the virtual pointer; Space or P pauses/resumes; the visible pause button also toggles motion. |
 | Host Frame Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, speed range, pattern select, frame-size select, and export buttons. |
 | Video Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, seek range, loop checkbox, and PNG/WebM export buttons. The seek slider supports arrow keys. |
+| Image Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the filter select, strength range, reset button, and PNG export button. Select and range support arrow keys. |
 | Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses; R restarts. |
 | Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts. |
 | Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts. |
@@ -102,10 +106,12 @@ All pages query `matchMedia("(prefers-reduced-motion: reduce)")` at startup and
 publish the resulting state through `window.__moCreativeMotion`. CSS reduced-motion
 rules remove decorative transitions and load-spinner animation.
 
-- Generative Orbit, Particle Type, Host Frame Player, and Video Player start
+- Generative Orbit, Particle Type, Host Frame Player, Video Player, and Image
+  Playground start
   paused. Their visible controls switch to the paused/play state, and they can
-  be resumed explicitly. The video player uploads the first decoded frame as a
-  static image so the reduced-motion canvas is not blank.
+  be resumed explicitly. The video player uploads the first decoded frame and
+  the image playground uploads and filters the PNG once, so their
+  reduced-motion canvas is not blank.
 - The four games do not start their rAF game loop when reduced motion is active.
   The game controls remain bound, but there is currently no in-page resume
   control for those four games. After changing the operating-system preference,

@@ -245,6 +245,18 @@ function structureFailures(entry, structure, focus) {
       }
     }
   }
+  if (entry.id === "image-playground") {
+    for (const id of ["filter", "strength", "reset-filter", "export-png", "play-toggle"]) {
+      const control =
+        structure.controls.find(item => item.id === id) ??
+        structure.buttons.find(item => item.id === id);
+      if (!control) {
+        failures.push(`image playground control #${id} is missing`);
+      } else if (!control.name && !control.text) {
+        failures.push(`image playground control #${id} has no accessible name`);
+      }
+    }
+  }
   if (structure.positiveTabIndex.length > 0) {
     failures.push("positive tabindex values disturb the natural focus order");
   }
@@ -303,6 +315,7 @@ async function inspectReducedMotion(context, entry, origin) {
     "video-player",
     "generative-orbit",
     "particle-type",
+    "image-playground",
   ].includes(entry.id);
   const page = await context.newPage();
   const errors = [];
