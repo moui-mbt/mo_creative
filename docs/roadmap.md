@@ -54,6 +54,24 @@ MoonBit capabilities. No dates are promised.
 - Documented the methodology and limits in [`performance.md`](performance.md)
   and [`accessibility.md`](accessibility.md).
 
+### P3.1: Browser `<video>` decode and export
+
+- Added `examples/video_player`: a hidden, muted, inline, looping `<video>`
+  element decodes a committed VP9 WebM while MoonBit receives only RGBA frames
+  through the existing `p5.Image` + `Surface.draw_image` path.
+- Added play/pause, seek, loop, autoplay-blocked, reduced-motion, codec/load
+  failure, PNG snapshot, and WebM recording behavior, with no MoonBit decoder or
+  file access.
+- Added a self-generated 480×270 VP9 WebM asset, a reproducible FFmpeg generator,
+  and explicit provenance/codec/hosting documentation in
+  [`video.md`](video.md).
+- Added the eighth showcase entry under `_site/demos/video-player/` without
+  changing the existing seven URLs; manifest, Toy packaging, screenshots, and
+  README gallery now cover all eight entries.
+- Browser smoke, performance, and accessibility checks read the dynamic manifest,
+  assert the eight-entry URL contract, and cover the video source, playback,
+  seek, loop, controls, focus, export, and reduced-motion behavior.
+
 ## Next
 
 ### P1: Publish 0.2.0 — owner action pending
@@ -76,12 +94,15 @@ mooncakes.
 
 These items are candidates, not commitments. Their order is indicative.
 
-### Remaining P2 host work
+### Remaining host work
 
 - Add host image file loading (`loadImage`) and a native export design, with a
   clear contract, fixtures, and tests.
 - Add image filters, text metrics, and a host resource-loading contract.
-- Keep video decoding optional and outside the root simulation API.
+- Add native export design and dedicated H.264/other-container fixtures only if
+  owner review decides the asset-size and browser-support tradeoff is worth it.
+- Keep video decoding optional and outside the root simulation API; MoonBit
+  still has no built-in decoder, player, audio, or native encoder.
 
 ### Audio and assets
 

@@ -1,9 +1,9 @@
 # Contributing to Mo Creative
 
 Thanks for helping improve Mo Creative. This project is a MoonBit creative
-coding kit with a p5-style drawing layer, two non-game sketches, four playable
-examples, and Bilibili Toy packaging. Contributions that keep those layers
-clear and testable are welcome.
+coding kit with a p5-style drawing layer, two non-game sketches, host frame and
+browser-video demos, four playable examples, and Bilibili Toy packaging.
+Contributions that keep those layers clear and testable are welcome.
 
 By participating, you agree to follow the
 [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -51,6 +51,8 @@ Playwright for browser smoke. It does not affect MoonBit consumers.
 | `examples/creative_canvas/` | Shared Canvas2D Toy host for the two creative sketches |
 | `examples/generative_orbit/` | Generative Orbit sketch core, Toy host, and packager |
 | `examples/particle_type/` | Particle Type sketch core, Toy host, and packager |
+| `examples/frame_player/` | Procedural host-frame player, export UI, and packager |
+| `examples/video_player/` | Browser `<video>` decode demo, WebM asset, and packager |
 | `examples/toy_canvas/` | Shared Canvas2D surface for the four games |
 | `examples/moon_runner/` | Moon Runner `game/`, `sketch/`, `toy_wasm/`, and Toy source |
 | `examples/star_merge/`, `examples/meteor_break/`, `examples/moon_snake/` | Independent game rules and Toys |
@@ -94,7 +96,9 @@ for pkg in \
   examples/meteor_break/game \
   examples/moon_snake/game \
   examples/generative_orbit/sketch \
-  examples/particle_type/sketch
+  examples/particle_type/sketch \
+  examples/frame_player/sketch \
+  examples/video_player/sketch
 do
   moon test "$pkg" --target native
   moon test "$pkg" --target wasm-gc
@@ -114,9 +118,13 @@ npx playwright install chromium
 npm run smoke
 ```
 
-`npm run smoke:screenshots` also refreshes the seven committed
+`npm run smoke:screenshots` also refreshes the eight committed
 `docs/images/*.png` files. Use it when a visual change should update the
 README gallery; otherwise run `npm run smoke` without screenshots.
+
+For video changes, `npm run serve` serves the built `_site/` with HTTP byte
+ranges, which are needed for reliable WebM seeking. CI packages the committed
+asset; it does not download media or require FFmpeg.
 
 Generated `.zip`, `_site/`, and `_build/` content must not be committed.
 

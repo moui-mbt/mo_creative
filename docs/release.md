@@ -99,7 +99,8 @@ for pkg in \
   examples/moon_snake/game \
   examples/generative_orbit/sketch \
   examples/particle_type/sketch \
-  examples/frame_player/sketch
+  examples/frame_player/sketch \
+  examples/video_player/sketch
 do
   moon test "$pkg" --target native
   moon test "$pkg" --target wasm-gc
@@ -125,7 +126,7 @@ static check was performed.
 
 ## Toy assets
 
-`node scripts/package-all-toys.mjs` builds and validates seven packages:
+`node scripts/package-all-toys.mjs` builds and validates eight packages:
 
 | Toy | Zip |
 |---|---|
@@ -136,6 +137,7 @@ static check was performed.
 | Meteor Break | `artifacts/meteor-break-toy.zip` |
 | Moon Snake | `artifacts/moon-snake-toy.zip` |
 | Host Frame Player | `artifacts/frame-player-toy.zip` |
+| Video Player | `artifacts/video-player-toy.zip` |
 
 Each package must contain `index.html` at the zip root and use relative paths.
 The packagers reject external runtime dependencies, iframes, source maps,
@@ -143,7 +145,7 @@ forbidden files, non-whitelisted extensions, an entry over 1 MiB, or a package
 over 50 MiB. The JSON reports in `artifacts/*-package.json` include the size and
 SHA-256 for each zip.
 
-The release workflow regenerates a `SHA256SUMS` file for the seven zips. Do not
+The release workflow regenerates a `SHA256SUMS` file for the eight zips. Do not
 hand-edit it.
 
 ## Showcase and Pages verification
@@ -155,12 +157,13 @@ node scripts/build-showcase.mjs
 npm run smoke
 ```
 
-The build stages the seven entries under `_site/sketches/`, `_site/demos/`, and
+The build stages the eight entries under `_site/sketches/`, `_site/demos/`, and
 `_site/games/`, writes `_site/games.json`, and validates relative assets. The
-smoke test reads the manifest and checks the index, all seven entries, canvas
+smoke test reads the manifest and checks the index, all eight entries, canvas
 dimensions, non-blank pixels, page errors, and failed requests. It also checks
 the frame player's host-frame label, playback control, and export capability
-detection.
+detection, plus the video player's `readyState`, playback progress, seek, loop,
+and export controls.
 
 Then verify the production Pages deployment:
 
@@ -168,7 +171,7 @@ Then verify the production Pages deployment:
 curl -fsSI https://moui-mbt.github.io/mo_creative/
 ```
 
-Open the live showcase in a browser and check the seven entries and the README
+Open the live showcase in a browser and check the eight entries and the README
 gallery. Pages reflects the latest successful `main` deployment, not a tag. A
 green local build and a successful Pages workflow do not prove Bilibili upload
 or review.
@@ -210,7 +213,7 @@ The workflow:
    versions agree;
 3. runs formatting, checks, tests, `moon doc`, Toy packaging, showcase build,
    and browser smoke;
-4. uploads the seven Toy zips, package reports, and `SHA256SUMS` as a workflow
+4. uploads the eight Toy zips, package reports, and `SHA256SUMS` as a workflow
    artifact;
 5. verifies that the GitHub release for the tag exists and is still a draft;
 6. uploads the assets to that draft with `gh release upload`.
@@ -248,12 +251,12 @@ Confirm:
 
 - `isDraft` is `true`;
 - `tagName` is `v0.2.0`;
-- all seven Toy zips are attached;
+- all eight Toy zips are attached;
 - `SHA256SUMS` is attached;
 - the package reports match the workflow artifact and local files.
 
 The package reports are uploaded as workflow evidence, not necessarily as
-public release assets. The release asset set is the seven zips plus
+public release assets. The release asset set is the eight zips plus
 `SHA256SUMS`.
 
 ## Publish the GitHub release

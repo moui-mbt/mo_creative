@@ -44,6 +44,7 @@ const allowedExtensions = new Set([
   ".wav",
   ".m4a",
   ".aac",
+  ".webm",
 ]);
 const forbiddenSegments = new Set([
   ".git",
@@ -175,8 +176,18 @@ function validateZip(packageDir, packageZip, names) {
       `zip entries do not match the staged files: expected ${expected.join(", ")}, got ${actual.join(", ")}`,
     );
   }
-  if (listing.some(name => name.includes("/") || name.includes("\\"))) {
-    fail("index.html must be at the zip root; nested top-level paths are not allowed");
+  if (
+    listing.some(
+      name =>
+        name.startsWith("/") ||
+        name.includes("\\") ||
+        name.split("/").includes(".."),
+    )
+  ) {
+    fail("zip entries must be relative paths without traversal");
+  }
+  if (!listing.includes("index.html")) {
+    fail("index.html must be at the zip root");
   }
   for (const name of listing) {
     const segments = name.split(/[\\/]/);
@@ -270,7 +281,9 @@ export function packageToy({
     if (!existsSync(source)) {
       fail(`missing package input: ${source}`);
     }
-    copyFileSync(source, join(artifactBase, name));
+    const target = join(artifactBase, name);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(source, target);
   }
 
   validateTextAssets(artifactBase, names);

@@ -19,6 +19,7 @@ checkout and workspace setup.
 | `moui-mbt/mo_creative/examples/generative_orbit/sketch` | Generative Orbit sketch core | [`examples/generative_orbit/sketch/pkg.generated.mbti`](../examples/generative_orbit/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/particle_type/sketch` | Particle Type sketch core | [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/frame_player/sketch` | Host-frame player and deterministic playback state | [`examples/frame_player/sketch/pkg.generated.mbti`](../examples/frame_player/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/video_player/sketch` | Browser-decoded video frame container and media-clock state | [`examples/video_player/sketch/pkg.generated.mbti`](../examples/video_player/sketch/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never
@@ -188,6 +189,23 @@ The Toy entry `examples/frame_player/toy_wasm/main.mbt` exports the staged
 generates every frame in JavaScript; there is no built-in decoder. See
 [`docs/video.md`](video.md) for the byte contract, PNG/WebM export, browser
 support, and limitations.
+
+### Video Player
+
+`VideoPlayer` in `examples/video_player/sketch/` stores the latest RGBA frame
+decoded by the browser’s hidden `<video>` element, validates and copies it into
+`p5.Image`, tracks `frame_count`, `media_time_ms`, and an FNV-1a digest, and
+draws it scaled to the sketch canvas. Its interface includes `set_frame`,
+`set_media_time`, `has_frame`, `width`, `height`, `frame_count`,
+`media_time_ms`, `digest`, and `draw`.
+
+The Toy entry `examples/video_player/toy_wasm/main.mbt` exports the same staged
+`toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` upload ABI as the frame
+player, plus `toy_set_media_time`, `toy_media_time_ms`, `toy_frame_count`, and
+`toy_tick`. The browser loads and decodes
+`examples/video_player/assets/sample.webm`; MoonBit never opens or decodes the
+WebM. See [`docs/video.md`](video.md) for the asset license, codec/autoplay
+boundaries, and PNG/WebM export contract.
 
 ## Other playable examples
 

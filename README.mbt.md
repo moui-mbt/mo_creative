@@ -7,9 +7,10 @@
 game-independent math, geometry, fixed-step timing, deterministic randomness,
 particles, a camera, and portable input events. `p5/` provides a p5-style
 drawing layer with color, transforms, paths, text, and a testable sketch
-lifecycle. The repository also ships two non-game creative sketches and four
-playable examples, plus a host-frame player demo; the games demonstrate the kit
-but are not the product identity.
+lifecycle. The repository also ships four non-game creative examples and four
+playable examples: two generative sketches, a procedural host-frame player, and
+a browser-video player that decodes a local WebM with a hidden `<video>`
+element. The games demonstrate the kit but are not the product identity.
 
 Online showcase: **https://moui-mbt.github.io/mo_creative/**
 
@@ -26,10 +27,10 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 | ![Generative Orbit](docs/images/generative-orbit.png) | ![Particle Type](docs/images/particle-type.png) |
 | Seed-driven noise orbits and HSB color | Pointer-reactive particle lettering |
 
-| Host frame player |
-|---|
-| ![Host Frame Player](docs/images/frame-player.png) |
-| Browser-generated RGBA frames drawn by `p5.Image`; PNG/WebM export stays on the browser host |
+| Host frame player | Video player |
+|---|---|
+| ![Host Frame Player](docs/images/frame-player.png) | ![Video Player](docs/images/video-player.png) |
+| Browser-generated RGBA frames drawn by `p5.Image`; PNG/WebM export stays on the browser host | Browser `<video>` decodes a local VP9 WebM into RGBA frames for the same `p5.Image` drawing path |
 
 | Playable example | Playable example |
 |---|---|
@@ -55,11 +56,11 @@ they are not hand-supplied marketing images.
   `Image`, `Sketch`, and headless `Recorder` layer.
 - **`sketch/`**: a generic host-side fixed-step `FrameClock`; no game rules or
   game-specific paint functions.
-- **`examples/`**: two creative sketches, a host-frame player, four playable
-  examples, and their Toy hosts. Moon Runner rules live in
+- **`examples/`**: two creative sketches, a host-frame player, a browser-video
+  player, four playable examples, and their Toy hosts. Moon Runner rules live in
   `examples/moon_runner/game/`; its p5 paint layer lives in
   `examples/moon_runner/sketch/`.
-- **`showcase/`**: the GitHub Pages site. The build stages all seven Toys into
+- **`showcase/`**: the GitHub Pages site. The build stages all eight Toys into
   `_site/`.
 
 Dependencies point one way: the root package imports only MoonBit core, `p5/`
@@ -72,8 +73,8 @@ never imports `examples/`, `p5/`, or `sketch/`.
 Requirements:
 
 - MoonBit CLI pinned by `.moonbit-toolchain`;
-- Node.js 22.12+ for showcase, packaging, and Playwright smoke/axe;
-- Python 3 for the local static server.
+- Node.js 22.12+ for showcase, packaging, Playwright smoke/axe, and the local
+  static server.
 
 > **Release status:** `0.2.0` is merged on `main` but has no tag, GitHub
 > release, or mooncakes publication yet. Use the repository checkout or local
@@ -133,11 +134,13 @@ Build and preview the showcase:
 ```sh
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
-python3 -m http.server 8080 --directory _site
+npm run serve
 ```
 
 Open `http://127.0.0.1:8080/`; `app.wasm` must be loaded over HTTP, not
-`file://`. Browser checks and screenshots:
+`file://`. `npm run serve` also implements HTTP byte ranges, which the video
+player needs for reliable seeking; Python's `http.server` does not. Browser
+checks and screenshots:
 
 ```sh
 npx playwright install chromium
@@ -145,7 +148,7 @@ npm run smoke
 npm run smoke:screenshots
 ```
 
-`npm run smoke` uses Playwright Chromium to load the index, all three non-game
+`npm run smoke` uses Playwright Chromium to load the index, all four non-game
 examples, and all four playable examples. `npm run smoke:screenshots` also
 refreshes the `docs/images/*.png` files referenced above.
 
@@ -174,13 +177,13 @@ historical changes are in [`CHANGELOG.md`](CHANGELOG.md).
 | Package | Targets |
 |---|---|
 | Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
-| Three non-game example cores (including frame player) | `native`, `wasm-gc`, `wasm` |
+| Four non-game example cores (including frame player and video player) | `native`, `wasm-gc`, `wasm` |
 | `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
 | The other three game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/toy_canvas/` and seven `toy_wasm/` roots | `wasm-gc` |
+| `examples/toy_canvas/` and eight `toy_wasm/` roots | `wasm-gc` |
 
 CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
-other three game cores, and all three non-game example cores under native and
+other three game cores, and all four non-game example cores under native and
 wasm-gc. Toys are built and packaged under wasm-gc only.
 
 ## Creative sketches
@@ -218,6 +221,22 @@ controls. PNG snapshots and WebM recording are browser-host features backed by
 APIs: `Image::from_rgba`, `Image::to_rgba`, `Image::get_pixel`,
 `Image::set_pixel`, `Rgba`, `Sketch::image`, and the shared Canvas2D surface.
 See [`docs/video.md`](docs/video.md) for the frame contract and export support.
+
+### Video Player
+
+`examples/video_player` uses a hidden `<video muted playsinline loop>` element
+to load and decode a self-generated VP9 WebM. `requestVideoFrameCallback`, with
+a throttled rAF fallback, samples the decoded video into a 320×180 RGBA frame,
+which is uploaded through the same chunk ABI as the frame player. MoonBit stores
+it in `p5.Image` and draws it with `Sketch::image` / `Surface.draw_image`; it
+never opens or decodes the WebM.
+
+The page provides play/pause, seek, loop, PNG snapshot, and WebM recording. It
+shows a play entry point when autoplay is blocked, reports codec/load failures,
+and starts paused with a static first frame under reduced motion. The asset and
+codec/hosting requirements are documented in
+[`examples/video_player/README.md`](examples/video_player/README.md) and
+[`docs/video.md`](docs/video.md).
 
 ## Playable examples
 
@@ -274,12 +293,13 @@ kept in examples. `sketch/` only adds the host-facing `FrameClock`.
 
 ![Mo Creative showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` packages all seven Toys and stages:
+`node scripts/build-showcase.mjs` packages all eight Toys and stages:
 
 ```text
 _site/sketches/generative-orbit/
 _site/sketches/particle-type/
 _site/demos/frame-player/
+_site/demos/video-player/
 _site/games/moon-runner/
 _site/games/star-merge/
 _site/games/meteor-break/
@@ -287,7 +307,8 @@ _site/games/moon-snake/
 ```
 
 It writes `_site/games.json` with the original `games` entries, the unchanged
-`sketches` entries, and a new `demos` array. Validation rejects missing or
+`sketches` entries, and the `demos` array containing frame-player and
+video-player. Validation rejects missing or
 absolute assets, external runtime URLs, source maps, forbidden files, and
 packages over 50 MiB.
 
@@ -297,6 +318,7 @@ Each example has its own packager:
 node examples/generative_orbit/package-toy.mjs
 node examples/particle_type/package-toy.mjs
 node examples/frame_player/package-toy.mjs
+node examples/video_player/package-toy.mjs
 node examples/moon_runner/package-toy.mjs
 node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
@@ -334,6 +356,8 @@ moon test examples/particle_type/sketch --target native
 moon test examples/particle_type/sketch --target wasm-gc
 moon test examples/frame_player/sketch --target native
 moon test examples/frame_player/sketch --target wasm-gc
+moon test examples/video_player/sketch --target native
+moon test examples/video_player/sketch --target wasm-gc
 npm ci
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
@@ -359,14 +383,15 @@ CI jobs:
 - `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
   native/wasm-gc package tests, Toy packaging, and showcase build;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
-  all seven manifest entries load, canvas dimensions are 16:9 and reasonable,
+  all eight manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
-  label, playback control, and export capability detection, then the job runs
-  `npm run perf` and `npm run a11y` and uploads all three JSON reports as the
-  `browser-quality-evidence` artifact;
+  label, playback control, and export capability detection, while the video
+  player checks `readyState >= 2`, playback progress, seek, loop, and export
+  controls; then the job runs `npm run perf` and `npm run a11y` and uploads all
+  three JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
-  seven Toys; the outcome is written to the job summary.
+  eight Toys; the outcome is written to the job summary.
 
 ## Community and support
 
@@ -374,12 +399,12 @@ CI jobs:
   adding sketches/games/Toys, and pull-request rules.
 - [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
   reporting route.
-- [Roadmap](docs/roadmap.md): completed P0.1/P0.2 work and later candidates,
-  with no dates promised.
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1 work and later
+  candidates, with no dates promised.
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
-  reduced-motion behavior, and known limits for the seven entries.
+  reduced-motion behavior, and known limits for the eight entries.
 - [Release runbook](docs/release.md): 0.2.0 tagging, draft GitHub release,
   mooncakes prerequisites, and failure handling; release actions remain
   owner-only.
@@ -391,13 +416,14 @@ CI jobs:
 
 ## Current limitations
 
-- No built-in video/image decoder or video player. Video-like input must be
-  supplied as RGBA frames by the host; MoonBit only draws the pixels.
+- No built-in video/image decoder or video player inside MoonBit. The video
+  player example lets the browser `<video>` element decode and seek a local
+  WebM; MoonBit only receives RGBA frames and draws the pixels.
 - PNG and WebM export are browser-host features. Native targets have no encoder;
   WebM requires `MediaRecorder`, `canvas.captureStream`, and a supported MIME
   type, and unsupported browsers report a reason.
-- No audio pipeline, asset loader, image filters, or `loadImage`. `Image` supports
-  pixel reads/writes but does not load files.
+- No audio pipeline, asset loader, image filters, text metrics, or `loadImage`.
+  `Image` supports pixel reads/writes but does not load files.
 - No WebGPU/backend switching or native window API; the host supplies a
   `Surface`.
 - Browser smoke covers Chromium in CI. macOS covers native tests; Windows
@@ -408,10 +434,10 @@ CI jobs:
 - Bilibili Toy upload, preview, video publication, and exclusivity remain owner
   actions; this repository does not claim they are complete.
 
-The P2.1 host-frame route is implemented: the host decodes or generates frames,
-MoonBit copies them into `p5.Image` and draws through `Surface.draw_image`, and
-the browser host performs exports. Native codecs, native export, audio, and asset
-loading remain unimplemented.
+Both host routes are implemented: P2.1 procedural host frames and P3.1 browser
+`<video>` decoded frames enter the same `p5.Image` + `Surface.draw_image` path,
+and the browser host performs exports. Native codecs, native export, audio,
+asset loading, filters, `loadImage`, and text metrics remain unimplemented.
 
 ## License
 

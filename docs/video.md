@@ -1,16 +1,49 @@
-# Host frames, pixels, and export
+# Host frames, browser video decode, and export
 
-Mo Creative does **not** decode or encode media in MoonBit. The video-like
-pipeline is deliberately split:
+Mo Creative does **not** decode or encode media in MoonBit. There are two
+supported host paths for video-like work, and both end at the same drawing
+contract:
 
-1. the browser or native host produces or decodes RGBA8 frames;
-2. the host passes the bytes across the wasm boundary;
-3. MoonBit copies them into `p5.Image` and draws with
-   `Surface::draw_image`;
-4. the browser host may export the canvas as PNG or record it as WebM.
+1. the **procedural host-frame path** (`examples/frame_player`) generates RGBA8
+   frames in JavaScript;
+2. the **browser-video path** (`examples/video_player`) lets a hidden
+   `<video>` element decode a local WebM file, samples its pixels, and sends
+   the resulting RGBA frames to MoonBit;
+3. MoonBit copies the bytes into `p5.Image` and draws them with
+   `Sketch::image` / `Surface::draw_image`;
+4. the browser may export the canvas as PNG or record it as WebM.
 
-The frame player labels this contract directly:
-**“host-supplied frames, no built-in decoder”**.
+The video player labels this boundary directly:
+**“browser `<video>` decode → RGBA frames → p5.Image”**. Browsers own file
+loading and codec support; MoonBit owns only the pixel container and drawing.
+
+## Two host paths
+
+### Procedural host frames
+
+`examples/frame_player` produces gradients, plasma, or orbital patterns in
+JavaScript, uploads each frame through the chunk ABI, and stores it as a
+`p5.Image`. This path proves that MoonBit can draw real host-supplied pixels
+without any media file or decoder.
+
+### Browser `<video>` decode
+
+`examples/video_player` uses a hidden `<video>` element with `muted`,
+`playsinline`, `loop`, and `preload="auto"`. The source is
+`./assets/sample.webm`, a self-generated VP9 WebM. The browser:
+
+1. loads and decodes the WebM;
+2. calls `requestVideoFrameCallback`, with a throttled `requestAnimationFrame`
+   fallback when that API is unavailable;
+3. draws the decoded video into a 320×180 offscreen Canvas2D;
+4. reads the pixels with `getImageData` as straight RGBA8;
+5. uploads the frame through the same chunk ABI used by the frame player.
+
+MoonBit never receives the WebM file or a codec handle. It receives only width,
+height, 32-byte RGBA chunks, and the browser media timestamp. The example’s
+`VideoPlayer` stores the latest frame in `p5.Image`, tracks frame count, media
+time, and a deterministic FNV-1a digest, and draws it scaled to the 960×540
+canvas.
 
 ## Frame contract
 
@@ -33,6 +66,8 @@ responsible for obtaining frames from a camera, video element, file decoder,
 worker, or procedural generator.
 
 ## MoonBit usage
+
+The package-level drawing path is the same for generated and decoded frames:
 
 ```moonbit
 ///|
@@ -61,15 +96,21 @@ let independent_bytes = image.to_rgba()
 Passing a different rectangle scales the image; `opacity` is clamped to
 `0..=1`, and `tint` is forwarded to the surface's tint implementation.
 
-## Reference Toy bridge
+## Reference wasm-gc ABI
 
-`examples/frame_player/toy_wasm` exposes the following wasm-gc reference ABI:
+`examples/frame_player/toy_wasm` and `examples/video_player/toy_wasm` use the
+same staged upload ABI:
 
 ```text
 toy_frame_begin(width, height)
 toy_frame_chunk(offset, w0, w1, w2, w3, w4, w5, w6, w7)
 toy_frame_end()
 toy_last_frame_ok()
+toy_last_frame_error()
+toy_frame_count()
+toy_set_media_time(ms)
+toy_media_time_ms()
+toy_tick(now_ms)
 ```
 
 Each chunk carries 32 RGBA bytes as eight little-endian 32-bit words. `offset`
@@ -78,9 +119,70 @@ padding. `toy_frame_end` validates the staging data through
 `Image::from_rgba`; invalid dimensions or lengths leave the previous frame
 intact and report failure to the host.
 
-The browser side in `examples/frame_player/toy_source/toy.js` generates frames,
-chunks them, and uploads at about 30 fps. Playback state, speed, and pattern are
-forwarded to MoonBit, while frame generation remains in JavaScript.
+The video player calls `toy_set_media_time` before `toy_frame_begin`, so
+MoonBit records the browser's current media clock without decoding anything.
+`toy_tick` redraws the latest `p5.Image` when playback pauses or the browser
+seeks to a new decoded frame.
+
+## Video player controls and failures
+
+The page provides:
+
+- play/pause;
+- a keyboard-accessible seek slider backed by `video.currentTime`;
+- a loop checkbox that updates `video.loop`;
+- PNG snapshot and WebM recording export buttons.
+
+Autoplay is attempted after the video is ready. If the browser rejects it, the
+page shows an explicit **播放视频** entry point instead of a blank canvas.
+Under `prefers-reduced-motion: reduce`, the source video starts paused, the
+first decoded frame is uploaded as a static image, and the same play control
+can start playback. Playback is also available with Space or P when the canvas
+is focused.
+
+If the source cannot be loaded or decoded, the page shows a specific message
+for network, abort, decode, or unsupported-source errors. It does not throw or
+silently leave an empty canvas.
+
+## Asset provenance and codec prerequisites
+
+`examples/video_player/assets/sample.webm` is a self-generated 3.2 second
+motion graphic: a spiral gradient with two title lines, rendered from FFmpeg
+filters. It contains no third-party footage, music, or images. The video stream
+is VP9, 480×270, 30 fps, and has no audio. The committed file is 36,176 bytes
+(SHA-256
+`d77d7900ed48c527c5b3747a0fd2ed969319c363c996708c1d44db6e4be50852`).
+
+Regenerate it from the repository root:
+
+```sh
+node scripts/generate-video-asset.mjs
+```
+
+The generator requires a local FFmpeg with `libvpx-vp9` and `drawtext` support.
+CI does not run FFmpeg; it packages and tests the committed asset.
+
+The programmatic source frames are deterministic, but libvpx/Matroska output is
+not byte-stable across runs or toolchain versions: Segment/Track UIDs and
+encoder decisions may change. The documented SHA-256 identifies the committed
+asset, not a byte-for-byte regeneration guarantee.
+
+Codec and hosting boundaries:
+
+- CI Chromium decodes the committed VP9 WebM. Chromium, Chrome, and Edge on
+  Linux/Windows generally include VP9; Firefox support also depends on the
+  platform and build.
+- Safari's WebM/VP9 support varies by version and platform. If a target browser
+  cannot play this asset, it must supply a different local asset or codec; this
+  example makes no “full codec support” claim and does not add H.264 fallbacks
+  automatically.
+- A static host must support HTTP byte-range requests (`Accept-Ranges: bytes`
+  and `206 Partial Content`) for reliable seeking. GitHub Pages does. The
+  repository's `npm run serve` server implements ranges; Python's
+  `http.server` does not, so use `npm run serve` when checking seek locally.
+- Autoplay policy is browser- and context-dependent. Muted autoplay is commonly
+  allowed, but the page always provides a click/keyboard entry point when it is
+  blocked.
 
 ## PNG snapshot
 
@@ -89,7 +191,7 @@ The reusable helper is `examples/creative_canvas/export-tools.js`:
 ```js
 import { downloadCanvasPng } from "./export-tools.js";
 
-await downloadCanvasPng(canvas, "host-frame-player.png");
+await downloadCanvasPng(canvas, "video-player.png");
 ```
 
 It prefers `canvas.toBlob(..., "image/png")`, falls back to `toDataURL`, and
@@ -107,7 +209,7 @@ if (!support.webm) {
 } else {
   const recorder = createWebmRecorder(canvas, {
     fps: 30,
-    filename: "host-frame-player.webm",
+    filename: "video-player.webm",
   });
   recorder.start();
   // Later:
@@ -118,31 +220,36 @@ if (!support.webm) {
 
 The helper uses `canvas.captureStream(fps)` plus `MediaRecorder`, preferring
 VP9 WebM, then VP8 WebM, then plain WebM. It reports unsupported environments
-with a readable reason, rejects empty output, and does not silently fail. The
-frame player disables its WebM button and shows the reason when support is
-missing.
+with a readable reason, rejects empty output, and does not silently fail. Both
+the frame player and video player disable their WebM button and show the reason
+when support is missing.
 
-## Browser compatibility
+## Browser compatibility and testing
 
 - PNG canvas snapshots are broadly available in modern browsers; the fallback
   path requires `toDataURL`.
 - WebM recording depends on `MediaRecorder`, `canvas.captureStream`, and a
   supported WebM MIME type. Availability varies by browser, platform, codec
   build, and headless environment.
-- Playwright Chromium smoke checks **capability detection and control state**,
-  not whether a particular CI browser can produce a stable recording. Actual
-  recording is a manual/browser-dependent step.
-- Other sketch pages can reuse `export-tools.js`; the frame player is the
-  reference integration.
+- Browser smoke checks that the video reaches `readyState >= 2`, that playback
+  advances `currentTime`, that seeking reaches the requested time, that the
+  loop toggle works, and that export controls exist. It checks capability
+  detection and control state, not whether a particular CI browser produces a
+  stable recording. Actual recording remains a manual/browser-dependent step.
+- Performance smoke measures the video player with the same CI floor as other
+  entries. Frame uploads follow the decoded video cadence, so the player may
+  report about 30 FPS in headless Chromium rather than 60 FPS.
 
 ## Limitations
 
 - No built-in video file decoding, image decoding, or MoonBit-side playback.
 - No native PNG/WebM encoder or native export path.
-- No audio pipeline, asset loader, image filter, or `loadImage`.
+- No audio pipeline, asset loader, image filter, text metrics, or `loadImage`.
+- No automatic codec/container negotiation or bundled fallback asset.
 - WebM recording can be unavailable or unstable in some headless/CI browsers;
   unsupported states must be surfaced, never hidden.
 
-For deterministic native coverage, `examples/frame_player/sketch` supplies
-synthetic RGBA frames and asserts dimensions, pixel digests, `draw_image`
-arguments, validation behavior, and playback state without a browser.
+For deterministic native coverage, `examples/frame_player/sketch` and
+`examples/video_player/sketch` supply synthetic RGBA frames and assert
+dimensions, pixel digests, `draw_image` arguments, validation behavior, and
+media-clock bookkeeping without a browser.

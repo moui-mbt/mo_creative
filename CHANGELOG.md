@@ -11,6 +11,30 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+**P3.1**
+
+- `examples/video_player`: a real browser-video demo where a hidden,
+  `muted`/`playsinline`/`loop` `<video>` element decodes a local VP9 WebM with
+  `requestVideoFrameCallback` (rAF fallback), samples RGBA frames, and sends
+  them through the existing chunk ABI into `p5.Image` /
+  `Surface.draw_image`. There is no MoonBit decoder or media file access.
+- Play/pause, seek, loop, autoplay-blocked, reduced-motion, codec/load error,
+  PNG snapshot, and WebM recording behavior with accessible controls and
+  keyboard paths.
+- A self-generated 3.2 second, 480×270 VP9 WebM asset (36,176 bytes, no audio)
+  plus `scripts/generate-video-asset.mjs` and provenance/license/reproduction
+  notes. CI uses the committed asset and does not require FFmpeg.
+- An eighth showcase entry under `_site/demos/video-player/`; the existing
+  seven URLs and Toy packaging paths are unchanged. Manifest, package
+  validation, the shared Range-capable static server, and the gallery now cover
+  all eight entries.
+- Dynamic browser smoke, performance, and accessibility coverage for all eight
+  entries, including video `readyState`, playback progress, seek, loop,
+  export controls, hidden-source semantics, focus, and reduced motion.
+- `docs/video.md` now documents both host paths (procedural frames and browser
+  `<video>` decode), codec/autoplay/static-hosting boundaries, the frame ABI,
+  and the remaining no-decoder/no-audio limitations.
+
 **P2.1**
 
 - Real RGBA8 pixel support for `p5.Image`: `Image::from_rgba`, `to_rgba`,
