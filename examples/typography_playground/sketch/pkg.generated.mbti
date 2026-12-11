@@ -1,0 +1,57 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/typography_playground/sketch"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum TextAlignKind {
+  Left
+  Center
+  Right
+}
+pub fn TextAlignKind::code(Self) -> Int32
+pub fn TextAlignKind::from_code(Int32) -> Self
+pub fn TextAlignKind::to_p5(Self) -> @p5.HAlign
+
+pub struct TypographyPlayground {
+  // private fields
+}
+pub fn TypographyPlayground::align(Self) -> TextAlignKind
+pub fn TypographyPlayground::ascent(Self) -> Double
+pub fn TypographyPlayground::descent(Self) -> Double
+pub fn TypographyPlayground::draw(Self, @p5.Sketch) -> Unit
+pub fn TypographyPlayground::family(Self) -> String
+pub fn TypographyPlayground::font_size(Self) -> Double
+pub fn TypographyPlayground::frame_count(Self) -> Int32
+pub fn TypographyPlayground::layout_height(Self) -> Double
+pub fn TypographyPlayground::layout_width(Self) -> Double
+pub fn TypographyPlayground::letter_spacing(Self) -> Double
+pub fn TypographyPlayground::line_count(Self) -> Int32
+pub fn TypographyPlayground::line_gap(Self) -> Double
+pub fn TypographyPlayground::line_height(Self) -> Double
+pub fn TypographyPlayground::new() -> Self
+pub fn TypographyPlayground::set_align(Self, TextAlignKind) -> Unit
+pub fn TypographyPlayground::set_align_code(Self, Int32) -> Unit
+pub fn TypographyPlayground::set_family(Self, String) -> Unit
+pub fn TypographyPlayground::set_font_size(Self, Double) -> Unit
+pub fn TypographyPlayground::set_letter_spacing(Self, Double) -> Unit
+pub fn TypographyPlayground::set_line_height(Self, Double) -> Unit
+pub fn TypographyPlayground::set_text(Self, String) -> Unit
+pub fn TypographyPlayground::set_weight(Self, Int32) -> Unit
+pub fn TypographyPlayground::set_wrap_width(Self, Double) -> Unit
+pub fn TypographyPlayground::text(Self) -> String
+pub fn TypographyPlayground::truncated(Self) -> Bool
+pub fn TypographyPlayground::weight(Self) -> Int32
+pub fn TypographyPlayground::wrap_width(Self) -> Double
+
+// Type aliases
+
+// Traits

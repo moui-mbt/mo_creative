@@ -244,9 +244,13 @@ when support is missing.
 
 - No built-in video file decoding, image decoding, or MoonBit-side playback.
 - No native PNG/WebM encoder or native export path.
-- No audio pipeline, asset loader, text metrics, or MoonBit `loadImage`; browser
-  image decoding and the MoonBit `p5.Image` filter path are documented in
+- No audio pipeline, asset loader, or MoonBit `loadImage`; browser image
+  decoding and the MoonBit `p5.Image` filter path are documented in
   [`image.md`](image.md).
+- Text metrics are host-provided rather than built into MoonBit: the
+  typography playground uses Canvas2D `measureText` and MoonBit line layout.
+  There is no MoonBit font decoder or complex shaping; see
+  [`typography.md`](typography.md).
 - No automatic codec/container negotiation or bundled fallback asset.
 - WebM recording can be unavailable or unstable in some headless/CI browsers;
   unsupported states must be surfaced, never hidden.

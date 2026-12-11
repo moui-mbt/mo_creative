@@ -7,12 +7,13 @@
 game-independent math, geometry, fixed-step timing, deterministic randomness,
 particles, a camera, and portable input events. `p5/` provides a p5-style
 drawing layer with color, transforms, paths, text, image filters, and a testable
-sketch lifecycle. The repository also ships five non-game creative examples and
+sketch lifecycle. The repository also ships six non-game creative examples and
 four playable examples: two generative sketches, a procedural host-frame player,
 a browser-video player that decodes a local WebM with a hidden `<video>`
-element, and an image playground where the browser decodes a PNG and MoonBit
-filters the RGBA pixels. The games demonstrate the kit but are not the product
-identity.
+element, an image playground where the browser decodes a PNG and MoonBit
+filters the RGBA pixels, and a typography playground where Canvas2D
+`measureText` supplies font metrics while MoonBit performs line layout. The
+games demonstrate the kit but are not the product identity.
 
 Online showcase: **https://moui-mbt.github.io/mo_creative/**
 
@@ -21,6 +22,7 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 [Roadmap](docs/roadmap.md) · [Release runbook](docs/release.md) ·
 [Host frames and export](docs/video.md) · [0.2 migration](docs/migration-0.2.md) ·
 [Host images and filters](docs/image.md) ·
+[Host text metrics and layout](docs/typography.md) ·
 [Changelog](CHANGELOG.md)
 
 ## Gallery
@@ -39,6 +41,11 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 |---|
 | ![Image Playground](docs/images/image-playground.png) |
 | Browser `fetch` + `createImageBitmap` decode a self-generated PNG into RGBA8; MoonBit `p5.Image` applies grayscale, invert, threshold, and box-blur filters, with reset and PNG export |
+
+| Host typography playground |
+|---|
+| ![Typography Playground](docs/images/typography-playground.png) |
+| Browser Canvas2D `measureText` supplies real font metrics; MoonBit lays out wrapping, alignment, line height, and letter spacing with p5 text APIs; the browser draws with local system font stacks and exports PNG. The page labels the boundary `host font metrics, no MoonBit shaping` |
 
 | Playable example | Playable example |
 |---|---|
@@ -65,11 +72,12 @@ they are not hand-supplied marketing images.
 - **`sketch/`**: a generic host-side fixed-step `FrameClock`; no game rules or
   game-specific paint functions.
 - **`examples/`**: two creative sketches, a host-frame player, a browser-video
-  player, a host-image + MoonBit-filter playground, four playable examples, and
-  their Toy hosts. Moon Runner rules live in
+  player, a host-image + MoonBit-filter playground, a host-text-metrics +
+  MoonBit-layout playground, four playable examples, and their Toy hosts. Moon
+  Runner rules live in
   `examples/moon_runner/game/`; its p5 paint layer lives in
   `examples/moon_runner/sketch/`.
-- **`showcase/`**: the GitHub Pages site. The build stages all nine Toys into
+- **`showcase/`**: the GitHub Pages site. The build stages all ten Toys into
   `_site/`.
 
 Dependencies point one way: the root package imports only MoonBit core, `p5/`
@@ -157,7 +165,7 @@ npm run smoke
 npm run smoke:screenshots
 ```
 
-`npm run smoke` uses Playwright Chromium to load the index, all five non-game
+`npm run smoke` uses Playwright Chromium to load the index, all six non-game
 examples, and all four playable examples. `npm run smoke:screenshots` also
 refreshes the `docs/images/*.png` files referenced above.
 
@@ -186,13 +194,13 @@ historical changes are in [`CHANGELOG.md`](CHANGELOG.md).
 | Package | Targets |
 |---|---|
 | Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
-| Five non-game example cores (including frame/video players and image playground) | `native`, `wasm-gc`, `wasm` |
+| Six non-game example cores (including frame/video players, image playground, and typography playground) | `native`, `wasm-gc`, `wasm` |
 | `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
 | The other three game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/toy_canvas/` and nine `toy_wasm/` roots | `wasm-gc` |
+| `examples/toy_canvas/` and ten `toy_wasm/` roots | `wasm-gc` |
 
 CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
-other three game cores, and all five non-game example cores under native and
+other three game cores, and all six non-game example cores under native and
 wasm-gc. Toys are built and packaged under wasm-gc only.
 
 ## Creative sketches
@@ -265,6 +273,23 @@ adds filter/strength controls, reset, and browser PNG export with accessible
 names and reduced-motion behavior. See [`docs/image.md`](docs/image.md) and
 [`examples/image_playground/assets/README.md`](examples/image_playground/assets/README.md).
 
+### Typography Playground
+
+`examples/typography_playground` is the tenth showcase entry and the first host
+text-metrics path. The browser surface measures every candidate line with
+Canvas2D `measureText`, reports ascent/descent/line gap for a `"Mg"` probe, and
+draws the final lines with the same local system font stack. MoonBit stores
+`FontSpec`/`TextMetrics`, wraps by word or character, preserves explicit
+newlines, applies left/center/right alignment, line height, and letter spacing,
+and never reads a font file or performs shaping.
+
+The page exposes editable text, font size, line height, letter spacing, wrap
+width, alignment, family, and weight controls, plus PNG snapshot export. Empty
+text and font-stack failures have explicit status messages. The UI labels the
+boundary `host font metrics, no MoonBit shaping`. See
+[`docs/typography.md`](docs/typography.md) for the ABI, fallback, browser
+differences, and shaping limits.
+
 ## Playable examples
 
 | Example | Rules | Input |
@@ -296,6 +321,12 @@ public API.
   looping, redraw scheduling, pointer/touch/key/text state, and frame timing.
 - **Surfaces**: `Surface` is the host protocol. `Recorder` logs deterministic
   drawing calls for tests; `NullSurface` is the no-op fallback.
+- **Text and layout**: `FontSpec`, `TextMetrics`, `TextStyle`, `HAlign`, and
+  `VAlign`; `Sketch::measure_text`/`text_width`/`text_height`, and
+  `Sketch::layout_text` wrap by word or character with explicit newlines,
+  alignment, line height, and letter spacing. The browser surface uses
+  Canvas2D `measureText`; `Recorder`/`NullSurface` use a deterministic
+  equal-advance fallback that is not real font measurement.
 - **Image**: a CPU-backed RGBA8 container with `Image::new`, `from_rgba`,
   `copy`, `width`, `height`, `to_rgba`, `get_pixel`, `set_pixel`, and `Rgba`,
   plus `filter` / `filter_in_place` and named grayscale, invert, threshold, and
@@ -323,7 +354,7 @@ kept in examples. `sketch/` only adds the host-facing `FrameClock`.
 
 ![Mo Creative showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` packages all nine Toys and stages:
+`node scripts/build-showcase.mjs` packages all ten Toys and stages:
 
 ```text
 _site/sketches/generative-orbit/
@@ -331,6 +362,7 @@ _site/sketches/particle-type/
 _site/demos/frame-player/
 _site/demos/video-player/
 _site/demos/image-playground/
+_site/demos/typography-playground/
 _site/games/moon-runner/
 _site/games/star-merge/
 _site/games/meteor-break/
@@ -339,7 +371,7 @@ _site/games/moon-snake/
 
 It writes `_site/games.json` with the original `games` entries, the unchanged
 `sketches` entries, and the `demos` array containing frame-player, video-player,
-and image-playground. Validation rejects missing or
+image-playground, and typography-playground. Validation rejects missing or
 absolute assets, external runtime URLs, source maps, forbidden files, and
 packages over 50 MiB.
 
@@ -351,6 +383,7 @@ node examples/particle_type/package-toy.mjs
 node examples/frame_player/package-toy.mjs
 node examples/video_player/package-toy.mjs
 node examples/image_playground/package-toy.mjs
+node examples/typography_playground/package-toy.mjs
 node examples/moon_runner/package-toy.mjs
 node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
@@ -392,6 +425,8 @@ moon test examples/video_player/sketch --target native
 moon test examples/video_player/sketch --target wasm-gc
 moon test examples/image_playground/sketch --target native
 moon test examples/image_playground/sketch --target wasm-gc
+moon test examples/typography_playground/sketch --target native
+moon test examples/typography_playground/sketch --target wasm-gc
 npm ci
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
@@ -409,7 +444,10 @@ lifecycle, `Recorder`, and `NullSurface`. Moon Runner rule tests moved with
 updates, image copy/export churn around the 64 MiB boundary, and 100k recorder
 commands under native and wasm-gc. Image Playground additionally covers host RGBA
 uploads through native synthetic frames, filter mixes, thresholds, blur edges,
-reset, and invalid-parameter atomicity. See
+reset, and invalid-parameter atomicity. Typography covers injected metrics,
+explicit and wrapped lines, alignment offsets, line height, letter spacing,
+empty text, overlong words, whitespace, and width/height boundaries without
+asserting a concrete system font's glyph advances. See
 [`docs/performance.md`](docs/performance.md) and
 [`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
 floors, and known limits.
@@ -419,17 +457,19 @@ CI jobs:
 - `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
   native/wasm-gc package tests, Toy packaging, and showcase build;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
-  all nine manifest entries load, canvas dimensions are 16:9 and reasonable,
+  all ten manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
   label, playback control, and export capability detection, while the video
   player checks `readyState >= 2`, playback progress, seek, loop, and export
   controls, and the image playground checks the decoded 640×360 upload, filter
   controls, canvas pixel changes after filter/strength/reset, and PNG export
-  capability; then the job runs `npm run perf` and `npm run a11y` and uploads
-  all three JSON reports as the `browser-quality-evidence` artifact;
+  capability; the typography playground checks host `measureText` delivery,
+  text/font-size/alignment changes, the empty-text state, and PNG export; then
+  the job runs `npm run perf` and `npm run a11y` and uploads all three JSON
+  reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
-  nine Toys; the outcome is written to the job summary.
+  ten Toys; the outcome is written to the job summary.
 
 ## Community and support
 
@@ -437,12 +477,12 @@ CI jobs:
   adding sketches/games/Toys, and pull-request rules.
 - [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
   reporting route.
-- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1/P3.2 work and later
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1/P3.2/P3.3 work and later
   candidates, with no dates promised.
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
-  reduced-motion behavior, and known limits for the nine entries.
+  reduced-motion behavior, and known limits for the ten entries.
 - [Release runbook](docs/release.md): 0.2.0 tagging, draft GitHub release,
   mooncakes prerequisites, and failure handling; release actions remain
   owner-only.
@@ -463,7 +503,14 @@ CI jobs:
 - The image playground lets the browser load and decode PNG/JPEG into RGBA and
   MoonBit applies grayscale, invert, threshold, and blur filters. MoonBit still
   has no decoder, `loadImage`, or file/URL access. No audio pipeline, asset
-  loader, text metrics, or native export path yet.
+  loader, or native export path yet.
+- Text metrics are not built into MoonBit. The typography playground relies on
+  browser Canvas2D `measureText` for width, ascent, descent, and line gap; the
+  MoonBit side performs simple line layout only. There is no font decoder,
+  complex shaping (Arabic/Indic joining), bidirectional text, glyph-level
+  kerning/ligature control, or grapheme-cluster segmentation. The actual
+  drawing and final line breaks depend on the host font stack and may differ
+  across browsers and operating systems.
 - No WebGPU/backend switching or native window API; the host supplies a
   `Surface`.
 - Browser smoke covers Chromium in CI. macOS covers native tests; Windows
@@ -474,11 +521,12 @@ CI jobs:
 - Bilibili Toy upload, preview, video publication, and exclusivity remain owner
   actions; this repository does not claim they are complete.
 
-Three host routes are implemented: P2.1 procedural host frames, P3.1 browser
-`<video>` decoded frames, and P3.2 browser image decode plus MoonBit filters.
-All enter the same `p5.Image` path, and the browser host performs exports.
-Native codecs, native export, audio, asset loading, `loadImage`, and text
-metrics remain unimplemented.
+Four host routes are implemented: P2.1 procedural host frames, P3.1 browser
+`<video>` decoded frames, and P3.2 browser image decode plus MoonBit filters
+all enter the same `p5.Image` path; P3.3 browser `measureText` plus MoonBit
+text layout enters the p5 text path. The browser host performs exports. Native
+codecs, native export, audio, asset loading, `loadImage`, MoonBit font decoding,
+and complex shaping remain unimplemented.
 
 ## License
 

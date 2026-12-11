@@ -257,6 +257,27 @@ function structureFailures(entry, structure, focus) {
       }
     }
   }
+  if (entry.id === "typography-playground") {
+    for (const id of [
+      "text-input",
+      "font-size",
+      "align",
+      "letter-spacing",
+      "line-height",
+      "wrap-width",
+      "font-family",
+      "export-png",
+    ]) {
+      const control =
+        structure.controls.find(item => item.id === id) ??
+        structure.buttons.find(item => item.id === id);
+      if (!control) {
+        failures.push(`typography control #${id} is missing`);
+      } else if (!control.name && !control.text) {
+        failures.push(`typography control #${id} has no accessible name`);
+      }
+    }
+  }
   if (structure.positiveTabIndex.length > 0) {
     failures.push("positive tabindex values disturb the natural focus order");
   }

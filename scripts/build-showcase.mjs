@@ -113,6 +113,15 @@ const demos = [
       "assets/sample.png",
     ],
   },
+  {
+    id: "typography-playground",
+    title: "Typography Playground",
+    example: "typography_playground",
+    packageScript: "examples/typography_playground/package-toy.mjs",
+    report: "typography-playground-toy-package.json",
+    tags: ["host measureText", "text layout", "system fonts", "PNG export"],
+    extraFiles: ["runtime.js", "export-tools.js"],
+  },
 ];
 const allowedExtensions = new Set([
   ".html",

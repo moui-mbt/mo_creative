@@ -162,6 +162,20 @@ extern "wasm" fn host_begin_text() -> Int32 = "moon_runner_canvas" "begin_text"
 extern "wasm" fn host_text_append(handle : Int32, code_point : Int32) = "moon_runner_canvas" "text_append"
 
 ///|
+extern "wasm" fn host_measure_text(
+  handle : Int32,
+  font_size : Double,
+  font_weight : Int32,
+  italic : Int32,
+  family_code : Int32,
+  letter_spacing : Double,
+  field : Int32,
+) -> Double = "moon_runner_canvas" "measure_text"
+
+///|
+extern "wasm" fn host_end_text(handle : Int32) = "moon_runner_canvas" "end_text"
+
+///|
 extern "wasm" fn host_fill_text(
   handle : Int32,
   x : Double,
@@ -173,6 +187,7 @@ extern "wasm" fn host_fill_text(
   font_size : Double,
   font_weight : Int32,
   italic : Int32,
+  family_code : Int32,
   align_h : Int32,
   align_v : Int32,
   has_stroke : Int32,
@@ -181,6 +196,7 @@ extern "wasm" fn host_fill_text(
   sb : Double,
   sa : Double,
   stroke_width : Double,
+  letter_spacing : Double,
 ) = "moon_runner_canvas" "fill_text"
 
 ///|
@@ -243,6 +259,18 @@ fn align_v_code(value : @p5.VAlign) -> Int32 {
     @p5.VAlign::VCenter => 1
     @p5.VAlign::Bottom => 2
     @p5.VAlign::Baseline => 3
+  }
+}
+
+///|
+fn family_code(family : String) -> Int32 {
+  let normalized = family.trim().to_lower()
+  if normalized == "monospace" || normalized == "mono" {
+    1
+  } else if normalized == "serif" {
+    2
+  } else {
+    0
   }
 }
 
@@ -514,6 +542,7 @@ pub impl @p5.Surface for ToyCanvasSurface with fn fill_text(
     } else {
       0
     },
+    family_code(font.family),
     align_h_code(align_h),
     align_v_code(align_v),
     has_stroke,
@@ -522,21 +551,84 @@ pub impl @p5.Surface for ToyCanvasSurface with fn fill_text(
     sb,
     sa,
     stroke_width,
+    font.letter_spacing,
   )
 }
 
 ///|
 pub impl @p5.Surface for ToyCanvasSurface with fn measure_width(_, text, font) {
-  text.length().to_double() * font.size * 0.52
+  let handle = host_begin_text()
+  for ch in text {
+    host_text_append(handle, ch.to_int())
+  }
+  let width = host_measure_text(
+    handle,
+    font.size,
+    font.weight,
+    if font.italic {
+      1
+    } else {
+      0
+    },
+    family_code(font.family),
+    font.letter_spacing,
+    0,
+  )
+  host_end_text(handle)
+  width
 }
 
 ///|
 pub impl @p5.Surface for ToyCanvasSurface with fn text_metrics(_, font) {
+  let handle = host_begin_text()
+  host_text_append(handle, 77)
+  host_text_append(handle, 103)
+  let ascent = host_measure_text(
+    handle,
+    font.size,
+    font.weight,
+    if font.italic {
+      1
+    } else {
+      0
+    },
+    family_code(font.family),
+    font.letter_spacing,
+    1,
+  )
+  let descent = host_measure_text(
+    handle,
+    font.size,
+    font.weight,
+    if font.italic {
+      1
+    } else {
+      0
+    },
+    family_code(font.family),
+    font.letter_spacing,
+    2,
+  )
+  let line_gap = host_measure_text(
+    handle,
+    font.size,
+    font.weight,
+    if font.italic {
+      1
+    } else {
+      0
+    },
+    family_code(font.family),
+    font.letter_spacing,
+    3,
+  )
+  host_end_text(handle)
   @p5.TextMetrics::new(
     width=0.0,
-    height=font.size * 1.2,
-    ascent=font.size * 0.8,
-    descent=font.size * 0.2,
+    height=ascent + descent + line_gap,
+    ascent~,
+    descent~,
+    line_gap~,
   )
 }
 

@@ -40,6 +40,8 @@ pub fn hsl_to_rgb(Double, Double, Double, Double) -> Color
 
 pub fn js_round(Double) -> Double
 
+pub fn layout_text(String, FontSpec, TextMetrics, (String) -> Double, max_width? : Double, max_height? : Double, align? : HAlign, wrap? : TextWrap) -> TextLayout
+
 pub fn lerp(Double, Double, Double) -> Double
 
 pub fn mag(Double, Double) -> Double
@@ -177,9 +179,10 @@ pub(all) struct FontSpec {
   weight : Int32
   italic : Bool
   leading : Double
+  letter_spacing : Double
 }
 pub fn FontSpec::equal(Self, Self) -> Bool
-pub fn FontSpec::new(family? : String, size? : Double, weight? : Int32, italic? : Bool, leading? : Double) -> Self
+pub fn FontSpec::new(family? : String, size? : Double, weight? : Int32, italic? : Bool, leading? : Double, letter_spacing? : Double) -> Self
 pub fn FontSpec::not_equal(Self, Self) -> Bool
 
 #derive(Eq)
@@ -424,6 +427,7 @@ pub fn Sketch::get_frame_rate(Self) -> Double
 pub fn Sketch::get_matrix(Self) -> Matrix
 pub fn Sketch::get_stroke(Self) -> Color?
 pub fn Sketch::get_text_leading(Self) -> Double
+pub fn Sketch::get_text_letter_spacing(Self) -> Double
 pub fn Sketch::get_text_size(Self) -> Double
 pub fn[C : ColorArg] Sketch::green(Self, C) -> Double
 pub fn[C : ColorArg] Sketch::hue(Self, C) -> Double
@@ -433,10 +437,12 @@ pub fn Sketch::key_down(Self, String, code? : String, key_code? : Int32) -> Unit
 pub fn Sketch::key_is_down(Self, String) -> Bool
 pub fn Sketch::key_typed_input(Self, String) -> Unit
 pub fn Sketch::key_up(Self, String, code? : String, key_code? : Int32) -> Unit
+pub fn Sketch::layout_text(Self, String, max_width? : Double, max_height? : Double) -> TextLayout
 pub fn Sketch::lerp_color(Self, Color, Color, Double) -> Color
 pub fn[C : ColorArg] Sketch::lightness(Self, C) -> Double
 pub fn Sketch::line(Self, Double, Double, Double, Double) -> Unit
 pub fn Sketch::loop_(Self) -> Unit
+pub fn Sketch::measure_text(Self, String) -> TextMetrics
 pub fn Sketch::millis(Self) -> Double
 pub fn Sketch::new(&Surface, Double, Double) -> Self
 pub fn Sketch::no_fill(Self) -> Unit
@@ -513,8 +519,12 @@ pub fn Sketch::text_align(Self, HAlign, vertical? : VAlign) -> Unit
 pub fn Sketch::text_ascent(Self) -> Double
 pub fn Sketch::text_descent(Self) -> Double
 pub fn Sketch::text_font(Self, String, size? : Double) -> Unit
+pub fn Sketch::text_height(Self) -> Double
 pub fn Sketch::text_input(Self, String) -> Unit
 pub fn Sketch::text_leading(Self, Double) -> Unit
+pub fn Sketch::text_letter_spacing(Self, Double) -> Unit
+pub fn Sketch::text_line_gap(Self) -> Double
+pub fn Sketch::text_metrics(Self) -> TextMetrics
 pub fn Sketch::text_size(Self, Double) -> Unit
 pub fn Sketch::text_style(Self, TextStyle) -> Unit
 pub fn Sketch::text_width(Self, String) -> Double
@@ -545,14 +555,34 @@ pub fn StrokeJoin::equal(Self, Self) -> Bool
 pub fn StrokeJoin::not_equal(Self, Self) -> Bool
 
 #derive(Eq)
+pub(all) struct TextLayout {
+  lines : Array[TextLine]
+  width : Double
+  height : Double
+  line_height : Double
+  metrics : TextMetrics
+  align : HAlign
+  wrap : TextWrap
+  truncated : Bool
+}
+
+#derive(Eq)
+pub(all) struct TextLine {
+  text : String
+  width : Double
+  x : Double
+}
+
+#derive(Eq)
 pub(all) struct TextMetrics {
   width : Double
   height : Double
   ascent : Double
   descent : Double
+  line_gap : Double
 }
 pub fn TextMetrics::equal(Self, Self) -> Bool
-pub fn TextMetrics::new(width~ : Double, height~ : Double, ascent~ : Double, descent~ : Double) -> Self
+pub fn TextMetrics::new(width~ : Double, height~ : Double, ascent~ : Double, descent~ : Double, line_gap? : Double) -> Self
 pub fn TextMetrics::not_equal(Self, Self) -> Bool
 
 #derive(Eq)

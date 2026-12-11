@@ -1,6 +1,12 @@
 const LOGICAL_WIDTH = 960;
 const LOGICAL_HEIGHT = 540;
 const MAX_DPR = 2;
+const SYSTEM_FONT_STACK =
+  'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+const MONOSPACE_FONT_STACK =
+  '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
+const SERIF_FONT_STACK =
+  'Georgia, "Times New Roman", "Songti SC", "SimSun", serif';
 
 const config = document.querySelector("script[data-state-key]")?.dataset ?? {};
 const stateKey = config.stateKey || "__moCreativeState";
@@ -12,6 +18,14 @@ const ctx = canvas.getContext("2d", {
   alpha: false,
   desynchronized: true,
 });
+const hostTextMetricsState = {
+  engine: "Canvas2D measureText",
+  calls: 0,
+  fontStack: "system",
+  letterSpacingApi: "letterSpacing" in ctx ? "canvas2d" : "manual-per-glyph",
+  lastWidth: 0,
+};
+window.__moCreativeHostTextMetrics = hostTextMetricsState;
 
 let dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
 let instance = null;
@@ -111,6 +125,76 @@ function alpha(value) {
   return Math.max(0, Math.min(1, Number(value) || 0));
 }
 
+function fontStackFor(familyCode) {
+  if (Number(familyCode) === 1) {
+    return { name: "monospace", stack: MONOSPACE_FONT_STACK };
+  }
+  if (Number(familyCode) === 2) {
+    return { name: "serif", stack: SERIF_FONT_STACK };
+  }
+  return { name: "system", stack: SYSTEM_FONT_STACK };
+}
+
+function applyTextFont(fontSize, fontWeight, italic, familyCode) {
+  const family = fontStackFor(familyCode);
+  const style = Number(italic) ? "italic " : "";
+  const weight = Math.max(100, Math.min(900, Number(fontWeight) || 400));
+  ctx.font = `${style}${weight} ${Math.max(1, Number(fontSize) || 1)}px ${family.stack}`;
+  hostTextMetricsState.fontStack = family.name;
+  return family;
+}
+
+function canvasLetterSpacingSupported() {
+  return "letterSpacing" in ctx;
+}
+
+function setCanvasLetterSpacing(spacing) {
+  const value = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
+  if (canvasLetterSpacingSupported()) {
+    ctx.letterSpacing = `${value}px`;
+  }
+  return value;
+}
+
+function measureTextWidth(value, spacing) {
+  const letterSpacing = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
+  if (letterSpacing === 0 || canvasLetterSpacingSupported()) {
+    return Math.max(0, ctx.measureText(value).width);
+  }
+  const parts = Array.from(value);
+  if (parts.length === 0) {
+    return 0;
+  }
+  let width = 0;
+  for (const part of parts) {
+    width += ctx.measureText(part).width;
+  }
+  return Math.max(0, width + Math.max(0, parts.length - 1) * letterSpacing);
+}
+
+function textMetricValues(fontSize) {
+  const probe = ctx.measureText("Mg");
+  const size = Math.max(1, Number(fontSize) || 1);
+  const ascent = Math.max(
+    0,
+    Number.isFinite(probe.fontBoundingBoxAscent)
+      ? probe.fontBoundingBoxAscent
+      : Number.isFinite(probe.actualBoundingBoxAscent)
+        ? probe.actualBoundingBoxAscent
+        : size * 0.8,
+  );
+  const descent = Math.max(
+    0,
+    Number.isFinite(probe.fontBoundingBoxDescent)
+      ? probe.fontBoundingBoxDescent
+      : Number.isFinite(probe.actualBoundingBoxDescent)
+        ? probe.actualBoundingBoxDescent
+        : size * 0.2,
+  );
+  const lineGap = Math.max(0, size * 1.2 - ascent - descent);
+  return { ascent, descent, lineGap };
+}
+
 function roundedRectPath(x, y, width, height, radius) {
   const maximum = Math.max(0, Math.min(Math.abs(width), Math.abs(height)) / 2);
   const r = Math.max(0, Math.min(radius, maximum));
@@ -160,6 +244,9 @@ const canvasImports = {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
+    if (canvasLetterSpacingSupported()) {
+      ctx.letterSpacing = "0px";
+    }
     ctx.clearRect(0, 0, width * dpr, height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   },
@@ -323,6 +410,39 @@ const canvasImports = {
     }
   },
 
+  measure_text(
+    handle,
+    fontSize,
+    fontWeight,
+    italic,
+    familyCode,
+    letterSpacing,
+    field,
+  ) {
+    const value = textHandles.get(handle) ?? "";
+    applyTextFont(fontSize, fontWeight, italic, familyCode);
+    const spacing = setCanvasLetterSpacing(letterSpacing);
+    let result = 0;
+    if (Number(field) === 0) {
+      result = measureTextWidth(value, spacing);
+      hostTextMetricsState.lastWidth = result;
+    } else {
+      const metrics = textMetricValues(fontSize);
+      if (Number(field) === 1) result = metrics.ascent;
+      if (Number(field) === 2) result = metrics.descent;
+      if (Number(field) === 3) result = metrics.lineGap;
+    }
+    hostTextMetricsState.calls += 1;
+    hostTextMetricsState.letterSpacingApi = canvasLetterSpacingSupported()
+      ? "canvas2d"
+      : "manual-per-glyph";
+    return result;
+  },
+
+  end_text(handle) {
+    textHandles.delete(handle);
+  },
+
   fill_text(
     handle,
     x,
@@ -334,6 +454,7 @@ const canvasImports = {
     fontSize,
     fontWeight,
     italic,
+    familyCode,
     alignH,
     alignV,
     hasStroke,
@@ -342,25 +463,48 @@ const canvasImports = {
     sb,
     sa,
     strokeWidth,
+    letterSpacing,
   ) {
     const value = textHandles.get(handle) ?? "";
     textHandles.delete(handle);
     if (value.length === 0) {
       return;
     }
-    const style = Number(italic) ? "italic " : "";
-    const weight = Number(fontWeight) >= 700 ? 700 : 400;
-    ctx.font = `${style}${weight} ${Math.max(1, Number(fontSize))}px system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+    applyTextFont(fontSize, fontWeight, italic, familyCode);
+    const spacing = setCanvasLetterSpacing(letterSpacing);
     ctx.textAlign = ["left", "center", "right"][Number(alignH) || 0] ?? "left";
     ctx.textBaseline =
       ["top", "middle", "bottom", "alphabetic"][Number(alignV) || 0] ??
       "alphabetic";
     ctx.fillStyle = colorChannels(r, g, b);
     ctx.globalAlpha = alpha(a);
-    ctx.fillText(value, x, y);
-    if (Number(hasStroke)) {
-      setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
-      ctx.strokeText(value, x, y);
+    const manualSpacing = spacing !== 0 && !canvasLetterSpacingSupported();
+    if (manualSpacing) {
+      const total = measureTextWidth(value, spacing);
+      let cursor =
+        x -
+        (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
+      ctx.textAlign = "left";
+      for (const part of Array.from(value)) {
+        ctx.fillText(part, cursor, y);
+        cursor += ctx.measureText(part).width + spacing;
+      }
+      if (Number(hasStroke)) {
+        setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
+        cursor =
+          x -
+          (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
+        for (const part of Array.from(value)) {
+          ctx.strokeText(part, cursor, y);
+          cursor += ctx.measureText(part).width + spacing;
+        }
+      }
+    } else {
+      ctx.fillText(value, x, y);
+      if (Number(hasStroke)) {
+        setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
+        ctx.strokeText(value, x, y);
+      }
     }
   },
 

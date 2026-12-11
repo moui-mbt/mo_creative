@@ -16,6 +16,7 @@ const packages = [
   ["frame_player", "Host Frame Player"],
   ["video_player", "Video Player"],
   ["image_playground", "Image Playground"],
+  ["typography_playground", "Typography Playground"],
 ];
 
 function fail(message) {

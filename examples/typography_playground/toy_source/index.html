@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#050a18" />
+    <title>Typography Playground · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Typography Playground · Mo Creative 文本布局示例</h1>
+    </header>
+    <main id="main-content" class="stage">
+      <section class="sketch-shell" aria-label="Typography Playground">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          role="img"
+          aria-label="Typography Playground 文本换行、对齐与度量画面"
+          aria-describedby="canvas-description host-decode-label"
+          aria-keyshortcuts="Space"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 MoonBit 文本布局并读取浏览器字体度量…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+
+      <p id="host-decode-label" class="host-label">
+        host font metrics, no MoonBit shaping
+        <span>
+          Canvas2D measureText → p5.TextMetrics；浏览器绘制字形，MoonBit
+          只做换行、对齐、行高与字距
+        </span>
+      </p>
+
+      <form class="controls" aria-label="文本布局与 PNG 导出控件">
+        <label class="control control-text">
+          <span>文本</span>
+          <textarea
+            id="text-input"
+            rows="2"
+            spellcheck="false"
+            aria-describedby="text-help layout-status"
+          >Host font metrics
+make honest line breaks.
+浏览器提供 measureText，MoonBit 负责换行、对齐与行高。</textarea
+          >
+        </label>
+        <div class="control-grid">
+          <label class="control">
+            <span>字号</span>
+            <input
+              id="font-size"
+              type="range"
+              min="12"
+              max="120"
+              step="1"
+              value="42"
+              aria-describedby="font-size-output"
+            />
+            <output id="font-size-output" for="font-size">42</output>
+          </label>
+          <label class="control">
+            <span>行高</span>
+            <input
+              id="line-height"
+              type="range"
+              min="20"
+              max="180"
+              step="1"
+              value="58"
+              aria-describedby="line-height-output"
+            />
+            <output id="line-height-output" for="line-height">58</output>
+          </label>
+          <label class="control">
+            <span>字距</span>
+            <input
+              id="letter-spacing"
+              type="range"
+              min="-4"
+              max="32"
+              step="0.5"
+              value="0"
+              aria-describedby="letter-spacing-output"
+            />
+            <output id="letter-spacing-output" for="letter-spacing">0</output>
+          </label>
+          <label class="control">
+            <span>换行宽度</span>
+            <input
+              id="wrap-width"
+              type="range"
+              min="80"
+              max="816"
+              step="8"
+              value="680"
+              aria-describedby="wrap-width-output"
+            />
+            <output id="wrap-width-output" for="wrap-width">680</output>
+          </label>
+          <label class="control">
+            <span>对齐</span>
+            <select id="align" aria-label="文本水平对齐">
+              <option value="0" selected>左对齐</option>
+              <option value="1">居中</option>
+              <option value="2">右对齐</option>
+            </select>
+          </label>
+          <label class="control">
+            <span>字体栈</span>
+            <select id="font-family" aria-label="字体栈">
+              <option value="sans-serif" selected>系统 sans-serif</option>
+              <option value="monospace">系统 monospace</option>
+              <option value="serif">系统 serif</option>
+            </select>
+          </label>
+          <label class="control">
+            <span>字重</span>
+            <select id="font-weight" aria-label="字重">
+              <option value="400">400</option>
+              <option value="600" selected>600</option>
+              <option value="700">700</option>
+            </select>
+          </label>
+          <button id="export-png" class="button" type="button">导出 PNG</button>
+        </div>
+      </form>
+
+      <p id="text-help" class="status-line">
+        Tab 进入控件，方向键调整滑杆；文本与参数变化会立即重新度量并绘制。
+      </p>
+      <p id="font-status" class="status-line" role="status" aria-live="polite">
+        正在检查系统字体栈…
+      </p>
+      <p id="layout-status" class="status-line" role="status" aria-live="polite">
+        等待浏览器字体度量…
+      </p>
+      <p id="export-status" class="status-line" role="status" aria-live="polite">
+        检查浏览器 PNG 导出能力…
+      </p>
+      <p id="canvas-description" class="sr-only">
+        Canvas 显示 MoonBit 根据浏览器 Canvas2D measureText 返回的宽度、
+        ascent、descent 与 line gap 排出的文本。浏览器根据当前系统字体栈
+        绘制每个字形；MoonBit 不读取字体文件，也不执行复杂 shaping、
+        Arabic/Indic 连写或双向排版。空文本时画面显示明确的空状态。
+        键盘路径：聚焦画面后按空格暂停或继续重绘；所有文本与排版控件均可用
+        Tab 到达，滑杆和选择器支持方向键，PNG 按钮支持回车或空格。
+      </p>
+    </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Typography Playground</p>
+    </footer>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__typographyPlaygroundRunState"
+      data-title="Typography Playground"
+    ></script>
+  </body>
+</html>
