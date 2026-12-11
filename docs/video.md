@@ -244,7 +244,9 @@ when support is missing.
 
 - No built-in video file decoding, image decoding, or MoonBit-side playback.
 - No native PNG/WebM encoder or native export path.
-- No audio pipeline, asset loader, image filter, text metrics, or `loadImage`.
+- No audio pipeline, asset loader, text metrics, or MoonBit `loadImage`; browser
+  image decoding and the MoonBit `p5.Image` filter path are documented in
+  [`image.md`](image.md).
 - No automatic codec/container negotiation or bundled fallback asset.
 - WebM recording can be unavailable or unstable in some headless/CI browsers;
   unsupported states must be surfaced, never hidden.

@@ -63,6 +63,7 @@ pub(all) suberror ImageError {
   InvalidSize(Int32, Int32)
   InvalidLength(Int64, Int32)
   OutOfBounds(Int32, Int32)
+  InvalidFilter(String)
 }
 pub impl Show for ImageError
 
@@ -193,12 +194,18 @@ pub fn HAlign::not_equal(Self, Self) -> Bool
 pub struct Image {
   // private fields
 }
+pub fn Image::blur(Self, Double) -> Self raise ImageError
 pub fn Image::copy(Self) -> Self
+pub fn Image::filter(Self, Filter) -> Self raise ImageError
+pub fn Image::filter_in_place(Self, Filter) -> Unit raise ImageError
 pub fn Image::from_rgba(Int32, Int32, Bytes) -> Self raise ImageError
 pub fn Image::get_pixel(Self, Int32, Int32) -> Rgba raise ImageError
+pub fn Image::grayscale(Self) -> Self raise ImageError
 pub fn Image::height(Self) -> Int32
+pub fn Image::invert(Self) -> Self raise ImageError
 pub fn Image::new(Int32, Int32) -> Self
 pub fn Image::set_pixel(Self, Int32, Int32, Rgba) -> Unit raise ImageError
+pub fn Image::threshold(Self, Double) -> Self raise ImageError
 pub fn Image::to_rgba(Self) -> Bytes
 pub fn Image::width(Self) -> Int32
 

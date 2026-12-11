@@ -1,0 +1,257 @@
+# Host image loading, RGBA pixels, and filters
+
+Mo Creative does **not** decode PNG or JPEG in MoonBit. Image loading is a
+browser-host capability: JavaScript fetches the file, lets the browser decode it,
+extracts straight RGBA8 pixels, and uploads those bytes across the wasm boundary.
+MoonBit receives only `width`, `height`, and an RGBA byte buffer, stores it in
+`p5.Image`, applies optional CPU filters, and draws it.
+
+That boundary is intentionally the same one used by the host-frame and video
+players:
+
+```text
+browser fetch + createImageBitmap/Canvas2D decode
+  → straight RGBA8 bytes
+  → wasm chunk upload
+  → p5.Image::from_rgba
+  → MoonBit filter (optional)
+  → Surface.draw_image / canvas export
+```
+
+## Browser helper: `loadImageRgba`
+
+The reusable helper lives in
+[`examples/creative_canvas/image-loader.js`](../examples/creative_canvas/image-loader.js).
+It is browser-host code and is not part of the MoonBit package API.
+
+```js
+import { loadImageRgba } from "./image-loader.js";
+
+const { width, height, rgba, sourceType } =
+  await loadImageRgba("./assets/sample.png");
+
+// width=640, height=360, rgba.length=921600, sourceType="image/png"
+```
+
+The function:
+
+1. requires a non-empty URL string;
+2. calls `fetch(url, { cache: "no-store", credentials: "same-origin" })` and
+   rejects non-2xx responses or empty bodies with an explicit
+   `loadImageRgba:` error;
+3. decodes the blob with `createImageBitmap(blob)`, falling back to a hidden
+   `<img>` plus `image.decode()` when `createImageBitmap` is unavailable or
+   rejects the blob;
+4. validates that the decoded dimensions are positive integers and that
+   `width * height * 4` does not exceed `maxRgbaBytes` (default 64 MiB);
+5. draws the decoded source into an `OffscreenCanvas` when available, otherwise
+   a temporary `<canvas>`, and reads it with `getImageData`;
+6. returns `{ width, height, rgba, sourceType }` where `rgba` is a
+   `Uint8ClampedArray`, row-major, four bytes per pixel, top-left first;
+7. releases the `ImageBitmap`/object URL in a `finally` block.
+
+The returned pixels are independent of the temporary decode canvas. The caller
+owns the array and may upload it to wasm.
+
+The helper does not resize automatically, read EXIF orientation, or normalize
+the image's visual orientation beyond what the browser's decoder does. Images
+are decoded at their intrinsic pixel dimensions. If a URL is cross-origin, the
+server must provide CORS headers that permit the fetch; otherwise the helper
+reports a fetch failure rather than attempting a decoder workaround.
+
+PNG and JPEG are the expected formats. Support for other browser-decodable
+formats (for example WebP or the first frame of a GIF) depends on
+`createImageBitmap`/`<img>` support in the browser and is not a MoonBit
+contract. The helper never downloads a third-party asset on its own; the caller
+chooses the URL.
+
+## Uploading a host frame
+
+The image playground uses the same staged chunk ABI as the frame and video
+players:
+
+```text
+toy_frame_begin(width, height)
+toy_frame_chunk(offset, w0, w1, w2, w3, w4, w5, w6, w7)
+toy_frame_end()
+toy_last_frame_ok()
+toy_last_frame_error()
+
+toy_set_filter(kind, strength)
+toy_reset_filter()
+toy_filter_kind()
+toy_filter_strength()
+toy_frame_count()
+toy_image_width()
+toy_image_height()
+toy_has_image()
+```
+
+Each chunk carries 32 RGBA bytes as eight little-endian 32-bit words. The
+offset is the byte offset in the staging buffer; a final partial chunk may
+leave unused bytes, which the wasm bridge ignores. `toy_frame_end` validates the
+buffer through `p5.Image::from_rgba`; invalid dimensions or lengths leave the
+previous image intact and return an error code to the host.
+
+## MoonBit `Image` API
+
+`p5.Image` is an RGBA8 pixel container. It validates dimensions and byte
+lengths, copies input bytes, and returns independent data from `copy` and
+`to_rgba`:
+
+```moonbit
+let image = @p5.Image::from_rgba(2, 1, b"\x10\x20\x30\xFF\x40\x50\x60\x80")
+let pixel = image.get_pixel(0, 0)
+image.set_pixel(1, 0, @p5.Rgba::new(pixel.r, pixel.g, pixel.b, a=128))
+let independent = image.to_rgba()
+```
+
+`Image::new(width, height)` creates a transparent image. Limits and errors:
+
+- dimensions must be non-negative and fit within the 64 MiB RGBA budget;
+- `from_rgba` requires exactly `width * height * 4` bytes;
+- invalid construction raises `ImageError::InvalidSize` or
+  `ImageError::InvalidLength`;
+- out-of-bounds pixel reads/writes raise `ImageError::OutOfBounds(x, y)`;
+- invalid filter parameters raise `ImageError::InvalidFilter(message)` before
+  any pixel is modified.
+
+## Filters
+
+The p5-style entry point is `Image::filter`, which returns an independent
+filtered copy and leaves the source unchanged:
+
+```moonbit
+let gray = image.filter(@p5.Filter::Gray)
+let inverted = image.filter(@p5.Filter::Invert)
+let blurred = image.filter(@p5.Filter::Blur(2.0))
+```
+
+Named convenience methods are equivalent copies:
+`Image::grayscale`, `Image::invert`, `Image::threshold(level)`, and
+`Image::blur(radius)`. For mutation without an extra copy, use
+`Image::filter_in_place(filter)`.
+
+| Filter | Parameters | RGB behavior | Alpha behavior |
+| --- | --- | --- | --- |
+| `Gray` / `grayscale` | none | BT.601 luma: `round(0.299R + 0.587G + 0.114B)`, clamped to `0..=255` | unchanged |
+| `Invert` / `invert` | none | `255 - channel` per RGB channel | unchanged |
+| `Threshold(level)` / `threshold` | finite `0.0..=1.0` | BT.601 luma `>= level * 255` becomes white (`255`), otherwise black (`0`) | unchanged |
+| `Blur(radius)` / `blur` | finite `0.0..=32.0` pixels; rounded to nearest integer | separable box blur over RGB | blurred exactly like RGB; alpha changes |
+| `Opaque` | none | unchanged | set to `255` |
+| `Posterize(levels)` | `2..=255` levels | quantize each RGB channel to evenly spaced levels | unchanged |
+| `Erode` | none | unchanged | 3×3 minimum over alpha, clamped edges |
+| `Dilate` | none | unchanged | 3×3 maximum over alpha, clamped edges |
+
+Filter details:
+
+- **Gray** uses the BT.601 weights
+  `Y = 0.299R + 0.587G + 0.114B`. The result is rounded to the nearest integer,
+  then clamped to `0..=255`.
+- **Threshold** compares `Y >= level * 255`. The boundary is inclusive: with
+  `level = 0.5`, luma `128` becomes white. It is not a p5 `threshold()` image
+  mode shim; the MoonBit API takes a normalized `0..=1` level.
+- **Blur** is a separable box blur applied horizontally then vertically, with
+  the same integer radius in both directions. The window is
+  `2 * radius + 1`. Samples outside the image clamp to the nearest edge pixel,
+  so there is no zero-padding darkening at the border. Each channel, including
+  alpha, is summed and rounded with `(sum + window / 2) / window`, then clamped
+  to `0..=255`. `radius = 0` is a no-op. A non-integer radius is rounded
+  (`1.4` → `1`, `1.5` → `2`); values above `32` raise `InvalidFilter`.
+- **Posterize** maps each channel to the nearest of `levels` evenly spaced
+  values. Alpha is untouched.
+- **Opaque**, **Erode**, and **Dilate** exist because the `Filter` enum already
+  offered p5-compatible modes; they are implemented rather than stubs. Erode
+  and Dilate operate on alpha only.
+- Every write goes through the 8-bit `Byte` representation, so channels are
+  clamped to `0..=255`. All parameter checks happen before the first mutation;
+  an invalid filter leaves the image unchanged.
+- `filter_in_place` mutates the current buffer. Blur allocates temporary
+  buffers of the same RGBA size, so a near-64-MiB image can temporarily use
+  more than the image budget.
+
+## Image playground
+
+`examples/image_playground` is the ninth showcase entry. The browser:
+
+1. fetches `assets/sample.png` and decodes it through `loadImageRgba`;
+2. uploads the 640×360 RGBA buffer through the chunk ABI;
+3. MoonBit stores the source and rebuilds a filtered display image;
+4. draws the display image scaled to the 960×540 canvas.
+
+The page exposes a filter `<select>`, a strength/parameter range, a reset
+button, and a PNG export button. All are native keyboard-focusable controls
+with accessible names. The filter mapping is:
+
+| UI selection | MoonBit filter | Strength behavior |
+| --- | --- | --- |
+| Original | source copy | ignored |
+| Grayscale | `Gray` | linear mix from source to grayscale |
+| Invert | `Invert` | linear mix from source to inverted |
+| Threshold | `Threshold(level)` | strength is the level, `0.0..=1.0` |
+| Blur | `Blur(radius)` | radius is `strength * 8`, so `0.0..=8` pixels |
+
+Mix filters round `(source * (1 - strength) + filtered * strength)` and clamp
+per byte. Reset restores Grayscale at strength `1.0`. The MoonBit
+`ImagePlayground` validates strength as finite and within `0.0..=1.0`;
+invalid input raises `ImageError::InvalidFilter` without changing the previous
+selection.
+
+PNG export uses `downloadCanvasPng` from
+`examples/creative_canvas/export-tools.js`, which calls Canvas2D
+`toBlob(..., "image/png")` with a `toDataURL` fallback. Export stays on the
+browser host; MoonBit has no PNG encoder.
+
+Under `prefers-reduced-motion: reduce`, the page starts paused and only redraws
+on explicit filter/reset changes. A visible play/pause control can resume the
+normal rAF loop; the loading spinner animation is disabled.
+
+## Sample asset
+
+`examples/image_playground/assets/sample.png` is original, self-generated
+artwork:
+
+- 640×360, 8-bit indexed PNG, 256-color palette, opaque RGB;
+- 21,845 bytes;
+- SHA-256
+  `62519a6683aa13898e55a6bc1e8319ce211ce21da10658294e340e0edcdce877`;
+- Apache-2.0, same as this repository;
+- generated by `scripts/generate-image-asset.mjs`, which uses Playwright
+  Chromium to draw Canvas2D artwork, quantizes it with median-cut, and writes an
+  indexed PNG with Node's `zlib`.
+
+Regenerate from the repository root:
+
+```sh
+npm ci
+npx playwright install chromium
+node scripts/generate-image-asset.mjs
+```
+
+CI does not run the generator and does not download external images. The
+committed asset is what smoke tests serve. Browser rasterization and font
+fallback can change the generated bytes across platforms, so the SHA-256
+identifies the committed file rather than promising byte-for-byte regeneration
+on every machine.
+
+## Browser support and limitations
+
+- PNG decoding is broadly supported by modern Chromium, Firefox, and Safari;
+  JPEG support is likewise standard. The helper's fallback `<img>` path exists
+  for browsers or blob types that `createImageBitmap` cannot handle.
+- Canvas2D `getImageData` can be unavailable or expensive for very large
+  images; the 64 MiB cap keeps the upload and MoonBit allocation bounded.
+- `OffscreenCanvas` is used when present, with a document canvas fallback.
+- The page must be served over HTTP(S); opening it from `file://` blocks
+  `fetch("./assets/sample.png")` and `app.wasm`.
+- MoonBit has **no PNG/JPEG decoder, no `loadImage`, no file or URL access, and
+  no native image loader**. It cannot read the asset by itself. The browser
+  performs all file loading, decoding, and RGBA extraction.
+- There is no audio pipeline, text metrics, asset-pack system, native encoder,
+  or native export path yet.
+- GIF/video/WebP behavior, color profiles, and animation frames are governed by
+  the browser decoder; only the first decoded still image is uploaded.
+
+For the video-specific host path, see [`video.md`](video.md). For export
+helpers, see the same document and
+[`examples/creative_canvas/export-tools.js`](../examples/creative_canvas/export-tools.js).

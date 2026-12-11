@@ -1,0 +1,46 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/image_playground/sketch"
+
+import {
+  "moonbitlang/core/debug",
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum FilterKind {
+  Original
+  Grayscale
+  Invert
+  Threshold
+  Blur
+}
+pub fn FilterKind::code(Self) -> Int32
+pub fn FilterKind::from_code(Int32) -> Self
+
+pub struct ImagePlayground {
+  // private fields
+}
+pub fn ImagePlayground::digest(Self) -> UInt32
+pub fn ImagePlayground::draw(Self, @p5.Sketch) -> Unit
+pub fn ImagePlayground::filter(Self) -> FilterKind
+pub fn ImagePlayground::frame_count(Self) -> Int32
+pub fn ImagePlayground::has_image(Self) -> Bool
+pub fn ImagePlayground::height(Self) -> Int32
+pub fn ImagePlayground::new() -> Self
+pub fn ImagePlayground::reset(Self) -> Unit raise @p5.ImageError
+pub fn ImagePlayground::rgba(Self) -> Bytes
+pub fn ImagePlayground::set_filter(Self, FilterKind) -> Unit raise @p5.ImageError
+pub fn ImagePlayground::set_image(Self, Int32, Int32, Bytes) -> Unit raise @p5.ImageError
+pub fn ImagePlayground::set_selection(Self, FilterKind, Double) -> Unit raise @p5.ImageError
+pub fn ImagePlayground::set_strength(Self, Double) -> Unit raise @p5.ImageError
+pub fn ImagePlayground::strength(Self) -> Double
+pub fn ImagePlayground::width(Self) -> Int32
+
+// Type aliases
+
+// Traits

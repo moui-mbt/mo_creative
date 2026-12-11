@@ -20,6 +20,7 @@ checkout and workspace setup.
 | `moui-mbt/mo_creative/examples/particle_type/sketch` | Particle Type sketch core | [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/frame_player/sketch` | Host-frame player and deterministic playback state | [`examples/frame_player/sketch/pkg.generated.mbti`](../examples/frame_player/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/video_player/sketch` | Browser-decoded video frame container and media-clock state | [`examples/video_player/sketch/pkg.generated.mbti`](../examples/video_player/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/image_playground/sketch` | Host-decoded image container, filter selection, and display state | [`examples/image_playground/sketch/pkg.generated.mbti`](../examples/image_playground/sketch/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never
@@ -89,8 +90,14 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   `set_pixel`, and `Rgba`. `from_rgba` validates dimensions and byte length,
   copies its input, and raises `ImageError` on invalid input. Out-of-bounds
   pixel access raises `ImageError::OutOfBounds`; `copy` and `to_rgba` return
-  independent data. There is still no image decoder, `loadImage`, or filter
-  pipeline.
+  independent data.
+- **Image filters:** `Filter::{Threshold, Gray, Opaque, Invert, Posterize,
+  Blur, Erode, Dilate}`, `Image::filter` (independent copy),
+  `Image::filter_in_place` (mutation), and named `grayscale`, `invert`,
+  `threshold`, and `blur` wrappers. Gray/Threshold use BT.601 luma; Blur is a
+  separable box blur over RGBA with clamped edges; invalid parameters raise
+  `ImageError::InvalidFilter` before mutation. There is still no image decoder
+  or `loadImage`; the browser host decodes files into RGBA.
 - **Image drawing:** `Sketch::image(image, x, y, ...)` defaults its size to the
   image dimensions, applies the current transform/blend mode, clamps opacity,
   and forwards an optional tint to `Surface::draw_image`. Backends scale actual
@@ -104,6 +111,21 @@ let pixel = image.get_pixel(0, 0)
 image.set_pixel(1, 0, @p5.Rgba::new(pixel.r, pixel.g, pixel.b, a=128))
 sketch.image(image, 0.0, 0.0, width=960.0, height=540.0, opacity=0.9)
 ```
+
+Filtering a host-decoded image without modifying the source:
+
+```moonbit
+let gray = image.grayscale()
+let inverted = image.invert()
+let thresholded = image.threshold(0.5)
+let blurred = image.blur(2.0)
+image.filter_in_place(@p5.Filter::Invert)
+```
+
+`filter` and the named wrappers return independent copies; `filter_in_place`
+mutates the current image. Blur radius is rounded to whole pixels, must be in
+`0.0..=32.0`, and samples outside the image clamp to the nearest edge. See
+[`image.md`](image.md) for the full channel, alpha, rounding, and edge contract.
 
 `p5/` does not depend on the root creative core. It is an in-repository subset,
 not a declaration that every upstream p5 API is implemented.
@@ -206,6 +228,30 @@ player, plus `toy_set_media_time`, `toy_media_time_ms`, `toy_frame_count`, and
 `examples/video_player/assets/sample.webm`; MoonBit never opens or decodes the
 WebM. See [`docs/video.md`](video.md) for the asset license, codec/autoplay
 boundaries, and PNG/WebM export contract.
+
+### Image Playground
+
+`ImagePlayground` in `examples/image_playground/sketch/` stores a host-decoded
+source image and a filtered display image as `p5.Image`, tracks dimensions,
+frame count, selected `FilterKind`, strength, and an FNV-1a digest, and draws the
+display image scaled to the sketch canvas. Its interface includes
+`set_image(width, height, rgba)`, `set_selection`, `set_filter`, `set_strength`,
+`reset`, `has_image`, `width`, `height`, `frame_count`, `filter`, `strength`,
+`digest`, `rgba`, and `draw`.
+
+`FilterKind::{Original, Grayscale, Invert, Threshold, Blur}` is the example-level
+UI selection. `Original` copies the source; Grayscale/Invert mix between source
+and filtered pixels by strength; Threshold uses strength as the level; Blur maps
+strength to `0..=8` pixels. Invalid strength raises
+`ImageError::InvalidFilter` without changing the current selection.
+
+The Toy entry `examples/image_playground/toy_wasm/main.mbt` exports the staged
+`toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` upload ABI plus
+`toy_set_filter`, `toy_reset_filter`, `toy_filter_kind`,
+`toy_filter_strength`, dimensions, frame count, and `toy_tick`. The browser
+fetches and decodes `examples/image_playground/assets/sample.png` with
+`loadImageRgba`, then uploads RGBA. MoonBit never opens the file. See
+[`image.md`](image.md).
 
 ## Other playable examples
 

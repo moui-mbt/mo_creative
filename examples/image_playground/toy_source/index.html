@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#030712" />
+    <title>Image Playground · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Image Playground · Mo Creative 创意示例</h1>
+    </header>
+    <main id="main-content" class="stage">
+      <section class="sketch-shell" aria-label="Image Playground">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          role="img"
+          aria-label="Image Playground 已应用滤镜的图片画面"
+          aria-describedby="image-description host-decode-label"
+          aria-keyshortcuts="Space"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在由浏览器解码 sample.png 并上传 RGBA8…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+
+      <p id="host-decode-label" class="host-label">
+        browser PNG decode → RGBA8 → p5.Image
+        <span>浏览器 fetch + createImageBitmap 解码 · MoonBit 仅接收 640×360 像素并做滤镜</span>
+      </p>
+
+      <form class="controls" aria-label="Image playground 滤镜与导出控件">
+        <button
+          id="play-toggle"
+          class="button button-primary"
+          type="button"
+          aria-pressed="true"
+          data-motion-toggle
+        >
+          暂停
+        </button>
+        <label class="control">
+          <span>滤镜</span>
+          <select id="filter" aria-label="滤镜类型">
+            <option value="0">原图（host RGBA）</option>
+            <option value="1" selected>灰度 Grayscale</option>
+            <option value="2">反相 Invert</option>
+            <option value="3">阈值 Threshold</option>
+            <option value="4">模糊 Box Blur</option>
+          </select>
+        </label>
+        <label class="control control-strength">
+          <span>强度 / 参数</span>
+          <input
+            id="strength"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value="1"
+            aria-label="滤镜强度或参数"
+            aria-describedby="strength-output"
+          />
+          <output id="strength-output" for="strength">1.00</output>
+        </label>
+        <button id="reset-filter" class="button" type="button">重置滤镜</button>
+        <button id="export-png" class="button" type="button">导出 PNG</button>
+      </form>
+
+      <p id="image-status" class="status-line" role="status" aria-live="polite">
+        正在加载 sample.png…
+      </p>
+      <p id="export-status" class="status-line" role="status" aria-live="polite">
+        检查浏览器 PNG 导出能力…
+      </p>
+      <p id="image-description" class="sr-only">
+        Canvas 显示一张由浏览器 host 从本地 sample.png 解码出的图片。PNG
+        解码、fetch 和 RGBA 提取都发生在浏览器；MoonBit 通过
+        p5.Image::from_rgba 接收 640×360、每像素四字节的像素，并在 MoonBit
+        中执行灰度、反相、阈值或盒状模糊滤镜。键盘路径：Tab 到滤镜选择器后
+        用方向键切换；强度滑杆支持方向键调整；按钮可用空格或回车激活；
+        聚焦画面后按空格暂停或继续重绘。
+      </p>
+    </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Image Playground</p>
+    </footer>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__imagePlaygroundRunState"
+      data-title="Image Playground"
+    ></script>
+  </body>
+</html>

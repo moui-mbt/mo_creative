@@ -20,6 +20,7 @@ const expectedEntries = [
   ["particle-type", "./sketches/particle-type/index.html"],
   ["frame-player", "./demos/frame-player/index.html"],
   ["video-player", "./demos/video-player/index.html"],
+  ["image-playground", "./demos/image-playground/index.html"],
 ];
 
 function readManifestEntries() {
@@ -491,6 +492,173 @@ async function inspectVideoPlayer(page, label) {
   };
 }
 
+async function sampleCanvasHash(page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) {
+      return { available: false, hash: 0, distinctColors: 0 };
+    }
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let hash = 2166136261;
+    const colors = new Set();
+    for (let index = 0; index < data.length; index += 97) {
+      hash ^= data[index];
+      hash = Math.imul(hash, 16777619);
+    }
+    const step = Math.max(1, Math.floor(canvas.width / 240));
+    for (let y = 0; y < canvas.height; y += step) {
+      for (let x = 0; x < canvas.width; x += step) {
+        const offset = (y * canvas.width + x) * 4;
+        colors.add(
+          ((data[offset] >> 3) << 10) |
+            ((data[offset + 1] >> 3) << 5) |
+            (data[offset + 2] >> 3),
+        );
+      }
+    }
+    return {
+      available: true,
+      hash: hash >>> 0,
+      distinctColors: colors.size,
+    };
+  });
+}
+
+async function inspectImagePlayground(page, label) {
+  const ui = await page.evaluate(() => {
+    const state = window.__imagePlaygroundState ?? null;
+    const support = window.__imagePlaygroundExportSupport ?? null;
+    const hostLabel = document.querySelector("#host-decode-label");
+    const failure = document.querySelector("#failure");
+    const filter = document.querySelector("#filter");
+    const strength = document.querySelector("#strength");
+    const reset = document.querySelector("#reset-filter");
+    const png = document.querySelector("#export-png");
+    const motionToggle = document.querySelector("[data-motion-toggle]");
+    const exportStatus = document.querySelector("#export-status");
+    const controlName = element =>
+      element?.getAttribute("aria-label")?.trim() ||
+      element?.closest("label")?.textContent?.replace(/\s+/g, " ").trim() ||
+      element?.textContent?.trim() ||
+      "";
+    return {
+      state,
+      support,
+      hostLabel: hostLabel?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      failureVisible: Boolean(failure && !failure.hidden),
+      filterOptions: filter
+        ? [...filter.options].map(option => option.textContent.trim())
+        : [],
+      filterName: controlName(filter),
+      filterValue: filter?.value ?? "",
+      strengthName: controlName(strength),
+      strengthMin: Number(strength?.min ?? 0),
+      strengthMax: Number(strength?.max ?? 0),
+      strengthStep: Number(strength?.step ?? 0),
+      strengthValue: Number(strength?.value ?? 0),
+      resetName: controlName(reset),
+      pngName: controlName(png),
+      pngDisabled: Boolean(png?.disabled),
+      motionToggle: motionToggle
+        ? {
+            text: motionToggle.textContent?.trim() ?? "",
+            pressed: motionToggle.getAttribute("aria-pressed"),
+          }
+        : null,
+      exportStatus: exportStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+    };
+  });
+  if (!ui.state) {
+    fail(`${label}: host image state was not published`);
+  }
+  if (!ui.state.ready || !ui.state.hasImage || ui.state.error) {
+    fail(`${label}: host image was not ready: ${JSON.stringify(ui.state)}`);
+  }
+  if (ui.state.width !== 640 || ui.state.height !== 360) {
+    fail(`${label}: unexpected decoded image size ${ui.state.width}x${ui.state.height}`);
+  }
+  if (ui.state.frameCount < 1) {
+    fail(`${label}: no host RGBA frame reached MoonBit`);
+  }
+  if (!ui.hostLabel.toLowerCase().includes("png decode") ||
+      !ui.hostLabel.toLowerCase().includes("p5.image")) {
+    fail(`${label}: host PNG decode label is missing`);
+  }
+  if (ui.failureVisible) {
+    fail(`${label}: image failure overlay is visible`);
+  }
+  if (ui.filterOptions.length !== 5) {
+    fail(`${label}: expected five filter options, got ${ui.filterOptions.length}`);
+  }
+  for (const [name, value] of [
+    ["filter", ui.filterName],
+    ["strength", ui.strengthName],
+    ["reset", ui.resetName],
+    ["export PNG", ui.pngName],
+  ]) {
+    if (!value) {
+      fail(`${label}: ${name} control has no accessible name`);
+    }
+  }
+  if (ui.strengthMin !== 0 || ui.strengthMax !== 1 || ui.strengthStep !== 0.01) {
+    fail(`${label}: strength range is not 0..1 step 0.01`);
+  }
+  if (!ui.motionToggle) {
+    fail(`${label}: motion toggle is missing`);
+  }
+  if (!ui.support || typeof ui.support.png !== "boolean") {
+    fail(`${label}: PNG export capability detection was not published`);
+  }
+  if (ui.pngDisabled === ui.support.png) {
+    fail(`${label}: PNG button state does not match capability detection`);
+  }
+  if (!ui.exportStatus.includes("PNG")) {
+    fail(`${label}: export status does not report PNG capability`);
+  }
+
+  const before = await sampleCanvasHash(page);
+  if (!before.available || before.distinctColors < 6) {
+    fail(`${label}: image canvas is blank: ${JSON.stringify(before)}`);
+  }
+  await page.locator("#filter").selectOption("2");
+  await page.waitForTimeout(180);
+  const afterFilter = await sampleCanvasHash(page);
+  if (afterFilter.hash === before.hash) {
+    fail(`${label}: switching filter did not change canvas pixels`);
+  }
+  await page.locator("#strength").evaluate(element => {
+    element.value = "0.5";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForTimeout(180);
+  const afterStrength = await sampleCanvasHash(page);
+  if (afterStrength.hash === afterFilter.hash) {
+    fail(`${label}: changing strength did not change canvas pixels`);
+  }
+  await page.locator("#reset-filter").click();
+  await page.waitForTimeout(120);
+  const afterReset = await sampleCanvasHash(page);
+  if (afterReset.hash === afterStrength.hash) {
+    fail(`${label}: reset did not restore the default filter`);
+  }
+  if (await page.locator("#filter").inputValue() !== "1") {
+    fail(`${label}: reset did not restore the grayscale selection`);
+  }
+  if (Number(await page.locator("#strength").inputValue()) !== 1) {
+    fail(`${label}: reset did not restore strength 1.00`);
+  }
+  return {
+    ...ui,
+    canvas: {
+      before,
+      afterFilter,
+      afterStrength,
+      afterReset,
+    },
+  };
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -563,12 +731,17 @@ async function main() {
           entry.id === "frame-player" ? await inspectFramePlayer(page, entry.title) : undefined;
         const videoUi =
           entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
+        const imageUi =
+          entry.id === "image-playground"
+            ? await inspectImagePlayground(page, entry.title)
+            : undefined;
         results[entry.id] = {
           status: 200,
           creative: entry.creative,
           ...metrics,
           ...(frameUi ? { framePlayer: frameUi } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
+          ...(imageUi ? { imagePlayground: imageUi } : {}),
         };
         if (withScreenshots) {
           mkdirSync(screenshotsDir, { recursive: true });
