@@ -14,8 +14,9 @@ module:
 | `package-toy.mjs` | build + stage + zip + package validation |
 
 The engine is the repository's root `moui-mbt/moui_game` package. The Toy
-imports the engine, its p5 sketch layer, and `moui_p5` only here; there is no
-backend, WebGPU, server, network API, or external runtime dependency.
+imports the engine, its p5 sketch layer, and the in-repo `moui_game/p5`
+package only here; there is no backend, WebGPU, server, network API, or
+external runtime dependency.
 
 ## Controls
 

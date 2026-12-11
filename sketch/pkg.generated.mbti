@@ -3,11 +3,11 @@ package "moui-mbt/moui_game/sketch"
 
 import {
   "moui-mbt/moui_game",
-  "wzzc-dev/moui_p5",
+  "moui-mbt/moui_game/p5",
 }
 
 // Values
-pub fn paint(@moui_p5.Sketch, @moui_game.Game) -> Unit
+pub fn paint(@p5.Sketch, @moui_game.Game) -> Unit
 
 // Errors
 

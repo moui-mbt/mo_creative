@@ -3,7 +3,7 @@ import {
   "moui-mbt/moui_game/examples/meteor_break/game" @break,
   "moui-mbt/moui_game/examples/toy_canvas" @canvas,
   "moonbitlang/core/math" @cmath,
-  "wzzc-dev/moui_p5" @p5,
+  "moui-mbt/moui_game/p5" @p5,
 }
 
 supported_targets = "wasm-gc"
