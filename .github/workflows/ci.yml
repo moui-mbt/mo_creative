@@ -17,6 +17,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Install Wayland prebuild dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwayland-dev libwayland-bin wayland-protocols \
+            libglib2.0-dev zlib1g-dev
+
       - name: Set up MoonBit
         shell: bash
         run: |
