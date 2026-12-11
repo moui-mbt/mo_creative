@@ -228,8 +228,8 @@ bounds、变换栈与矩阵、`Sketch` 生命周期/输入/帧计数、`Recorder
 - `quality`：格式、`moon check`、全包 native/wasm-gc 测试、Toy 打包、Showcase；
 - `browser-smoke`：Playwright Chromium 检查首页、两个 creative sketch、四款游戏；
 - `platform-matrix`：Ubuntu 与 macOS 跑 check、native 测试与打包；
-- `windows-best-effort`：非阻塞的 Windows check/wasm-gc 打包尝试，结果写入
-  job summary。
+- `windows`：Windows 上执行 `moon check` 与全部 Toy 的 wasm-gc 编译/打包，
+  结果写入 job summary；native 测试由 Ubuntu/macOS 覆盖。
 
 ## Current limitations / 当前限制
 
@@ -237,8 +237,8 @@ bounds、变换栈与矩阵、`Sketch` 生命周期/输入/帧计数、`Recorder
 - 没有音频、资源加载器或图片解码；`Image` 只有 `new` / `copy` / `width` /
   `height`，没有像素访问、过滤器或 `loadImage`。
 - 没有 WebGPU、后端切换或平台窗口 API；surface 由宿主提供。
-- 浏览器 smoke 只覆盖 CI 中的 Chromium；macOS 覆盖 native 测试，Windows 为
-  非阻塞 best-effort，不宣称完整通过。
+- 浏览器 smoke 只覆盖 CI 中的 Chromium；macOS 覆盖 native 测试，Windows
+  覆盖 `moon check` 与 wasm-gc Toy 打包，native 测试由 Ubuntu/macOS 覆盖。
 - B站 Toy 上传、预览、视频首发与独占状态仍由 owner 完成，仓库不声明已完成。
 - 根包仍保留四款游戏共用的 `Game` API；把根包进一步去 Moon Runner 化不在
   本阶段范围。

@@ -239,8 +239,8 @@ jobs:
       - name: Package all Toys
         run: node scripts/package-all-toys.mjs
 
-  windows-best-effort:
-    name: Windows best-effort (informational, non-blocking)
+  windows:
+    name: Windows check and Toy packaging
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -255,7 +255,6 @@ jobs:
 
       - name: Set up MoonBit (Windows)
         id: moonbit
-        continue-on-error: true
         shell: pwsh
         run: |
           $env:MOONBIT_INSTALL_VERSION = "1.0.0-rc1+3c0520448"
@@ -268,21 +267,15 @@ jobs:
           moon version --all
 
       - name: Install npm tooling
-        if: steps.moonbit.outcome == 'success'
         id: npm
-        continue-on-error: true
         run: npm ci
 
       - name: Check packages
-        if: steps.moonbit.outcome == 'success'
         id: check
-        continue-on-error: true
         run: moon check
 
       - name: Package all Toys
-        if: steps.moonbit.outcome == 'success' && steps.npm.outcome == 'success'
         id: package
-        continue-on-error: true
         run: node scripts/package-all-toys.mjs
 
       - name: Record Windows coverage
@@ -290,9 +283,9 @@ jobs:
         shell: pwsh
         run: |
           {
-            "## Windows best-effort coverage"
+            "## Windows coverage"
             ""
-            "This job is informational and intentionally non-blocking. Native tests remain covered by the Ubuntu and macOS jobs."
+            "This job is a blocking quality gate for Windows. Native tests remain covered by the Ubuntu and macOS jobs."
             ""
             "| Step | Outcome |"
             "| --- | --- |"
@@ -301,5 +294,5 @@ jobs:
             "| moon check | ${{ steps.check.outcome }} |"
             "| Toy packaging (wasm-gc) | ${{ steps.package.outcome }} |"
             ""
-            "If a step failed, the exact failure is in that step's log. Windows is not claimed as fully covered unless every row above is successful."
+            "If a step failed, the exact failure is in that step's log. Native tests are not run on Windows."
           } | Add-Content -Path $env:GITHUB_STEP_SUMMARY

@@ -252,8 +252,8 @@ CI jobs:
   all six entries load, canvas dimensions are 16:9 and reasonable, and rendered
   pixels are non-blank;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
-- `windows-best-effort`: non-blocking Windows check and wasm-gc packaging
-  attempt; the exact outcome is written to the job summary.
+- `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
+  six Toys; the outcome is written to the job summary.
 
 ## Current limitations
 
@@ -263,8 +263,9 @@ CI jobs:
   filters, or `loadImage`.
 - No WebGPU/backend switching or native window API; the host supplies a
   `Surface`.
-- Browser smoke covers Chromium in CI. macOS covers native tests; Windows is a
-  non-blocking best-effort job and is not claimed as fully covered.
+- Browser smoke covers Chromium in CI. macOS covers native tests; Windows
+  covers `moon check` and wasm-gc Toy packaging, with native tests covered by
+  Ubuntu and macOS.
 - Bilibili Toy upload, preview, video publication, and exclusivity remain owner
   actions; this repository does not claim they are complete.
 - The root package still contains the shared `Game` API used by the four
