@@ -22,6 +22,7 @@ const expectedEntries = [
   ["video-player", "./demos/video-player/index.html"],
   ["image-playground", "./demos/image-playground/index.html"],
   ["typography-playground", "./demos/typography-playground/index.html"],
+  ["audio-reactive-visualizer", "./demos/audio-reactive-visualizer/index.html"],
 ];
 
 function readManifestEntries() {
@@ -801,6 +802,200 @@ async function inspectTypographyPlayground(page, label) {
   };
 }
 
+async function inspectAudioVisualizer(page, label) {
+  const ui = await page.evaluate(() => {
+    const state = window.__audioReactiveInfo ?? null;
+    const hostLabel = document.querySelector("#host-audio-label");
+    const analysisStatus = document.querySelector("#analysis-status");
+    const audioStatus = document.querySelector("#audio-status");
+    const audioToggle = document.querySelector("#audio-toggle");
+    const playToggle = document.querySelector("#play-toggle");
+    const intensity = document.querySelector("#intensity");
+    const intensityOutput = document.querySelector("#intensity-output");
+    const palette = document.querySelector("#palette");
+    return {
+      state,
+      hostLabel: hostLabel?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      analysisStatus:
+        analysisStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      audioStatus: audioStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      audioToggle: audioToggle
+        ? {
+            text: audioToggle.textContent?.trim() ?? "",
+            pressed: audioToggle.getAttribute("aria-pressed"),
+          }
+        : null,
+      playToggle: playToggle
+        ? {
+            text: playToggle.textContent?.trim() ?? "",
+            pressed: playToggle.getAttribute("aria-pressed"),
+          }
+        : null,
+      intensity: intensity
+        ? {
+            min: Number(intensity.min),
+            max: Number(intensity.max),
+            step: Number(intensity.step),
+            value: Number(intensity.value),
+          }
+        : null,
+      intensityOutput: intensityOutput?.textContent?.trim() ?? "",
+      paletteValues: palette
+        ? [...palette.options].map(option => option.value)
+        : [],
+    };
+  });
+  if (!ui.state) {
+    fail(`${label}: audio state was not published`);
+  }
+  if (!ui.state.ready || ui.state.error) {
+    fail(`${label}: audio visualizer was not ready: ${JSON.stringify(ui.state)}`);
+  }
+  if (
+    !ui.hostLabel.toLowerCase().includes("web audio fft") ||
+    !ui.hostLabel.toLowerCase().includes("toy abi") ||
+    !ui.hostLabel.toLowerCase().includes("no moonbit decoder")
+  ) {
+    fail(`${label}: host Web Audio boundary label is missing`);
+  }
+  if (ui.state.fftBins !== 32) {
+    fail(`${label}: expected 32 FFT bins, got ${ui.state.fftBins}`);
+  }
+  if (ui.state.featurePackets < 1 || ui.state.audioPackets < 1) {
+    fail(`${label}: no audio feature packet reached MoonBit`);
+  }
+  if (!ui.state.lastFeature || ui.state.lastFeature.source !== "synthetic fallback") {
+    fail(`${label}: synthetic fallback was not active before enabling audio`);
+  }
+  if (!ui.analysisStatus.toLowerCase().includes("synthetic fallback")) {
+    fail(`${label}: analysis status does not identify the synthetic fallback`);
+  }
+  if (!ui.audioToggle || ui.audioToggle.pressed !== "false") {
+    fail(`${label}: audio toggle is missing or does not start disabled`);
+  }
+  if (!ui.playToggle || ui.playToggle.pressed !== "true") {
+    fail(`${label}: playback toggle is missing or does not start playing`);
+  }
+  if (
+    !ui.intensity ||
+    ui.intensity.min !== 0.25 ||
+    ui.intensity.max !== 2.5 ||
+    ui.intensity.step !== 0.05
+  ) {
+    fail(
+      `${label}: intensity range is not 0.25..2.5 step 0.05: ` +
+        JSON.stringify(ui.intensity),
+    );
+  }
+  if (JSON.stringify(ui.paletteValues) !== JSON.stringify(["0", "1", "2"])) {
+    fail(`${label}: palette selector does not expose three palettes`);
+  }
+
+  await page.locator("#audio-toggle").click();
+  await page.waitForFunction(
+    () => window.__audioReactiveInfo?.audioEnabled === true,
+    null,
+    { timeout: 8_000 },
+  );
+  await page.waitForFunction(
+    () => window.__audioReactiveInfo?.lastFeature?.source === "Web Audio AnalyserNode",
+    null,
+    { timeout: 8_000 },
+  );
+  const enabled = await page.evaluate(() => window.__audioReactiveInfo);
+  if (enabled.audioMode !== "web-audio" || enabled.contextState !== "running") {
+    fail(`${label}: Web Audio did not start in the expected running mode: ${JSON.stringify(enabled)}`);
+  }
+  const enabledToggle = await page.evaluate(() => {
+    const toggle = document.querySelector("#audio-toggle");
+    return {
+      text: toggle?.textContent?.trim() ?? "",
+      pressed: toggle?.getAttribute("aria-pressed"),
+    };
+  });
+  if (enabledToggle.pressed !== "true" || enabledToggle.text !== "静音") {
+    fail(`${label}: audio toggle did not expose the enabled state`);
+  }
+
+  await page.locator("#play-toggle").click();
+  await page.waitForFunction(
+    () => window.__audioReactiveInfo?.paused === true,
+    null,
+    { timeout: 5_000 },
+  );
+  const pausedToggle = await page.evaluate(() => {
+    const toggle = document.querySelector("#play-toggle");
+    return {
+      text: toggle?.textContent?.trim() ?? "",
+      pressed: toggle?.getAttribute("aria-pressed"),
+    };
+  });
+  if (pausedToggle.pressed !== "false" || pausedToggle.text !== "播放") {
+    fail(`${label}: playback toggle did not expose the paused state`);
+  }
+
+  const frozenFrame = await sampleCanvasHash(page);
+  await page.locator("#intensity").evaluate(element => {
+    element.value = "2";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForFunction(
+    () => Math.abs(window.__audioReactiveInfo?.intensity - 2) < 0.0001,
+    null,
+    { timeout: 5_000 },
+  );
+  const intensityOutput = await page.locator("#intensity-output").textContent();
+  if (intensityOutput?.trim() !== "2.00") {
+    fail(`${label}: intensity output did not update to 2.00`);
+  }
+  const afterIntensity = await sampleCanvasHash(page);
+  if (afterIntensity.hash === frozenFrame.hash) {
+    fail(`${label}: changing intensity did not redraw the paused canvas`);
+  }
+
+  await page.locator("#intensity").evaluate(element => {
+    element.value = "1";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForFunction(
+    () => Math.abs(window.__audioReactiveInfo?.intensity - 1) < 0.0001,
+    null,
+    { timeout: 5_000 },
+  );
+  const beforePalette = await sampleCanvasHash(page);
+
+  await page.locator("#palette").selectOption("2");
+  await page.waitForFunction(
+    () => window.__audioReactiveInfo?.palette === 2,
+    null,
+    { timeout: 5_000 },
+  );
+  const afterPalette = await sampleCanvasHash(page);
+  if (afterPalette.hash === beforePalette.hash) {
+    fail(`${label}: changing palette did not redraw the paused canvas`);
+  }
+
+  await page.locator("#play-toggle").click();
+  await page.waitForFunction(
+    () => window.__audioReactiveInfo?.paused === false,
+    null,
+    { timeout: 5_000 },
+  );
+
+  return {
+    initial: ui,
+    enabled: {
+      audioMode: enabled.audioMode,
+      contextState: enabled.contextState,
+      audioPackets: enabled.audioPackets,
+      featurePackets: enabled.featurePackets,
+      fftBins: enabled.fftBins,
+    },
+    intensityCanvasChanged: afterIntensity.hash !== frozenFrame.hash,
+    paletteCanvasChanged: afterPalette.hash !== beforePalette.hash,
+  };
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -881,6 +1076,10 @@ async function main() {
           entry.id === "typography-playground"
             ? await inspectTypographyPlayground(page, entry.title)
             : undefined;
+        const audioUi =
+          entry.id === "audio-reactive-visualizer"
+            ? await inspectAudioVisualizer(page, entry.title)
+            : undefined;
         results[entry.id] = {
           status: 200,
           creative: entry.creative,
@@ -889,6 +1088,7 @@ async function main() {
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
+          ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),
         };
         if (withScreenshots) {
           mkdirSync(screenshotsDir, { recursive: true });

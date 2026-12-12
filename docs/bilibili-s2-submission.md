@@ -9,7 +9,7 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
 ## 产品与版本说明
 
 - 产品名：**Mo Creative**
-- 版本：`0.1.2`（首个公开 GitHub Release；B站 S2 四游戏示例，根包已分层为通用 creative core）
+- 版本：`0.1.2`（首个公开 GitHub Release；B站 S2 四游戏示例，根包已分层为通用 creative core）；`main` 另有尚未发布的 `0.1.3` 音频示例，不作为已发布版本宣传
 - 开源仓库：`https://github.com/moui-mbt/mo_creative`
 - 在线 Showcase：`https://moui-mbt.github.io/mo_creative/`
 - 仓库形态：独立 MoonBit 项目，`wasm-gc` + Canvas2D，无外部运行时依赖
@@ -21,11 +21,12 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
 - P0.1 产品更新新增的非游戏 creative sketches：
   - **Generative Orbit**：种子驱动的 p5 生成式轨道动画；
   - **Particle Type**：指针交互的 p5 粒子文字
-- P2.1/P3.1/P3.2/P3.3 新增的非游戏 host 能力示例：
+- P2.1/P3.1/P3.2/P3.3/P3.4 新增的非游戏 host 能力示例：
   - **Host Frame Player**：程序化 host RGBA 帧与浏览器导出；
   - **Video Player**：浏览器 `<video>` 解码本地 WebM；
   - **Image Playground**：浏览器 PNG 解码 + MoonBit 图片滤镜；
-  - **Typography Playground**：浏览器 `measureText` + MoonBit 文本布局
+  - **Typography Playground**：浏览器 `measureText` + MoonBit 文本布局；
+  - **Audio Reactive Visualizer**（未发布 `0.1.3`）：浏览器 Web Audio 生成并分析声音，MoonBit 接收数值特征做状态与 p5 绘制
 
 四个游戏共用根包的通用 creative core：固定步长、种子随机、AABB/圆碰撞、
 输入事件、粒子、相机和 Canvas2D Toy 桥；各游戏的规则、关卡与计分位于自己的
@@ -34,16 +35,18 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
 player 同样只依赖 p5 与浏览器 host；P3.1 新增的 video player 由浏览器
 `<video>` 解码本地 WebM，MoonBit 仍只绘制 RGBA 帧；P3.2 的 image
 playground 由浏览器解码 PNG，P3.3 的 typography playground 由浏览器
-Canvas2D `measureText` 提供度量。四游戏、两个既有 creative sketch 与四个
-host 示例共十个示例都有独立 Toy 页面和 `package-toy.mjs`；四游戏继续作为
-S2 提交材料。
+Canvas2D `measureText` 提供度量，P3.4 的 audio visualizer 由浏览器 Web Audio
+生成并分析声音。四游戏、两个既有 creative sketch 与五个 host 示例共十一个
+示例都有独立 Toy 页面和 `package-toy.mjs`；四游戏继续作为 S2 提交材料，
+audio visualizer 是未发布 `0.1.3` 的可选补充，不替代四游戏材料。
 
 **产品/版本更新说明**：`0.1.2` 是 Mo Creative 的首个公开发布版本，包含
 四个可玩短局和统一 Showcase。后续更新继续沿用同一产品与合集，不因每次
 补丁新建作品；该版本采用通用 creative core，Moon Runner 规则与 paint
 下沉到 `examples/moon_runner/`，四游戏与两个既有 sketch 的六个
 Showcase/Toy URL 保持不变；P2.1 另增 frame player，P3.1 再增 video player，
-P3.2/P3.3 再增 image playground 与 typography playground，形成第十个入口。
+P3.2/P3.3 再增 image playground 与 typography playground，形成第十个入口；
+未发布 `0.1.3` 的 P3.4 再增 audio-reactive visualizer，形成第十一个入口。
 
 AI story 只描述**产品由 AI agents 参与开发**。Toy 内没有 LLM、生成式 AI
 API、聊天或假装成模型的功能；Moon Runner 的 attract mode 是本地程序化
@@ -53,18 +56,19 @@ autopilot，应明确称为 procedural demo。
 
 - `https://moui-mbt.github.io/mo_creative/` 是 GitHub Pages **网页演示**，
   先展示 Generative Orbit、Particle Type、Host Frame Player、Video Player、
-  Image Playground 与 Typography Playground 六个非游戏示例，再内嵌 Moon
-  Runner 并提供另外三个游戏的入口。
+  Image Playground、Typography Playground 与 Audio Reactive Visualizer
+  七个非游戏示例，再内嵌 Moon Runner 并提供另外三个游戏的入口。
 - Showcase 不是 B站 Toy 上传页，也不是 Toy 的 zip 本身；它不依赖 CDN、
   后端或运行外部服务。
 - 四个游戏仍是独立的 Toy：
   `artifacts/moon-runner-toy.zip`、`star-merge-toy.zip`、
   `meteor-break-toy.zip`、`moon-snake-toy.zip`。
-- 两个既有 creative sketch、frame player、video player、image playground 与
-  typography playground 也可独立打包：
+- 两个既有 creative sketch、frame player、video player、image playground、
+  typography playground 与 audio visualizer 也可独立打包：
   `artifacts/generative-orbit-toy.zip`、`particle-type-toy.zip`、
   `frame-player-toy.zip`、`video-player-toy.zip`、`image-playground-toy.zip`、
-  `typography-playground-toy.zip`；它们不是 S2 四游戏提交材料的替代品。
+  `typography-playground-toy.zip`、`audio-reactive-visualizer-toy.zip`；
+  它们不是 S2 四游戏提交材料的替代品。
 - 在线 Showcase 可播放不代表 B站 Toy 已上传；两者必须分开记录证据。
 
 ## 标题与标签建议
@@ -138,7 +142,7 @@ node examples/meteor_break/package-toy.mjs
 node examples/moon_snake/package-toy.mjs
 ```
 
-P0.1 的两个 creative sketch 可选打包（不替代四游戏 S2 材料）：
+P0.1/P3.x 的非游戏示例可选打包（不替代四游戏 S2 材料）：
 
 ```sh
 node examples/generative_orbit/package-toy.mjs
@@ -147,6 +151,7 @@ node examples/frame_player/package-toy.mjs
 node examples/video_player/package-toy.mjs
 node examples/image_playground/package-toy.mjs
 node examples/typography_playground/package-toy.mjs
+node examples/audio_reactive/package-toy.mjs
 ```
 
 每个 zip 位于 `artifacts/<game>-toy.zip`，对应 size/hash 报告为
@@ -178,7 +183,8 @@ node examples/typography_playground/package-toy.mjs
       删除或下架；不要用“其他平台也发了”交叉宣传。
 - [ ] **源码可以继续保持开源**；源码公开不等于视频在其他平台首发。
 - [ ] 四个 Toy 的发布/预览截图、zip SHA-256 与录制日期留档。
-- [ ] 所有画面、字体、音乐、音效和素材有明确来源；当前 Toy 不加音频，
+- [ ] 所有画面、字体、音乐、音效和素材有明确来源；四游戏 Toy 不加音频，
+      audio visualizer 的 Web Audio 信号由浏览器自生成，不加载外部音频资产，
       也不在运行时下载第三方素材。
 - [ ] 不在 Toy 内伪造 LLM/模型功能；程序化 autopilot 必须如实描述。
 - [ ] 只在 B站活动页上传最终 zip；保留 package 报告以复核同一构建。
@@ -186,10 +192,10 @@ node examples/typography_playground/package-toy.mjs
 
 ## 证据边界
 
-- `moon check`、`moon test` 与十个 `package-toy.mjs` 通过，表示**本地代码
+- `moon check`、`moon test` 与十一个 `package-toy.mjs` 通过，表示**本地代码
   和包约束已通过**。
 - 本次 PR 的 CI `browser-smoke` job 在 GitHub Actions 的 Chromium 中加载
-  构建后的 `_site/`，检查首页 200、无 pageerror、六个非游戏示例与四款游戏
+  构建后的 `_site/`，检查首页 200、无 pageerror、七个非游戏示例与四款游戏
   canvas 尺寸合理且渲染非空白。该证据只表示**网页演示在当前 CI Chromium
   中启动并渲染**，不代表 B站 Toy 上传、预览、转码或审核已通过。
 - `node scripts/browser-smoke.mjs`（或 `npm run smoke`）是可复现的本地等价

@@ -1,9 +1,9 @@
 # API guide
 
-This is the public entry-point map for Mo Creative `0.1.2`. The module is on
-`main`; the annotated `v0.1.2` tag and GitHub Release are public, while
-mooncakes publication is deferred. See [`install.md`](install.md) for checkout
-and workspace setup.
+This is the public entry-point map for Mo Creative. `0.1.2` is the current
+public GitHub release; this branch targets the unreleased `0.1.3` version.
+There is no `v0.1.3` tag, GitHub Release, or mooncakes version yet. See
+[`install.md`](install.md) for checkout and workspace setup.
 
 ## Package map
 
@@ -23,6 +23,7 @@ and workspace setup.
 | `moui-mbt/mo_creative/examples/video_player/sketch` | Browser-decoded video frame container and media-clock state | [`examples/video_player/sketch/pkg.generated.mbti`](../examples/video_player/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/image_playground/sketch` | Host-decoded image container, filter selection, and display state | [`examples/image_playground/sketch/pkg.generated.mbti`](../examples/image_playground/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/typography_playground/sketch` | Host-measured typography parameters, line layout, and display state | [`examples/typography_playground/sketch/pkg.generated.mbti`](../examples/typography_playground/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/audio_reactive/sketch` | Host audio feature state, visualizer, and deterministic drawing | [`examples/audio_reactive/sketch/pkg.generated.mbti`](../examples/audio_reactive/sketch/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never

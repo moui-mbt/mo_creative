@@ -7,13 +7,15 @@
 game-independent math, geometry, fixed-step timing, deterministic randomness,
 particles, a camera, and portable input events. `p5/` provides a p5-style
 drawing layer with color, transforms, paths, text, image filters, and a testable
-sketch lifecycle. The repository also ships six non-game creative examples and
+sketch lifecycle. The repository also ships seven non-game creative examples and
 four playable examples: two generative sketches, a procedural host-frame player,
 a browser-video player that decodes a local WebM with a hidden `<video>`
 element, an image playground where the browser decodes a PNG and MoonBit
 filters the RGBA pixels, and a typography playground where Canvas2D
-`measureText` supplies font metrics while MoonBit performs line layout. The
-games demonstrate the kit but are not the product identity.
+`measureText` supplies font metrics while MoonBit performs line layout, plus an
+audio-reactive visualizer where Web Audio supplies RMS, band, centroid, and
+32-bin FFT features while MoonBit smooths them and drives p5 drawing. The games
+demonstrate the kit but are not the product identity.
 
 Online showcase: **https://moui-mbt.github.io/mo_creative/**
 
@@ -23,6 +25,7 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 [Host frames and export](docs/video.md) · [0.1.2 migration](docs/migration-0.1.2.md) ·
 [Host images and filters](docs/image.md) ·
 [Host text metrics and layout](docs/typography.md) ·
+[Host audio features and ABI](docs/audio.md) ·
 [Changelog](CHANGELOG.md)
 
 ## Gallery
@@ -46,6 +49,11 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 |---|
 | ![Typography Playground](docs/images/typography-playground.png) |
 | Browser Canvas2D `measureText` supplies real font metrics; MoonBit lays out wrapping, alignment, line height, and letter spacing with p5 text APIs; the browser draws with local system font stacks and exports PNG. The page labels the boundary `host font metrics, no MoonBit shaping` |
+
+| Host audio visualizer |
+|---|
+| ![Audio Reactive Visualizer](docs/images/audio-reactive-visualizer.png) |
+| Browser Web Audio generates oscillators plus seeded noise, `AnalyserNode` supplies RMS, peak, bands, spectral centroid, and 32 FFT bins; MoonBit only receives normalized feature numbers, smooths state, detects bass transients, and draws with p5. There is no audio decoder, audio asset, or external runtime |
 
 | Playable example | Playable example |
 |---|---|
@@ -73,11 +81,11 @@ they are not hand-supplied marketing images.
   game-specific paint functions.
 - **`examples/`**: two creative sketches, a host-frame player, a browser-video
   player, a host-image + MoonBit-filter playground, a host-text-metrics +
-  MoonBit-layout playground, four playable examples, and their Toy hosts. Moon
-  Runner rules live in
+  MoonBit-layout playground, a Web Audio feature + MoonBit-state visualizer,
+  four playable examples, and their Toy hosts. Moon Runner rules live in
   `examples/moon_runner/game/`; its p5 paint layer lives in
   `examples/moon_runner/sketch/`.
-- **`showcase/`**: the GitHub Pages site. The build stages all ten Toys into
+- **`showcase/`**: the GitHub Pages site. The build stages all eleven Toys into
   `_site/`.
 
 Dependencies point one way: the root package imports only MoonBit core, `p5/`
@@ -93,9 +101,10 @@ Requirements:
 - Node.js 22.12+ for showcase, packaging, Playwright smoke/axe, and the local
   static server.
 
-> **Release status:** `0.1.2` is the first public release. Publication uses the
-> annotated `v0.1.2` tag and a GitHub Release; mooncakes publication is deferred
-> by the owner, so `moon add` is not available yet. Use the repository
+> **Release status:** `0.1.2` is the current public release. Publication uses
+> the annotated `v0.1.2` tag and a GitHub Release. This branch targets the
+> unreleased `0.1.3` version: there is no `v0.1.3` tag, GitHub Release, or
+> mooncakes entry yet, so `moon add` is not available. Use the repository
 > checkout, a tag checkout, or the local workspace instructions in
 > [`docs/install.md`](docs/install.md).
 
@@ -166,14 +175,16 @@ npm run smoke
 npm run smoke:screenshots
 ```
 
-`npm run smoke` uses Playwright Chromium to load the index, all six non-game
+`npm run smoke` uses Playwright Chromium to load the index, all seven non-game
 examples, and all four playable examples. `npm run smoke:screenshots` also
 refreshes the `docs/images/*.png` files referenced above.
 
 ## Version and migration
 
-`0.1.2` is the first public release and already uses the generic creative
-core; the root package is no longer a Moon Runner-specific API. `Game`,
+`0.1.2` is the current public release and already uses the generic creative
+core; the root package is no longer a Moon Runner-specific API. This branch's
+unreleased `0.1.3` target adds a host-audio example without changing that
+generic root boundary. `Game`,
 `Player`, `LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`,
 `Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`, and
 `InputCode`/`InputAction` are not defined by the root package.
@@ -196,13 +207,13 @@ compatibility aliases for the old pre-release root symbols are provided in
 | Package | Targets |
 |---|---|
 | Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
-| Six non-game example cores (including frame/video players, image playground, and typography playground) | `native`, `wasm-gc`, `wasm` |
+| Seven non-game example cores (including frame/video players, image playground, typography playground, and the audio visualizer) | `native`, `wasm-gc`, `wasm` |
 | `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
 | The other three game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/toy_canvas/` and ten `toy_wasm/` roots | `wasm-gc` |
+| `examples/toy_canvas/` and eleven `toy_wasm/` roots | `wasm-gc` |
 
 CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
-other three game cores, and all six non-game example cores under native and
+other three game cores, and all seven non-game example cores under native and
 wasm-gc. Toys are built and packaged under wasm-gc only.
 
 ## Creative sketches
@@ -292,6 +303,25 @@ boundary `host font metrics, no MoonBit shaping`. See
 [`docs/typography.md`](docs/typography.md) for the ABI, fallback, browser
 differences, and shaping limits.
 
+### Audio Reactive Visualizer
+
+`examples/audio_reactive` is the eleventh showcase entry and the first
+host-audio path. The browser lazily creates an `AudioContext` after a user
+gesture, generates oscillators plus seeded noise, and uses an `AnalyserNode`
+with `fftSize = 1024` to extract RMS, peak, bass/mid/treble energy, spectral
+centroid, and 32 log-spaced FFT bins. It sends the normalized `0..=1` numbers
+through a staged Toy ABI: `toy_audio_begin`, exactly 32 ordered
+`toy_audio_bin` calls, then `toy_audio_commit`.
+
+MoonBit copies the features into `AudioFeatures`, smooths them in
+`AudioReactiveVisualizer`, detects simple bass transients, keeps a seeded
+energy history, and draws a radial spectrum, bass-driven core, orbiting
+accents, and history bars. It never opens an audio file, creates an
+`AudioContext`, decodes samples, or reads a codec handle. Before audio is
+enabled, the host sends a deterministic synthetic feature signal so the page
+still animates without autoplay. See [`docs/audio.md`](docs/audio.md) for the
+analyser mapping, packet contract, fallback, and control behavior.
+
 ## Playable examples
 
 | Example | Rules | Input |
@@ -356,7 +386,7 @@ kept in examples. `sketch/` only adds the host-facing `FrameClock`.
 
 ![Mo Creative showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` packages all ten Toys and stages:
+`node scripts/build-showcase.mjs` packages all eleven Toys and stages:
 
 ```text
 _site/sketches/generative-orbit/
@@ -365,6 +395,7 @@ _site/demos/frame-player/
 _site/demos/video-player/
 _site/demos/image-playground/
 _site/demos/typography-playground/
+_site/demos/audio-reactive-visualizer/
 _site/games/moon-runner/
 _site/games/star-merge/
 _site/games/meteor-break/
@@ -373,7 +404,8 @@ _site/games/moon-snake/
 
 It writes `_site/games.json` with the original `games` entries, the unchanged
 `sketches` entries, and the `demos` array containing frame-player, video-player,
-image-playground, and typography-playground. Validation rejects missing or
+image-playground, typography-playground, and audio-reactive-visualizer.
+Validation rejects missing or
 absolute assets, external runtime URLs, source maps, forbidden files, and
 packages over 50 MiB.
 
@@ -386,6 +418,7 @@ node examples/frame_player/package-toy.mjs
 node examples/video_player/package-toy.mjs
 node examples/image_playground/package-toy.mjs
 node examples/typography_playground/package-toy.mjs
+node examples/audio_reactive/package-toy.mjs
 node examples/moon_runner/package-toy.mjs
 node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
@@ -429,6 +462,8 @@ moon test examples/image_playground/sketch --target native
 moon test examples/image_playground/sketch --target wasm-gc
 moon test examples/typography_playground/sketch --target native
 moon test examples/typography_playground/sketch --target wasm-gc
+moon test examples/audio_reactive/sketch --target native
+moon test examples/audio_reactive/sketch --target wasm-gc
 npm ci
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
@@ -449,7 +484,9 @@ uploads through native synthetic frames, filter mixes, thresholds, blur edges,
 reset, and invalid-parameter atomicity. Typography covers injected metrics,
 explicit and wrapped lines, alignment offsets, line height, letter spacing,
 empty text, overlong words, whitespace, and width/height boundaries without
-asserting a concrete system font's glyph advances. See
+asserting a concrete system font's glyph advances. Audio Reactive Visualizer
+covers feature clamping/copying to 32 bins, smoothing, bass transients,
+pulse/energy history, control bounds, and deterministic recorder output. See
 [`docs/performance.md`](docs/performance.md) and
 [`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
 floors, and known limits.
@@ -459,19 +496,21 @@ CI jobs:
 - `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
   native/wasm-gc package tests, Toy packaging, and showcase build;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
-  all ten manifest entries load, canvas dimensions are 16:9 and reasonable,
+  all eleven manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
   label, playback control, and export capability detection, while the video
   player checks `readyState >= 2`, playback progress, seek, loop, and export
   controls, and the image playground checks the decoded 640×360 upload, filter
   controls, canvas pixel changes after filter/strength/reset, and PNG export
   capability; the typography playground checks host `measureText` delivery,
-  text/font-size/alignment changes, the empty-text state, and PNG export; then
-  the job runs `npm run perf` and `npm run a11y` and uploads all three JSON
-  reports as the `browser-quality-evidence` artifact;
+  text/font-size/alignment changes, the empty-text state, and PNG export; the
+  audio visualizer checks the synthetic fallback, 32 FFT bins, the
+  user-gesture Web Audio start, intensity/palette controls, and pause state;
+  then the job runs `npm run perf` and `npm run a11y` and uploads all three
+  JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
-  ten Toys; the outcome is written to the job summary.
+  eleven Toys; the outcome is written to the job summary.
 
 ## Community and support
 
@@ -479,12 +518,12 @@ CI jobs:
   adding sketches/games/Toys, and pull-request rules.
 - [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
   reporting route.
-- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1/P3.2/P3.3 work and later
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4 work and later
   candidates, with no dates promised.
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
-  reduced-motion behavior, and known limits for the ten entries.
+  reduced-motion behavior, and known limits for the eleven entries.
 - [Release runbook](docs/release.md): 0.1.2 tagging, draft GitHub release,
   the deferred mooncakes decision, and failure handling; release actions
   remain owner-only.
@@ -504,8 +543,12 @@ CI jobs:
   type, and unsupported browsers report a reason.
 - The image playground lets the browser load and decode PNG/JPEG into RGBA and
   MoonBit applies grayscale, invert, threshold, and blur filters. MoonBit still
-  has no decoder, `loadImage`, or file/URL access. No audio pipeline, asset
-  loader, or native export path yet.
+  has no decoder, `loadImage`, or file/URL access. No asset loader or native
+  export path yet.
+- All audio generation, `AudioContext` setup, FFT analysis, and normalized
+  feature extraction happen in the browser host. MoonBit has no audio decoder,
+  audio asset loader, microphone handling, or native audio backend. The example
+  ships no audio files and uses no CDN or external sound source.
 - Text metrics are not built into MoonBit. The typography playground relies on
   browser Canvas2D `measureText` for width, ascent, descent, and line gap; the
   MoonBit side performs simple line layout only. There is no font decoder,
@@ -523,12 +566,14 @@ CI jobs:
 - Bilibili Toy upload, preview, video publication, and exclusivity remain owner
   actions; this repository does not claim they are complete.
 
-Four host routes are implemented: P2.1 procedural host frames, P3.1 browser
+Five host routes are implemented: P2.1 procedural host frames, P3.1 browser
 `<video>` decoded frames, and P3.2 browser image decode plus MoonBit filters
 all enter the same `p5.Image` path; P3.3 browser `measureText` plus MoonBit
-text layout enters the p5 text path. The browser host performs exports. Native
-codecs, native export, audio, asset loading, `loadImage`, MoonBit font decoding,
-and complex shaping remain unimplemented.
+text layout enters the p5 text path; P3.4 Web Audio features enter the MoonBit
+state and p5 drawing path. The browser host performs exports and audio
+generation/analysis. Native codecs, native export, audio decoding, asset
+loading, `loadImage`, MoonBit font decoding, and complex shaping remain
+unimplemented.
 
 ## License
 

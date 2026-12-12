@@ -1,6 +1,6 @@
 # Performance and soak quality gates
 
-This page documents the repeatable performance checks for the ten showcase
+This page documents the repeatable performance checks for the eleven showcase
 entries and the deterministic native/wasm-gc soak checks for the reusable core.
 The checks are regression gates, not a claim that every device or host reaches a
 particular frame rate.
@@ -27,8 +27,11 @@ For each entry the script:
 6. for `typography-playground`, cycles text, font size, alignment, and letter
    spacing at about 120 ms intervals during the measured run, so host
    `measureText`, MoonBit relayout, and redraw are included in the statistics;
-7. records page errors and failed requests;
-8. takes a forced-GC heap sample before and after the sustained run through the
+7. for `audio-reactive-visualizer`, measures the running synthetic fallback
+   animation without opening an `AudioContext`, so the result covers the
+   MoonBit update/draw path plus the feature-packet ABI but not sound output;
+8. records page errors and failed requests;
+9. takes a forced-GC heap sample before and after the sustained run through the
    Chromium DevTools Protocol (`HeapProfiler.collectGarbage` followed by
    `Runtime.getHeapUsage`), and records `performance.memory` when Chromium
    exposes it.
@@ -75,7 +78,9 @@ every rAF callback. `image-playground` has no fixed source cadence; its local
 target is normal rAF, but headless Chromium measured about 30 FPS while cycling
 filters, so its gate is the same CI floor rather than a 60 FPS target.
 `typography-playground` also runs on normal rAF and remained near 60 FPS while
-cycling text and font parameters in the reference run.
+cycling text and font parameters in the reference run. `audio-reactive-visualizer`
+runs on normal rAF with the synthetic fallback; enabling Web Audio is a separate
+user gesture and is not part of the performance gate.
 
 ### Reference baseline
 
@@ -86,22 +91,23 @@ guarantee. The complete machine-readable result is
 | Entry | Measured intervals | Average FPS | p50 | p95 | Longest |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Moon Runner | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
-| Star Merge | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Star Merge | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
 | Meteor Break | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Moon Snake | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
-| Generative Orbit | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
-| Particle Type (600-frame soak) | 600 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
-| Host Frame Player (600-frame soak) | 600 | 39.13 | 33.2 ms | 33.4 ms | 33.5 ms |
-| Video Player | 120 | 36.92 | 33.3 ms | 33.4 ms | 33.5 ms |
-| Image Playground (33 filter switches) | 120 | 30.38 | 33.3 ms | 50.0 ms | 66.7 ms |
-| Typography Playground (16 text/size/alignment cycles) | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Generative Orbit | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Particle Type (600-frame soak) | 600 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Host Frame Player (600-frame soak) | 600 | 38.02 | 33.3 ms | 33.4 ms | 33.5 ms |
+| Video Player | 120 | 37.31 | 33.3 ms | 33.4 ms | 33.4 ms |
+| Image Playground (33 filter switches) | 120 | 28.57 | 33.3 ms | 50.0 ms | 66.7 ms |
+| Typography Playground (16 text/size/alignment cycles) | 120 | 60.01 | 16.7 ms | 16.7 ms | 16.8 ms |
+| Audio Reactive Visualizer (synthetic fallback) | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 
-The two sustained entries showed 6,516 B for Particle Type and 80,584 B for
+The two sustained entries showed 6,504 B for Particle Type and 80,248 B for
 Host Frame Player of JS heap change in that reference run, well below the 24 MiB
-CI floor. Video Player measured 2,712 B, Image Playground 16,372 B, and
-Typography Playground 19,364 B over their 120-frame runs. Heap values vary
-between runs and should be read from the artifact rather than treated as a fixed
-benchmark.
+CI floor. Video Player measured 2,728 B, Image Playground -16,416 B, and
+Typography Playground 19,352 B over their 120-frame runs; Audio Reactive
+Visualizer measured 3,392 B. Heap values vary between runs and should be read
+from the artifact rather than treated as a fixed benchmark.
 
 ### Running it locally
 

@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the ten
+This page describes the accessibility work and automated checks for the eleven
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -13,7 +13,8 @@ The checks cover the built pages for:
 - the host frame demo: Host Frame Player;
 - the browser video demo: Video Player;
 - the host image demo: Image Playground;
-- the host text-metrics demo: Typography Playground.
+- the host text-metrics demo: Typography Playground;
+- the host audio-feature demo: Audio Reactive Visualizer.
 
 The source pages are under `examples/*/toy_source/`; the browser checks run
 against the packaged showcase in `_site/`, so the shipped assets are what CI
@@ -39,8 +40,8 @@ tests.
 - samples the canvas twice 300 ms apart and requires a non-empty static image
   under reduced motion;
 - requires the paused control for the two sketches, frame player, video player,
-  and image playground, checks its label and `aria-pressed` state, and checks
-  that the loading animation is disabled;
+  image playground, and audio visualizer, checks its label and `aria-pressed`
+  state, and checks that the loading animation is disabled;
 - for the video player, requires a hidden non-interactive source video with
   readable metadata, play/pause, seek, loop, and export controls with accessible
   names, and verifies the source pauses under reduced motion.
@@ -49,6 +50,9 @@ tests.
 - for the typography playground, requires the text input, font-size range,
   alignment select, letter-spacing range, line-height range, wrap-width range,
   font-family select, and PNG export button with accessible names.
+- for the audio visualizer, requires the audio on/off button, playback button,
+  intensity range, palette select, and a non-empty live analysis status with
+  accessible names.
 
 The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
 performance and browser evidence. Any listed failure exits the command
@@ -64,7 +68,7 @@ npm run a11y
 
 ## Shared page structure
 
-All ten pages now provide:
+All eleven pages now provide:
 
 - a skip link to `#main-content`;
 - a `header`, one `main#main-content`, and a `footer` (the visible heading and
@@ -96,6 +100,7 @@ and the video player also expose a visible pause/play button.
 | Video Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, seek range, loop checkbox, and PNG/WebM export buttons. The seek slider supports arrow keys. |
 | Image Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the filter select, strength range, reset button, and PNG export button. Select and range support arrow keys. |
 | Typography Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the text input, font-size, line-height, letter-spacing and wrap-width ranges, alignment/font-family selects, and PNG export button. Ranges and selects support arrow keys. |
+| Audio Reactive Visualizer | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the audio on/off button, playback button, intensity range, and palette select. The range and select support arrow keys. Enabling sound is an explicit user action. |
 | Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses; R restarts. |
 | Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts. |
 | Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts. |
@@ -112,11 +117,13 @@ publish the resulting state through `window.__moCreativeMotion`. CSS reduced-mot
 rules remove decorative transitions and load-spinner animation.
 
 - Generative Orbit, Particle Type, Host Frame Player, Video Player, Image
-  Playground, and Typography Playground start paused. Their visible controls
-  switch to the paused/play state, and they can be resumed explicitly. The video
-  player uploads the first decoded frame, the image playground uploads and
-  filters the PNG once, and the typography playground lays out its default text
-  once, so their reduced-motion canvas is not blank.
+  Playground, Typography Playground, and Audio Reactive Visualizer start paused.
+  Their visible controls switch to the paused/play state, and they can be
+  resumed explicitly. The video player uploads the first decoded frame, the
+  image playground uploads and filters the PNG once, the typography playground
+  lays out its default text once, and the audio visualizer paints its initial
+  silent/synthetic frame without starting an `AudioContext`, so their
+  reduced-motion canvas is not blank.
 - The four games do not start their rAF game loop when reduced motion is active.
   The game controls remain bound, but there is currently no in-page resume
   control for those four games. After changing the operating-system preference,

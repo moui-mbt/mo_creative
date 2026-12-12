@@ -1,0 +1,53 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/audio_reactive/sketch"
+
+import {
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+pub const FFT_BINS : Int32 = 32
+
+// Errors
+
+// Types and methods
+pub(all) struct AudioFeatures {
+  rms : Double
+  peak : Double
+  bass : Double
+  mid : Double
+  treble : Double
+  centroid : Double
+  fft : Array[Double]
+}
+pub fn AudioFeatures::fft_bins(Self) -> Int32
+pub fn AudioFeatures::new(rms~ : Double, peak~ : Double, bass~ : Double, mid~ : Double, treble~ : Double, centroid~ : Double, fft~ : Array[Double]) -> Self
+pub fn AudioFeatures::silent() -> Self
+
+pub struct AudioReactiveVisualizer {
+  // private fields
+}
+pub fn AudioReactiveVisualizer::beat(Self) -> Double
+pub fn AudioReactiveVisualizer::draw(Self, @p5.Sketch) -> Unit
+pub fn AudioReactiveVisualizer::energy(Self) -> Double
+pub fn AudioReactiveVisualizer::features(Self) -> AudioFeatures
+pub fn AudioReactiveVisualizer::fft_bins(Self) -> Int32
+pub fn AudioReactiveVisualizer::frame_count(Self) -> Int32
+pub fn AudioReactiveVisualizer::intensity(Self) -> Double
+pub fn AudioReactiveVisualizer::new() -> Self
+pub fn AudioReactiveVisualizer::packet_count(Self) -> Int32
+pub fn AudioReactiveVisualizer::palette(Self) -> Int32
+pub fn AudioReactiveVisualizer::pulse(Self) -> Double
+pub fn AudioReactiveVisualizer::push(Self, AudioFeatures) -> Unit
+pub fn AudioReactiveVisualizer::set_intensity(Self, Double) -> Unit
+pub fn AudioReactiveVisualizer::set_palette(Self, Int32) -> Unit
+pub fn AudioReactiveVisualizer::setup(Self, @p5.Sketch) -> Unit
+pub fn AudioReactiveVisualizer::smooth_bass(Self) -> Double
+pub fn AudioReactiveVisualizer::smooth_mid(Self) -> Double
+pub fn AudioReactiveVisualizer::smooth_rms(Self) -> Double
+pub fn AudioReactiveVisualizer::smooth_treble(Self) -> Double
+pub fn AudioReactiveVisualizer::update(Self, Double) -> Unit
+
+// Type aliases
+
+// Traits

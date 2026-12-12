@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#030612" />
+    <title>Audio Reactive Visualizer · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">Audio Reactive Visualizer · Mo Creative 音频响应示例</h1>
+    </header>
+    <main id="main-content" class="stage">
+      <section class="sketch-shell" aria-label="Audio Reactive Visualizer">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          role="img"
+          aria-label="Audio Reactive Visualizer 音频频谱画面"
+          aria-describedby="canvas-description host-audio-label"
+          aria-keyshortcuts="Space"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 Web Audio 分析并连接 MoonBit Toy ABI…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+
+      <p id="host-audio-label" class="host-label">
+        web audio fft -> toy abi, no moonbit decoder
+        <span>
+          Oscillator + seeded noise → AnalyserNode → RMS / peak / bands /
+          32-bin FFT → MoonBit 状态与 p5 绘制
+        </span>
+      </p>
+
+      <form class="controls" aria-label="音频响应与视觉参数控件">
+        <button
+          id="play-toggle"
+          class="button button-primary"
+          type="button"
+          aria-pressed="true"
+        >
+          暂停
+        </button>
+        <button
+          id="audio-toggle"
+          class="button"
+          type="button"
+          aria-pressed="false"
+        >
+          启用声音
+        </button>
+        <label class="control">
+          <span>强度</span>
+          <input
+            id="intensity"
+            type="range"
+            min="0.25"
+            max="2.5"
+            step="0.05"
+            value="1"
+            aria-describedby="intensity-output"
+          />
+          <output id="intensity-output" for="intensity">1.00</output>
+        </label>
+        <label class="control">
+          <span>配色</span>
+          <select id="palette" aria-label="频谱配色">
+            <option value="0" selected>Aurora</option>
+            <option value="1">Ember</option>
+            <option value="2">Ice</option>
+          </select>
+        </label>
+      </form>
+
+      <p id="audio-status" class="status-line" role="status" aria-live="polite">
+        声音默认关闭；点击启用 Web Audio 自生成信号。
+      </p>
+      <p id="analysis-status" class="status-line" role="status" aria-live="polite">
+        等待第一帧 host 特征…
+      </p>
+      <p id="canvas-description" class="sr-only">
+        Canvas 显示由浏览器 Web Audio AnalyserNode 提取的 RMS、peak、低频、
+        中频、高频、频谱质心与 32 个 FFT bin。Oscillator 和 seeded noise
+        都由浏览器生成，MoonBit 只接收数值特征、平滑状态并绘制径向频谱、
+        中心核和能量历史。键盘路径：聚焦画面后按空格暂停或继续；音频按钮、
+        强度滑杆和配色选择器均可用 Tab 到达，滑杆与选择器支持方向键。
+      </p>
+    </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · Audio Reactive Visualizer</p>
+    </footer>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__audioReactiveState"
+      data-title="Audio Reactive Visualizer"
+    ></script>
+  </body>
+</html>

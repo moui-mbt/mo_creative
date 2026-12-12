@@ -5,6 +5,45 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project follows the 0.x compatibility policy in
 [`docs/compatibility.md`](docs/compatibility.md).
 
+## [Unreleased] — 0.1.3 branch target
+
+This section describes the unreleased `0.1.3` branch target. No `v0.1.3` tag,
+GitHub Release, or mooncakes version has been created.
+
+### Added
+
+**P3.4: Host audio features and Audio Reactive Visualizer**
+
+- `examples/audio_reactive/sketch`: `AudioFeatures` and
+  `AudioReactiveVisualizer`. Features are clamped to `0..=1`, FFT input is
+  copied and normalized to exactly 32 bins, and the visualizer provides
+  smoothing, bass-transient detection, pulse/energy history, intensity/palette
+  controls, and p5 drawing.
+- `examples/audio_reactive/toy_wasm`: staged Toy audio ABI
+  (`toy_audio_begin`, 32 ordered `toy_audio_bin` calls, `toy_audio_commit`),
+  feature/state getters, intensity/palette setters, and `toy_tick`.
+- `examples/audio_reactive/toy_source`: browser Web Audio host that lazily
+  starts an `AudioContext` after a user gesture, generates oscillators plus
+  seeded noise, extracts RMS, peak, bass/mid/treble, spectral centroid, and 32
+  log-spaced FFT bins, and sends normalized numbers across the ABI. It ships no
+  audio files and uses a deterministic synthetic fallback before audio is
+  enabled or when Web Audio is unavailable.
+- The eleventh showcase entry under
+  `_site/demos/audio-reactive-visualizer/`; the existing ten URLs remain
+  unchanged. Packaging, manifest, browser smoke, performance, accessibility,
+  screenshots, README gallery, and example documentation now cover all eleven
+  entries.
+- [`docs/audio.md`](docs/audio.md) documents the analyser mapping, 32-bin
+  feature packet, normalization, synthetic fallback, accessibility behavior,
+  and the no-MoonBit-decoder boundary.
+
+### Changed
+
+- The module and npm tooling versions are set to the unreleased `0.1.3` branch
+  target. `0.1.2` remains the current public release.
+- The root creative core is unchanged: audio features are an example-level
+  host contract, not game rules or a renderer-specific root API.
+
 ## [0.1.2] - 2026-12-12
 
 `0.1.2` is the first public release. It is published as an annotated GitHub tag
