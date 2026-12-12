@@ -1,0 +1,9 @@
+import {
+  "moui-mbt/mo_creative/examples/p5_playground/sketch" @playground,
+  "moui-mbt/mo_creative/examples/toy_canvas" @canvas,
+  "moui-mbt/mo_creative/p5",
+}
+
+supported_targets = "wasm-gc"
+
+pkgtype(kind: "foreign_library")

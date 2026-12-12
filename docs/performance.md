@@ -1,6 +1,6 @@
 # Performance and soak quality gates
 
-This page documents the repeatable performance checks for the twelve showcase
+This page documents the repeatable performance checks for the thirteen showcase
 entries and the deterministic native/wasm-gc soak checks for the reusable core.
 The checks are regression gates, not a claim that every device or host reaches a
 particular frame rate.
@@ -64,7 +64,7 @@ invented data; the CDP heap sample remains the primary source.
 
 ## Local 60 FPS target
 
-The CI floor is not the product target. On a local 60 Hz desktop, the six
+The CI floor is not the product target. On a local 60 Hz desktop, the seven
 game/sketch entries should normally run near 60 FPS with p95 interval near one
 display interval. A reasonable local regression target is average FPS near 60
 and p95 below roughly two display intervals (33.3 ms), but this target is not
@@ -97,6 +97,7 @@ guarantee. The complete machine-readable result is
 | Platformer Lab | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Generative Orbit | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Particle Type (600-frame soak) | 600 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| P5 Playground | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
 | Host Frame Player (600-frame soak) | 600 | 38.02 | 33.3 ms | 33.4 ms | 33.5 ms |
 | Video Player | 120 | 37.31 | 33.3 ms | 33.4 ms | 33.4 ms |
 | Image Playground (33 filter switches) | 120 | 28.57 | 33.3 ms | 50.0 ms | 66.7 ms |
@@ -105,11 +106,11 @@ guarantee. The complete machine-readable result is
 
 The two sustained entries showed 6,504 B for Particle Type and 80,248 B for
 Host Frame Player of JS heap change in that reference run, well below the 24 MiB
-CI floor. Video Player measured 2,728 B, Image Playground -16,416 B, and
-Typography Playground 19,352 B over their 120-frame runs; Audio Reactive
-Visualizer measured 3,392 B; Platformer Lab measured -5,732 B. Heap values vary
-between runs and should be read from the artifact rather than treated as a
-fixed benchmark.
+CI floor. P5 Playground measured 5,400 B, Video Player 2,728 B, Image Playground
+-16,416 B, and Typography Playground 19,352 B over their 120-frame runs; Audio
+Reactive Visualizer measured 3,392 B; Platformer Lab measured -5,732 B. Heap
+values vary between runs and should be read from the artifact rather than
+treated as a fixed benchmark.
 
 ### Running it locally
 

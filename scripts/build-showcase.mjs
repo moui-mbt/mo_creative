@@ -87,6 +87,15 @@ const sketches = [
     report: "particle-type-toy-package.json",
     tags: ["粒子文字", "指针输入", "spring", "生命周期"],
   },
+  {
+    id: "p5-playground",
+    title: "P5 Playground",
+    example: "p5_playground",
+    packageScript: "examples/p5_playground/package-toy.mjs",
+    report: "p5-playground-toy-package.json",
+    tags: ["p5-style", "create_graphics", "create_image", "四个 sketch"],
+    extraFiles: ["runtime.js"],
+  },
 ];
 const demos = [
   {

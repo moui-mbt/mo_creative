@@ -5,11 +5,11 @@ remains the reproducible procedure for a future release. Do not treat this
 document alone as evidence of publication; verify the tag, GitHub Release, and
 workflow links.
 
-`main` also contains unreleased `0.1.3` work (including the Audio Reactive
-Visualizer and Platformer Lab entries). It is not part of the `0.1.2` release
-and must not be tagged, published, or described as released until the owner
-approves a separate release. The `0.1.2` counts and asset list below remain
-historical facts.
+`main` also contains unreleased `0.1.3` work: the Audio Reactive Visualizer,
+P5 Playground, and Platformer Lab entries. It is not part of the `0.1.2`
+release and must not be tagged, published, or described as released until the
+owner approves a separate release. The `0.1.2` counts and asset list below
+remain historical facts; current `main` packaging produces thirteen Toys.
 
 ## Current state
 

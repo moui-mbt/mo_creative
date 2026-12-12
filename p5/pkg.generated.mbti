@@ -199,18 +199,27 @@ pub struct Image {
 }
 pub fn Image::blur(Self, Double) -> Self raise ImageError
 pub fn Image::copy(Self) -> Self
+pub fn Image::draw_as_image(Self, Sketch, Double, Double, Double, Double, Double, Color?) -> Unit
 pub fn Image::filter(Self, Filter) -> Self raise ImageError
 pub fn Image::filter_in_place(Self, Filter) -> Unit raise ImageError
 pub fn Image::from_rgba(Int32, Int32, Bytes) -> Self raise ImageError
+pub fn Image::get(Self, Int32, Int32) -> Rgba
 pub fn Image::get_pixel(Self, Int32, Int32) -> Rgba raise ImageError
 pub fn Image::grayscale(Self) -> Self raise ImageError
 pub fn Image::height(Self) -> Int32
+pub fn Image::image_size(Self) -> (Double, Double)
 pub fn Image::invert(Self) -> Self raise ImageError
+pub fn Image::load_pixels(Self) -> Unit
 pub fn Image::new(Int32, Int32) -> Self
+pub fn Image::resize(Self, Int32, Int32) -> Unit
+pub fn Image::set(Self, Int32, Int32, Rgba) -> Unit
 pub fn Image::set_pixel(Self, Int32, Int32, Rgba) -> Unit raise ImageError
 pub fn Image::threshold(Self, Double) -> Self raise ImageError
+pub fn Image::tinted(Self, Rgba) -> Self
 pub fn Image::to_rgba(Self) -> Bytes
+pub fn Image::update_pixels(Self) -> Unit
 pub fn Image::width(Self) -> Int32
+pub impl ImageSource for Image
 
 #derive(Eq)
 pub(all) struct Matrix {
@@ -407,11 +416,14 @@ pub fn Sketch::composition_end(Self, String) -> Unit
 pub fn Sketch::composition_start(Self) -> Unit
 pub fn Sketch::composition_update(Self, String) -> Unit
 pub fn Sketch::cos(Self, Double) -> Double
+pub fn Sketch::create_graphics(Self, Int32, Int32) -> Self
+pub fn Sketch::create_image(Self, Int32, Int32) -> Image
 pub fn Sketch::create_vector(Self, Double, Double, z? : Double) -> Vector
 pub fn Sketch::curve(Self, Double, Double, Double, Double, Double, Double, Double, Double) -> Unit
 pub fn Sketch::curve_tightness(Self, Double) -> Unit
 pub fn Sketch::curve_vertex(Self, Double, Double) -> Unit
 pub fn Sketch::draw(Self, (Self) -> Unit) -> Unit
+pub fn Sketch::draw_as_image(Self, Self, Double, Double, Double, Double, Double, Color?) -> Unit
 pub fn Sketch::ellipse(Self, Double, Double, Double, height? : Double) -> Unit
 pub fn Sketch::ellipse_mode(Self, ShapeMode) -> Unit
 pub fn Sketch::end_contour(Self, close? : Bool) -> Unit
@@ -429,9 +441,11 @@ pub fn Sketch::get_stroke(Self) -> Color?
 pub fn Sketch::get_text_leading(Self) -> Double
 pub fn Sketch::get_text_letter_spacing(Self) -> Double
 pub fn Sketch::get_text_size(Self) -> Double
+pub fn Sketch::get_tint(Self) -> Color?
 pub fn[C : ColorArg] Sketch::green(Self, C) -> Double
 pub fn[C : ColorArg] Sketch::hue(Self, C) -> Double
-pub fn Sketch::image(Self, Image, Double, Double, width? : Double, height? : Double, opacity? : Double, tint? : Color?) -> Unit
+pub fn[T : ImageSource] Sketch::image(Self, T, Double, Double, width? : Double, height? : Double, opacity? : Double, tint? : Color?) -> Unit
+pub fn Sketch::image_size(Self) -> (Double, Double)
 pub fn Sketch::is_looping(Self) -> Bool
 pub fn Sketch::key_down(Self, String, code? : String, key_code? : Int32) -> Unit
 pub fn Sketch::key_is_down(Self, String) -> Bool
@@ -449,6 +463,7 @@ pub fn Sketch::no_fill(Self) -> Unit
 pub fn Sketch::no_loop(Self) -> Unit
 pub fn Sketch::no_smooth(Self) -> Unit
 pub fn Sketch::no_stroke(Self) -> Unit
+pub fn Sketch::no_tint(Self) -> Unit
 pub fn Sketch::noise(Self, Double, y? : Double, z? : Double) -> Double
 pub fn Sketch::noise_detail(Self, Int32, falloff? : Double) -> Unit
 pub fn Sketch::noise_seed(Self, Double) -> Unit
@@ -529,12 +544,14 @@ pub fn Sketch::text_size(Self, Double) -> Unit
 pub fn Sketch::text_style(Self, TextStyle) -> Unit
 pub fn Sketch::text_width(Self, String) -> Double
 pub fn Sketch::text_wrap(Self, TextWrap) -> Unit
+pub fn[C : ColorArg] Sketch::tint(Self, C) -> Unit
 pub fn Sketch::touch_ended_at(Self, Int32) -> Unit
 pub fn Sketch::touch_moved_to(Self, Int32, Double, Double, pressure? : Double) -> Unit
 pub fn Sketch::touch_started_at(Self, Int32, Double, Double, pressure? : Double) -> Unit
 pub fn Sketch::translate(Self, Double, Double) -> Unit
 pub fn Sketch::triangle(Self, Double, Double, Double, Double, Double, Double) -> Unit
 pub fn Sketch::vertex(Self, Double, Double) -> Unit
+pub impl ImageSource for Sketch
 
 #derive(Eq)
 pub(all) enum StrokeCap {
@@ -664,6 +681,11 @@ pub impl ColorArg for String
 pub impl[A : Num, B : Num] ColorArg for (A, B)
 pub impl[A : Num, B : Num, C : Num] ColorArg for (A, B, C)
 pub impl[A : Num, B : Num, C : Num, D : Num] ColorArg for (A, B, C, D)
+
+pub(open) trait ImageSource {
+  fn image_size(Self) -> (Double, Double)
+  fn draw_as_image(Self, Sketch, Double, Double, Double, Double, Double, Color?) -> Unit
+}
 
 pub(open) trait Num {
   fn to_num(Self) -> Double

@@ -141,7 +141,20 @@ MoonBit capabilities. No dates are promised.
 - [`audio.md`](audio.md) documents the analyser mapping, feature packet,
   fallback, accessibility behavior, and the no-MoonBit-decoder boundary.
 
-### P3.5: Reusable platformer motion kernel and Platformer Lab
+### P3.5: Generic p5 migration and P5 Playground
+
+- Moved host-independent p5 capabilities into `p5/`: p5 pixel accessors,
+  `create_image`, sticky tint, `create_graphics` vector recording/replay, and
+  generic `ImageSource` drawing. PNG/JPEG codecs, `FilePorts`, HTTP image
+  loading, and the MoUI surface adapter remain out of scope.
+- Added `examples/p5_playground` as the twelfth showcase entry, combining the
+  MoUI Shapes, Flow, Bouncing Balls, and Introduction sketches behind one Toy
+  with keyboard/button switching and the existing `examples/toy_canvas` host.
+- Added [`p5.md`](p5.md), gallery/showcase packaging entries, native and
+  wasm-gc tests, and browser accessibility coverage without changing the
+  existing eleven URLs.
+
+### P3.6: Reusable platformer motion kernel and Platformer Lab
 
 - Added `motion/`, a pure fixed-tick platformer motion kernel with gravity,
   terminal fall speed, swept axis-by-axis tile movement, sub-pixel
@@ -153,10 +166,10 @@ MoonBit capabilities. No dates are promised.
   fall respawn, a goal portal, a 120 Hz fixed step, keyboard/touch input, a
   coyote/buffer HUD, and p5 drawing. Game and sketch tests run on native and
   wasm-gc, and the example packages as an independent Toy.
-- Added the twelfth showcase entry under `_site/games/platformer-lab/` without
-  changing the existing eleven URLs; manifest, packaging, browser smoke,
+- Added the thirteenth showcase entry under `_site/games/platformer-lab/` without
+  changing the existing twelve URLs; manifest, packaging, browser smoke,
   performance, accessibility, screenshots, README gallery, and CI now include
-  all twelve entries.
+  all thirteen entries.
 - [`moengine-motion.md`](moengine-motion.md) records the authorized source
   commit and the generic-motion-only boundary. No MoEngine assets, levels, RPG
   rules, `.pak` cartridges, Python generators, or `vendor/MoUI` were copied.

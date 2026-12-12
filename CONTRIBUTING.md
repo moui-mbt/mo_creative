@@ -1,7 +1,7 @@
 # Contributing to Mo Creative
 
 Thanks for helping improve Mo Creative. This project is a MoonBit creative
-coding kit with a p5-style drawing layer, seven non-game examples (including
+coding kit with a p5-style drawing layer, eight non-game examples (including
 host audio, frame, image, and text demos), five playable examples, and Bilibili
 Toy packaging. Contributions that keep those layers clear and testable are
 welcome.
@@ -128,8 +128,8 @@ npx playwright install chromium
 npm run smoke
 ```
 
-`npm run smoke:screenshots` also refreshes the twelve committed
-`docs/images/*.png` files. Use it when a visual change should update the
+`npm run smoke:screenshots` also refreshes the committed `docs/images/*.png`
+files. Use it when a visual change should update the
 README gallery; otherwise run `npm run smoke` without screenshots.
 
 For video changes, `npm run serve` serves the built `_site/` with HTTP byte

@@ -37,7 +37,30 @@ GitHub Release, or mooncakes version has been created.
   feature packet, normalization, synthetic fallback, accessibility behavior,
   and the no-MoonBit-decoder boundary.
 
-**P3.5: Reusable platformer motion kernel and Platformer Lab**
+**P3.5: Generic p5 image/graphics migration and P5 Playground**
+
+- `p5`: `Sketch::create_image`, p5-style `Image::get`/`set`/`load_pixels`/
+  `update_pixels`/`resize`, and `Image::tinted`, while keeping `Rgba`,
+  `get_pixel`, and `set_pixel` compatible with existing examples.
+- `p5`: `Sketch::tint`/`no_tint`/`get_tint`, with the composed tint forwarded
+  to `Surface::draw_image`; an explicit `tint=` argument overrides the sticky
+  tint.
+- `p5`: `Sketch::create_graphics` and the `ImageSource` trait. Offscreen
+  vector operations replay through `Sketch::image` with parent transform,
+  scale, clip, blend, tint, and nested image opacity composition. No PNG/JPEG
+  codec, `FilePorts`, or HTTP loader was added to the core.
+- `examples/p5_playground`: the twelfth showcase entry and the migration of the
+  four MoUI `p5_sketch` demos (Shapes, Flow, Bouncing Balls, Introduction) into
+  one browser Toy with buttons/keys `1`–`4`, pointer/wheel/key input, and a
+  self-generated visual system. It imports only `moui-mbt/mo_creative/p5`.
+- `docs/p5.md`: p5 scope, minimal image/graphics example, host boundary,
+  `moui_p5` mapping, explicitly un-migrated adapter/HTTP/codec/FilePorts
+  surfaces, and the P5 Playground entry.
+- Packaging, showcase manifest/smoke lists, CI/release package matrices,
+  README/README.mbt galleries, API docs, and accessibility/release docs now
+  cover all thirteen entries.
+
+**P3.6: Reusable platformer motion kernel and Platformer Lab**
 
 - `motion/`: a pure fixed-tick platformer motion kernel with configurable
   gravity, terminal fall speed, swept axis-by-axis tile collision, sub-pixel
@@ -49,10 +72,10 @@ GitHub Release, or mooncakes version has been created.
   coins, fall respawn, a goal portal, a 120 Hz fixed step, keyboard/touch input,
   a coyote/buffer HUD, and p5 drawing. It ships game and sketch tests on native
   and wasm-gc plus an independent relative-path Toy.
-- The twelfth showcase entry under `_site/games/platformer-lab/`; the existing
-  eleven URLs and Toy paths remain unchanged. Packaging, manifest, browser
+- The thirteenth showcase entry under `_site/games/platformer-lab/`; the existing
+  twelve URLs and Toy paths remain unchanged. Packaging, manifest, browser
   smoke, performance, accessibility, screenshots, README gallery, and CI now
-  cover all twelve entries.
+  cover all thirteen entries.
 - [`docs/moengine-motion.md`](docs/moengine-motion.md) records the authorized
   source commit and the generic-motion-only boundary. No MoEngine levels,
   assets, RPG rules, `.pak` cartridges, Python generators, or `vendor/MoUI`
@@ -64,8 +87,9 @@ GitHub Release, or mooncakes version has been created.
 
 - The module and npm tooling versions are set to the unreleased `0.1.3` branch
   target. `0.1.2` remains the current public release.
-- The root creative core is unchanged: audio features are an example-level
-  host contract, not game rules or a renderer-specific root API.
+- The root creative core is unchanged: audio features remain an example-level
+  host contract, and the new p5 image/graphics APIs stay in `p5/`, not in the
+  game-independent root package.
 
 ## [0.1.2] - 2026-12-12
 

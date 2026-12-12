@@ -26,6 +26,7 @@ const expectedEntries = [
   ["moon-snake", "./games/moon-snake/index.html"],
   ["generative-orbit", "./sketches/generative-orbit/index.html"],
   ["particle-type", "./sketches/particle-type/index.html"],
+  ["p5-playground", "./sketches/p5-playground/index.html"],
   ["frame-player", "./demos/frame-player/index.html"],
   ["video-player", "./demos/video-player/index.html"],
   ["image-playground", "./demos/image-playground/index.html"],
