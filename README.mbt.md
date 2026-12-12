@@ -6,10 +6,11 @@
 **Mo Creative** is a MoonBit creative coding kit. The root package provides
 game-independent math, geometry, fixed-step timing, deterministic randomness,
 particles, a camera, and portable input events. `p5/` provides a p5-style
-drawing layer with color, transforms, paths, text, image filters, and a testable
-sketch lifecycle. The repository also ships seven non-game creative examples and
-four playable examples: two generative sketches, a procedural host-frame player,
-a browser-video player that decodes a local WebM with a hidden `<video>`
+drawing layer with color, transforms, paths, text, image filters, offscreen
+graphics, and a testable sketch lifecycle. The repository also ships eight
+non-game creative examples and four playable examples: three p5-style sketches
+(two generative examples plus the four-in-one P5 Playground), a procedural
+host-frame player, a browser-video player that decodes a local WebM with a hidden `<video>`
 element, an image playground where the browser decodes a PNG and MoonBit
 filters the RGBA pixels, and a typography playground where Canvas2D
 `measureText` supplies font metrics while MoonBit performs line layout, plus an
@@ -26,6 +27,7 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 [Host images and filters](docs/image.md) ·
 [Host text metrics and layout](docs/typography.md) ·
 [Host audio features and ABI](docs/audio.md) ·
+[p5 drawing and migration](docs/p5.md) ·
 [Changelog](CHANGELOG.md)
 
 ## Gallery
@@ -34,6 +36,11 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 |---|---|
 | ![Generative Orbit](docs/images/generative-orbit.png) | ![Particle Type](docs/images/particle-type.png) |
 | Seed-driven noise orbits and HSB color | Pointer-reactive particle lettering |
+
+| P5 Playground |
+|---|
+| ![P5 Playground](docs/images/p5-playground.png) |
+| Four switchable p5-style sketches: Shapes with pointer trails and offscreen image/graphics badges, Flow with 300 noise-driven particles, Bouncing Balls with gravity/collision/pointer repulsion, and a 20-second Introduction loop. The browser only executes Canvas2D Surface commands |
 
 | Host frame player | Video player |
 |---|---|
@@ -76,16 +83,17 @@ they are not hand-supplied marketing images.
   normalization. It contains no `Game`, `Player`, level, score, or Moon Runner
   rules.
 - **`p5/`**: the in-repo p5-style color, math, path, transform, surface, text,
-  `Image`, `Sketch`, and headless `Recorder` layer.
+  p5 image pixel access, sticky tint, offscreen graphics replay, `Sketch`, and
+  headless `Recorder` layer.
 - **`sketch/`**: a generic host-side fixed-step `FrameClock`; no game rules or
   game-specific paint functions.
-- **`examples/`**: two creative sketches, a host-frame player, a browser-video
+- **`examples/`**: three creative sketches, a host-frame player, a browser-video
   player, a host-image + MoonBit-filter playground, a host-text-metrics +
   MoonBit-layout playground, a Web Audio feature + MoonBit-state visualizer,
   four playable examples, and their Toy hosts. Moon Runner rules live in
   `examples/moon_runner/game/`; its p5 paint layer lives in
   `examples/moon_runner/sketch/`.
-- **`showcase/`**: the GitHub Pages site. The build stages all eleven Toys into
+- **`showcase/`**: the GitHub Pages site. The build stages all twelve Toys into
   `_site/`.
 
 Dependencies point one way: the root package imports only MoonBit core, `p5/`
@@ -175,7 +183,7 @@ npm run smoke
 npm run smoke:screenshots
 ```
 
-`npm run smoke` uses Playwright Chromium to load the index, all seven non-game
+`npm run smoke` uses Playwright Chromium to load the index, all eight non-game
 examples, and all four playable examples. `npm run smoke:screenshots` also
 refreshes the `docs/images/*.png` files referenced above.
 
@@ -183,8 +191,8 @@ refreshes the `docs/images/*.png` files referenced above.
 
 `0.1.2` is the current public release and already uses the generic creative
 core; the root package is no longer a Moon Runner-specific API. This branch's
-unreleased `0.1.3` target adds a host-audio example without changing that
-generic root boundary. `Game`,
+unreleased `0.1.3` target adds a host-audio example plus the generic p5
+migration and P5 Playground without changing that generic root boundary. `Game`,
 `Player`, `LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`,
 `Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`, and
 `InputCode`/`InputAction` are not defined by the root package.
@@ -207,13 +215,13 @@ compatibility aliases for the old pre-release root symbols are provided in
 | Package | Targets |
 |---|---|
 | Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
-| Seven non-game example cores (including frame/video players, image playground, typography playground, and the audio visualizer) | `native`, `wasm-gc`, `wasm` |
+| Eight non-game example cores (including frame/video players, image playground, typography playground, the audio visualizer, and P5 Playground) | `native`, `wasm-gc`, `wasm` |
 | `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
 | The other three game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/toy_canvas/` and eleven `toy_wasm/` roots | `wasm-gc` |
+| `examples/toy_canvas/` and twelve `toy_wasm/` roots | `wasm-gc` |
 
 CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
-other three game cores, and all seven non-game example cores under native and
+other three game cores, and all eight non-game example cores under native and
 wasm-gc. Toys are built and packaged under wasm-gc only.
 
 ## Creative sketches
@@ -237,8 +245,26 @@ APIs: `setup`/`draw`/`frame`, `pointer_move`/`pointer_down`/`pointer_up`,
 `Random::range`, `dist`, `constrain`, HSB color, input state, and circle
 particles.
 
-Both sketches package as independent Toys and have native and wasm-gc tests.
-They use `p5` and generic host/root capabilities, not the Moon Runner packages.
+Both generative sketches package as independent Toys and have native and
+wasm-gc tests. They use `p5` and generic host/root capabilities, not the Moon
+Runner packages.
+
+### P5 Playground
+
+`examples/p5_playground` is the twelfth showcase entry. One Toy switches among
+four sketches with buttons or keys `1`–`4`: Shapes uses a pointer trail, HSB
+orbits, a spline ribbon, outlined text, and offscreen `create_image` /
+`create_graphics` badges; Flow drives 300 particles through Perlin noise;
+Bouncing Balls combines gravity, wall collisions, and pointer repulsion; the
+Introduction loops hero, capability, Surface-target, and closing scenes every
+20 seconds. `R` resets, `N` adds a Shapes burst, the wheel changes Flow speed,
+and click/space adds a ball.
+
+APIs: `Sketch::create_image`, `Image::get/set/load_pixels/update_pixels/resize`,
+`Image::tinted`, `Sketch::create_graphics`, `Sketch::tint`/`no_tint`,
+`ImageSource`, `Sketch::image`, HSB, transforms, splines, text, noise, and
+pointer/wheel/key input. It imports only `moui-mbt/mo_creative/p5`; there is no
+MoUI, TEA, native-host, HTTP, or codec dependency. See [`docs/p5.md`](docs/p5.md).
 
 ### Host Frame Player
 
@@ -386,11 +412,12 @@ kept in examples. `sketch/` only adds the host-facing `FrameClock`.
 
 ![Mo Creative showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` packages all eleven Toys and stages:
+`node scripts/build-showcase.mjs` packages all twelve Toys and stages:
 
 ```text
 _site/sketches/generative-orbit/
 _site/sketches/particle-type/
+_site/sketches/p5-playground/
 _site/demos/frame-player/
 _site/demos/video-player/
 _site/demos/image-playground/
@@ -402,9 +429,10 @@ _site/games/meteor-break/
 _site/games/moon-snake/
 ```
 
-It writes `_site/games.json` with the original `games` entries, the unchanged
-`sketches` entries, and the `demos` array containing frame-player, video-player,
-image-playground, typography-playground, and audio-reactive-visualizer.
+It writes `_site/games.json` with the original `games` entries, the existing
+two `sketches` entries plus p5-playground, and the `demos` array containing
+frame-player, video-player, image-playground, typography-playground, and
+audio-reactive-visualizer.
 Validation rejects missing or
 absolute assets, external runtime URLs, source maps, forbidden files, and
 packages over 50 MiB.
@@ -414,6 +442,7 @@ Each example has its own packager:
 ```sh
 node examples/generative_orbit/package-toy.mjs
 node examples/particle_type/package-toy.mjs
+node examples/p5_playground/package-toy.mjs
 node examples/frame_player/package-toy.mjs
 node examples/video_player/package-toy.mjs
 node examples/image_playground/package-toy.mjs
@@ -454,6 +483,8 @@ moon test examples/generative_orbit/sketch --target native
 moon test examples/generative_orbit/sketch --target wasm-gc
 moon test examples/particle_type/sketch --target native
 moon test examples/particle_type/sketch --target wasm-gc
+moon test examples/p5_playground/sketch --target native
+moon test examples/p5_playground/sketch --target wasm-gc
 moon test examples/frame_player/sketch --target native
 moon test examples/frame_player/sketch --target wasm-gc
 moon test examples/video_player/sketch --target native
@@ -496,7 +527,7 @@ CI jobs:
 - `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
   native/wasm-gc package tests, Toy packaging, and showcase build;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
-  all eleven manifest entries load, canvas dimensions are 16:9 and reasonable,
+  all twelve manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
   label, playback control, and export capability detection, while the video
   player checks `readyState >= 2`, playback progress, seek, loop, and export
@@ -510,7 +541,7 @@ CI jobs:
   JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
-  eleven Toys; the outcome is written to the job summary.
+  twelve Toys; the outcome is written to the job summary.
 
 ## Community and support
 
@@ -523,7 +554,7 @@ CI jobs:
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
-  reduced-motion behavior, and known limits for the eleven entries.
+  reduced-motion behavior, and known limits for the twelve entries.
 - [Release runbook](docs/release.md): 0.1.2 tagging, draft GitHub release,
   the deferred mooncakes decision, and failure handling; release actions
   remain owner-only.

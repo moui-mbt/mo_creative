@@ -24,6 +24,7 @@ There is no `v0.1.3` tag, GitHub Release, or mooncakes version yet. See
 | `moui-mbt/mo_creative/examples/image_playground/sketch` | Host-decoded image container, filter selection, and display state | [`examples/image_playground/sketch/pkg.generated.mbti`](../examples/image_playground/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/typography_playground/sketch` | Host-measured typography parameters, line layout, and display state | [`examples/typography_playground/sketch/pkg.generated.mbti`](../examples/typography_playground/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/audio_reactive/sketch` | Host audio feature state, visualizer, and deterministic drawing | [`examples/audio_reactive/sketch/pkg.generated.mbti`](../examples/audio_reactive/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/p5_playground/sketch` | Four switchable p5-style sketches and their demo state | [`examples/p5_playground/sketch/pkg.generated.mbti`](../examples/p5_playground/sketch/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never
@@ -90,10 +91,20 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   `NullSurface`.
 - **Images:** a CPU-backed RGBA8 `Image` pixel container with `new`,
   `from_rgba`, `copy`, `width`, `height`, `to_rgba`, `get_pixel`,
-  `set_pixel`, and `Rgba`. `from_rgba` validates dimensions and byte length,
-  copies its input, and raises `ImageError` on invalid input. Out-of-bounds
-  pixel access raises `ImageError::OutOfBounds`; `copy` and `to_rgba` return
-  independent data.
+  `set_pixel`, p5-style `get`/`set`, `load_pixels`/`update_pixels`, `resize`,
+  and `tinted`, plus `Rgba`. `from_rgba` validates dimensions and byte length,
+  copies its input, and raises `ImageError` on invalid input. Legacy
+  `get_pixel`/`set_pixel` keep their `ImageError::OutOfBounds` contract;
+  tolerant p5 accessors return transparent or ignore out-of-bounds writes.
+  `copy` and `to_rgba` return independent data.
+- **Offscreen graphics:** `Sketch::create_image`,
+  `Sketch::create_graphics`, the `ImageSource` trait, and
+  `Sketch::image`. Offscreen graphics record vector operations and replay them
+  through the parent transform, clip, blend, tint, and opacity state. No PNG
+  codec is involved.
+- **Image tint:** `Sketch::tint`/`no_tint`/`get_tint`; `Sketch::image`
+  forwards the composed tint to `Surface::draw_image`, with an explicit
+  `tint=` argument taking precedence.
 - **Image filters:** `Filter::{Threshold, Gray, Opaque, Invert, Posterize,
   Blur, Erode, Dilate}`, `Image::filter` (independent copy),
   `Image::filter_in_place` (mutation), and named `grayscale`, `invert`,
@@ -237,6 +248,19 @@ pointer exports.
 
 Generated interface:
 [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti).
+
+### P5 Playground
+
+`P5Playground` is defined in `examples/p5_playground/sketch/`. It owns four
+`@p5.Sketch` instances for Shapes, Flow, Bouncing Balls, and Introduction,
+switches among them with `set_demo`/`next_demo`, and routes pointer, wheel, and
+key input to the active sketch. Its Toy entry is
+`examples/p5_playground/toy_wasm/main.mbt` with `_start`, `toy_tick`,
+`toy_set_demo`, `toy_next_demo`, `toy_reset`, pointer, wheel, and key exports.
+See [`p5.md`](p5.md) for the migrated API scope and host boundary.
+
+Generated interface:
+[`examples/p5_playground/sketch/pkg.generated.mbti`](../examples/p5_playground/sketch/pkg.generated.mbti).
 
 ### Host Frame Player
 

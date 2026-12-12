@@ -32,6 +32,7 @@ priv struct StyleState {
   text_wrap : TextWrap
   spline_tightness : Double
   blend : BlendMode
+  tint : Color?
 }
 
 ///|
@@ -54,6 +55,7 @@ fn StyleState::new() -> StyleState {
     text_wrap: Word,
     spline_tightness: 0.0,
     blend: Blend,
+    tint: None,
   }
 }
 
@@ -102,6 +104,7 @@ pub struct Sketch {
   priv mut last_frame_mouse_x : Double
   priv mut last_frame_mouse_y : Double
   priv keys_down : Map[String, Bool]
+  priv mut graphics : RecordingSurface?
 }
 
 ///|
@@ -173,6 +176,7 @@ pub fn Sketch::new(
     last_frame_mouse_x: 0.0,
     last_frame_mouse_y: 0.0,
     keys_down: {},
+    graphics: None,
   }
 }
 
@@ -200,6 +204,10 @@ pub fn Sketch::reset_sketch(self : Sketch) -> Unit {
   self.next_vertex_moves = false
   self.rng = Random::new(0.0)
   self.noise = Noise::new(0.0)
+  match self.graphics {
+    Some(graphics) => graphics.clear()
+    None => ()
+  }
 }
 
 ///|
@@ -319,6 +327,25 @@ pub fn[C : ColorArg] Sketch::stroke(self : Sketch, color : C) -> Unit {
 ///|
 pub fn Sketch::no_stroke(self : Sketch) -> Unit {
   self.style = { ..self.style, stroke: None, }
+}
+
+///|
+/// Multiplies subsequent image draws by `color` (p5 `tint`).
+pub fn[C : ColorArg] Sketch::tint(self : Sketch, color : C) -> Unit {
+  self.style = {
+    ..self.style,
+    tint: Some(color.to_color(self.style.color_mode, self.style.color_ranges)),
+  }
+}
+
+///|
+pub fn Sketch::no_tint(self : Sketch) -> Unit {
+  self.style = { ..self.style, tint: None, }
+}
+
+///|
+pub fn Sketch::get_tint(self : Sketch) -> Color? {
+  self.style.tint
 }
 
 ///|

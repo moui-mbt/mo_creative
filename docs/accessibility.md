@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the eleven
+This page describes the accessibility work and automated checks for the twelve
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -9,7 +9,8 @@ WCAG conformance or equivalent gameplay for every input method.
 The checks cover the built pages for:
 
 - four games: Moon Runner, Star Merge, Meteor Break, Moon Snake;
-- two generative sketches: Generative Orbit, Particle Type;
+- three p5-style creative sketches: Generative Orbit, Particle Type, P5
+  Playground;
 - the host frame demo: Host Frame Player;
 - the browser video demo: Video Player;
 - the host image demo: Image Playground;
@@ -39,7 +40,7 @@ tests.
   to report `reduced: true` and `paused: true`;
 - samples the canvas twice 300 ms apart and requires a non-empty static image
   under reduced motion;
-- requires the paused control for the two sketches, frame player, video player,
+- requires the paused control for the three p5 sketches, frame player, video player,
   image playground, and audio visualizer, checks its label and `aria-pressed`
   state, and checks that the loading animation is disabled;
 - for the video player, requires a hidden non-interactive source video with
@@ -68,7 +69,7 @@ npm run a11y
 
 ## Shared page structure
 
-All eleven pages now provide:
+All twelve pages now provide:
 
 - a skip link to `#main-content`;
 - a `header`, one `main#main-content`, and a `footer` (the visible heading and
@@ -96,6 +97,7 @@ and the video player also expose a visible pause/play button.
 | --- | --- |
 | Generative Orbit | Focus the canvas, then Space or P pauses/resumes; the visible pause button also toggles motion. |
 | Particle Type | Arrow keys move the virtual pointer; Space or P pauses/resumes; the visible pause button also toggles motion. |
+| P5 Playground | Keys 1–4 switch sketches; R resets; N adds a Shapes burst; P pauses/resumes via the visible motion button; Space adds a ball in Bouncing Balls; Flow uses pointer and wheel input. |
 | Host Frame Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, speed range, pattern select, frame-size select, and export buttons. |
 | Video Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, seek range, loop checkbox, and PNG/WebM export buttons. The seek slider supports arrow keys. |
 | Image Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the filter select, strength range, reset button, and PNG export button. Select and range support arrow keys. |
@@ -116,8 +118,9 @@ All pages query `matchMedia("(prefers-reduced-motion: reduce)")` at startup and
 publish the resulting state through `window.__moCreativeMotion`. CSS reduced-motion
 rules remove decorative transitions and load-spinner animation.
 
-- Generative Orbit, Particle Type, Host Frame Player, Video Player, Image
-  Playground, Typography Playground, and Audio Reactive Visualizer start paused.
+- Generative Orbit, Particle Type, P5 Playground, Host Frame Player, Video
+  Player, Image Playground, Typography Playground, and Audio Reactive Visualizer
+  start paused.
   Their visible controls switch to the paused/play state, and they can be
   resumed explicitly. The video player uploads the first decoded frame, the
   image playground uploads and filters the PNG once, the typography playground

@@ -12,6 +12,29 @@ GitHub Release, or mooncakes version has been created.
 
 ### Added
 
+**P3.5: Generic p5 image/graphics migration and P5 Playground**
+
+- `p5`: `Sketch::create_image`, p5-style `Image::get`/`set`/`load_pixels`/
+  `update_pixels`/`resize`, and `Image::tinted`, while keeping `Rgba`,
+  `get_pixel`, and `set_pixel` compatible with existing examples.
+- `p5`: `Sketch::tint`/`no_tint`/`get_tint`, with the composed tint forwarded
+  to `Surface::draw_image`; an explicit `tint=` argument overrides the sticky
+  tint.
+- `p5`: `Sketch::create_graphics` and the `ImageSource` trait. Offscreen
+  vector operations replay through `Sketch::image` with parent transform,
+  scale, clip, blend, tint, and nested image opacity composition. No PNG/JPEG
+  codec, `FilePorts`, or HTTP loader was added to the core.
+- `examples/p5_playground`: the twelfth showcase entry and the migration of the
+  four MoUI `p5_sketch` demos (Shapes, Flow, Bouncing Balls, Introduction) into
+  one browser Toy with buttons/keys `1`–`4`, pointer/wheel/key input, and a
+  self-generated visual system. It imports only `moui-mbt/mo_creative/p5`.
+- `docs/p5.md`: p5 scope, minimal image/graphics example, host boundary,
+  `moui_p5` mapping, explicitly un-migrated adapter/HTTP/codec/FilePorts
+  surfaces, and the P5 Playground entry.
+- Packaging, showcase manifest/smoke lists, CI/release package matrices,
+  README/README.mbt galleries, API docs, and accessibility/release docs now
+  cover all twelve entries.
+
 **P3.4: Host audio features and Audio Reactive Visualizer**
 
 - `examples/audio_reactive/sketch`: `AudioFeatures` and
@@ -41,8 +64,9 @@ GitHub Release, or mooncakes version has been created.
 
 - The module and npm tooling versions are set to the unreleased `0.1.3` branch
   target. `0.1.2` remains the current public release.
-- The root creative core is unchanged: audio features are an example-level
-  host contract, not game rules or a renderer-specific root API.
+- The root creative core is unchanged: audio features remain an example-level
+  host contract, and the new p5 image/graphics APIs stay in `p5/`, not in the
+  game-independent root package.
 
 ## [0.1.2] - 2026-12-12
 
