@@ -1,0 +1,92 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/platformer_lab/game"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const LEVEL_HEIGHT : Int32 = 17
+
+pub const LEVEL_WIDTH : Int32 = 72
+
+pub const TILE_SIZE : Int32 = 32
+
+pub const VIEW_HEIGHT : Double = 540.0
+
+pub const VIEW_WIDTH : Double = 960.0
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Coin {
+  x : Double
+  y : Double
+  mut collected : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CoinSpawn {
+  x : Double
+  y : Double
+}
+pub fn CoinSpawn::new(Double, Double) -> Self
+
+pub(all) struct Level {
+  width : Int32
+  height : Int32
+  tile_size : Int32
+  solids : Array[Bool]
+  coins : Array[CoinSpawn]
+  spawn_x : Double
+  spawn_y : Double
+  goal_x : Double
+  goal_y : Double
+}
+pub fn Level::demo() -> Self
+pub fn Level::pixel_height(Self) -> Double
+pub fn Level::pixel_width(Self) -> Double
+pub fn Level::solid_at(Self, Int32, Int32) -> Bool
+
+pub struct PlatformerGame {
+  // private fields
+}
+pub fn PlatformerGame::advance(Self, Double) -> Unit
+pub fn PlatformerGame::advance_ms(Self, Double) -> Unit
+pub fn PlatformerGame::body_vx(Self) -> Double
+pub fn PlatformerGame::body_vy(Self) -> Double
+pub fn PlatformerGame::body_x(Self) -> Double
+pub fn PlatformerGame::body_y(Self) -> Double
+pub fn PlatformerGame::buffer(Self) -> Int32
+pub fn PlatformerGame::camera_x(Self) -> Double
+pub fn PlatformerGame::coin_total(Self) -> Int32
+pub fn PlatformerGame::coins(Self) -> Array[Coin]
+pub fn PlatformerGame::coins_collected(Self) -> Int32
+pub fn PlatformerGame::coyote(Self) -> Int32
+pub fn PlatformerGame::facing(Self) -> Int32
+pub fn PlatformerGame::handle_action(Self, Int32, Bool) -> Unit
+pub fn PlatformerGame::handle_key(Self, String, Bool) -> Unit
+pub fn PlatformerGame::handle_pointer(Self, Double, Bool) -> Unit
+pub fn PlatformerGame::jump_pulse(Self) -> Double
+pub fn PlatformerGame::jumps(Self) -> Int32
+pub fn PlatformerGame::land_pulse(Self) -> Double
+pub fn PlatformerGame::level(Self) -> Level
+pub fn PlatformerGame::new() -> Self
+pub fn PlatformerGame::on_ground(Self) -> Bool
+pub fn PlatformerGame::phase(Self) -> PlatformerPhase
+pub fn PlatformerGame::respawns(Self) -> Int32
+pub fn PlatformerGame::restart(Self) -> Unit
+pub fn PlatformerGame::teleport(Self, Double, Double) -> Unit
+pub fn PlatformerGame::ticks(Self) -> Int32
+pub fn PlatformerGame::time(Self) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PlatformerPhase {
+  Playing
+  Won
+}
+
+// Type aliases
+
+// Traits

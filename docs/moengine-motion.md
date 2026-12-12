@@ -39,3 +39,11 @@ The new package is tested independently under native and wasm-gc targets with a
 synthetic tile map. The tests cover settling, jump arcs, coyote jumps, jump
 buffering, fast-wall collision, sub-pixel accumulation, negative-coordinate
 flooring, deterministic replay, and camera clamping.
+
+## Demo wiring
+
+`examples/platformer_lab/` is the first consumer. It owns the authored level,
+coins, goal, falling respawn, fixed 120 Hz clock, and p5 presentation; the
+`motion/` package receives only a `solid_at` predicate and a per-tick input
+snapshot. The example has game and sketch tests on native and wasm-gc, and its
+standalone Toy is packaged through the shared relative-path Toy pipeline.

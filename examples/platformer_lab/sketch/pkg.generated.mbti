@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/platformer_lab/sketch"
+
+import {
+  "moui-mbt/mo_creative/examples/platformer_lab/game",
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+pub fn paint(@p5.Sketch, @game.PlatformerGame) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
