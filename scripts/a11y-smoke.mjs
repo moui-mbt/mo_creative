@@ -357,6 +357,7 @@ async function inspectReducedMotion(context, entry, origin) {
     "video-player",
     "generative-orbit",
     "particle-type",
+    "p5-playground",
     "image-playground",
     "audio-reactive-visualizer",
   ].includes(entry.id);

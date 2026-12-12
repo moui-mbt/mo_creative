@@ -10,9 +10,9 @@
 /// exported pixel data is copied, so callers cannot mutate the image through a
 /// returned `Bytes` value, and `copy` always produces an independent buffer.
 pub struct Image {
-  priv width_ : Int32
-  priv height_ : Int32
-  priv data_ : FixedArray[Byte]
+  priv mut width_ : Int32
+  priv mut height_ : Int32
+  priv mut data_ : FixedArray[Byte]
 }
 
 ///|
@@ -203,6 +203,90 @@ pub fn Image::set_pixel(
   self.data_[offset + 1] = pixel.g.max(0).min(255).to_byte()
   self.data_[offset + 2] = pixel.b.max(0).min(255).to_byte()
   self.data_[offset + 3] = pixel.a.max(0).min(255).to_byte()
+}
+
+///|
+/// Reads one pixel in p5's tolerant style. Out-of-bounds coordinates return a
+/// transparent pixel instead of raising.
+pub fn Image::get(self : Image, x : Int32, y : Int32) -> Rgba {
+  if x < 0 || y < 0 || x >= self.width_ || y >= self.height_ {
+    return Rgba::new(0, 0, 0, a=0)
+  }
+  let offset = (y * self.width_ + x) * 4
+  Rgba::new(
+    self.data_[offset].to_int(),
+    self.data_[offset + 1].to_int(),
+    self.data_[offset + 2].to_int(),
+    a=self.data_[offset + 3].to_int(),
+  )
+}
+
+///|
+/// Writes one pixel in p5's tolerant style. Out-of-bounds coordinates are
+/// ignored; channels are clamped to `0..=255`.
+pub fn Image::set(self : Image, x : Int32, y : Int32, pixel : Rgba) -> Unit {
+  if x < 0 || y < 0 || x >= self.width_ || y >= self.height_ {
+    return
+  }
+  let offset = (y * self.width_ + x) * 4
+  self.data_[offset] = pixel.r.max(0).min(255).to_byte()
+  self.data_[offset + 1] = pixel.g.max(0).min(255).to_byte()
+  self.data_[offset + 2] = pixel.b.max(0).min(255).to_byte()
+  self.data_[offset + 3] = pixel.a.max(0).min(255).to_byte()
+}
+
+///|
+/// Pixels are already resident in this CPU image. Kept for p5 API
+/// compatibility; pixel writes are immediate.
+pub fn Image::load_pixels(self : Image) -> Unit {
+  let _ = self
+}
+
+///|
+/// Pixel writes are immediate in this CPU image. Kept for p5 API
+/// compatibility.
+pub fn Image::update_pixels(self : Image) -> Unit {
+  let _ = self
+}
+
+///|
+/// Resizes the image in place, replacing its pixels with transparent black.
+/// Negative dimensions clamp to zero. Dimensions whose RGBA buffer would
+/// exceed 64 MiB abort instead of allocating an invalid buffer.
+pub fn Image::resize(self : Image, width : Int32, height : Int32) -> Unit {
+  let width = width.max(0)
+  let height = height.max(0)
+  if !image_length_is_valid(width, height) {
+    abort("Image::resize: dimensions exceed the 64 MiB RGBA limit")
+  }
+  let length = rgba_byte_length(width, height).to_int()
+  self.width_ = width
+  self.height_ = height
+  self.data_ = FixedArray::make(length, b'\x00')
+}
+
+///|
+fn tint_channel(value : Byte, factor : Int32) -> Byte {
+  ((value.to_int() * factor).to_double() / 255.0).round().to_int().to_byte()
+}
+
+///|
+/// Returns an independent copy with RGB and alpha multiplied by `tint`.
+pub fn Image::tinted(self : Image, tint : Rgba) -> Image {
+  let output = self.copy()
+  let factor_r = tint.r.max(0).min(255)
+  let factor_g = tint.g.max(0).min(255)
+  let factor_b = tint.b.max(0).min(255)
+  let factor_a = tint.a.max(0).min(255)
+  let mut offset = 0
+  while offset + 3 < output.data_.length() {
+    output.data_[offset] = tint_channel(output.data_[offset], factor_r)
+    output.data_[offset + 1] = tint_channel(output.data_[offset + 1], factor_g)
+    output.data_[offset + 2] = tint_channel(output.data_[offset + 2], factor_b)
+    output.data_[offset + 3] = tint_channel(output.data_[offset + 3], factor_a)
+    offset = offset + 4
+  }
+  output
 }
 
 ///|
@@ -488,3 +572,229 @@ pub fn Image::threshold(self : Image, level : Double) -> Image raise ImageError 
 pub fn Image::blur(self : Image, radius : Double) -> Image raise ImageError {
   self.filter(Blur(radius))
 }
+
+///|
+/// Creates a transparent RGBA image, like p5's `createImage`.
+pub fn Sketch::create_image(
+  self : Sketch,
+  width : Int32,
+  height : Int32,
+) -> Image {
+  let _ = self
+  Image::new(width, height)
+}
+
+///|
+/// Creates a vector graphics buffer. It is a normal `Sketch` with a recording
+/// surface: draw with `rect`/`circle`/`text`/..., then pass it to `image()` to
+/// replay the recorded operations onto another sketch.
+///
+/// Only vector operations and already-decoded pixel images are recorded. No
+/// PNG/JPEG codec or file I/O is involved.
+pub fn Sketch::create_graphics(
+  self : Sketch,
+  width : Int32,
+  height : Int32,
+) -> Sketch {
+  let _ = self
+  let width = width.max(0)
+  let height = height.max(0)
+  let recorder = RecordingSurface::new(width.to_double(), height.to_double())
+  let sketch = Sketch::new(
+    recorder as &Surface,
+    width.to_double(),
+    height.to_double(),
+  )
+  sketch.graphics = Some(recorder)
+  sketch
+}
+
+///|
+/// Something `Sketch::image` can draw: a pixel `Image` or a graphics sketch.
+pub(open) trait ImageSource {
+  fn image_size(Self) -> (Double, Double)
+  fn draw_as_image(Self, Sketch, Double, Double, Double, Double, Double, Color?) -> Unit
+}
+
+///|
+pub impl ImageSource for Image with fn image_size(self) {
+  (self.width().to_double(), self.height().to_double())
+}
+
+///|
+pub impl ImageSource for Image with fn draw_as_image(
+  self,
+  target,
+  x,
+  y,
+  width,
+  height,
+  opacity,
+  tint,
+) {
+  target.surface.set_transform(target.style.matrix)
+  target.surface.set_blend_mode(target.style.blend)
+  target.surface.draw_image(self, x, y, width, height, opacity, tint)
+}
+
+///|
+pub impl ImageSource for Sketch with fn image_size(self) {
+  (self.width, self.height)
+}
+
+///|
+pub impl ImageSource for Sketch with fn draw_as_image(
+  self,
+  target,
+  x,
+  y,
+  width,
+  height,
+  opacity,
+  tint,
+) {
+  match self.graphics {
+    Some(graphics) =>
+      target.replay_graphics(graphics, x, y, width, height, opacity, tint)
+    None => ()
+  }
+}
+
+///|
+fn combine_tint(outer : Color?, inner : Color?) -> Color? {
+  match (outer, inner) {
+    (Some(a), Some(b)) =>
+      Some(Color::new(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a))
+    (Some(a), None) => Some(a)
+    (None, Some(b)) => Some(b)
+    (None, None) => None
+  }
+}
+
+///|
+fn scale_color_alpha(color : Color, opacity : Double) -> Color {
+  color.with_alpha(color.a * opacity)
+}
+
+///|
+fn Sketch::replay_graphics(
+  self : Sketch,
+  graphics : RecordingSurface,
+  x : Double,
+  y : Double,
+  width : Double,
+  height : Double,
+  opacity : Double,
+  tint : Color?,
+) -> Unit {
+  let scale_x = if graphics.width > 0.0 { width / graphics.width } else { 1.0 }
+  let scale_y = if graphics.height > 0.0 {
+    height / graphics.height
+  } else {
+    1.0
+  }
+  let base = self.style.matrix.compose(
+    Matrix::translation(x, y).compose(Matrix::scaling(scale_x, scale_y)),
+  )
+  self.surface.save()
+  self.surface.set_transform(base)
+  let mut open_clips = 0
+  for op in graphics.ops {
+    self.surface.set_transform(base.compose(op.transform))
+    self.surface.set_blend_mode(op.blend)
+    match op.kind {
+      FillPath(path, color) =>
+        self.surface.fill_path(path, scale_color_alpha(color, opacity))
+      StrokePath(path, color, stroke_width, cap, join) =>
+        self.surface.stroke_path(
+          path,
+          scale_color_alpha(color, opacity),
+          stroke_width,
+          cap,
+          join,
+        )
+      FillRect(fx, fy, fw, fh, color) =>
+        self.surface.fill_rect(
+          fx,
+          fy,
+          fw,
+          fh,
+          scale_color_alpha(color, opacity),
+        )
+      FillRoundRect(fx, fy, fw, fh, radius, color) =>
+        self.surface.fill_rounded_rect(
+          fx,
+          fy,
+          fw,
+          fh,
+          radius,
+          scale_color_alpha(color, opacity),
+        )
+      StrokeRoundRect(fx, fy, fw, fh, radius, color, stroke_width) =>
+        self.surface.stroke_rounded_rect(
+          fx,
+          fy,
+          fw,
+          fh,
+          radius,
+          scale_color_alpha(color, opacity),
+          stroke_width,
+        )
+      DrawImage(image, ix, iy, iw, ih, child_opacity, child_tint) =>
+        self.surface.draw_image(
+          image,
+          ix,
+          iy,
+          iw,
+          ih,
+          (opacity * child_opacity).max(0.0).min(1.0),
+          combine_tint(tint, child_tint),
+        )
+      FillText(
+        text,
+        tx,
+        ty,
+        color,
+        stroke,
+        stroke_width,
+        font,
+        align_h,
+        align_v,
+      ) =>
+        self.surface.fill_text(
+          text,
+          tx,
+          ty,
+          scale_color_alpha(color, opacity),
+          match stroke {
+            Some(value) => Some(scale_color_alpha(value, opacity))
+            None => None
+          },
+          stroke_width,
+          font,
+          align_h,
+          align_v,
+        )
+      ClipPath(path) => {
+        self.surface.clip_path(path)
+        open_clips = open_clips + 1
+      }
+      ClipEnd =>
+        if open_clips > 0 {
+          self.surface.clip_end()
+          open_clips = open_clips - 1
+        }
+    }
+  }
+  while open_clips > 0 {
+    self.surface.clip_end()
+    open_clips = open_clips - 1
+  }
+  self.surface.restore()
+}
+
+///|
+pub extend Image with ImageSource::{draw_as_image, image_size}
+
+///|
+pub extend Sketch with ImageSource::{draw_as_image, image_size}

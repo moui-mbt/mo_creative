@@ -6,9 +6,10 @@ document alone as evidence of publication; verify the tag, GitHub Release, and
 workflow links.
 
 `main` also contains unreleased `0.1.3` work (the eleventh Audio Reactive
-Visualizer entry). It is not part of the `0.1.2` release and must not be tagged,
-published, or described as released until the owner approves a separate
-release. The `0.1.2` counts and asset list below remain historical facts.
+Visualizer and twelfth P5 Playground entries). It is not part of the `0.1.2`
+release and must not be tagged, published, or described as released until the
+owner approves a separate release. The `0.1.2` counts and asset list below
+remain historical facts; current `main` packaging produces twelve Toys.
 
 ## Current state
 

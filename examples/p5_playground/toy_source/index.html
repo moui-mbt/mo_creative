@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#050a18" />
+    <title>P5 Playground · Mo Creative</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <header class="page-header">
+      <h1 class="sr-only">P5 Playground · Mo Creative p5 风格绘制示例</h1>
+    </header>
+    <main id="main-content" class="stage">
+      <section class="sketch-shell" aria-label="P5 Playground">
+        <canvas
+          id="game"
+          width="960"
+          height="540"
+          tabindex="0"
+          role="img"
+          aria-label="P5 Playground 的 shapes、flow、bouncing balls 与 introduction 四个 sketch 画面"
+          aria-describedby="canvas-description p5-scope-label"
+          aria-keyshortcuts="1 2 3 4 R N Space"
+        ></canvas>
+        <div id="loading" class="loading" role="status" aria-live="polite">
+          <span class="loading-mark">◐</span>
+          <span>正在启动 MoonBit p5 绘制层…</span>
+        </div>
+        <div id="failure" class="failure" role="alert" hidden></div>
+      </section>
+
+      <p id="p5-scope-label" class="host-label">
+        p5-style drawing, no MoUI adapter
+        <span>
+          四个 sketch 共用同一套 MoonBit 绘制状态；浏览器 Canvas2D 只负责执行
+          Surface 指令，图片解码与导出留在 host
+        </span>
+      </p>
+
+      <nav class="demo-switcher" aria-label="切换 p5 示例">
+        <button class="demo-button" type="button" data-demo="0" aria-pressed="true">
+          <span class="demo-index" aria-hidden="true">01</span>
+          Shapes
+        </button>
+        <button class="demo-button" type="button" data-demo="1" aria-pressed="false">
+          <span class="demo-index" aria-hidden="true">02</span>
+          Flow
+        </button>
+        <button class="demo-button" type="button" data-demo="2" aria-pressed="false">
+          <span class="demo-index" aria-hidden="true">03</span>
+          Bouncing Balls
+        </button>
+        <button class="demo-button" type="button" data-demo="3" aria-pressed="false">
+          <span class="demo-index" aria-hidden="true">04</span>
+          Introduction
+        </button>
+        <button id="reset-demo" class="button" type="button">重置当前示例</button>
+        <button
+          id="motion-toggle"
+          class="button"
+          type="button"
+          data-motion-toggle
+          aria-pressed="true"
+        >
+          暂停
+        </button>
+      </nav>
+
+      <p id="demo-status" class="status-line" role="status" aria-live="polite">
+        当前：Shapes · 拖动绘制轨迹，R 清空，N 触发一次粒子爆发。
+      </p>
+      <p class="status-line">
+        键盘：1–4 切换示例，R 重置；Flow 点击重置粒子、滚轮调整速度；Balls
+        点击或空格加球；Introduction 自动循环播放。
+      </p>
+      <p id="canvas-description" class="sr-only">
+        Canvas 显示四个 p5 风格 sketch 之一：Shapes 用指针轨迹、HSB
+        色环、样条曲线与离屏 image/graphics 徽章；Flow 用 Perlin
+        noise 流场推动 300 个粒子；Bouncing Balls 模拟重力、墙面碰撞与指针斥力；
+        Introduction 播放绘制层、宿主边界与 Surface 目标的循环介绍。MoonBit
+        不读取图片或视频文件，浏览器 host 只执行 Canvas2D 绘制指令。
+      </p>
+    </main>
+    <footer class="page-footer sr-only">
+      <p>Mo Creative showcase · P5 Playground</p>
+    </footer>
+    <script
+      type="module"
+      src="./toy.js"
+      data-state-key="__p5PlaygroundRunState"
+      data-title="P5 Playground"
+    ></script>
+  </body>
+</html>

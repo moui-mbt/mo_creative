@@ -18,6 +18,7 @@ const expectedEntries = [
   ["moon-snake", "./games/moon-snake/index.html"],
   ["generative-orbit", "./sketches/generative-orbit/index.html"],
   ["particle-type", "./sketches/particle-type/index.html"],
+  ["p5-playground", "./sketches/p5-playground/index.html"],
   ["frame-player", "./demos/frame-player/index.html"],
   ["video-player", "./demos/video-player/index.html"],
   ["image-playground", "./demos/image-playground/index.html"],
@@ -802,6 +803,99 @@ async function inspectTypographyPlayground(page, label) {
   };
 }
 
+async function inspectP5Playground(page, label) {
+  const initial = await page.evaluate(() => {
+    const state = window.__p5PlaygroundState ?? null;
+    const hostLabel = document.querySelector(".host-label");
+    const buttons = [...document.querySelectorAll("[data-demo]")].map(button => ({
+      demo: Number(button.dataset.demo),
+      text: button.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      pressed: button.getAttribute("aria-pressed"),
+    }));
+    const toggle = document.querySelector("[data-motion-toggle]");
+    return {
+      state,
+      hostLabel: hostLabel?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      buttons,
+      toggle: toggle
+        ? {
+            text: toggle.textContent?.trim() ?? "",
+            pressed: toggle.getAttribute("aria-pressed"),
+          }
+        : null,
+    };
+  });
+  if (!initial.state?.ready || initial.state.error) {
+    fail(`${label}: p5 state was not published or ready: ${JSON.stringify(initial.state)}`);
+  }
+  if (initial.state.demoCount !== 4 || initial.state.demoName !== "Shapes") {
+    fail(`${label}: expected four demos starting at Shapes: ${JSON.stringify(initial.state)}`);
+  }
+  if (initial.buttons.length !== 4) {
+    fail(`${label}: expected four demo buttons, got ${initial.buttons.length}`);
+  }
+  if (initial.buttons.filter(button => button.pressed === "true").length !== 1) {
+    fail(`${label}: expected exactly one selected demo button`);
+  }
+  if (!initial.hostLabel.toLowerCase().includes("p5-style drawing, no moui adapter")) {
+    fail(`${label}: host boundary label is missing`);
+  }
+  if (!initial.toggle || initial.toggle.pressed !== "true") {
+    fail(`${label}: motion toggle is missing or does not start playing`);
+  }
+
+  const before = await sampleCanvasHash(page);
+  if (!before.available || before.distinctColors < 6) {
+    fail(`${label}: initial canvas is blank: ${JSON.stringify(before)}`);
+  }
+  await page.locator('[data-demo="1"]').click();
+  await page.waitForFunction(
+    () => window.__p5PlaygroundState?.demo === 1,
+    null,
+    { timeout: 5_000 },
+  );
+  await page.waitForTimeout(220);
+  const afterButton = await sampleCanvasHash(page);
+  if (afterButton.hash === before.hash) {
+    fail(`${label}: switching to Flow with the button did not redraw the canvas`);
+  }
+
+  await page.locator("#game").focus();
+  await page.locator("#game").press("Digit3");
+  await page.waitForFunction(
+    () => window.__p5PlaygroundState?.demo === 2,
+    null,
+    { timeout: 5_000 },
+  );
+  await page.waitForTimeout(220);
+  const afterKeyboard = await sampleCanvasHash(page);
+  if (afterKeyboard.hash === afterButton.hash) {
+    fail(`${label}: switching to Bouncing Balls with the keyboard did not redraw`);
+  }
+
+  await page.locator("[data-motion-toggle]").click();
+  await page.waitForFunction(
+    () =>
+      window.__moCreativeMotion?.paused === true &&
+      window.__p5PlaygroundState?.paused === true,
+    null,
+    { timeout: 5_000 },
+  );
+  await page.locator("[data-motion-toggle]").click();
+  await page.waitForFunction(
+    () => window.__moCreativeMotion?.paused === false,
+    null,
+    { timeout: 5_000 },
+  );
+
+  return {
+    initial: initial.state,
+    buttons: initial.buttons,
+    canvas: { before, afterButton, afterKeyboard },
+    motionToggleSupported: true,
+  };
+}
+
 async function inspectAudioVisualizer(page, label) {
   const ui = await page.evaluate(() => {
     const state = window.__audioReactiveInfo ?? null;
@@ -1076,6 +1170,10 @@ async function main() {
           entry.id === "typography-playground"
             ? await inspectTypographyPlayground(page, entry.title)
             : undefined;
+        const p5Ui =
+          entry.id === "p5-playground"
+            ? await inspectP5Playground(page, entry.title)
+            : undefined;
         const audioUi =
           entry.id === "audio-reactive-visualizer"
             ? await inspectAudioVisualizer(page, entry.title)
@@ -1088,6 +1186,7 @@ async function main() {
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
+          ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),
         };
         if (withScreenshots) {

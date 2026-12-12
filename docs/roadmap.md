@@ -141,6 +141,19 @@ MoonBit capabilities. No dates are promised.
 - [`audio.md`](audio.md) documents the analyser mapping, feature packet,
   fallback, accessibility behavior, and the no-MoonBit-decoder boundary.
 
+### P3.5: Generic p5 migration and P5 Playground
+
+- Moved host-independent p5 capabilities into `p5/`: p5 pixel accessors,
+  `create_image`, sticky tint, `create_graphics` vector recording/replay, and
+  generic `ImageSource` drawing. PNG/JPEG codecs, `FilePorts`, HTTP image
+  loading, and the MoUI surface adapter remain out of scope.
+- Added `examples/p5_playground` as the twelfth showcase entry, combining the
+  MoUI Shapes, Flow, Bouncing Balls, and Introduction sketches behind one Toy
+  with keyboard/button switching and the existing `examples/toy_canvas` host.
+- Added [`p5.md`](p5.md), gallery/showcase packaging entries, native and
+  wasm-gc tests, and browser accessibility coverage without changing the
+  existing eleven URLs.
+
 ## Release
 
 ### P1: Publish 0.1.2

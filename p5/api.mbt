@@ -77,15 +77,19 @@ pub fn Sketch::get_text_letter_spacing(self : Sketch) -> Double {
 }
 
 ///|
-/// Draws an RGBA image with the current transform and blend mode.
+/// Draws an image source (a pixel `Image` or a `create_graphics` sketch)
+/// with the current transform and blend mode.
 ///
-/// `width` and `height` default to the image's pixel dimensions. `opacity` is
-/// clamped to `0..=1`; `tint` multiplies the image channels on backends that
-/// support tint composition. Backends scale the image to the requested
-/// rectangle using their smoothing setting.
-pub fn Sketch::image(
+/// `width` and `height` default to the source dimensions. `opacity` is
+/// clamped to `0..=1`; an explicit `tint` overrides the sticky `Sketch::tint`
+/// state. Tint multiplies pixel-image channels on backends that support tint
+/// composition. Recorded vector colors and nested images from
+/// `create_graphics` are multiplied by `opacity`; vector replay has no tint
+/// filter. Backends scale the image to the requested rectangle using their
+/// smoothing setting.
+pub fn[T : ImageSource] Sketch::image(
   self : Sketch,
-  image : Image,
+  source : T,
   x : Double,
   y : Double,
   width~ : Double = -1.0,
@@ -93,12 +97,15 @@ pub fn Sketch::image(
   opacity~ : Double = 1.0,
   tint~ : Color? = None,
 ) -> Unit {
-  let width = if width >= 0.0 { width } else { image.width().to_double() }
-  let height = if height >= 0.0 { height } else { image.height().to_double() }
-  self.surface.set_transform(self.style.matrix)
-  self.surface.set_blend_mode(self.style.blend)
-  self.surface.draw_image(
-    image,
+  let (source_width, source_height) = source.image_size()
+  let width = if width >= 0.0 { width } else { source_width }
+  let height = if height >= 0.0 { height } else { source_height }
+  let tint = match tint {
+    Some(color) => Some(color)
+    None => self.style.tint
+  }
+  source.draw_as_image(
+    self,
     x,
     y,
     width,
