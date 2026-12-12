@@ -20,7 +20,7 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 **Docs:** [API](docs/api.md) · [Install](docs/install.md) ·
 [Compatibility](docs/compatibility.md) · [Contributing](CONTRIBUTING.md) ·
 [Roadmap](docs/roadmap.md) · [Release runbook](docs/release.md) ·
-[Host frames and export](docs/video.md) · [0.2 migration](docs/migration-0.2.md) ·
+[Host frames and export](docs/video.md) · [0.1.2 migration](docs/migration-0.1.2.md) ·
 [Host images and filters](docs/image.md) ·
 [Host text metrics and layout](docs/typography.md) ·
 [Changelog](CHANGELOG.md)
@@ -93,10 +93,11 @@ Requirements:
 - Node.js 22.12+ for showcase, packaging, Playwright smoke/axe, and the local
   static server.
 
-> **Release status:** `0.2.0` is merged on `main` but has no tag, GitHub
-> release, or mooncakes publication yet. Use the repository checkout or local
-> workspace instructions in [`docs/install.md`](docs/install.md); `moon add` is
-> a post-release command only.
+> **Release status:** `0.1.2` is the first public release. Publication uses the
+> annotated `v0.1.2` tag and a GitHub Release; mooncakes publication is deferred
+> by the owner, so `moon add` is not available yet. Use the repository
+> checkout, a tag checkout, or the local workspace instructions in
+> [`docs/install.md`](docs/install.md).
 
 ```sh
 git clone https://github.com/moui-mbt/mo_creative.git
@@ -171,11 +172,11 @@ refreshes the `docs/images/*.png` files referenced above.
 
 ## Version and migration
 
-`0.2.0` is a breaking release. The root package has been narrowed from a Moon
-Runner-specific API to a generic creative core. `Game`, `Player`,
-`LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`, `Obstacle`,
-`Crystal`, `Chunk`, `ObstacleKind`, and `InputCode`/`InputAction` are no longer
-defined by the root package.
+`0.1.2` is the first public release and already uses the generic creative
+core; the root package is no longer a Moon Runner-specific API. `Game`,
+`Player`, `LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`,
+`Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`, and
+`InputCode`/`InputAction` are not defined by the root package.
 
 - Moon Runner rules and its `Runner` driver: `examples/moon_runner/game`;
 - Moon Runner p5 paint: `examples/moon_runner/sketch`;
@@ -183,11 +184,12 @@ defined by the root package.
 - root input is `InputEvent` plus `key_event`/`pointer_event`/`normalize_key`;
   each game maps those events to its own semantic actions.
 
-See [`docs/migration-0.2.md`](docs/migration-0.2.md) for the full symbol map,
-a generic sketch example, and a Moon Runner migration example. No compatibility
-aliases for the old root symbols are provided in 0.2.0. The version and
-deprecation policy is in [`docs/compatibility.md`](docs/compatibility.md);
-historical changes are in [`CHANGELOG.md`](CHANGELOG.md).
+See [`docs/migration-0.1.2.md`](docs/migration-0.1.2.md) for the full symbol
+map, a generic sketch example, and a Moon Runner migration example. No
+compatibility aliases for the old pre-release root symbols are provided in
+`0.1.2`. The version and deprecation policy is in
+[`docs/compatibility.md`](docs/compatibility.md); historical changes are in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Supported targets
 
@@ -483,9 +485,9 @@ CI jobs:
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
   reduced-motion behavior, and known limits for the ten entries.
-- [Release runbook](docs/release.md): 0.2.0 tagging, draft GitHub release,
-  mooncakes prerequisites, and failure handling; release actions remain
-  owner-only.
+- [Release runbook](docs/release.md): 0.1.2 tagging, draft GitHub release,
+  the deferred mooncakes decision, and failure handling; release actions
+  remain owner-only.
 - [API guide](docs/api.md), [install guide](docs/install.md), and
   [compatibility policy](docs/compatibility.md) document the public entry
   points and version rules.

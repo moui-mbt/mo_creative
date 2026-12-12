@@ -5,9 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project follows the 0.x compatibility policy in
 [`docs/compatibility.md`](docs/compatibility.md).
 
-## [Unreleased]
+## [0.1.2] - 2026-12-12
 
-`0.2.0` is merged on `main` but has not been tagged or released.
+`0.1.2` is the first public release. It is published as an annotated GitHub tag
+and a GitHub Release from this commit; mooncakes publication is deferred by the
+owner. The generic-core refactor was developed before the first public release
+and was never separately tagged or published; `0.1.2` is the first public
+version line.
 
 ### Added
 
@@ -105,9 +109,21 @@ project follows the 0.x compatibility policy in
 - `docs/video.md`, frame-player documentation, screenshots, and updated
   README/README.mbt capabilities and limitations.
 
-## [0.2.0] - Unreleased
+**P2.2**
 
-### Added
+- Added Playwright performance smoke coverage for all showcase entries with
+  frame-interval statistics, sustained frame-player and particle runs, request
+  and page-error checks, forced-GC heap sampling where Chromium exposes it, and
+  `artifacts/perf-smoke.json`; CI floors are documented in
+  [`docs/performance.md`](docs/performance.md).
+- Added deterministic native/wasm-gc soak coverage for 100k particle updates,
+  2,000 image churn cycles including the 64 MiB boundary, and 100k recorder
+  commands.
+- Added an accessibility gate with pinned `@axe-core/playwright`, zero
+  serious/critical violations, landmarks, one page heading, skip links, canvas
+  names/descriptions, keyboard metadata, focus-visible/tab order, and
+  reduced-motion behavior; methodology and limits are in
+  [`docs/accessibility.md`](docs/accessibility.md).
 
 **P0.1**
 
@@ -128,8 +144,14 @@ project follows the 0.x compatibility policy in
 - Layered Moon Runner packages under `examples/moon_runner/`: game rules in
   `game/`, p5 paint in `sketch/`, and the wasm Toy composition root in
   `toy_wasm/`.
-- `docs/migration-0.2.md` with the old-to-new symbol map and migration
+- `docs/migration-0.1.2.md` with the old-to-new symbol map and migration
   examples.
+
+**P1**
+
+- Added release and community surface: changelog, contributing guide, code of
+  conduct, issue and pull-request templates, API/install/compatibility/release/
+  roadmap docs, CI and Pages badges, and a manual draft-only release workflow.
 
 ### Changed
 
@@ -140,7 +162,8 @@ project follows the 0.x compatibility policy in
 - `ParticleKind::Crystal` is now the reusable `ParticleKind::Glow`.
 - Root input mapping now uses `InputEvent`, `key_event`, `pointer_event`, and
   `normalize_key`; semantic runner actions live in the Moon Runner example.
-- The module and npm tooling versions were raised to `0.2.0`.
+- The module and npm tooling versions were set to `0.1.2` for the first
+  public release.
 
 ### Removed
 
@@ -150,11 +173,12 @@ project follows the 0.x compatibility policy in
 
 ### Breaking changes
 
-- `0.2.0` is a breaking release for users of the 0.1 root game-engine API.
-  Existing Moon Runner code must move to
+- `0.1.2` is the first public release and includes the generic-core refactor
+  developed before that release. Code written against the pre-release root
+  game-engine API must move to
   `examples/moon_runner/game` and `examples/moon_runner/sketch`, as documented
-  in [`docs/migration-0.2.md`](docs/migration-0.2.md).
-- `0.2.0` does not provide compatibility aliases for the old root symbols.
+  in [`docs/migration-0.1.2.md`](docs/migration-0.1.2.md).
+- `0.1.2` does not provide compatibility aliases for the old root symbols.
   The old names fail at compile time instead of silently changing behavior.
 - See [`docs/compatibility.md`](docs/compatibility.md) for the 0.x versioning
   and deprecation policy.

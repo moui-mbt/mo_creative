@@ -1,9 +1,9 @@
-# Mo Creative 0.2 迁移指南
+# Mo Creative 0.1.2 迁移指南（P0.2 重构）
 
-Mo Creative `0.2.0` 是一次 **breaking change**：根包
-`moui-mbt/mo_creative` 从“Moon Runner 游戏引擎”收敛为通用 creative core。
-Moon Runner 的规则、关卡、计分、输入语义与绘制层全部下沉到
-`examples/moon_runner/`。
+Mo Creative `0.1.2` 是首个公开发布版本，直接采用通用 creative core，因此
+与未公开发布的旧根包游戏引擎 API 不兼容。根包 `moui-mbt/mo_creative`
+从“Moon Runner 游戏引擎”收敛为通用 creative core；Moon Runner 的规则、
+关卡、计分、输入语义与绘制层全部下沉到 `examples/moon_runner/`。
 
 ## 根包 API 变化
 
@@ -24,7 +24,7 @@ Moon Runner 的规则、关卡、计分、输入语义与绘制层全部下沉�
 
 ## 旧符号映射
 
-| 0.1 路径 / 符号 | 0.2 位置 |
+| 0.1 根包路径 / 符号 | 0.1.2 位置 |
 |---|---|
 | `moui-mbt/mo_creative.Game` | `moui-mbt/mo_creative/examples/moon_runner/game.Game` |
 | `moui-mbt/mo_creative.Player` | `.../examples/moon_runner/game.Player` |
@@ -116,6 +116,7 @@ for frame in 0..<240 {
 
 ## 兼容性说明
 
-0.2.0 不提供旧根包符号的兼容别名。迁移时请直接更新 import 路径与输入/粒子
-名称；编译器会在旧位置报 “not found”，不会静默改变行为。根包仍不依赖
-`examples/` 或 `p5/`，examples 可以依赖根包、`p5` 与 `sketch` 的通用部分。
+`0.1.2` 不提供旧根包符号的兼容别名。迁移时请直接更新 import 路径与
+输入/粒子名称；编译器会在旧位置报 “not found”，不会静默改变行为。根包仍
+不依赖 `examples/` 或 `p5/`，examples 可以依赖根包、`p5` 与 `sketch` 的
+通用部分。

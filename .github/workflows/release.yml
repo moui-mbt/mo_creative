@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing annotated release tag, for example v0.2.0
+        description: Existing annotated release tag, for example v0.1.2
         required: true
         type: string
       version:
-        description: Module version without the leading v, for example 0.2.0
+        description: Module version without the leading v, for example 0.1.2
         required: true
         type: string
 

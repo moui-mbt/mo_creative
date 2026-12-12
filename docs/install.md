@@ -2,11 +2,11 @@
 
 ## Current release status
 
-Mo Creative `0.2.0` is merged on `main`, but it is **not yet tagged, not yet
-available as a GitHub release, and not available on mooncakes**. The commands
-in this document therefore use a checkout or a local workspace. The
-`moon add` command at the end is a post-release instruction, not something that
-works today.
+Mo Creative `0.1.2` is the first public release. It is available from the
+annotated `v0.1.2` tag and the GitHub Release, but **not from mooncakes**:
+mooncakes publication is deferred by the owner. The commands in this document
+therefore use a checkout or a local workspace. The `moon add` command at the
+end is a post-publication instruction, not something that works today.
 
 ## Option 1: work in the repository
 
@@ -64,12 +64,12 @@ git clone https://github.com/moui-mbt/mo_creative.git ../mo_creative
 git -C ../mo_creative rev-parse HEAD
 ```
 
-Before the first release, pin to a reviewed commit or `main`. After the owner
-has published the `v0.2.0` tag, a tag checkout is preferable:
+Before the first release, pin to a reviewed commit or `main`. For the public
+`0.1.2` release, a tag checkout is preferable:
 
 ```sh
 git -C ../mo_creative fetch --tags
-git -C ../mo_creative switch --detach v0.2.0
+git -C ../mo_creative switch --detach v0.1.2
 ```
 
 Create `my-project/moon.work`:
@@ -86,7 +86,7 @@ Declare the module dependency in `my-project/moon.mod`:
 ```moonbit
 name = "your-name/my-project"
 import {
-  "moui-mbt/mo_creative@0.2.0",
+  "moui-mbt/mo_creative@0.1.2",
 }
 ```
 
@@ -115,7 +115,7 @@ For CI, do the same checkout step before `moon check`:
 git clone --depth 1 https://github.com/moui-mbt/mo_creative.git ../mo_creative
 ```
 
-The `@0.2.0` part in `moon.mod` is ignored for a workspace member. The checked
+The `@0.1.2` part in `moon.mod` is ignored for a workspace member. The checked
 out commit is the actual API you are testing, so record that commit in bug
 reports.
 
@@ -126,13 +126,13 @@ Do not use the legacy `moon.mod.json` `{ path = ... }` dependency form in a new
 modules, as shown above. A symlink or a Git checkout is still a local checkout;
 there is no separate `git = "..."` field to add to `moon.mod`.
 
-## Option 3: after the 0.2.0 publication
+## Option 3: after a future mooncakes publication
 
-This is the intended command only after the owner has confirmed the mooncakes
-publication and `moon view moui-mbt/mo_creative` shows `0.2.0`:
+This is the intended command only after the owner has resolved mooncakes
+namespace access and `moon view moui-mbt/mo_creative` shows `0.1.2`:
 
 ```sh
-moon add moui-mbt/mo_creative@0.2.0
+moon add moui-mbt/mo_creative@0.1.2
 ```
 
 Then import the package paths you need in `moon.pkg`:
@@ -145,9 +145,10 @@ import {
 }
 ```
 
-Do not treat this section as evidence that the version is published. The
-repository currently has no tag, GitHub release, or mooncakes listing for
-`0.2.0`.
+Do not treat this section as evidence that the version is on mooncakes. The
+repository has a `v0.1.2` tag and GitHub Release, but mooncakes publication is
+deferred, so `moon view` may still report that no registry version is
+available.
 
 ## Supported targets
 
