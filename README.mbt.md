@@ -8,7 +8,7 @@ game-independent math, geometry, fixed-step timing, deterministic randomness,
 particles, a camera, and portable input events. `p5/` provides a p5-style
 drawing layer with color, transforms, paths, text, image filters, and a testable
 sketch lifecycle. The repository also ships seven non-game creative examples and
-four playable examples: two generative sketches, a procedural host-frame player,
+five playable examples: two generative sketches, a procedural host-frame player,
 a browser-video player that decodes a local WebM with a hidden `<video>`
 element, an image playground where the browser decodes a PNG and MoonBit
 filters the RGBA pixels, and a typography playground where Canvas2D
@@ -65,6 +65,11 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 | ![Meteor Break](docs/images/meteor-break.png) | ![Moon Snake](docs/images/moon-snake.png) |
 | Paddle, meteor ball, brick waves, and lives | Grid snake with growth and collision |
 
+| Platformer Lab |
+|---|
+| ![Platformer Lab](docs/images/platformer-lab.png) |
+| Fixed 120 Hz platformer motion kernel with gravity, swept axis-by-axis AABB, coyote time, jump buffering, and variable jump height; the example adds coins, fall respawn, and a goal portal |
+
 The PNGs are generated from the built `_site/` by `npm run smoke:screenshots`;
 they are not hand-supplied marketing images.
 
@@ -79,19 +84,23 @@ they are not hand-supplied marketing images.
   `Image`, `Sketch`, and headless `Recorder` layer.
 - **`sketch/`**: a generic host-side fixed-step `FrameClock`; no game rules or
   game-specific paint functions.
+- **`motion/`**: a pure fixed-tick platformer motion kernel with gravity,
+  swept axis-by-axis AABB, coyote time, jump buffering, and variable jump
+  height. It has no level format, coins, goal, renderer, or input backend.
 - **`examples/`**: two creative sketches, a host-frame player, a browser-video
   player, a host-image + MoonBit-filter playground, a host-text-metrics +
   MoonBit-layout playground, a Web Audio feature + MoonBit-state visualizer,
-  four playable examples, and their Toy hosts. Moon Runner rules live in
+  five playable examples, and their Toy hosts. Moon Runner rules live in
   `examples/moon_runner/game/`; its p5 paint layer lives in
   `examples/moon_runner/sketch/`.
-- **`showcase/`**: the GitHub Pages site. The build stages all eleven Toys into
+- **`showcase/`**: the GitHub Pages site. The build stages all twelve Toys into
   `_site/`.
 
 Dependencies point one way: the root package imports only MoonBit core, `p5/`
 does not depend on the root package, `sketch/` depends on the root, and examples
-may depend on the root, `p5/`, and the generic parts of `sketch/`. The root
-never imports `examples/`, `p5/`, or `sketch/`.
+may depend on the root, `p5/`, and the generic parts of `sketch/` and `motion/`.
+`motion/` depends on the root. The root never imports `examples/`, `p5/`,
+`sketch/`, or `motion/`.
 
 ## Quickstart
 
@@ -176,15 +185,15 @@ npm run smoke:screenshots
 ```
 
 `npm run smoke` uses Playwright Chromium to load the index, all seven non-game
-examples, and all four playable examples. `npm run smoke:screenshots` also
+examples, and all five playable examples. `npm run smoke:screenshots` also
 refreshes the `docs/images/*.png` files referenced above.
 
 ## Version and migration
 
 `0.1.2` is the current public release and already uses the generic creative
 core; the root package is no longer a Moon Runner-specific API. This branch's
-unreleased `0.1.3` target adds a host-audio example without changing that
-generic root boundary. `Game`,
+unreleased `0.1.3` target adds a host-audio example and a reusable platformer
+motion kernel without changing that generic root boundary. `Game`,
 `Player`, `LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`,
 `Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`, and
 `InputCode`/`InputAction` are not defined by the root package.
@@ -209,12 +218,14 @@ compatibility aliases for the old pre-release root symbols are provided in
 | Root, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
 | Seven non-game example cores (including frame/video players, image playground, typography playground, and the audio visualizer) | `native`, `wasm-gc`, `wasm` |
 | `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
+| `motion/` and Platformer Lab game/sketch | `native`, `wasm-gc`, `wasm` |
 | The other three game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/toy_canvas/` and eleven `toy_wasm/` roots | `wasm-gc` |
+| `examples/toy_canvas/` and twelve `toy_wasm/` roots | `wasm-gc` |
 
 CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
-other three game cores, and all seven non-game example cores under native and
-wasm-gc. Toys are built and packaged under wasm-gc only.
+`motion/` and Platformer Lab packages, the other three game cores, and all
+seven non-game example cores under native and wasm-gc. Toys are built and
+packaged under wasm-gc only.
 
 ## Creative sketches
 
@@ -330,11 +341,12 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Star Merge | 4×4 merge puzzle, score, restart | Arrows / WASD / swipe, R restart |
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
+| Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
-game owns its rules package. They remain examples and do not define the kit's
-public API.
+game owns its rules package. Platformer Lab additionally reuses the `motion/`
+kernel. They remain examples and do not define the kit's public API.
 
 ## p5 drawing layer
 
@@ -386,7 +398,7 @@ kept in examples. `sketch/` only adds the host-facing `FrameClock`.
 
 ![Mo Creative showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` packages all eleven Toys and stages:
+`node scripts/build-showcase.mjs` packages all twelve Toys and stages:
 
 ```text
 _site/sketches/generative-orbit/
@@ -400,11 +412,13 @@ _site/games/moon-runner/
 _site/games/star-merge/
 _site/games/meteor-break/
 _site/games/moon-snake/
+_site/games/platformer-lab/
 ```
 
 It writes `_site/games.json` with the original `games` entries, the unchanged
 `sketches` entries, and the `demos` array containing frame-player, video-player,
-image-playground, typography-playground, and audio-reactive-visualizer.
+image-playground, typography-playground, and audio-reactive-visualizer. The
+`games` array also keeps platformer-lab after the four existing games.
 Validation rejects missing or
 absolute assets, external runtime URLs, source maps, forbidden files, and
 packages over 50 MiB.
@@ -423,6 +437,7 @@ node examples/moon_runner/package-toy.mjs
 node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
 node examples/moon_snake/package-toy.mjs
+node examples/platformer_lab/package-toy.mjs
 ```
 
 Outputs are `artifacts/<id>-toy.zip` with JSON reports containing sizes and
@@ -464,6 +479,12 @@ moon test examples/typography_playground/sketch --target native
 moon test examples/typography_playground/sketch --target wasm-gc
 moon test examples/audio_reactive/sketch --target native
 moon test examples/audio_reactive/sketch --target wasm-gc
+moon test motion --target native
+moon test motion --target wasm-gc
+moon test examples/platformer_lab/game --target native
+moon test examples/platformer_lab/game --target wasm-gc
+moon test examples/platformer_lab/sketch --target native
+moon test examples/platformer_lab/sketch --target wasm-gc
 npm ci
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
@@ -486,7 +507,11 @@ explicit and wrapped lines, alignment offsets, line height, letter spacing,
 empty text, overlong words, whitespace, and width/height boundaries without
 asserting a concrete system font's glyph advances. Audio Reactive Visualizer
 covers feature clamping/copying to 32 bins, smoothing, bass transients,
-pulse/energy history, control bounds, and deterministic recorder output. See
+pulse/energy history, control bounds, and deterministic recorder output.
+`motion/` covers gravity, swept AABB walls, coyote time, jump buffering,
+sub-pixel accumulation, negative tile coordinates, replay determinism, and
+camera clamping; Platformer Lab covers level solids, coins, goal state, restart,
+and deterministic playback. See
 [`docs/performance.md`](docs/performance.md) and
 [`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
 floors, and known limits.
@@ -496,7 +521,7 @@ CI jobs:
 - `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
   native/wasm-gc package tests, Toy packaging, and showcase build;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
-  all eleven manifest entries load, canvas dimensions are 16:9 and reasonable,
+  all twelve manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
   label, playback control, and export capability detection, while the video
   player checks `readyState >= 2`, playback progress, seek, loop, and export
@@ -510,7 +535,7 @@ CI jobs:
   JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
-  eleven Toys; the outcome is written to the job summary.
+  twelve Toys; the outcome is written to the job summary.
 
 ## Community and support
 
@@ -518,12 +543,12 @@ CI jobs:
   adding sketches/games/Toys, and pull-request rules.
 - [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
   reporting route.
-- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4 work and later
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4/P3.5 work and later
   candidates, with no dates promised.
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
-  reduced-motion behavior, and known limits for the eleven entries.
+  reduced-motion behavior, and known limits for the twelve entries.
 - [Release runbook](docs/release.md): 0.1.2 tagging, draft GitHub release,
   the deferred mooncakes decision, and failure handling; release actions
   remain owner-only.
@@ -558,6 +583,10 @@ CI jobs:
   across browsers and operating systems.
 - No WebGPU/backend switching or native window API; the host supplies a
   `Surface`.
+- `motion/` only covers axis-aligned rectangular bodies against solid tiles at
+  a fixed tick. Slopes, one-way platforms, ladders, multiple characters, and
+  continuous collision bodies are out of scope; Platformer Lab is a kernel
+  example, not a general game framework.
 - Browser smoke covers Chromium in CI. macOS covers native tests; Windows
   covers `moon check` and wasm-gc Toy packaging, with native tests covered by
   Ubuntu and macOS.

@@ -162,9 +162,9 @@ available.
 
 | Package group | Targets |
 |---|---|
-| Root core, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
+| Root core, `p5/`, `sketch/`, `motion/` | `native`, `wasm-gc`, `wasm` |
 | Seven non-game example cores (including frame, video, image, typography, and audio) | `native`, `wasm-gc`, `wasm` |
-| Moon Runner game/sketch and the other three game cores | `native`, `wasm-gc`, `wasm` |
+| Moon Runner and Platformer Lab game/sketch, plus the other three game cores | `native`, `wasm-gc`, `wasm` |
 | Toy composition roots | `wasm-gc` |
 
 See the root README for the full target and test matrix. For a host that needs a

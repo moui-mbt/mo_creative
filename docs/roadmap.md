@@ -141,6 +141,26 @@ MoonBit capabilities. No dates are promised.
 - [`audio.md`](audio.md) documents the analyser mapping, feature packet,
   fallback, accessibility behavior, and the no-MoonBit-decoder boundary.
 
+### P3.5: Reusable platformer motion kernel and Platformer Lab
+
+- Added `motion/`, a pure fixed-tick platformer motion kernel with gravity,
+  terminal fall speed, swept axis-by-axis tile movement, sub-pixel
+  accumulators, coyote time, jump buffering, variable jump height, and optional
+  camera clamping. The caller supplies only `solid_at(tile_x, tile_y)`; level
+  bounds, coins, hazards, goals, respawning, rendering, and input mapping stay
+  in examples.
+- Added `examples/platformer_lab`, the first consumer: a 72×17 level, coins,
+  fall respawn, a goal portal, a 120 Hz fixed step, keyboard/touch input, a
+  coyote/buffer HUD, and p5 drawing. Game and sketch tests run on native and
+  wasm-gc, and the example packages as an independent Toy.
+- Added the twelfth showcase entry under `_site/games/platformer-lab/` without
+  changing the existing eleven URLs; manifest, packaging, browser smoke,
+  performance, accessibility, screenshots, README gallery, and CI now include
+  all twelve entries.
+- [`moengine-motion.md`](moengine-motion.md) records the authorized source
+  commit and the generic-motion-only boundary. No MoEngine assets, levels, RPG
+  rules, `.pak` cartridges, Python generators, or `vendor/MoUI` were copied.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -174,6 +194,14 @@ These items are candidates, not commitments. Their order is indicative.
   current synthetic fallback.
 - Keep audio optional so the kit remains renderer-neutral and does not acquire
   a MoonBit codec or native audio backend.
+
+### Motion and scene data
+
+- Evaluate `InputMap`, `AnimTable`, and `AudioCue` as a small scene-data layer
+  that reuses the root `InputEvent`, `Vec2`, `Aabb`, `Camera`, `FixedStep`, and
+  `Rng` contracts instead of duplicating them.
+- Keep `motion/` focused on character movement; add a second consumer before
+  promoting any new abstraction into the root package.
 
 ### Community growth
 

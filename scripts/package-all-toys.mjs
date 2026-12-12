@@ -18,6 +18,7 @@ const packages = [
   ["image_playground", "Image Playground"],
   ["typography_playground", "Typography Playground"],
   ["audio_reactive", "Audio Reactive Visualizer"],
+  ["platformer_lab", "Platformer Lab"],
 ];
 
 function fail(message) {

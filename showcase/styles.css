@@ -932,6 +932,10 @@ main {
   gap: 15px;
 }
 
+.roadmap-grid.game-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .roadmap-card {
   position: relative;
   min-height: 280px;
@@ -1311,6 +1315,7 @@ main {
   }
 
   .roadmap-grid,
+  .roadmap-grid.game-grid,
   .resource-links {
     grid-template-columns: 1fr;
   }

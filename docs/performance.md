@@ -1,6 +1,6 @@
 # Performance and soak quality gates
 
-This page documents the repeatable performance checks for the eleven showcase
+This page documents the repeatable performance checks for the twelve showcase
 entries and the deterministic native/wasm-gc soak checks for the reusable core.
 The checks are regression gates, not a claim that every device or host reaches a
 particular frame rate.
@@ -94,6 +94,7 @@ guarantee. The complete machine-readable result is
 | Star Merge | 120 | 60.00 | 16.7 ms | 16.7 ms | 16.8 ms |
 | Meteor Break | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Moon Snake | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
+| Platformer Lab | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Generative Orbit | 120 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Particle Type (600-frame soak) | 600 | 60.00 | 16.7 ms | 16.8 ms | 16.8 ms |
 | Host Frame Player (600-frame soak) | 600 | 38.02 | 33.3 ms | 33.4 ms | 33.5 ms |
@@ -106,8 +107,9 @@ The two sustained entries showed 6,504 B for Particle Type and 80,248 B for
 Host Frame Player of JS heap change in that reference run, well below the 24 MiB
 CI floor. Video Player measured 2,728 B, Image Playground -16,416 B, and
 Typography Playground 19,352 B over their 120-frame runs; Audio Reactive
-Visualizer measured 3,392 B. Heap values vary between runs and should be read
-from the artifact rather than treated as a fixed benchmark.
+Visualizer measured 3,392 B; Platformer Lab measured -5,732 B. Heap values vary
+between runs and should be read from the artifact rather than treated as a
+fixed benchmark.
 
 ### Running it locally
 

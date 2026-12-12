@@ -23,6 +23,7 @@ const expectedEntries = [
   ["image-playground", "./demos/image-playground/index.html"],
   ["typography-playground", "./demos/typography-playground/index.html"],
   ["audio-reactive-visualizer", "./demos/audio-reactive-visualizer/index.html"],
+  ["platformer-lab", "./games/platformer-lab/index.html"],
 ];
 
 function readManifestEntries() {

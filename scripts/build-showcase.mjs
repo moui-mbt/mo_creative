@@ -61,6 +61,14 @@ const games = [
     report: "moon-snake-toy-package.json",
     tags: ["贪吃蛇", "wasm-gc", "Canvas2D", "MoonBit"],
   },
+  {
+    id: "platformer-lab",
+    title: "Platformer Lab",
+    example: "platformer_lab",
+    packageScript: "examples/platformer_lab/package-toy.mjs",
+    report: "platformer-lab-toy-package.json",
+    tags: ["motion kernel", "coyote time", "wasm-gc", "Canvas2D"],
+  },
 ];
 const sketches = [
   {

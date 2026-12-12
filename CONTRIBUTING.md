@@ -2,7 +2,7 @@
 
 Thanks for helping improve Mo Creative. This project is a MoonBit creative
 coding kit with a p5-style drawing layer, seven non-game examples (including
-host audio, frame, image, and text demos), four playable examples, and Bilibili
+host audio, frame, image, and text demos), five playable examples, and Bilibili
 Toy packaging. Contributions that keep those layers clear and testable are
 welcome.
 
@@ -57,17 +57,20 @@ Playwright for browser smoke. It does not affect MoonBit consumers.
 | `examples/image_playground/` | Browser PNG decode + MoonBit filter demo, PNG asset, and packager |
 | `examples/typography_playground/` | Browser text metrics + MoonBit layout demo and packager |
 | `examples/audio_reactive/` | Web Audio feature ABI demo, sketch core, Toy host, and packager |
-| `examples/toy_canvas/` | Shared Canvas2D surface for the four games |
+| `motion/` | Generic fixed-tick platformer motion kernel; no level, pickup, goal, or renderer |
+| `examples/toy_canvas/` | Shared Canvas2D surface for the five games |
 | `examples/moon_runner/` | Moon Runner `game/`, `sketch/`, `toy_wasm/`, and Toy source |
 | `examples/star_merge/`, `examples/meteor_break/`, `examples/moon_snake/` | Independent game rules and Toys |
+| `examples/platformer_lab/` | `motion/` consumer with level, coins, goal, respawn, and p5 drawing |
 | `showcase/` | GitHub Pages landing page and showcase entries |
 | `scripts/` | Toy packaging, showcase build, browser smoke, screenshots |
 | `docs/` | API, install, compatibility, migration, release, roadmap, and submission notes |
 
 The dependency direction is intentional: the root core imports only MoonBit
-core; `p5/` does not import the root; `sketch/` may import the root; examples
-may import the root, `p5/`, and `sketch/`. The root must never import
-`examples/`, `p5/`, or `sketch/`.
+core; `p5/` does not import the root; `sketch/` may import the root; `motion/`
+imports the root; examples may import the root, `p5/`, `sketch/`, and
+`motion/`. The root must never import `examples/`, `p5/`, `sketch/`, or
+`motion/`.
 
 ## Local checks
 
@@ -125,7 +128,7 @@ npx playwright install chromium
 npm run smoke
 ```
 
-`npm run smoke:screenshots` also refreshes the eleven committed
+`npm run smoke:screenshots` also refreshes the twelve committed
 `docs/images/*.png` files. Use it when a visual change should update the
 README gallery; otherwise run `npm run smoke` without screenshots.
 
@@ -168,7 +171,7 @@ Start from `examples/generative_orbit/` or `examples/particle_type/`.
 
 ## Adding a playable example
 
-Start from one of the four game directories.
+Start from one of the five game directories.
 
 1. Put deterministic rules, state transitions, scoring, and semantic input
    mapping in `examples/<name>/game/`.

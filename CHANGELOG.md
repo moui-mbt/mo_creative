@@ -37,6 +37,29 @@ GitHub Release, or mooncakes version has been created.
   feature packet, normalization, synthetic fallback, accessibility behavior,
   and the no-MoonBit-decoder boundary.
 
+**P3.5: Reusable platformer motion kernel and Platformer Lab**
+
+- `motion/`: a pure fixed-tick platformer motion kernel with configurable
+  gravity, terminal fall speed, swept axis-by-axis tile collision, sub-pixel
+  accumulators, coyote time, jump buffering, variable jump height, and optional
+  camera clamping. The caller supplies only a `solid_at` predicate; level
+  bounds, pickups, hazards, goals, respawning, rendering, and input mapping stay
+  outside the kernel.
+- `examples/platformer_lab`: the first consumer, with a 72×17 authored level,
+  coins, fall respawn, a goal portal, a 120 Hz fixed step, keyboard/touch input,
+  a coyote/buffer HUD, and p5 drawing. It ships game and sketch tests on native
+  and wasm-gc plus an independent relative-path Toy.
+- The twelfth showcase entry under `_site/games/platformer-lab/`; the existing
+  eleven URLs and Toy paths remain unchanged. Packaging, manifest, browser
+  smoke, performance, accessibility, screenshots, README gallery, and CI now
+  cover all twelve entries.
+- [`docs/moengine-motion.md`](docs/moengine-motion.md) records the authorized
+  source commit and the generic-motion-only boundary. No MoEngine levels,
+  assets, RPG rules, `.pak` cartridges, Python generators, or `vendor/MoUI`
+  were copied.
+- The root creative core still contains no `Game`, `Player`, level, score, or
+  concrete platformer rules; `motion/` is a separate opt-in package.
+
 ### Changed
 
 - The module and npm tooling versions are set to the unreleased `0.1.3` branch

@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#050816" />
     <meta
       name="description"
-      content="Mo Creative 是一个 MoonBit 写的 creative coding kit：p5 风格绘制层、确定性 sketch 生命周期、host 帧、浏览器 video 解码、浏览器 PNG 解码与 MoonBit 图片滤镜、浏览器文本度量与 MoonBit 文本布局、Web Audio 特征分析与 MoonBit 状态绘制、PNG/WebM 导出、七个非游戏示例与四个可玩示例。"
+      content="Mo Creative 是一个 MoonBit 写的 creative coding kit：p5 风格绘制层、确定性 sketch 生命周期、host 帧、浏览器 video 解码、浏览器 PNG 解码与 MoonBit 图片滤镜、浏览器文本度量与 MoonBit 文本布局、Web Audio 特征分析与 MoonBit 状态绘制、PNG/WebM 导出、七个非游戏示例与五个可玩示例。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Mo Creative · MoonBit creative coding kit" />
@@ -67,7 +67,7 @@
           <p class="lede">
             Mo Creative 把 p5 风格的绘制层、确定性随机、变换栈与输入生命周期
             收进一个小而可测试的 MoonBit 套件。这里先看七个非游戏示例，
-            再玩四个由同一套绘制层驱动的示例。
+            再玩五个由同一套绘制层驱动的示例。
           </p>
           <div class="hero-actions">
             <a class="button button-primary" href="#sketches">
@@ -89,7 +89,7 @@
           <ul class="spec-list" aria-label="套件特性">
             <li><span>01</span>P5-STYLE DRAWING</li>
             <li><span>02</span>WASM-GC / CANVAS2D</li>
-            <li><span>03</span>11 RUNNABLE EXAMPLES</li>
+            <li><span>03</span>12 RUNNABLE EXAMPLES</li>
           </ul>
         </div>
 
@@ -121,7 +121,7 @@
             两个确定性 sketch，再加程序化 host 帧、浏览器 &lt;video&gt; 解码、
             浏览器 PNG 解码、浏览器 measureText 与 Web Audio 分析五条 host
             路径；MoonBit 接收 RGBA、特征或文本度量，执行滤镜、状态映射与
-            简单行布局并绘制，导出留在浏览器。七个示例都可独立打包为 Toy。
+            简单行布局并绘制，导出留在浏览器。十二个示例都可独立打包为 Toy。
           </p>
         </div>
 
@@ -524,7 +524,7 @@
             <h2 id="play-title">Moon Runner</h2>
           </div>
           <p class="section-note">
-            四个游戏是可玩示例，不是套件的全部。自动向前跑，点击或按空格
+            五个游戏是可玩示例，不是套件的全部。自动向前跑，点击或按空格
             跳跃，再点一次或长按冲刺。
           </p>
         </div>
@@ -610,8 +610,8 @@
       <section class="roadmap" id="games" aria-labelledby="games-title">
         <div class="section-heading roadmap-heading">
           <div>
-            <p class="section-kicker">THREE MORE PLAYABLE EXAMPLES</p>
-            <h2 id="games-title">同一套绘制层，三种短局。</h2>
+            <p class="section-kicker">FOUR MORE PLAYABLE EXAMPLES</p>
+            <h2 id="games-title">同一套绘制层，四种短局。</h2>
           </div>
           <p class="section-note">
             游戏仍作为示例保留。每一款都共用固定步长、碰撞、种子状态与
@@ -619,7 +619,7 @@
           </p>
         </div>
 
-        <div class="roadmap-grid">
+        <div class="roadmap-grid game-grid">
           <a
             class="roadmap-card game-card"
             href="./games/star-merge/index.html"
@@ -682,10 +682,32 @@
             </ul>
             <span class="play-hint">立即试玩 <span aria-hidden="true">↗</span></span>
           </a>
+
+          <a
+            class="roadmap-card game-card"
+            href="./games/platformer-lab/index.html"
+            target="_blank"
+            rel="noopener"
+          >
+            <div class="roadmap-top">
+              <span class="roadmap-index">04</span>
+              <span class="playable-badge">可玩</span>
+            </div>
+            <h3>Platformer Lab</h3>
+            <p class="roadmap-type">平台跳跃 / motion kernel lab</p>
+            <p>把重力、逐轴 swept AABB、coyote time 与 jump buffer 做成可观察的实验室；收集金币并抵达终点。</p>
+            <ul class="card-tags" aria-label="Platformer Lab 标签">
+              <li>motion</li>
+              <li>coyote / buffer</li>
+              <li>键盘 + 触屏</li>
+            </ul>
+            <span class="play-hint">立即试玩 <span aria-hidden="true">↗</span></span>
+          </a>
         </div>
         <p class="roadmap-footnote">
-          Moon Runner、Star Merge、Meteor Break、Moon Snake 与七个非游戏示例
-          都使用相同的 wasm-gc + Canvas2D Toy 运行时。
+          Moon Runner、Star Merge、Meteor Break、Moon Snake、Platformer Lab
+          与七个非游戏示例都使用相同的 wasm-gc + Canvas2D Toy 运行时。
+          Platformer Lab 的运动内核位于独立 <code>motion/</code> 包。
         </p>
       </section>
 

@@ -5,7 +5,7 @@
 
 **Mo Creative** 是一个 MoonBit 写的 creative coding kit：根包提供与具体游戏无关的
 数学、几何、时间步进、确定性随机、粒子、相机和输入事件；`p5/` 提供 p5 风格的
-颜色、变换、路径、文字与 sketch 生命周期。仓库里的四款游戏是 examples，不是
+颜色、变换、路径、文字与 sketch 生命周期。仓库里的五款游戏是 examples，不是
 套件的全部，产品第一眼先展示七个**非游戏 creative 示例**：两个生成式
 sketch、一个由 host 提供 RGBA 帧的 frame player、一个由浏览器
 `<video>` 解码本地 WebM 的 video player、一个由浏览器解码 PNG 并在
@@ -76,6 +76,11 @@ playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完�
 | ![Meteor Break](docs/images/meteor-break.png) | ![Moon Snake](docs/images/moon-snake.png) |
 | 挡板、陨石、砖块、生命与波次 | 网格贪吃蛇，食物成长与碰撞 |
 
+| Platformer Lab |
+|---|
+| ![Platformer Lab](docs/images/platformer-lab.png) |
+| 固定 120 Hz 平台跳跃运动内核：重力、逐轴 swept AABB、coyote time、jump buffer、可变跳跃高度；示例自带金币、坠落重生与终点 |
+
 截图由 `npm run smoke:screenshots` 从构建后的 `_site/` 自动生成，写入
 `docs/images/`，不是手工放置的封面图。
 
@@ -89,17 +94,19 @@ playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完�
   surface、文本、RGBA `Image` 像素容器、`Sketch` 生命周期和 headless
   `Recorder`。
 - **`sketch/`**：宿主侧通用 fixed-step `FrameClock`，不含具体游戏或 paint 代码。
+- **`motion/`**：纯 fixed-tick 平台跳跃运动内核，提供重力、逐轴 swept AABB、
+  coyote time、jump buffering 与可变跳跃高度；不含关卡、金币、终点、渲染或输入后端。
 - **`examples/`**：两个 creative sketch、一个 host frame player、一个浏览器
   video player、一个浏览器图片加载 + MoonBit 滤镜 playground、一个浏览器
   text metrics + MoonBit 文本布局 playground、一个浏览器 Web Audio 特征 +
-  MoonBit 状态绘制 visualizer、四款可玩示例，以及各自的 Toy 宿主。
+  MoonBit 状态绘制 visualizer、五款可玩示例，以及各自的 Toy 宿主。
   Moon Runner 的规则在 `examples/moon_runner/game/`，p5 paint 在
   `examples/moon_runner/sketch/`。
-- **`showcase/`**：GitHub Pages 静态页；构建时把十一个 Toy 复制进 `_site/`。
+- **`showcase/`**：GitHub Pages 静态页；构建时把十二个 Toy 复制进 `_site/`。
 
 依赖方向是单向的：根包只依赖 MoonBit core；`p5/` 不依赖根包；
-`sketch/` 依赖根包；examples 可依赖根包、`p5/` 和 `sketch/` 的通用部分。
-根包不 import `examples/`、`p5/` 或 `sketch/`。
+`sketch/` 与 `motion/` 依赖根包；examples 可依赖根包、`p5/`、`sketch/`
+和 `motion/` 的通用部分。根包不 import `examples/`、`p5/`、`sketch/` 或 `motion/`。
 
 ## 快速开始
 
@@ -181,7 +188,7 @@ npm run smoke
 npm run smoke:screenshots
 ```
 
-`npm run smoke` 用 Playwright Chromium 检查首页、七个非游戏示例和四款游戏
+`npm run smoke` 用 Playwright Chromium 检查首页、七个非游戏示例和五款游戏
 示例；`npm run smoke:screenshots` 会同时刷新 README 使用的
 `docs/images/*.png`。
 
@@ -212,11 +219,13 @@ pre-release 根包符号的兼容别名。版本与弃用政策见
 | 根包、`p5/`、`sketch/` | `native`、`wasm-gc`、`wasm` |
 | 七个非游戏示例核心（含 frame/video player、image playground、typography playground 与 audio visualizer） | `native`、`wasm-gc`、`wasm` |
 | `examples/moon_runner/game` 与 `examples/moon_runner/sketch` | `native`、`wasm-gc`、`wasm` |
+| `motion/` 与 Platformer Lab 的 game/sketch | `native`、`wasm-gc`、`wasm` |
 | 其余三款游戏核心 | `native`、`wasm-gc`、`wasm` |
-| `examples/toy_canvas/` 与十一个 `toy_wasm/` | `wasm-gc` |
+| `examples/toy_canvas/` 与十二个 `toy_wasm/` | `wasm-gc` |
 
 CI 在 native 与 wasm-gc 下显式测试根包、`p5/`、`sketch/`、Moon Runner 的
-game/sketch、其余三款游戏和七个非游戏示例；Toy 仅做 wasm-gc 构建与打包。
+game/sketch、`motion/`、Platformer Lab 的 game/sketch、其余三款游戏和七个
+非游戏示例；Toy 仅做 wasm-gc 构建与打包。
 
 ## 示例
 
@@ -299,18 +308,20 @@ PNG/JPEG 解码器，也不读取文件或 URL**。详见
 | **Star Merge** | 4×4 星核合成，计分、合并、失败重开 | 方向键 / WASD / 滑动，R 重开 |
 | **Meteor Break** | 挡板、陨石、砖块、生命与波次 | 拖动 / A D 移动，点击 / Space 发球，R 重开 |
 | **Moon Snake** | 网格贪吃蛇，食物成长、碰撞与重开 | 方向键 / WASD / 滑动，R 重开 |
+| **Platformer Lab** | 120 Hz 平台跳跃；金币、坠落重生、终点传送门，HUD 显示 coyote / buffer 窗口 | A / D 或方向键移动，Space / W 跳跃，R 重开，触屏左右移动与中间跳跃 |
 
-四款游戏复用根包的固定步长、种子随机、AABB/圆碰撞、粒子、相机和
-Canvas2D Toy 桥，但各自拥有独立的规则包；它们仍是 examples，不定义套件的
-public API。
+五款游戏复用根包的固定步长、种子随机、AABB/圆碰撞、粒子、相机和
+Canvas2D Toy 桥，但各自拥有独立的规则包；Platformer Lab 另外复用
+`motion/` 的运动内核。它们仍是 examples，不定义套件的 public API。
 
 ## 架构与目录
 
 ```text
-moon.mod                      MoonBit module 0.1.2
+moon.mod                      MoonBit module 0.1.3
 *.mbt                         根包：通用数学、几何、Camera、FixedStep、Rng、粒子、输入
 p5/                           p5 风格颜色、数学、路径、surface、Sketch、Recorder
 sketch/                       通用 host 侧 FrameClock
+motion/                       纯 fixed-tick 平台跳跃运动内核
 examples/creative_canvas/     共享 Canvas2D Toy 宿主与浏览器导出工具
 examples/generative_orbit/    非游戏生成式轨道 sketch + Toy
 examples/particle_type/       非游戏粒子文字 sketch + Toy
@@ -319,13 +330,14 @@ examples/video_player/        host <video> 解码 WebM 的帧播放器 + PNG/Web
 examples/image_playground/    host 解码 PNG + MoonBit 图片滤镜 + PNG 导出
 examples/typography_playground/ host measureText + MoonBit 文本布局 + PNG 导出
 examples/audio_reactive/      Web Audio FFT 特征 + MoonBit 状态与 p5 绘制
-examples/toy_canvas/          四款游戏共享的 Canvas2D Surface
+examples/toy_canvas/          五款游戏共享的 Canvas2D Surface
 examples/moon_runner/game/    Moon Runner 规则、关卡、计分、输入映射、Runner
 examples/moon_runner/sketch/  Moon Runner p5 paint
 examples/moon_runner/toy_wasm/ Moon Runner Toy composition root
 examples/star_merge/          Star Merge 规则 + Toy
 examples/meteor_break/        Meteor Break 规则 + Toy
 examples/moon_snake/          Moon Snake 规则 + Toy
+examples/platformer_lab/      motion/ 消费示例：关卡、金币、终点、120 Hz 步进与 p5 绘制
 showcase/                     Pages 首页、creative sketches 与 game 入口
 scripts/                      打包、Showcase 构建、Playwright smoke、截图
 docs/                         迁移文档、提交文档、自动生成截图
@@ -335,7 +347,7 @@ docs/                         迁移文档、提交文档、自动生成截图
 
 ![Mo Creative Showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` 会先打包十一个 Toy，然后复制到：
+`node scripts/build-showcase.mjs` 会先打包十二个 Toy，然后复制到：
 
 - `_site/sketches/generative-orbit/`
 - `_site/sketches/particle-type/`
@@ -348,11 +360,12 @@ docs/                         迁移文档、提交文档、自动生成截图
 - `_site/games/star-merge/`
 - `_site/games/meteor-break/`
 - `_site/games/moon-snake/`
+- `_site/games/platformer-lab/`
 
 同时写入 `_site/games.json`，其中保留全部旧游戏入口与 `sketches` 数组，
 并保留 `demos` 数组中的 frame-player、video-player、image-playground 与
-typography-playground，再新增 audio-reactive-visualizer；原有十个入口的
-URL 保持不变。
+typography-playground、audio-reactive-visualizer，再新增 platformer-lab；
+原有十一个入口的 URL 保持不变。
 构建脚本校验 HTML/CSS/JS 相对路径、包大小和缺失资源；浏览器 smoke 再检查真实
 页面加载、canvas 尺寸、非空白像素和未捕获异常。
 
@@ -370,6 +383,7 @@ node examples/moon_runner/package-toy.mjs
 node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
 node examples/moon_snake/package-toy.mjs
+node examples/platformer_lab/package-toy.mjs
 ```
 
 产物位于 `artifacts/<id>-toy.zip`，并写出对应的 package JSON 报告。
@@ -412,6 +426,12 @@ moon test examples/typography_playground/sketch --target native
 moon test examples/typography_playground/sketch --target wasm-gc
 moon test examples/audio_reactive/sketch --target native
 moon test examples/audio_reactive/sketch --target wasm-gc
+moon test motion --target native
+moon test motion --target wasm-gc
+moon test examples/platformer_lab/game --target native
+moon test examples/platformer_lab/game --target wasm-gc
+moon test examples/platformer_lab/sketch --target native
+moon test examples/platformer_lab/sketch --target wasm-gc
 
 npm ci
 node scripts/package-all-toys.mjs
@@ -440,7 +460,7 @@ CI 结构：
 
 - `quality`：格式、`moon check`、全包 native/wasm-gc 测试、Toy 打包、Showcase；
 - `browser-smoke`：Playwright Chromium 动态读取 manifest，检查首页、七个
-  非游戏示例、四款游戏、frame player 的 host 标签、控件和导出能力检测，
+  非游戏示例、五款游戏、frame player 的 host 标签、控件和导出能力检测，
   video player 的 `readyState`、播放推进、seek、loop 与导出控件，以及
   image playground 的 host 解码尺寸、上传帧数、滤镜切换后的像素变化与
   PNG 导出能力，typography playground 的 host `measureText` 传递、文本/
@@ -459,11 +479,11 @@ CI 结构：
   sketch/游戏/Toy，以及 PR 规则。
 - [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
   可用的举报方式。
-- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4 与后续候选方向，
+- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4/P3.5 与后续候选方向，
   不承诺日期。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
   覆盖范围。
-- [可访问性说明](docs/accessibility.md)：十一个入口的 landmark、键盘路径、
+- [可访问性说明](docs/accessibility.md)：十二个入口的 landmark、键盘路径、
   reduced-motion 行为与已知限制。
 - [发布手册](docs/release.md)：0.1.2 的 tag、GitHub draft release、
   mooncakes 暂缓决定和失败处理；正式动作由 owner 执行。
@@ -492,6 +512,9 @@ CI 结构：
 - 没有 WebGPU、后端切换或平台窗口 API；surface 由宿主提供。
 - 浏览器 smoke 只覆盖 CI 中的 Chromium；macOS 覆盖 native 测试，Windows
   覆盖 `moon check` 与 wasm-gc Toy 打包，native 测试由 Ubuntu/macOS 覆盖。
+- `motion/` 只处理轴对齐矩形角色与实心 tile 的固定步进运动；斜坡、单向平台、
+  梯子、多角色和连续碰撞体不在当前范围内，Platformer Lab 是内核示例而不是
+  完整游戏框架。
 - 根包有意不提供通用游戏框架；Moon Runner 的规则是 example，不在 core public
   API 中。
 - B站 Toy 上传、预览、视频首发与独占状态仍由 owner 完成，仓库不声明已完成。
