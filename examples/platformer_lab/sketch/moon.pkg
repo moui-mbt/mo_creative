@@ -1,0 +1,7 @@
+import {
+  "moui-mbt/mo_creative/examples/platformer_lab/game",
+  "moui-mbt/mo_creative/p5",
+  "moonbitlang/core/math" @cmath,
+}
+
+supported_targets = "+native+wasm-gc+wasm"

@@ -1,0 +1,68 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/motion"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn camera_clamp_x(Double, Double, Double) -> Double
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Body {
+  mut fx : Double
+  mut fy : Double
+  mut x : Int32
+  mut y : Int32
+  mut vx : Double
+  mut vy : Double
+  mut on_ground : Bool
+  mut coyote : Int32
+  mut buffer : Int32
+  mut facing : Int32
+  mut acc_x : Double
+  mut acc_y : Double
+}
+pub fn Body::new(Double, Double) -> Self
+
+pub enum Motion {
+  Kernel
+}
+pub fn Motion::new() -> Self
+pub fn Motion::step(MotionConfig, Body, MotionInput, (Int32, Int32) -> Bool) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MotionConfig {
+  body_width : Int32
+  body_height : Int32
+  tile_size : Int32
+  gravity : Double
+  jump_velocity : Double
+  max_fall_speed : Double
+  run_acceleration : Double
+  run_speed : Double
+  ground_friction : Double
+  air_friction : Double
+  friction_threshold : Double
+  coyote_ticks : Int32
+  jump_buffer_ticks : Int32
+  variable_jump_gravity_multiplier : Double
+}
+pub fn MotionConfig::new(body_width? : Int32, body_height? : Int32, tile_size? : Int32, gravity? : Double, jump_velocity? : Double, max_fall_speed? : Double, run_acceleration? : Double, run_speed? : Double, ground_friction? : Double, air_friction? : Double, friction_threshold? : Double, coyote_ticks? : Int32, jump_buffer_ticks? : Int32, variable_jump_gravity_multiplier? : Double) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MotionInput {
+  left_held : Bool
+  right_held : Bool
+  jump_pressed : Bool
+  jump_held : Bool
+}
+pub fn MotionInput::new(left_held? : Bool, right_held? : Bool, jump_pressed? : Bool, jump_held? : Bool) -> Self
+pub fn MotionInput::none() -> Self
+
+// Type aliases
+
+// Traits
