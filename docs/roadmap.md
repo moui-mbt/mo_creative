@@ -23,7 +23,8 @@ MoonBit capabilities. No dates are promised.
 - Split Moon Runner into `examples/moon_runner/game/` and
   `examples/moon_runner/sketch/`.
 - Reduced `sketch/` to the host-facing fixed-step `FrameClock`.
-- Raised the module version to `0.2.0` and added the migration guide.
+- Set the module version to `0.1.2` for the first public release and added the
+  migration guide.
 
 ### P2.1: Host frames, real image pixels, and export
 
@@ -121,23 +122,18 @@ MoonBit capabilities. No dates are promised.
   all ten entries. [`typography.md`](typography.md) documents the host ABI,
   fallback, browser/font differences, and the no-complex-shaping limitation.
 
-## Next
+## Release
 
-### P1: Publish 0.2.0 — owner action pending
+### P1: Publish 0.1.2
 
-The release-readiness work includes the changelog, release runbook, manual
-release workflow for draft assets, install guidance, compatibility policy, and
-community files. The remaining actions require the owner:
-
-- create and push the annotated `v0.2.0` tag;
-- create the draft GitHub release and run the manual asset workflow;
-- review and publish the GitHub release;
-- confirm mooncakes namespace access, run the publish dry run, and publish;
-- upload the Bilibili Toy and publish its video if that channel is still in
-  scope.
-
-Until those actions happen, `0.2.0` remains unreleased and is not available on
-mooncakes.
+- The release-readiness work includes the changelog, release runbook, manual
+  release workflow for draft assets, install guidance, compatibility policy,
+  and community files.
+- The annotated `v0.1.2` tag and GitHub Release publish the ten Toy packages,
+  package reports, and `SHA256SUMS`.
+- mooncakes publication is deferred by the owner until the `moui-mbt`
+  namespace and publishing account are aligned.
+- Uploading the Bilibili Toy and publishing its video remain owner actions.
 
 ## Later
 

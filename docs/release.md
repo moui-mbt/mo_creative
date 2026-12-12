@@ -1,16 +1,18 @@
-# Release runbook: Mo Creative 0.2.0
+# Release runbook: Mo Creative 0.1.2
 
-This runbook is for the repository owner. It covers a release that has been
-approved but has not happened yet. Do not treat this document as evidence that
-`0.2.0` is tagged, released, or published.
+This runbook is for the repository owner. It documents the `0.1.2` release and
+remains the reproducible procedure for a future release. Do not treat this
+document alone as evidence of publication; verify the tag, GitHub Release, and
+workflow links.
 
 ## Current state
 
-At the time this runbook was written:
+The release state for `0.1.2`:
 
-- `0.2.0` is merged on `main`;
-- there is no tag and no GitHub release;
-- there is no mooncakes listing for `moui-mbt/mo_creative`;
+- `0.1.2` is merged on `main` and tagged with the annotated `v0.1.2` tag;
+- the GitHub Release is public and carries the ten Toy zips plus `SHA256SUMS`;
+- mooncakes publication is deferred by the owner, so there is no registry
+  listing for `moui-mbt/mo_creative`;
 - the Bilibili Toy has not been uploaded or previewed.
 
 The manual release workflow only uploads assets to an **existing draft** GitHub
@@ -32,12 +34,12 @@ Before starting, confirm:
 
 - the release PR is merged into `main`;
 - `main` CI and Pages are passing;
-- `moon.mod` has `version = "0.2.0"`;
-- `package.json` and `package-lock.json` have version `0.2.0`;
-- `CHANGELOG.md` still says `0.2.0 - Unreleased`;
-- no `v0.2.0` tag or GitHub release exists;
+- `moon.mod` has `version = "0.1.2"`;
+- `package.json` and `package-lock.json` have version `0.1.2`;
+- `CHANGELOG.md` records `0.1.2` with the release date;
+- the `v0.1.2` tag and GitHub Release exist and point at the release commit;
 - the owner account has permission to publish under the `moui-mbt` mooncakes
-  namespace, or the naming decision has been resolved;
+  namespace, or the mooncakes decision is explicitly deferred;
 - the Bilibili submission note and Toy upload decision are still current.
 
 ### Check the repository state
@@ -50,28 +52,28 @@ git rev-parse HEAD
 git rev-parse origin/main
 
 git ls-remote --tags origin
-gh release view v0.2.0 --repo moui-mbt/mo_creative
+gh release view v0.1.2 --repo moui-mbt/mo_creative
 moon whoami
 moon view moui-mbt/mo_creative
 ```
 
-`gh release view` and `moon view` should report that the release or module is not
-present before the first publication. A non-zero exit is expected for an absent
-release; investigate before continuing if either command returns existing
-`0.2.0` data.
+Before the first publication, `gh release view` and `moon view` should report
+that the release or module is absent. After the `0.1.2` GitHub release, the
+tag and asset set must match this runbook; mooncakes remains absent while the
+owner defers that channel.
 
 ## Tag and version rules
 
-- The release tag is `v0.2.0`, with a leading `v`.
-- The module version is `0.2.0`, without the leading `v`.
+- The release tag is `v0.1.2`, with a leading `v`.
+- The module version is `0.1.2`, without the leading `v`.
 - Use an annotated tag, not a lightweight tag.
 - The tag must point at the reviewed commit on `main`.
 - Do not reuse or move a tag after it has been published.
 - The workflow rejects a tag/version mismatch and a non-annotated tag.
 
 ```sh
-git tag -a v0.2.0 -m "Mo Creative 0.2.0"
-git push origin v0.2.0
+git tag -a v0.1.2 -m "Mo Creative 0.1.2"
+git push origin v0.1.2
 ```
 
 These commands are owner actions and are not part of the pull request. Do not
@@ -100,7 +102,9 @@ for pkg in \
   examples/generative_orbit/sketch \
   examples/particle_type/sketch \
   examples/frame_player/sketch \
-  examples/video_player/sketch
+  examples/video_player/sketch \
+  examples/image_playground/sketch \
+  examples/typography_playground/sketch
 do
   moon test "$pkg" --target native
   moon test "$pkg" --target wasm-gc
@@ -192,12 +196,12 @@ Create the release as a draft after the tag exists. `--verify-tag` prevents the
 command from creating a tag automatically.
 
 ```sh
-gh release create v0.2.0 \
+gh release create v0.1.2 \
   --repo moui-mbt/mo_creative \
   --draft \
   --verify-tag \
-  --title "Mo Creative 0.2.0" \
-  --notes-file /tmp/mo-creative-0.2.0-notes.md
+  --title "Mo Creative 0.1.2" \
+  --notes-file /tmp/mo-creative-0.1.2-notes.md
 ```
 
 Prepare the notes file from `CHANGELOG.md`; keep the release notes accurate
@@ -209,8 +213,8 @@ draft before publishing.
 The workflow is `.github/workflows/release.yml`. It is `workflow_dispatch` only
 and expects:
 
-- `tag`: `v0.2.0`
-- `version`: `0.2.0`
+- `tag`: `v0.1.2`
+- `version`: `0.1.2`
 
 The workflow:
 
@@ -230,8 +234,8 @@ Dispatch it from the GitHub Actions UI or with:
 gh workflow run release.yml \
   --repo moui-mbt/mo_creative \
   --ref main \
-  -f tag=v0.2.0 \
-  -f version=0.2.0
+  -f tag=v0.1.2 \
+  -f version=0.1.2
 ```
 
 Watch the run and read its job summary:
@@ -248,7 +252,7 @@ create a release or tag automatically.
 ## Verify the draft assets
 
 ```sh
-gh release view v0.2.0 \
+gh release view v0.1.2 \
   --repo moui-mbt/mo_creative \
   --json isDraft,tagName,url,assets
 ```
@@ -256,7 +260,7 @@ gh release view v0.2.0 \
 Confirm:
 
 - `isDraft` is `true`;
-- `tagName` is `v0.2.0`;
+- `tagName` is `v0.1.2`;
 - all ten Toy zips are attached;
 - `SHA256SUMS` is attached;
 - the package reports match the workflow artifact and local files.
@@ -273,15 +277,17 @@ never publishes the release.
 
 After publishing:
 
-- confirm the release is public and points to `v0.2.0`;
+- confirm the release is public and points to `v0.1.2`;
 - download one asset from the release and verify its SHA-256 against
   `SHA256SUMS`;
-- confirm the tag and release are still the only `0.2.0` artifacts.
+- confirm the tag and release are still the only `0.1.2` artifacts.
 
 ## Publish to mooncakes
 
 mooncakes publication is separate from the GitHub release and is never done by
-the release workflow.
+the release workflow. For `0.1.2`, the owner deferred mooncakes publication, so
+do not run `moon publish` as part of this release. The procedure below remains
+for a later owner-approved publication.
 
 ### Prerequisites
 
@@ -289,7 +295,7 @@ the release workflow.
   `moui-mbt/mo_creative`.
 - `moon.mod` must contain the correct `name`, `version`, `readme`, `license`,
   `repository`, and description metadata.
-- `0.2.0` must not already exist in the registry.
+- `0.1.2` must not already exist in the registry.
 - The dry run must package and check the module successfully.
 
 Check the account and registry state:
@@ -342,8 +348,8 @@ owner may delete the draft release and tag, fix the commit, and recreate both.
 These are destructive owner actions; do not perform them automatically.
 
 ```sh
-gh release delete v0.2.0 --repo moui-mbt/mo_creative --yes
-git push origin :refs/tags/v0.2.0
+gh release delete v0.1.2 --repo moui-mbt/mo_creative --yes
+git push origin :refs/tags/v0.1.2
 ```
 
 Do not move a tag after a public release exists. Use a new patch version for
@@ -351,7 +357,7 @@ corrections instead.
 
 ### Registry duplicate or failed publication
 
-Registry versions are immutable. If `0.2.0` already exists, do not overwrite it.
+Registry versions are immutable. If `0.1.2` already exists, do not overwrite it.
 Use a new patch version, update the changelog and migration notes as needed, and
 run the full preflight again. If authentication or ownership fails, stop and
 escalate to the owner; do not publish under a different account.
@@ -366,9 +372,10 @@ as withdrawn, while preserving the original tag history.
 
 Only after the owner has completed the release:
 
-- replace `0.2.0 - Unreleased` in `CHANGELOG.md` with the actual release date;
+- keep the `0.1.2` release date in `CHANGELOG.md` accurate;
 - update [`install.md`](install.md) and the README release-status note so
-  `moon add moui-mbt/mo_creative@0.2.0` is presented as available;
+  `moon add moui-mbt/mo_creative@0.1.2` is presented as available only if
+  mooncakes is eventually published;
 - add the GitHub release link where appropriate;
 - leave the tag, release, and registry versions immutable.
 
@@ -387,14 +394,16 @@ repository's CI or GitHub release evidence.
 
 - [ ] Owner approved the release and version.
 - [ ] `main` CI and Pages are green.
-- [ ] `moon.mod`, `package.json`, and `package-lock.json` are `0.2.0`.
-- [ ] No existing tag, release, or registry version.
+- [ ] `moon.mod`, `package.json`, and `package-lock.json` are `0.1.2`.
+- [ ] Before the first publication, confirmed that no conflicting tag,
+  GitHub release, or registry version existed.
 - [ ] Full local gate passed, including `moon doc` and browser smoke.
 - [ ] Release workflow linted with pinned actionlint.
 - [ ] Annotated tag created and pushed by the owner.
 - [ ] Draft GitHub release created with `--verify-tag`.
 - [ ] Release workflow run and all assets/checksums verified.
 - [ ] Owner published the GitHub release.
-- [ ] Owner confirmed mooncakes namespace and ran the publish dry run.
-- [ ] Owner published to mooncakes, if still in scope.
+- [ ] Owner recorded the mooncakes decision; for `0.1.2` it is deferred.
+- [ ] Owner published to mooncakes only after a separate approval, if still in
+  scope.
 - [ ] Bilibili Toy upload and video remain explicitly owner decisions.

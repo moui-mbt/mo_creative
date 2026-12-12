@@ -1,6 +1,6 @@
 {
   "name": "mo-creative",
-  "version": "0.2.0",
+  "version": "0.1.2",
   "private": true,
   "description": "Build and browser-smoke tooling for the Mo Creative showcase",
   "type": "module",

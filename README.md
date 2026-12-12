@@ -19,7 +19,7 @@ playground。媒体解码、字体选择与导出留在浏览器，MoonBit 接�
 **文档：** [API](docs/api.md) · [安装](docs/install.md) ·
 [兼容策略](docs/compatibility.md) · [贡献](CONTRIBUTING.md) ·
 [路线图](docs/roadmap.md) · [发布手册](docs/release.md) ·
-[host 帧与导出](docs/video.md) · [0.2 迁移](docs/migration-0.2.md) ·
+[host 帧与导出](docs/video.md) · [0.1.2 迁移](docs/migration-0.1.2.md) ·
 [host 图片与滤镜](docs/image.md) ·
 [host 文本度量与布局](docs/typography.md) ·
 [变更记录](CHANGELOG.md)
@@ -99,9 +99,10 @@ playground。媒体解码、字体选择与导出留在浏览器，MoonBit 接�
 - Node.js 22.12+，用于 showcase、Toy 打包、Playwright smoke/axe 和本地
   静态文件服务器。
 
-> **发布状态：** `0.2.0` 已合入 `main`，但还没有 tag、GitHub release 或
-> mooncakes 发布。当前请从本仓库或本地 workspace 使用；`moon add` 是发布后
-> 命令，不能当作现在可用的安装方式。详见 [`docs/install.md`](docs/install.md)。
+> **发布状态：** `0.1.2` 是首个公开发布版本，发布时使用 annotated tag
+> `v0.1.2` 与 GitHub Release；mooncakes 由 owner 暂缓，因此 `moon add`
+> 仍不是当前可用的安装方式。请从本仓库、tag checkout 或本地 workspace
+> 使用。详见 [`docs/install.md`](docs/install.md)。
 
 ```sh
 git clone https://github.com/moui-mbt/mo_creative.git
@@ -175,10 +176,10 @@ npm run smoke:screenshots
 
 ## 版本与迁移
 
-`0.2.0` 是 breaking release：根包从 Moon Runner 专用 API 收敛为通用 creative
-core。`Game`、`Player`、`LevelGenerator`、`ScoreState`、`GameConfig`、
-`GamePhase`、`Obstacle`、`Crystal`、`Chunk`、`ObstacleKind`、
-`InputCode`/`InputAction` 均不再位于根包。
+`0.1.2` 是首个公开发布版本，直接采用通用 creative core：根包不再是 Moon
+Runner 专用 API。`Game`、`Player`、`LevelGenerator`、`ScoreState`、
+`GameConfig`、`GamePhase`、`Obstacle`、`Crystal`、`Chunk`、
+`ObstacleKind`、`InputCode`/`InputAction` 均不位于根包。
 
 - Moon Runner 规则与 `Runner` 驱动：`examples/moon_runner/game`；
 - Moon Runner p5 paint：`examples/moon_runner/sketch`；
@@ -187,9 +188,10 @@ core。`Game`、`Player`、`LevelGenerator`、`ScoreState`、`GameConfig`、
   游戏再把它映射成自己的语义动作。
 
 完整符号映射、最小 sketch 与 Moon Runner 迁移示例见
-[`docs/migration-0.2.md`](docs/migration-0.2.md)。0.2.0 不提供旧根包符号的
-兼容别名。版本与弃用政策见 [`docs/compatibility.md`](docs/compatibility.md)，
-历史变更见 [`CHANGELOG.md`](CHANGELOG.md)。
+[`docs/migration-0.1.2.md`](docs/migration-0.1.2.md)。`0.1.2` 不提供旧
+pre-release 根包符号的兼容别名。版本与弃用政策见
+[`docs/compatibility.md`](docs/compatibility.md)，历史变更见
+[`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 支持的 target
 
@@ -290,7 +292,7 @@ public API。
 ## 架构与目录
 
 ```text
-moon.mod                      MoonBit module 0.2.0
+moon.mod                      MoonBit module 0.1.2
 *.mbt                         根包：通用数学、几何、Camera、FixedStep、Rng、粒子、输入
 p5/                           p5 风格颜色、数学、路径、surface、Sketch、Recorder
 sketch/                       通用 host 侧 FrameClock
@@ -438,8 +440,8 @@ CI 结构：
   覆盖范围。
 - [可访问性说明](docs/accessibility.md)：十个入口的 landmark、键盘路径、
   reduced-motion 行为与已知限制。
-- [发布手册](docs/release.md)：0.2.0 的 tag、GitHub draft release、
-  mooncakes 前置条件和失败处理；正式动作由 owner 执行。
+- [发布手册](docs/release.md)：0.1.2 的 tag、GitHub draft release、
+  mooncakes 暂缓决定和失败处理；正式动作由 owner 执行。
 - [API 指南](docs/api.md)、[安装说明](docs/install.md) 和
   [兼容策略](docs/compatibility.md) 提供公开入口与版本规则。
 - Bug 与功能建议请使用 GitHub issue 模板；不要在公开 issue 中粘贴敏感信息。

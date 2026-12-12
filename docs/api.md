@@ -1,8 +1,9 @@
 # API guide
 
-This is the public entry-point map for Mo Creative `0.2.0`. The module is on
-`main` but is still unreleased; see [`install.md`](install.md) for the current
-checkout and workspace setup.
+This is the public entry-point map for Mo Creative `0.1.2`. The module is on
+`main`; the annotated `v0.1.2` tag and GitHub Release are public, while
+mooncakes publication is deferred. See [`install.md`](install.md) for checkout
+and workspace setup.
 
 ## Package map
 
@@ -342,6 +343,7 @@ the project does not publish a documentation site.
 ## Compatibility
 
 The root, `p5/`, and `sketch/` packages follow the module version and the 0.x
-policy in [`compatibility.md`](compatibility.md). The 0.1 root symbols are not
-present in 0.2.0; use [`migration-0.2.md`](migration-0.2.md) for the old-to-new
-map and migration examples.
+policy in [`compatibility.md`](compatibility.md). The pre-release root
+game-engine symbols are not present in 0.1.2; use
+[`migration-0.1.2.md`](migration-0.1.2.md) for the old-to-new map and
+migration examples.

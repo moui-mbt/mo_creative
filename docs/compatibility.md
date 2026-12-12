@@ -7,8 +7,10 @@ promise that every future idea will be implemented.
 
 - Versions follow Semantic Versioning 2.0.0: `MAJOR.MINOR.PATCH`.
 - While the major version is `0`, a minor release may contain a breaking
-  change. `0.2.0` is such a release: the root package changed from a Moon
-  Runner-specific game engine to a generic creative core.
+  change. `0.1.2` is the first public release and includes the generic-core
+  refactor that had been developed on an internal pre-release line: the root
+  package changed from a Moon Runner-specific game engine to a generic
+  creative core.
 - Patch releases should not intentionally break the public API, but 0.x
   releases are not a stability guarantee. Fixes that require a breaking
   change should use a new minor version.
@@ -49,11 +51,12 @@ For a breaking change:
 4. Keep the old path only if it can be implemented honestly and without
    preserving a misleading API.
 
-`0.2.0` does not provide compatibility aliases for the 0.1 root package API.
-`Game`, `Player`, `LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`,
-`Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`, `InputCode`, and
-`InputAction` are absent from the root package. Moon Runner symbols live in
-`examples/moon_runner/game`; see [`docs/migration-0.2.md`](migration-0.2.md).
+`0.1.2` does not provide compatibility aliases for the pre-release root
+game-engine API. `Game`, `Player`, `LevelGenerator`, `ScoreState`,
+`GameConfig`, `GamePhase`, `Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`,
+`InputCode`, and `InputAction` are absent from the root package. Moon Runner
+symbols live in `examples/moon_runner/game`; see
+[`docs/migration-0.1.2.md`](migration-0.1.2.md).
 
 Adding compatibility aliases is an owner decision. If requested later, aliases
 would need a separate design, tests, and migration documentation; they must not

@@ -9,7 +9,7 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
 ## 产品与版本说明
 
 - 产品名：**Mo Creative**
-- 版本：`0.2.0`（B站 S2 四游戏示例，根包已分层为通用 creative core）
+- 版本：`0.1.2`（首个公开 GitHub Release；B站 S2 四游戏示例，根包已分层为通用 creative core）
 - 开源仓库：`https://github.com/moui-mbt/mo_creative`
 - 在线 Showcase：`https://moui-mbt.github.io/mo_creative/`
 - 仓库形态：独立 MoonBit 项目，`wasm-gc` + Canvas2D，无外部运行时依赖
@@ -38,10 +38,10 @@ Canvas2D `measureText` 提供度量。四游戏、两个既有 creative sketch �
 host 示例共十个示例都有独立 Toy 页面和 `package-toy.mjs`；四游戏继续作为
 S2 提交材料。
 
-**产品/版本更新说明**：`0.1.0` 是 Mo Creative 的 B站 S2 首发版本，
-包含四个可玩短局和统一 Showcase。后续更新继续沿用同一产品与合集，不因每次
-补丁新建作品；`0.2.0` 将根包收敛为通用 creative core，Moon Runner 规则与
-paint 下沉到 `examples/moon_runner/`，四游戏与两个既有 sketch 的六个
+**产品/版本更新说明**：`0.1.2` 是 Mo Creative 的首个公开发布版本，包含
+四个可玩短局和统一 Showcase。后续更新继续沿用同一产品与合集，不因每次
+补丁新建作品；该版本采用通用 creative core，Moon Runner 规则与 paint
+下沉到 `examples/moon_runner/`，四游戏与两个既有 sketch 的六个
 Showcase/Toy URL 保持不变；P2.1 另增 frame player，P3.1 再增 video player，
 P3.2/P3.3 再增 image playground 与 typography playground，形成第十个入口。
 
