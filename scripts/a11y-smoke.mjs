@@ -90,6 +90,7 @@ async function inspectStructure(page) {
         footer: document.querySelectorAll("footer").length,
       },
       h1: [...document.querySelectorAll("h1")].map(text),
+      analysisStatus: text(document.querySelector("#analysis-status")),
       skipLink: text(document.querySelector(".skip-link")),
       canvas: canvas
         ? {
@@ -278,6 +279,26 @@ function structureFailures(entry, structure, focus) {
       }
     }
   }
+  if (entry.id === "audio-reactive-visualizer") {
+    for (const id of [
+      "audio-toggle",
+      "play-toggle",
+      "intensity",
+      "palette",
+    ]) {
+      const control =
+        structure.controls.find(item => item.id === id) ??
+        structure.buttons.find(item => item.id === id);
+      if (!control) {
+        failures.push(`audio visualizer control #${id} is missing`);
+      } else if (!control.name && !control.text) {
+        failures.push(`audio visualizer control #${id} has no accessible name`);
+      }
+    }
+    if (!structure.analysisStatus) {
+      failures.push("audio visualizer analysis status is missing");
+    }
+  }
   if (structure.positiveTabIndex.length > 0) {
     failures.push("positive tabindex values disturb the natural focus order");
   }
@@ -337,6 +358,7 @@ async function inspectReducedMotion(context, entry, origin) {
     "generative-orbit",
     "particle-type",
     "image-playground",
+    "audio-reactive-visualizer",
   ].includes(entry.id);
   const page = await context.newPage();
   const errors = [];

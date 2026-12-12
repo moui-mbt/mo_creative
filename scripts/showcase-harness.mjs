@@ -30,6 +30,7 @@ const expectedEntries = [
   ["video-player", "./demos/video-player/index.html"],
   ["image-playground", "./demos/image-playground/index.html"],
   ["typography-playground", "./demos/typography-playground/index.html"],
+  ["audio-reactive-visualizer", "./demos/audio-reactive-visualizer/index.html"],
 ];
 
 export function fail(message) {

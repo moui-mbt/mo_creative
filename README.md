@@ -6,13 +6,15 @@
 **Mo Creative** 是一个 MoonBit 写的 creative coding kit：根包提供与具体游戏无关的
 数学、几何、时间步进、确定性随机、粒子、相机和输入事件；`p5/` 提供 p5 风格的
 颜色、变换、路径、文字与 sketch 生命周期。仓库里的四款游戏是 examples，不是
-套件的全部，产品第一眼先展示六个**非游戏 creative 示例**：两个生成式
+套件的全部，产品第一眼先展示七个**非游戏 creative 示例**：两个生成式
 sketch、一个由 host 提供 RGBA 帧的 frame player、一个由浏览器
 `<video>` 解码本地 WebM 的 video player、一个由浏览器解码 PNG 并在
 MoonBit 中执行图片滤镜的 image playground，以及一个由浏览器 Canvas2D
 `measureText` 提供字体度量、MoonBit 完成换行/对齐/行高的 typography
-playground。媒体解码、字体选择与导出留在浏览器，MoonBit 接收 RGBA
-像素或文本度量并用 p5 绘制/布局。
+playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完成
+平滑与状态绘制的 audio-reactive visualizer。媒体解码、音频分析、字体
+选择与导出留在浏览器，MoonBit 接收 RGBA 像素、音频数值特征或文本度量
+并用 p5 绘制/布局。
 
 在线 Showcase：**https://moui-mbt.github.io/mo_creative/**
 
@@ -22,6 +24,7 @@ playground。媒体解码、字体选择与导出留在浏览器，MoonBit 接�
 [host 帧与导出](docs/video.md) · [0.1.2 迁移](docs/migration-0.1.2.md) ·
 [host 图片与滤镜](docs/image.md) ·
 [host 文本度量与布局](docs/typography.md) ·
+[host 音频特征与 ABI](docs/audio.md) ·
 [变更记录](CHANGELOG.md)
 
 ## Gallery
@@ -54,6 +57,13 @@ playground。媒体解码、字体选择与导出留在浏览器，MoonBit 接�
 | ![Typography Playground](docs/images/typography-playground.png) |
 | 浏览器 Canvas2D `measureText` 返回真实字体度量，MoonBit 用 p5 文本 API 换行、对齐、行高与字距布局；浏览器负责系统字体栈绘制与 PNG 导出，标注 `host font metrics, no MoonBit shaping` |
 
+### Host audio / Web Audio 特征与状态
+
+| Audio Reactive Visualizer |
+|---|
+| ![Audio Reactive Visualizer](docs/images/audio-reactive-visualizer.png) |
+| 浏览器 Web Audio 生成 oscillator + seeded noise，`AnalyserNode` 提取 RMS、peak、频段、频谱质心与 32-bin FFT；MoonBit 只接收 0..1 数值特征，做平滑、低频瞬态检测、能量历史与 p5 绘制，不包含音频解码器 |
+
 ### Playable examples / 可玩示例
 
 | Moon Runner | Star Merge |
@@ -81,11 +91,11 @@ playground。媒体解码、字体选择与导出留在浏览器，MoonBit 接�
 - **`sketch/`**：宿主侧通用 fixed-step `FrameClock`，不含具体游戏或 paint 代码。
 - **`examples/`**：两个 creative sketch、一个 host frame player、一个浏览器
   video player、一个浏览器图片加载 + MoonBit 滤镜 playground、一个浏览器
-  text metrics + MoonBit 文本布局 playground、四款可玩示例，以及各自的
-  Toy 宿主。
+  text metrics + MoonBit 文本布局 playground、一个浏览器 Web Audio 特征 +
+  MoonBit 状态绘制 visualizer、四款可玩示例，以及各自的 Toy 宿主。
   Moon Runner 的规则在 `examples/moon_runner/game/`，p5 paint 在
   `examples/moon_runner/sketch/`。
-- **`showcase/`**：GitHub Pages 静态页；构建时把十个 Toy 复制进 `_site/`。
+- **`showcase/`**：GitHub Pages 静态页；构建时把十一个 Toy 复制进 `_site/`。
 
 依赖方向是单向的：根包只依赖 MoonBit core；`p5/` 不依赖根包；
 `sketch/` 依赖根包；examples 可依赖根包、`p5/` 和 `sketch/` 的通用部分。
@@ -99,8 +109,9 @@ playground。媒体解码、字体选择与导出留在浏览器，MoonBit 接�
 - Node.js 22.12+，用于 showcase、Toy 打包、Playwright smoke/axe 和本地
   静态文件服务器。
 
-> **发布状态：** `0.1.2` 是首个公开发布版本，发布时使用 annotated tag
-> `v0.1.2` 与 GitHub Release；mooncakes 由 owner 暂缓，因此 `moon add`
+> **发布状态：** `0.1.2` 是当前公开版本，发布时使用 annotated tag
+> `v0.1.2` 与 GitHub Release。本分支的目标版本是尚未发布的 `0.1.3`：
+> 还没有 `v0.1.3` tag、GitHub Release 或 mooncakes 版本，因此 `moon add`
 > 仍不是当前可用的安装方式。请从本仓库、tag checkout 或本地 workspace
 > 使用。详见 [`docs/install.md`](docs/install.md)。
 
@@ -170,14 +181,15 @@ npm run smoke
 npm run smoke:screenshots
 ```
 
-`npm run smoke` 用 Playwright Chromium 检查首页、六个非游戏示例和四款游戏
+`npm run smoke` 用 Playwright Chromium 检查首页、七个非游戏示例和四款游戏
 示例；`npm run smoke:screenshots` 会同时刷新 README 使用的
 `docs/images/*.png`。
 
 ## 版本与迁移
 
-`0.1.2` 是首个公开发布版本，直接采用通用 creative core：根包不再是 Moon
-Runner 专用 API。`Game`、`Player`、`LevelGenerator`、`ScoreState`、
+`0.1.2` 是当前公开发布版本，直接采用通用 creative core：根包不再是 Moon
+Runner 专用 API。`0.1.3` 是本分支的未发布目标，只增加 host audio 示例与
+文档，不改变根包的通用边界。`Game`、`Player`、`LevelGenerator`、`ScoreState`、
 `GameConfig`、`GamePhase`、`Obstacle`、`Crystal`、`Chunk`、
 `ObstacleKind`、`InputCode`/`InputAction` 均不位于根包。
 
@@ -198,13 +210,13 @@ pre-release 根包符号的兼容别名。版本与弃用政策见
 | Package | Targets |
 |---|---|
 | 根包、`p5/`、`sketch/` | `native`、`wasm-gc`、`wasm` |
-| 六个非游戏示例核心（含 frame/video player、image playground 与 typography playground） | `native`、`wasm-gc`、`wasm` |
+| 七个非游戏示例核心（含 frame/video player、image playground、typography playground 与 audio visualizer） | `native`、`wasm-gc`、`wasm` |
 | `examples/moon_runner/game` 与 `examples/moon_runner/sketch` | `native`、`wasm-gc`、`wasm` |
 | 其余三款游戏核心 | `native`、`wasm-gc`、`wasm` |
-| `examples/toy_canvas/` 与十个 `toy_wasm/` | `wasm-gc` |
+| `examples/toy_canvas/` 与十一个 `toy_wasm/` | `wasm-gc` |
 
 CI 在 native 与 wasm-gc 下显式测试根包、`p5/`、`sketch/`、Moon Runner 的
-game/sketch、其余三款游戏和六个非游戏示例；Toy 仅做 wasm-gc 构建与打包。
+game/sketch、其余三款游戏和七个非游戏示例；Toy 仅做 wasm-gc 构建与打包。
 
 ## 示例
 
@@ -218,12 +230,15 @@ game/sketch、其余三款游戏和六个非游戏示例；Toy 仅做 wasm-gc �
 | [`video_player`](examples/video_player) | 浏览器 `<video>` 解码本地 VP9 WebM，取帧为 RGBA；播放/暂停、seek、loop 与导出 | `Image::from_rgba`、`Sketch::image`、`Surface.draw_image`、host frame ABI |
 | [`image_playground`](examples/image_playground) | 浏览器解码自生成 PNG 为 RGBA8；滤镜选择、强度、重置与 PNG 导出 | `Image::from_rgba`、`Image::filter`/`filter_in_place`、`grayscale`、`invert`、`threshold`、`blur`、`Sketch::image` |
 | [`typography_playground`](examples/typography_playground) | 浏览器 `measureText` 提供真实字体度量；文本编辑、字号、对齐、字距、行高、换行宽度与 PNG 导出 | `FontSpec`、`TextMetrics`、`Sketch::measure_text`、`Sketch::layout_text`、`Sketch::text` |
+| [`audio_reactive`](examples/audio_reactive) | 浏览器 Web Audio 生成并分析声音，上传 RMS/peak/频段/质心/32-bin FFT；MoonBit 平滑、检测低频瞬态并绘制 | `AudioFeatures`、`AudioReactiveVisualizer`、Toy audio feature ABI、p5 路径/圆/文字 |
 
-六者都没有计分、关卡、胜负或 Moon Runner 规则。frame player 的帧由浏览器
+七者都没有计分、关卡、胜负或 Moon Runner 规则。frame player 的帧由浏览器
 host 生成，video player 的帧由浏览器 `<video>` 解码，image playground 的
 PNG 由浏览器解码，typography playground 的字体度量由浏览器 Canvas2D
-`measureText` 提供；MoonBit 只接收 RGBA 像素或度量值、执行滤镜与简单行
-布局并绘制，不包含解码器、字体解码或 shaping 引擎。各自带 Toy 入口、
+`measureText` 提供，audio visualizer 的音频信号与频谱由浏览器 Web Audio
+生成/分析；MoonBit 只接收 RGBA 像素、文本度量或 0..1 音频特征，执行滤镜、
+简单行布局与状态映射并绘制，不包含解码器、字体解码、shaping 引擎或音频
+解码器。各自带 Toy 入口、
 打包脚本和 native/wasm-gc 测试。
 
 ### Host video/frames + export / Host 视频帧与导出
@@ -249,9 +264,9 @@ browser <video> decode → drawImage(video) → RGBA8 chunks → p5.Image
 ```
 
 视频文件加载、codec 支持、自动播放限制与 seek 都在浏览器；MoonBit 不读取
-WebM，也没有播放时钟或 codec 句柄。完整的三条 host 路径、ABI 契约、资产
-许可证和浏览器边界见 [`docs/video.md`](docs/video.md) 与
-[`docs/image.md`](docs/image.md)。
+WebM，也没有播放时钟或 codec 句柄。完整的 host 帧、图片、文本与音频边界
+分别见 [`docs/video.md`](docs/video.md)、[`docs/image.md`](docs/image.md)、
+[`docs/typography.md`](docs/typography.md) 与 [`docs/audio.md`](docs/audio.md)。
 
 ### Host image + filters / Host 图片解码与滤镜
 
@@ -303,6 +318,7 @@ examples/frame_player/        host 提供 RGBA 帧的播放器 + PNG/WebM 导出
 examples/video_player/        host <video> 解码 WebM 的帧播放器 + PNG/WebM 导出
 examples/image_playground/    host 解码 PNG + MoonBit 图片滤镜 + PNG 导出
 examples/typography_playground/ host measureText + MoonBit 文本布局 + PNG 导出
+examples/audio_reactive/      Web Audio FFT 特征 + MoonBit 状态与 p5 绘制
 examples/toy_canvas/          四款游戏共享的 Canvas2D Surface
 examples/moon_runner/game/    Moon Runner 规则、关卡、计分、输入映射、Runner
 examples/moon_runner/sketch/  Moon Runner p5 paint
@@ -319,7 +335,7 @@ docs/                         迁移文档、提交文档、自动生成截图
 
 ![Mo Creative Showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` 会先打包十个 Toy，然后复制到：
+`node scripts/build-showcase.mjs` 会先打包十一个 Toy，然后复制到：
 
 - `_site/sketches/generative-orbit/`
 - `_site/sketches/particle-type/`
@@ -327,6 +343,7 @@ docs/                         迁移文档、提交文档、自动生成截图
 - `_site/demos/video-player/`
 - `_site/demos/image-playground/`
 - `_site/demos/typography-playground/`
+- `_site/demos/audio-reactive-visualizer/`
 - `_site/games/moon-runner/`
 - `_site/games/star-merge/`
 - `_site/games/meteor-break/`
@@ -334,7 +351,8 @@ docs/                         迁移文档、提交文档、自动生成截图
 
 同时写入 `_site/games.json`，其中保留全部旧游戏入口与 `sketches` 数组，
 并保留 `demos` 数组中的 frame-player、video-player、image-playground 与
-新增 typography-playground；原有九个入口的 URL 保持不变。
+typography-playground，再新增 audio-reactive-visualizer；原有十个入口的
+URL 保持不变。
 构建脚本校验 HTML/CSS/JS 相对路径、包大小和缺失资源；浏览器 smoke 再检查真实
 页面加载、canvas 尺寸、非空白像素和未捕获异常。
 
@@ -347,6 +365,7 @@ node examples/frame_player/package-toy.mjs
 node examples/video_player/package-toy.mjs
 node examples/image_playground/package-toy.mjs
 node examples/typography_playground/package-toy.mjs
+node examples/audio_reactive/package-toy.mjs
 node examples/moon_runner/package-toy.mjs
 node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
@@ -391,6 +410,8 @@ moon test examples/image_playground/sketch --target native
 moon test examples/image_playground/sketch --target wasm-gc
 moon test examples/typography_playground/sketch --target native
 moon test examples/typography_playground/sketch --target wasm-gc
+moon test examples/audio_reactive/sketch --target native
+moon test examples/audio_reactive/sketch --target wasm-gc
 
 npm ci
 node scripts/package-all-toys.mjs
@@ -409,19 +430,23 @@ npm run a11y
 wasm-gc 下运行。image playground 还覆盖真实 host RGBA 合成帧、滤镜混合、
 阈值、模糊边缘、重置与非法参数；typography 覆盖注入 metrics、显式/自动
 换行、对齐、行高、字距、空文本、超长词与宽度/高度边界，不使用真实系统
-字体宽度做脆弱断言。性能与可访问性门禁的测量方法、CI 地板和已知限制见
+字体宽度做脆弱断言。audio visualizer 覆盖 32-bin 规范化/深拷贝、平滑、
+低频瞬态、pulse/energy 历史、控制 clamp 与确定性 Recorder 输出。性能与
+可访问性门禁的测量方法、CI 地板和已知限制见
 [`docs/performance.md`](docs/performance.md) 与
 [`docs/accessibility.md`](docs/accessibility.md)。
 
 CI 结构：
 
 - `quality`：格式、`moon check`、全包 native/wasm-gc 测试、Toy 打包、Showcase；
-- `browser-smoke`：Playwright Chromium 动态读取 manifest，检查首页、六个
+- `browser-smoke`：Playwright Chromium 动态读取 manifest，检查首页、七个
   非游戏示例、四款游戏、frame player 的 host 标签、控件和导出能力检测，
   video player 的 `readyState`、播放推进、seek、loop 与导出控件，以及
   image playground 的 host 解码尺寸、上传帧数、滤镜切换后的像素变化与
   PNG 导出能力，typography playground 的 host `measureText` 传递、文本/
   字号/对齐变化后的画布差异、空文本状态与 PNG 导出控件，并运行
+  audio visualizer 的 synthetic fallback、32-bin FFT、用户手势启用
+  Web Audio、强度/配色与暂停控件，
   `npm run perf` 与 `npm run a11y`；三类 JSON 报告作为
   `browser-quality-evidence` artifact 上传；
 - `platform-matrix`：Ubuntu 与 macOS 跑 check、native 测试与打包；
@@ -434,11 +459,11 @@ CI 结构：
   sketch/游戏/Toy，以及 PR 规则。
 - [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
   可用的举报方式。
-- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P3.1/P3.2/P3.3 与后续候选方向，
+- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4 与后续候选方向，
   不承诺日期。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
   覆盖范围。
-- [可访问性说明](docs/accessibility.md)：十个入口的 landmark、键盘路径、
+- [可访问性说明](docs/accessibility.md)：十一个入口的 landmark、键盘路径、
   reduced-motion 行为与已知限制。
 - [发布手册](docs/release.md)：0.1.2 的 tag、GitHub draft release、
   mooncakes 暂缓决定和失败处理；正式动作由 owner 执行。
@@ -455,8 +480,10 @@ CI 结构：
   `MediaRecorder`、`canvas.captureStream` 与受支持的 MIME 类型，不支持时会
   明确报告原因。
 - image playground 的 PNG/JPEG 加载与解码由浏览器 host 完成，MoonBit 只
-  接收 RGBA 并执行已实现的滤镜，仍没有 `loadImage` 或文件/URL 访问。也
-  没有音频、资源加载器或原生导出。
+  接收 RGBA 并执行已实现的滤镜，仍没有 `loadImage` 或文件/URL 访问。
+- audio visualizer 的音频生成、`AudioContext`、FFT 与 0..1 特征提取全在
+  浏览器 host；MoonBit 没有音频解码器、音频资源加载、麦克风处理或原生
+  音频后端。没有 CDN、外部音源或音频资产。
 - **文本度量不是 MoonBit 内置能力**：typography playground 由浏览器
   Canvas2D `measureText` 提供宽度、ascent、descent 与 line gap，MoonBit
   只做简单行布局。当前不支持字体解码、复杂 shaping（Arabic/Indic 连写）、
@@ -469,11 +496,12 @@ CI 结构：
   API 中。
 - B站 Toy 上传、预览、视频首发与独占状态仍由 owner 完成，仓库不声明已完成。
 
-四条 host 路线已落地：P2.1 的程序化 host 帧、P3.1 的浏览器 `<video>`
+五条 host 路线已落地：P2.1 的程序化 host 帧、P3.1 的浏览器 `<video>`
 解码帧、P3.2 的浏览器图片解码 + MoonBit 滤镜都进入同一 `p5.Image`
-路径，P3.3 的浏览器 `measureText` + MoonBit 文本布局进入 p5 文本路径；
-导出留在浏览器。仍未实现的是 MoonBit 内的解码/编码、字体解码与复杂
-shaping、原生导出、音频、资源加载与 `loadImage`。
+路径，P3.3 的浏览器 `measureText` + MoonBit 文本布局进入 p5 文本路径，
+P3.4 的 Web Audio 0..1 特征进入 MoonBit 状态与 p5 绘制路径；导出与
+音频生成/分析留在浏览器。仍未实现的是 MoonBit 内的解码/编码、字体解码与
+复杂 shaping、原生导出、音频解码、资源加载与 `loadImage`。
 
 ## License
 

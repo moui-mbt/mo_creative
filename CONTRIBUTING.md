@@ -1,9 +1,10 @@
 # Contributing to Mo Creative
 
 Thanks for helping improve Mo Creative. This project is a MoonBit creative
-coding kit with a p5-style drawing layer, two non-game sketches, host frame and
-browser-video demos, four playable examples, and Bilibili Toy packaging.
-Contributions that keep those layers clear and testable are welcome.
+coding kit with a p5-style drawing layer, seven non-game examples (including
+host audio, frame, image, and text demos), four playable examples, and Bilibili
+Toy packaging. Contributions that keep those layers clear and testable are
+welcome.
 
 By participating, you agree to follow the
 [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -54,6 +55,8 @@ Playwright for browser smoke. It does not affect MoonBit consumers.
 | `examples/frame_player/` | Procedural host-frame player, export UI, and packager |
 | `examples/video_player/` | Browser `<video>` decode demo, WebM asset, and packager |
 | `examples/image_playground/` | Browser PNG decode + MoonBit filter demo, PNG asset, and packager |
+| `examples/typography_playground/` | Browser text metrics + MoonBit layout demo and packager |
+| `examples/audio_reactive/` | Web Audio feature ABI demo, sketch core, Toy host, and packager |
 | `examples/toy_canvas/` | Shared Canvas2D surface for the four games |
 | `examples/moon_runner/` | Moon Runner `game/`, `sketch/`, `toy_wasm/`, and Toy source |
 | `examples/star_merge/`, `examples/meteor_break/`, `examples/moon_snake/` | Independent game rules and Toys |
@@ -100,7 +103,9 @@ for pkg in \
   examples/particle_type/sketch \
   examples/frame_player/sketch \
   examples/video_player/sketch \
-  examples/image_playground/sketch
+  examples/image_playground/sketch \
+  examples/typography_playground/sketch \
+  examples/audio_reactive/sketch
 do
   moon test "$pkg" --target native
   moon test "$pkg" --target wasm-gc
@@ -120,7 +125,7 @@ npx playwright install chromium
 npm run smoke
 ```
 
-`npm run smoke:screenshots` also refreshes the nine committed
+`npm run smoke:screenshots` also refreshes the eleven committed
 `docs/images/*.png` files. Use it when a visual change should update the
 README gallery; otherwise run `npm run smoke` without screenshots.
 

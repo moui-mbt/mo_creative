@@ -8,6 +8,13 @@ mooncakes publication is deferred by the owner. The commands in this document
 therefore use a checkout or a local workspace. The `moon add` command at the
 end is a post-publication instruction, not something that works today.
 
+The repository `main` branch currently targets the unreleased `0.1.3` line,
+which adds the Audio Reactive Visualizer and an example-level host audio
+contract. No `v0.1.3` tag, GitHub Release, or mooncakes version exists. For a
+reproducible public baseline, use the `v0.1.2` tag described below; use `main`
+only when you intentionally want the unreleased example and documentation
+changes.
+
 ## Option 1: work in the repository
 
 This is the route for contributors, running the showcase, and reproducing CI:
@@ -65,7 +72,8 @@ git -C ../mo_creative rev-parse HEAD
 ```
 
 Before the first release, pin to a reviewed commit or `main`. For the public
-`0.1.2` release, a tag checkout is preferable:
+`0.1.2` release, a tag checkout is preferable. The checkout determines the
+actual API; `main` includes unreleased `0.1.3` example work:
 
 ```sh
 git -C ../mo_creative fetch --tags
@@ -155,8 +163,8 @@ available.
 | Package group | Targets |
 |---|---|
 | Root core, `p5/`, `sketch/` | `native`, `wasm-gc`, `wasm` |
-| Two creative sketch cores | `native`, `wasm-gc`, `wasm` |
-| Moon Runner game/sketch and the other game cores | `native`, `wasm-gc`, `wasm` |
+| Seven non-game example cores (including frame, video, image, typography, and audio) | `native`, `wasm-gc`, `wasm` |
+| Moon Runner game/sketch and the other three game cores | `native`, `wasm-gc`, `wasm` |
 | Toy composition roots | `wasm-gc` |
 
 See the root README for the full target and test matrix. For a host that needs a

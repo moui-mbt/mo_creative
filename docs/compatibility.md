@@ -11,6 +11,10 @@ promise that every future idea will be implemented.
   refactor that had been developed on an internal pre-release line: the root
   package changed from a Moon Runner-specific game engine to a generic
   creative core.
+- `main` currently targets the unreleased `0.1.3` line. It adds the Audio
+  Reactive Visualizer as a showcase example; it does not add an audio decoder
+  or audio pipeline to the root package. The current public baseline remains
+  the annotated `v0.1.2` tag.
 - Patch releases should not intentionally break the public API, but 0.x
   releases are not a stability guarantee. Fixes that require a breaking
   change should use a new minor version.
@@ -33,9 +37,10 @@ published as a reusable API, document that decision here and in
 
 The in-repository p5 layer is a deliberately smaller subset of p5. Its missing
 features are not compatibility bugs. Current limitations include no built-in
-video or image decoding, no audio pipeline, and no asset loader. Hosts may
-supply RGBA frames to `p5.Image`; PNG/WebM export is a browser-host feature,
-not part of the MoonBit package API.
+video, image, or audio decoding, no MoonBit audio pipeline, and no asset loader.
+Hosts may supply RGBA frames to `p5.Image` and normalized audio features to an
+example-level Toy ABI; PNG/WebM export and Web Audio analysis are browser-host
+features, not part of the MoonBit package API.
 
 ## Breaking changes
 

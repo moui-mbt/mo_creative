@@ -17,6 +17,7 @@ const packages = [
   ["video_player", "Video Player"],
   ["image_playground", "Image Playground"],
   ["typography_playground", "Typography Playground"],
+  ["audio_reactive", "Audio Reactive Visualizer"],
 ];
 
 function fail(message) {

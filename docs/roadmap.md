@@ -122,6 +122,25 @@ MoonBit capabilities. No dates are promised.
   all ten entries. [`typography.md`](typography.md) documents the host ABI,
   fallback, browser/font differences, and the no-complex-shaping limitation.
 
+### P3.4: Host audio features and Audio Reactive Visualizer
+
+- Added `examples/audio_reactive`: the browser generates an oscillator and
+  seeded-noise graph, analyses it with Web Audio `AnalyserNode`, and sends RMS,
+  peak, bass/mid/treble, spectral centroid, and 32 log-spaced FFT bins through
+  a staged Toy ABI. MoonBit receives only normalized numbers.
+- Added `AudioFeatures` and `AudioReactiveVisualizer`: feature clamping,
+  copied/normalized 32-bin input, smoothing, bass-transient detection,
+  pulse/energy history, intensity/palette controls, and p5 drawing.
+- Added a deterministic synthetic fallback for the period before the user
+  enables sound or when Web Audio is unavailable, so the visualizer remains
+  testable without autoplay permission or audio assets.
+- Added the eleventh showcase entry under
+  `_site/demos/audio-reactive-visualizer/` without changing the existing ten
+  URLs; packaging, manifest, browser smoke, performance, accessibility, and
+  README gallery now cover all eleven entries.
+- [`audio.md`](audio.md) documents the analyser mapping, feature packet,
+  fallback, accessibility behavior, and the no-MoonBit-decoder boundary.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -149,9 +168,12 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Audio and assets
 
-- Define host-provided audio and resource loading contracts.
-- Add deterministic asset fixtures and browser/native test coverage.
-- Keep audio optional so the kit remains renderer-neutral.
+- Build a reusable host resource-loading/asset-pack contract; the audio feature
+  contract currently lives at the example level in `docs/audio.md`.
+- Add deterministic asset fixtures and browser/native test coverage beyond the
+  current synthetic fallback.
+- Keep audio optional so the kit remains renderer-neutral and does not acquire
+  a MoonBit codec or native audio backend.
 
 ### Community growth
 
