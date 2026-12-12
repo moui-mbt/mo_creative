@@ -12,11 +12,14 @@ There is no `v0.1.3` tag, GitHub Release, or mooncakes version yet. See
 | `moui-mbt/mo_creative` | Generic creative core | [`pkg.generated.mbti`](../pkg.generated.mbti) |
 | `moui-mbt/mo_creative/p5` | p5-style drawing layer and headless recorder | [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/sketch` | Host-facing fixed-step `FrameClock` | [`sketch/pkg.generated.mbti`](../sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/motion` | Deterministic fixed-tick platformer motion kernel | [`motion/pkg.generated.mbti`](../motion/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/moon_runner/game` | Moon Runner rules and `Runner` | [`examples/moon_runner/game/pkg.generated.mbti`](../examples/moon_runner/game/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/moon_runner/sketch` | Moon Runner p5 paint entry | [`examples/moon_runner/sketch/pkg.generated.mbti`](../examples/moon_runner/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/star_merge/game` | Star Merge rules | [`examples/star_merge/game/pkg.generated.mbti`](../examples/star_merge/game/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/meteor_break/game` | Meteor Break rules | [`examples/meteor_break/game/pkg.generated.mbti`](../examples/meteor_break/game/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/moon_snake/game` | Moon Snake rules | [`examples/moon_snake/game/pkg.generated.mbti`](../examples/moon_snake/game/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/platformer_lab/game` | Platformer Lab level, pickups, goal, respawn, and fixed-step rules | [`examples/platformer_lab/game/pkg.generated.mbti`](../examples/platformer_lab/game/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/platformer_lab/sketch` | Platformer Lab p5 paint, HUD, and deterministic drawing tests | [`examples/platformer_lab/sketch/pkg.generated.mbti`](../examples/platformer_lab/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/generative_orbit/sketch` | Generative Orbit sketch core | [`examples/generative_orbit/sketch/pkg.generated.mbti`](../examples/generative_orbit/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/particle_type/sketch` | Particle Type sketch core | [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/frame_player/sketch` | Host-frame player and deterministic playback state | [`examples/frame_player/sketch/pkg.generated.mbti`](../examples/frame_player/sketch/pkg.generated.mbti) |
@@ -62,7 +65,31 @@ The root public surface is grouped as follows. The exact signatures are in
   normalization.
 
 The root package imports only MoonBit core. It does not import `p5/`,
-`sketch/`, `examples/`, or a concrete platform backend.
+`sketch/`, `motion/`, `examples/`, or a concrete platform backend.
+
+## Motion kernel
+
+`moui-mbt/mo_creative/motion` is a pure fixed-tick platformer motion kernel.
+Import it with an alias such as `@motion`:
+
+```moonbit nocheck
+import {
+  "moui-mbt/mo_creative/motion" @motion,
+}
+```
+
+The package exposes `MotionConfig`, `MotionInput`, `Body`, `Motion::step`, and
+`camera_clamp_x`. It owns gravity, terminal fall speed, swept axis-by-axis tile
+movement, sub-pixel accumulators, coyote time, jump buffering, and variable jump
+height. The caller supplies `solid_at(tile_x, tile_y) -> Bool` and decides level
+bounds, pickups, hazards, goals, respawning, rendering, and input mapping.
+
+`examples/platformer_lab` is the reference consumer. Its rules and level live in
+`examples/platformer_lab/game`; p5 presentation lives in
+`examples/platformer_lab/sketch`. The kernel does not contain Moon Runner,
+Platformer Lab, or any other concrete game rules. See
+[`motion/README.mbt.md`](../motion/README.mbt.md) and
+[`moengine-motion.md`](moengine-motion.md) for the contract and provenance.
 
 ## p5 drawing layer
 

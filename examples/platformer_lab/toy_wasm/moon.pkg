@@ -1,0 +1,10 @@
+import {
+  "moui-mbt/mo_creative/examples/platformer_lab/game",
+  "moui-mbt/mo_creative/examples/platformer_lab/sketch" @paint,
+  "moui-mbt/mo_creative/examples/toy_canvas" @canvas,
+  "moui-mbt/mo_creative/p5",
+}
+
+supported_targets = "wasm-gc"
+
+pkgtype(kind: "foreign_library")

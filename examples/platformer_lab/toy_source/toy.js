@@ -1,0 +1,598 @@
+const LOGICAL_WIDTH = 960;
+const LOGICAL_HEIGHT = 540;
+const MAX_DPR = 2;
+const SYSTEM_FONT_STACK =
+  'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+const MONOSPACE_FONT_STACK =
+  '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
+const SERIF_FONT_STACK =
+  'Georgia, "Times New Roman", "Songti SC", "SimSun", serif';
+const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+const canvas = document.querySelector("#game");
+const loading = document.querySelector("#loading");
+const failure = document.querySelector("#failure");
+const ctx = canvas.getContext("2d", {
+  alpha: false,
+  desynchronized: true,
+});
+const hostTextMetricsState = {
+  engine: "Canvas2D measureText",
+  calls: 0,
+  fontStack: "system",
+  letterSpacingApi: "letterSpacing" in ctx ? "canvas2d" : "manual-per-glyph",
+  lastWidth: 0,
+};
+window.__moCreativeHostTextMetrics = hostTextMetricsState;
+
+let dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
+let instance = null;
+let motionPaused = Boolean(reduceMotionMedia?.matches);
+let textHandles = new Map();
+let nextTextHandle = 1;
+let imageHandles = new Map();
+let nextImageHandle = 1;
+const imageScratch = document.createElement("canvas");
+const imageScratchContext = imageScratch.getContext("2d");
+const imageTintScratch = document.createElement("canvas");
+const imageTintContext = imageTintScratch.getContext("2d");
+
+function publishMotionState() {
+  window.__moCreativeMotion = {
+    reduced: Boolean(reduceMotionMedia?.matches),
+    paused: motionPaused,
+  };
+}
+
+publishMotionState();
+reduceMotionMedia?.addEventListener?.("change", event => {
+  if (event.matches) {
+    motionPaused = true;
+    publishMotionState();
+  }
+});
+
+function fail(error) {
+  console.error(error);
+  loading?.classList.add("is-hidden");
+  if (failure) {
+    failure.hidden = false;
+    failure.textContent =
+      "Platformer Lab 启动失败。请通过本地 HTTP 服务打开页面，并确认 app.wasm 存在。";
+  }
+  window.__platformerLabState = "failed";
+}
+
+function configureCanvas() {
+  dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
+  canvas.width = Math.round(LOGICAL_WIDTH * dpr);
+  canvas.height = Math.round(LOGICAL_HEIGHT * dpr);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+}
+
+function colorChannels(r, g, b) {
+  return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+}
+
+function alpha(value) {
+  return Math.max(0, Math.min(1, Number(value) || 0));
+}
+
+function fontStackFor(familyCode) {
+  if (Number(familyCode) === 1) {
+    return { name: "monospace", stack: MONOSPACE_FONT_STACK };
+  }
+  if (Number(familyCode) === 2) {
+    return { name: "serif", stack: SERIF_FONT_STACK };
+  }
+  return { name: "system", stack: SYSTEM_FONT_STACK };
+}
+
+function applyTextFont(fontSize, fontWeight, italic, familyCode) {
+  const family = fontStackFor(familyCode);
+  const style = Number(italic) ? "italic " : "";
+  const weight = Math.max(100, Math.min(900, Number(fontWeight) || 400));
+  ctx.font = `${style}${weight} ${Math.max(1, Number(fontSize) || 1)}px ${family.stack}`;
+  hostTextMetricsState.fontStack = family.name;
+}
+
+function canvasLetterSpacingSupported() {
+  return "letterSpacing" in ctx;
+}
+
+function setCanvasLetterSpacing(spacing) {
+  const value = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
+  if (canvasLetterSpacingSupported()) {
+    ctx.letterSpacing = `${value}px`;
+  }
+  return value;
+}
+
+function measureTextWidth(value, spacing) {
+  const letterSpacing = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
+  if (letterSpacing === 0 || canvasLetterSpacingSupported()) {
+    return Math.max(0, ctx.measureText(value).width);
+  }
+  const parts = Array.from(value);
+  if (parts.length === 0) {
+    return 0;
+  }
+  let width = 0;
+  for (const part of parts) {
+    width += ctx.measureText(part).width;
+  }
+  return Math.max(0, width + Math.max(0, parts.length - 1) * letterSpacing);
+}
+
+function textMetricValues(fontSize) {
+  const probe = ctx.measureText("Mg");
+  const size = Math.max(1, Number(fontSize) || 1);
+  const ascent = Math.max(
+    0,
+    Number.isFinite(probe.fontBoundingBoxAscent)
+      ? probe.fontBoundingBoxAscent
+      : Number.isFinite(probe.actualBoundingBoxAscent)
+        ? probe.actualBoundingBoxAscent
+        : size * 0.8,
+  );
+  const descent = Math.max(
+    0,
+    Number.isFinite(probe.fontBoundingBoxDescent)
+      ? probe.fontBoundingBoxDescent
+      : Number.isFinite(probe.actualBoundingBoxDescent)
+        ? probe.actualBoundingBoxDescent
+        : size * 0.2,
+  );
+  const lineGap = Math.max(0, size * 1.2 - ascent - descent);
+  return { ascent, descent, lineGap };
+}
+
+function roundedRectPath(x, y, w, h, radius) {
+  const max = Math.max(0, Math.min(Math.abs(w), Math.abs(h)) / 2);
+  const r = Math.max(0, Math.min(radius, max));
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function setStrokeStyle(r, g, b, a, lineWidth, cap, join) {
+  ctx.strokeStyle = colorChannels(r, g, b);
+  ctx.globalAlpha = alpha(a);
+  ctx.lineWidth = Math.max(0.01, Number(lineWidth) || 1);
+  ctx.lineCap = ["round", "square", "butt"][Number(cap) || 0] || "round";
+  ctx.lineJoin =
+    ["miter", "bevel", "round"][Number(join) || 0] || "miter";
+}
+
+const compositeModes = [
+  "source-over",
+  "multiply",
+  "screen",
+  "overlay",
+  "darken",
+  "lighten",
+  "lighter",
+  "difference",
+  "exclusion",
+  "hard-light",
+  "soft-light",
+  "color-dodge",
+  "color-burn",
+];
+
+const canvasImports = {
+  begin_frame(width, height) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    if (canvasLetterSpacingSupported()) {
+      ctx.letterSpacing = "0px";
+    }
+    ctx.clearRect(0, 0, width * dpr, height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  },
+
+  end_frame() {},
+
+  set_transform(a, b, c, d, tx, ty) {
+    ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, tx * dpr, ty * dpr);
+  },
+
+  save() {
+    ctx.save();
+  },
+
+  restore() {
+    ctx.restore();
+  },
+
+  fill_rect(x, y, w, h, r, g, b, a) {
+    ctx.fillStyle = colorChannels(r, g, b);
+    ctx.globalAlpha = alpha(a);
+    ctx.fillRect(x, y, w, h);
+  },
+
+  fill_rounded_rect(x, y, w, h, radius, r, g, b, a) {
+    roundedRectPath(x, y, w, h, radius);
+    ctx.fillStyle = colorChannels(r, g, b);
+    ctx.globalAlpha = alpha(a);
+    ctx.fill();
+  },
+
+  stroke_rounded_rect(x, y, w, h, radius, width, r, g, b, a) {
+    roundedRectPath(x, y, w, h, radius);
+    setStrokeStyle(r, g, b, a, width, 0, 0);
+    ctx.stroke();
+  },
+
+  clear_rect(x, y, w, h) {
+    ctx.clearRect(x, y, w, h);
+  },
+
+  begin_image(width, height) {
+    const handle = nextImageHandle++;
+    const imageData = new ImageData(
+      Math.max(1, Number(width) || 0),
+      Math.max(1, Number(height) || 0),
+    );
+    imageHandles.set(handle, {
+      width: imageData.width,
+      height: imageData.height,
+      data: imageData.data,
+      imageData,
+    });
+    return handle;
+  },
+
+  image_chunk(handle, chunk, w0, w1, w2, w3, w4, w5, w6, w7) {
+    const entry = imageHandles.get(handle);
+    if (!entry) {
+      return;
+    }
+    const words = [w0, w1, w2, w3, w4, w5, w6, w7];
+    const view = new DataView(entry.data.buffer);
+    const base = Number(chunk) * 32;
+    for (let index = 0; index < words.length; index += 1) {
+      const offset = base + index * 4;
+      if (offset + 4 <= entry.data.length) {
+        view.setInt32(offset, words[index] | 0, true);
+      }
+    }
+  },
+
+  draw_image(handle, x, y, width, height, opacity, hasTint, tr, tg, tb, ta) {
+    const entry = imageHandles.get(handle);
+    if (!entry || width <= 0 || height <= 0) {
+      return;
+    }
+    imageScratch.width = entry.width;
+    imageScratch.height = entry.height;
+    imageScratchContext.putImageData(entry.imageData, 0, 0);
+    let source = imageScratch;
+    if (Number(hasTint)) {
+      imageTintScratch.width = entry.width;
+      imageTintScratch.height = entry.height;
+      imageTintContext.clearRect(0, 0, entry.width, entry.height);
+      imageTintContext.drawImage(imageScratch, 0, 0);
+      imageTintContext.globalCompositeOperation = "multiply";
+      imageTintContext.globalAlpha = alpha(ta);
+      imageTintContext.fillStyle = colorChannels(tr, tg, tb);
+      imageTintContext.fillRect(0, 0, entry.width, entry.height);
+      imageTintContext.globalCompositeOperation = "destination-in";
+      imageTintContext.globalAlpha = 1;
+      imageTintContext.drawImage(imageScratch, 0, 0);
+      imageTintContext.globalCompositeOperation = "source-over";
+      source = imageTintScratch;
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha(opacity);
+    ctx.drawImage(source, x, y, width, height);
+    ctx.restore();
+  },
+
+  end_image(handle) {
+    imageHandles.delete(handle);
+  },
+
+  begin_path() {
+    ctx.beginPath();
+  },
+
+  path_move_to(x, y) {
+    ctx.moveTo(x, y);
+  },
+
+  path_line_to(x, y) {
+    ctx.lineTo(x, y);
+  },
+
+  path_quad_to(cx, cy, x, y) {
+    ctx.quadraticCurveTo(cx, cy, x, y);
+  },
+
+  path_cubic_to(c1x, c1y, c2x, c2y, x, y) {
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+  },
+
+  path_close() {
+    ctx.closePath();
+  },
+
+  fill_path(r, g, b, a) {
+    ctx.fillStyle = colorChannels(r, g, b);
+    ctx.globalAlpha = alpha(a);
+    ctx.fill();
+  },
+
+  stroke_path(r, g, b, a, width, cap, join) {
+    setStrokeStyle(r, g, b, a, width, cap, join);
+    ctx.stroke();
+  },
+
+  clip_path() {
+    ctx.save();
+    ctx.clip();
+  },
+
+  clip_end() {
+    ctx.restore();
+  },
+
+  begin_text() {
+    const handle = nextTextHandle++;
+    textHandles.set(handle, "");
+    return handle;
+  },
+
+  text_append(handle, codePoint) {
+    const value = textHandles.get(handle);
+    if (value !== undefined) {
+      textHandles.set(handle, value + String.fromCodePoint(Number(codePoint)));
+    }
+  },
+
+  measure_text(
+    handle,
+    fontSize,
+    fontWeight,
+    italic,
+    familyCode,
+    letterSpacing,
+    field,
+  ) {
+    const value = textHandles.get(handle) ?? "";
+    applyTextFont(fontSize, fontWeight, italic, familyCode);
+    const spacing = setCanvasLetterSpacing(letterSpacing);
+    let result = 0;
+    if (Number(field) === 0) {
+      result = measureTextWidth(value, spacing);
+      hostTextMetricsState.lastWidth = result;
+    } else {
+      const metrics = textMetricValues(fontSize);
+      if (Number(field) === 1) result = metrics.ascent;
+      if (Number(field) === 2) result = metrics.descent;
+      if (Number(field) === 3) result = metrics.lineGap;
+    }
+    hostTextMetricsState.calls += 1;
+    hostTextMetricsState.letterSpacingApi = canvasLetterSpacingSupported()
+      ? "canvas2d"
+      : "manual-per-glyph";
+    return result;
+  },
+
+  end_text(handle) {
+    textHandles.delete(handle);
+  },
+
+  fill_text(
+    handle,
+    x,
+    y,
+    r,
+    g,
+    b,
+    a,
+    fontSize,
+    fontWeight,
+    italic,
+    familyCode,
+    alignH,
+    alignV,
+    hasStroke,
+    sr,
+    sg,
+    sb,
+    sa,
+    strokeWidth,
+    letterSpacing,
+  ) {
+    const value = textHandles.get(handle) ?? "";
+    textHandles.delete(handle);
+    if (value.length === 0) {
+      return;
+    }
+    applyTextFont(fontSize, fontWeight, italic, familyCode);
+    const spacing = setCanvasLetterSpacing(letterSpacing);
+    ctx.textAlign = ["left", "center", "right"][Number(alignH) || 0] ?? "left";
+    ctx.textBaseline =
+      ["top", "middle", "bottom", "alphabetic"][Number(alignV) || 0] ??
+      "alphabetic";
+    ctx.fillStyle = colorChannels(r, g, b);
+    ctx.globalAlpha = alpha(a);
+    const manualSpacing = spacing !== 0 && !canvasLetterSpacingSupported();
+    if (manualSpacing) {
+      const total = measureTextWidth(value, spacing);
+      let cursor =
+        x -
+        (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
+      ctx.textAlign = "left";
+      for (const part of Array.from(value)) {
+        ctx.fillText(part, cursor, y);
+        cursor += ctx.measureText(part).width + spacing;
+      }
+      if (Number(hasStroke)) {
+        setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
+        cursor =
+          x -
+          (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
+        for (const part of Array.from(value)) {
+          ctx.strokeText(part, cursor, y);
+          cursor += ctx.measureText(part).width + spacing;
+        }
+      }
+    } else {
+      ctx.fillText(value, x, y);
+      if (Number(hasStroke)) {
+        setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
+        ctx.strokeText(value, x, y);
+      }
+    }
+  },
+
+  set_blend_mode(mode) {
+    ctx.globalCompositeOperation =
+      compositeModes[Number(mode) || 0] ?? "source-over";
+  },
+
+  set_smoothing(enabled) {
+    ctx.imageSmoothingEnabled = Boolean(Number(enabled));
+  },
+};
+
+function logicalX(event) {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0) {
+    return LOGICAL_WIDTH / 2;
+  }
+  return ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+}
+
+function setPointer(event, down) {
+  instance?.exports.toy_pointer?.(logicalX(event), down ? 1 : 0);
+}
+
+function bindInput() {
+  let activePointer = null;
+
+  canvas.addEventListener("pointerdown", event => {
+    canvas.focus({ preventScroll: true });
+    event.preventDefault();
+    activePointer = event.pointerId;
+    setPointer(event, true);
+    canvas.setPointerCapture?.(event.pointerId);
+  });
+
+  canvas.addEventListener("pointermove", event => {
+    if (activePointer === event.pointerId) {
+      setPointer(event, true);
+    }
+  });
+
+  window.addEventListener("pointerup", event => {
+    if (activePointer !== event.pointerId) {
+      return;
+    }
+    event.preventDefault();
+    setPointer(event, false);
+    activePointer = null;
+  });
+
+  window.addEventListener("pointercancel", event => {
+    if (activePointer === event.pointerId) {
+      activePointer = null;
+      instance?.exports.toy_pointer?.(0, 0);
+    }
+  });
+
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
+
+  window.addEventListener("keydown", event => {
+    const code = event.code;
+    const action = {
+      ArrowLeft: 0,
+      KeyA: 0,
+      ArrowRight: 1,
+      KeyD: 1,
+      Space: 2,
+      ArrowUp: 2,
+      KeyW: 2,
+      KeyR: 3,
+    }[code];
+    if (action !== undefined) {
+      event.preventDefault();
+      if (!event.repeat) {
+        instance?.exports.toy_action?.(action, 1);
+      }
+    }
+  });
+
+  window.addEventListener("keyup", event => {
+    const code = event.code;
+    const action = {
+      ArrowLeft: 0,
+      KeyA: 0,
+      ArrowRight: 1,
+      KeyD: 1,
+      Space: 2,
+      ArrowUp: 2,
+      KeyW: 2,
+    }[code];
+    if (action !== undefined) {
+      event.preventDefault();
+      instance?.exports.toy_action?.(action, 0);
+    }
+  });
+}
+
+async function boot() {
+  window.__platformerLabState = "loading";
+  configureCanvas();
+  bindInput();
+  const response = await fetch("./app.wasm", { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`app.wasm: ${response.status} ${response.statusText}`);
+  }
+  const bytes = await response.arrayBuffer();
+  const result = await WebAssembly.instantiate(bytes, {
+    moon_game_canvas: canvasImports,
+  });
+  instance = result.instance;
+  instance.exports._start?.();
+  loading?.classList.add("is-hidden");
+  window.__platformerLabState = "running";
+  publishMotionState();
+  if (!motionPaused) {
+    let last = 0;
+    const frame = now => {
+      const next = Math.max(now, last);
+      last = next;
+      instance.exports.toy_tick?.(next);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+}
+
+window.addEventListener("resize", () => {
+  const next = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
+  if (next !== dpr) {
+    configureCanvas();
+  }
+});
+
+window.__platformerLabState = "loading";
+boot().catch(fail);

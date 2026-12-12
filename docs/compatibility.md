@@ -12,9 +12,9 @@ promise that every future idea will be implemented.
   package changed from a Moon Runner-specific game engine to a generic
   creative core.
 - `main` currently targets the unreleased `0.1.3` line. It adds the Audio
-  Reactive Visualizer as a showcase example; it does not add an audio decoder
-  or audio pipeline to the root package. The current public baseline remains
-  the annotated `v0.1.2` tag.
+  Reactive Visualizer as a showcase example and the reusable `motion/`
+  platformer kernel; it does not add an audio decoder or audio pipeline to the
+  root package. The current public baseline remains the annotated `v0.1.2` tag.
 - Patch releases should not intentionally break the public API, but 0.x
   releases are not a stability guarantee. Fixes that require a breaking
   change should use a new minor version.
@@ -27,13 +27,13 @@ guides; the generated interface and compiled tests are authoritative.
 
 ## What is covered
 
-The root package `moui-mbt/mo_creative`, `moui-mbt/mo_creative/p5`, and
-`moui-mbt/mo_creative/sketch` are the library API covered by the module
-version. Examples and Toy composition packages are maintained reference
-implementations: they are tested and kept buildable, but their internal package
-structure may change as demos evolve. If an example package is intentionally
-published as a reusable API, document that decision here and in
-[`docs/api.md`](api.md).
+The root package `moui-mbt/mo_creative`, `moui-mbt/mo_creative/p5`,
+`moui-mbt/mo_creative/sketch`, and `moui-mbt/mo_creative/motion` are the library
+API covered by the module version. Examples and Toy composition packages are
+maintained reference implementations: they are tested and kept buildable, but
+their internal package structure may change as demos evolve. If an example
+package is intentionally published as a reusable API, document that decision
+here and in [`docs/api.md`](api.md).
 
 The in-repository p5 layer is a deliberately smaller subset of p5. Its missing
 features are not compatibility bugs. Current limitations include no built-in

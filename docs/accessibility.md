@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the twelve
+This page describes the accessibility work and automated checks for the thirteen
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -8,7 +8,8 @@ WCAG conformance or equivalent gameplay for every input method.
 
 The checks cover the built pages for:
 
-- four games: Moon Runner, Star Merge, Meteor Break, Moon Snake;
+- five games: Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer
+  Lab;
 - three p5-style creative sketches: Generative Orbit, Particle Type, P5
   Playground;
 - the host frame demo: Host Frame Player;
@@ -69,7 +70,7 @@ npm run a11y
 
 ## Shared page structure
 
-All twelve pages now provide:
+All thirteen pages now provide:
 
 - a skip link to `#main-content`;
 - a `header`, one `main#main-content`, and a `footer` (the visible heading and
@@ -90,7 +91,7 @@ document order.
 
 ## Keyboard paths
 
-The canvas is the primary keyboard target. The two sketches, the frame player,
+The canvas is the primary keyboard target. The three sketches, the frame player,
 and the video player also expose a visible pause/play button.
 
 | Entry | Keyboard controls |
@@ -107,6 +108,7 @@ and the video player also expose a visible pause/play button.
 | Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts. |
 | Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts. |
 | Moon Snake | Arrow keys or WASD turn; Space or Enter performs the primary action; R restarts. |
+| Platformer Lab | A, D, or Left/Right moves; Space, Up, or W jumps; R restarts. Touch moves on the left/right thirds and jumps in the middle. |
 
 The keyboard paths are descriptions of the existing controls; this work does
 not add a new game framework or claim that every game is fully playable with
@@ -127,9 +129,9 @@ rules remove decorative transitions and load-spinner animation.
   lays out its default text once, and the audio visualizer paints its initial
   silent/synthetic frame without starting an `AudioContext`, so their
   reduced-motion canvas is not blank.
-- The four games do not start their rAF game loop when reduced motion is active.
+- The five games do not start their rAF game loop when reduced motion is active.
   The game controls remain bound, but there is currently no in-page resume
-  control for those four games. After changing the operating-system preference,
+  control for those five games. After changing the operating-system preference,
   reload the page to start a normal-motion session.
 
 The automated check verifies the reported state, the disabled loading animation,
@@ -162,7 +164,7 @@ complete audit of every in-canvas status cue or game mechanic.
   cues, screen-reader announcements, alternative gameplay modes, and complete
   input equivalence are out of scope.
 - Reduced-motion support pauses animation but does not provide a reduced-motion
-  gameplay mode for the four games.
+  gameplay mode for the five games.
 - The browser gate runs only Chromium in CI. Safari/Firefox behavior, mobile
   screen readers, switch control, and OS-level accessibility settings beyond
   reduced motion have not been exhaustively tested.
