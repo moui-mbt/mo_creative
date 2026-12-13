@@ -23,7 +23,7 @@ pub(all) struct Particle {
 
 ///|
 pub struct ParticleSystem {
-  priv mut particles : Array[Particle]
+  priv particles : Array[Particle]
   priv rng : Rng
 }
 
@@ -80,8 +80,9 @@ pub fn ParticleSystem::update(self : ParticleSystem, delta_s : Double) -> Unit {
   if delta_s <= 0.0 {
     return
   }
-  let alive : Array[Particle] = []
-  for particle in self.particles {
+  let mut write = 0
+  for read in 0..<self.particles.length() {
+    let particle = self.particles[read]
     particle.life = particle.life - delta_s
     if particle.life <= 0.0 {
       continue
@@ -102,9 +103,12 @@ pub fn ParticleSystem::update(self : ParticleSystem, delta_s : Double) -> Unit {
     particle.vx = particle.vx * drag
     particle.x = particle.x + particle.vx * delta_s
     particle.y = particle.y + particle.vy * delta_s
-    alive.push(particle)
+    if read != write {
+      self.particles[write] = particle
+    }
+    write = write + 1
   }
-  self.particles = alive
+  self.particles.truncate(write)
 }
 
 ///|

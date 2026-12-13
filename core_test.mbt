@@ -133,6 +133,18 @@ test "particle system emits, updates, and clears pooled particles" {
 }
 
 ///|
+test "particle update reuses the pooled particle array" {
+  let particles = ParticleSystem::new(17)
+  particles.emit(@mo_creative.Dust, 0.0, 0.0, 6, life=1.0)
+  let pooled = particles.particles()
+  let initial_life = pooled[0].life
+  particles.update(0.1)
+  assert_eq(particles.live_count(), 6)
+  assert_true(physical_equal(pooled, particles.particles()))
+  assert_true(particles.particles()[0].life < initial_life)
+}
+
+///|
 test "seeded particle systems repeat the same emission" {
   let left = ParticleSystem::new(0xB11B)
   let right = ParticleSystem::new(0xB11B)

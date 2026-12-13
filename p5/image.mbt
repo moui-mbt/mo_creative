@@ -144,21 +144,13 @@ pub fn Image::height(self : Image) -> Int32 {
 ///|
 /// Returns an independent RGBA8 copy of the image.
 pub fn Image::to_rgba(self : Image) -> Bytes {
-  let output = FixedArray::make(self.data_.length(), b'\x00')
-  for index in 0..<self.data_.length() {
-    output[index] = self.data_[index]
-  }
-  output.unsafe_reinterpret_as_bytes()
+  self.data_.copy().unsafe_reinterpret_as_bytes()
 }
 
 ///|
 /// Returns an independent, deep copy of the image.
 pub fn Image::copy(self : Image) -> Image {
-  let output = FixedArray::make(self.data_.length(), b'\x00')
-  for index in 0..<self.data_.length() {
-    output[index] = self.data_[index]
-  }
-  { width_: self.width_, height_: self.height_, data_: output, }
+  { width_: self.width_, height_: self.height_, data_: self.data_.copy(), }
 }
 
 ///|
@@ -321,28 +313,48 @@ fn horizontal_blur(
   width : Int32,
   height : Int32,
   radius : Int32,
-  channel : Int32,
 ) -> Unit {
   let window = radius * 2 + 1
   let half = window / 2
   let last = width - 1
   for y in 0..<height {
     let row = y * width * 4
-    let mut sum = 0
+    let mut sum_r = 0
+    let mut sum_g = 0
+    let mut sum_b = 0
+    let mut sum_a = 0
     let mut sample = -radius
     while sample <= radius {
       let x = sample.max(0).min(last)
-      sum += source[row + x * 4 + channel].to_int()
+      let offset = row + x * 4
+      sum_r += source[offset].to_int()
+      sum_g += source[offset + 1].to_int()
+      sum_b += source[offset + 2].to_int()
+      sum_a += source[offset + 3].to_int()
       sample += 1
     }
     for x in 0..<width {
-      target[row + x * 4 + channel] = ((sum + half) / window).to_byte()
+      let offset = row + x * 4
+      target[offset] = ((sum_r + half) / window).to_byte()
+      target[offset + 1] = ((sum_g + half) / window).to_byte()
+      target[offset + 2] = ((sum_b + half) / window).to_byte()
+      target[offset + 3] = ((sum_a + half) / window).to_byte()
       let leaving = x - radius
       let entering = x + radius + 1
-      let leave_index = row + leaving.max(0).min(last) * 4 + channel
-      let enter_index = row + entering.max(0).min(last) * 4 + channel
-      sum -= source[leave_index].to_int()
-      sum += source[enter_index].to_int()
+      let leave_index = row + leaving.max(0).min(last) * 4
+      let enter_index = row + entering.max(0).min(last) * 4
+      sum_r = sum_r -
+        source[leave_index].to_int() +
+        source[enter_index].to_int()
+      sum_g = sum_g -
+        source[leave_index + 1].to_int() +
+        source[enter_index + 1].to_int()
+      sum_b = sum_b -
+        source[leave_index + 2].to_int() +
+        source[enter_index + 2].to_int()
+      sum_a = sum_a -
+        source[leave_index + 3].to_int() +
+        source[enter_index + 3].to_int()
     }
   }
 }
@@ -354,27 +366,47 @@ fn vertical_blur(
   width : Int32,
   height : Int32,
   radius : Int32,
-  channel : Int32,
 ) -> Unit {
   let window = radius * 2 + 1
   let half = window / 2
   let last = height - 1
   for x in 0..<width {
-    let mut sum = 0
+    let mut sum_r = 0
+    let mut sum_g = 0
+    let mut sum_b = 0
+    let mut sum_a = 0
     let mut sample = -radius
     while sample <= radius {
       let y = sample.max(0).min(last)
-      sum += source[(y * width + x) * 4 + channel].to_int()
+      let offset = (y * width + x) * 4
+      sum_r += source[offset].to_int()
+      sum_g += source[offset + 1].to_int()
+      sum_b += source[offset + 2].to_int()
+      sum_a += source[offset + 3].to_int()
       sample += 1
     }
     for y in 0..<height {
-      target[(y * width + x) * 4 + channel] = ((sum + half) / window).to_byte()
+      let offset = (y * width + x) * 4
+      target[offset] = ((sum_r + half) / window).to_byte()
+      target[offset + 1] = ((sum_g + half) / window).to_byte()
+      target[offset + 2] = ((sum_b + half) / window).to_byte()
+      target[offset + 3] = ((sum_a + half) / window).to_byte()
       let leaving = y - radius
       let entering = y + radius + 1
-      let leave_index = (leaving.max(0).min(last) * width + x) * 4 + channel
-      let enter_index = (entering.max(0).min(last) * width + x) * 4 + channel
-      sum -= source[leave_index].to_int()
-      sum += source[enter_index].to_int()
+      let leave_index = (leaving.max(0).min(last) * width + x) * 4
+      let enter_index = (entering.max(0).min(last) * width + x) * 4
+      sum_r = sum_r -
+        source[leave_index].to_int() +
+        source[enter_index].to_int()
+      sum_g = sum_g -
+        source[leave_index + 1].to_int() +
+        source[enter_index + 1].to_int()
+      sum_b = sum_b -
+        source[leave_index + 2].to_int() +
+        source[enter_index + 2].to_int()
+      sum_a = sum_a -
+        source[leave_index + 3].to_int() +
+        source[enter_index + 3].to_int()
     }
   }
 }
@@ -387,14 +419,8 @@ fn Image::apply_blur(self : Image, radius : Int32) -> Unit {
   let width = self.width_
   let height = self.height_
   let horizontal = FixedArray::make(self.data_.length(), b'\x00')
-  let vertical = FixedArray::make(self.data_.length(), b'\x00')
-  for channel in 0..<4 {
-    horizontal_blur(self.data_, horizontal, width, height, radius, channel)
-    vertical_blur(horizontal, vertical, width, height, radius, channel)
-  }
-  for index in 0..<self.data_.length() {
-    self.data_[index] = vertical[index]
-  }
+  horizontal_blur(self.data_, horizontal, width, height, radius)
+  vertical_blur(horizontal, self.data_, width, height, radius)
 }
 
 ///|
@@ -453,8 +479,8 @@ fn Image::apply_morphology(self : Image, erode : Bool) -> Unit {
 ///
 /// Every write is clamped to `0..=255` through `Byte`. Invalid parameters
 /// raise `ImageError::InvalidFilter` before any pixel is modified. A blur
-/// allocates temporary buffers of the same RGBA size, so filtering a
-/// near-limit image can temporarily use more than the 64 MiB pixel budget.
+/// allocates one temporary RGBA-sized buffer, so filtering a near-limit image
+/// can temporarily use about twice the 64 MiB pixel budget.
 pub fn Image::filter_in_place(
   self : Image,
   filter : Filter,
