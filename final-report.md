@@ -636,6 +636,6 @@ Lab game/sketch、P5 Playground sketch；有意跳过 wasm-only Toy 组合根，
 ## PR 信息
 
 - 分支：`wzzc-dev/mo-creative-audit-p0-p1`
-- PR：创建后回填 URL
+- PR：[#16](https://github.com/moui-mbt/mo_creative/pull/16)
 - 基线：`0a818d15d706bf441411922a2884550d04c05ed2`
 - 本报告不表示已合并、已发布或已创建 tag。
