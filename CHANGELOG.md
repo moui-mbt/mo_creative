@@ -85,6 +85,11 @@ GitHub Release, or mooncakes version has been created.
 
 ### Changed
 
+- Performance hot paths now avoid redundant whole-buffer work: particle updates
+  compact the pooled array in place instead of replacing it, image/export
+  copies use block copies, and box blur fuses the four channel passes and
+  reuses the destination buffer. Public APIs, pixel results, showcase URLs, and
+  Toy manifests are unchanged.
 - The module and npm tooling versions are set to the unreleased `0.1.3` branch
   target. `0.1.2` remains the current public release.
 - The root creative core is unchanged: audio features remain an example-level

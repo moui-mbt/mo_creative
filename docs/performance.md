@@ -155,6 +155,22 @@ The 64 MiB image boundary case deliberately allocates one full-size image only
 once rather than copying it in the churn loop, keeping the package tests within
 the normal CI budget. The tests assert behavior and bounds, not elapsed time.
 
+### Hot-path microbenchmarks
+
+Two opt-in `moon bench` suites cover the allocation-sensitive paths used by the
+showcase:
+
+```sh
+moon bench --target native --release particles_bench_test.mbt
+moon bench --target native --release p5/image_bench_test.mbt
+```
+
+The particle suite keeps 12 and 128 live particles across 1,000 updates. The
+image suite measures RGBA export, deep copy, and 8-pixel box blur at
+512×384 and 1024×768. These are developer diagnostics for before/after work,
+not CI gates; CI continues to use the deterministic soak tests and the browser
+frame/memory thresholds above.
+
 ### Not covered
 
 - native allocator/RSS behavior, real-device memory pressure, and long-running
