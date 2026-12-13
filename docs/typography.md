@@ -173,6 +173,25 @@ The measurer is called with the candidate strings that will be drawn; a host
 that uses `measureText` therefore gets width decisions for the same font stack
 that draws the result.
 
+### Measured wrapping cost
+
+The 2026-12-13 audit measured the candidate-based wrapping path with
+`p5/text_layout_bench_test.mbt`, an opt-in native `moon bench` suite. Inputs
+that fit in a small number of candidate strings scaled close to linearly:
+900, 1800, and 3600 char-wrapped characters had three-run medians of 158.70 µs,
+308.05 µs, and 611.24 µs respectively. A near-full-width word sequence exposed
+the superlinear case: 900 words measured 5.20 ms and 1800 words measured
+19.60 ms (3.77× for twice the input).
+
+The cause is at [`layout_text`](../p5/text_layout.mbt) and its helpers:
+`current.to_string() + ch.to_string()` or `current + pending_spaces + text`
+rebuilds a candidate, then `measure(candidate)` remeasures the whole candidate
+for every addition. Removing that work would need a shaping-preserving
+incremental measurement design because Canvas2D `measureText` may include
+kerning and ligatures and is not necessarily additive. The audit therefore
+deferred this optimization; see
+[`performance.md`](performance.md#opt-in-text-layout-measurement).
+
 ## Native fallback
 
 `Recorder` and `NullSurface` use a deterministic equal-advance approximation:

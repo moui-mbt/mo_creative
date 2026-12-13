@@ -27,6 +27,9 @@ pub fn FrameClock::new(
 
 ///|
 pub fn FrameClock::advance(self : FrameClock, now_ms : Double) -> Int32 {
+  if !now_ms.is_finite() {
+    return 0
+  }
   let delta = if self.started { now_ms - self.last_ms } else { 0.0 }
   self.started = true
   self.last_ms = now_ms

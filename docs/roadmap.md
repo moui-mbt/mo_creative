@@ -193,6 +193,15 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Remaining host work
 
+- Design a backward-compatible batched image-upload ABI so `draw_image` can
+  stop exporting a full RGBA copy and making 28,800 chunk calls per 640×360
+  frame. Any new import must keep explicit size/error contracts and update every
+  Canvas2D host and Toy package together.
+- Evaluate a shaping-preserving incremental text layout measurement. The audit
+  confirmed superlinear near-full-width word wrapping, but additive width
+  caching alone would change kerning/ligature decisions.
+- Add native allocator/RSS instrumentation before making native memory claims;
+  the current performance gate only measures the browser JS heap.
 - Add a host resource-loading/asset-pack contract.
 - Add native export design and dedicated H.264/other-container fixtures only if
   owner review decides the asset-size and browser-support tradeoff is worth it.
