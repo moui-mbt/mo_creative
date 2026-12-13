@@ -233,6 +233,73 @@ test "image box blur has known 3x3 edge-clamped results including alpha" {
 }
 
 ///|
+fn reference_box_blur(
+  source : FixedArray[Byte],
+  width : Int32,
+  height : Int32,
+  radius : Int32,
+) -> FixedArray[Byte] {
+  let horizontal = FixedArray::make(source.length(), b'\x00')
+  let vertical = FixedArray::make(source.length(), b'\x00')
+  let window = radius * 2 + 1
+  let half = window / 2
+  for y in 0..<height {
+    for x in 0..<width {
+      for channel in 0..<4 {
+        let mut sum = 0
+        let mut offset = -radius
+        while offset <= radius {
+          let sample_x = (x + offset).max(0).min(width - 1)
+          sum += source[(y * width + sample_x) * 4 + channel].to_int()
+          offset += 1
+        }
+        horizontal[(y * width + x) * 4 + channel] = ((sum + half) / window).to_byte()
+      }
+    }
+  }
+  for y in 0..<height {
+    for x in 0..<width {
+      for channel in 0..<4 {
+        let mut sum = 0
+        let mut offset = -radius
+        while offset <= radius {
+          let sample_y = (y + offset).max(0).min(height - 1)
+          sum += horizontal[(sample_y * width + x) * 4 + channel].to_int()
+          offset += 1
+        }
+        vertical[(y * width + x) * 4 + channel] = ((sum + half) / window).to_byte()
+      }
+    }
+  }
+  vertical
+}
+
+///|
+test "image box blur matches an independent all-channel reference" {
+  let width = 5
+  let height = 4
+  let source = FixedArray::make(width * height * 4, b'\x00')
+  for pixel in 0..<(width * height) {
+    source[pixel * 4] = (pixel * 37 + 11).to_byte()
+    source[pixel * 4 + 1] = (pixel * 53 + 29).to_byte()
+    source[pixel * 4 + 2] = (pixel * 71 + 43).to_byte()
+    source[pixel * 4 + 3] = (pixel * 19 + 101).to_byte()
+  }
+  let image = @p5.Image::from_rgba(
+    width,
+    height,
+    source.unsafe_reinterpret_as_bytes(),
+  )
+  let original = image.to_rgba()
+  let expected = reference_box_blur(source, width, height, 2)
+  assert_eq(
+    image.filter(@p5.Filter::Blur(2)).to_rgba(),
+    expected.unsafe_reinterpret_as_bytes(),
+  )
+  assert_eq(image.to_rgba(), original)
+}
+
+///|
 test "image morphology erodes and dilates alpha with clamped edges" {
   let source = FixedArray::make(36, b'\x00')
   let alphas = [255, 10, 20, 30, 40, 50, 60, 70, 255]
