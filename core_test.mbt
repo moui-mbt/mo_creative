@@ -93,6 +93,42 @@ test "fixed step clamps host stalls" {
 }
 
 ///|
+test "fixed step sanitizes non-finite configuration and deltas" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let infinite_rate = FixedStep::new(steps_per_second=infinity)
+  assert_true((infinite_rate.step_seconds() - 1.0 / 60.0).abs() < 1.0e-12)
+  assert_eq(infinite_rate.push(infinity), 4)
+  assert_true(infinite_rate.accumulator_ms().is_finite())
+  let nan_rate = FixedStep::new(steps_per_second=nan)
+  assert_true((nan_rate.step_seconds() - 1.0 / 60.0).abs() < 1.0e-12)
+  assert_eq(nan_rate.push(20.0), 1)
+  let infinite_cap = FixedStep::new(max_frame_ms=infinity)
+  assert_eq(infinite_cap.push(40.0), 2)
+  assert_true(infinite_cap.accumulator_ms().is_finite())
+  let residual = infinite_cap.accumulator_ms()
+  assert_eq(infinite_cap.push(nan), 0)
+  assert_eq(infinite_cap.accumulator_ms(), residual)
+  assert_eq(infinite_cap.push(-infinity), 0)
+  assert_eq(infinite_cap.accumulator_ms(), residual)
+  let zero_cap = FixedStep::new(max_frame_ms=0.0)
+  assert_eq(zero_cap.push(1000.0), 0)
+  assert_eq(zero_cap.accumulator_ms(), 0.0)
+}
+
+///|
+test "fixed step avoids int overflow for huge finite frame caps" {
+  let step = FixedStep::new(
+    steps_per_second=1.0,
+    max_frame_ms=1.0e12,
+    max_steps=4,
+  )
+  assert_eq(step.push(1.0e12), 4)
+  assert_true(step.accumulator_ms().is_finite())
+  assert_true(step.accumulator_ms() > 9.0e11)
+}
+
+///|
 test "rng is deterministic by seed" {
   let a = Rng::new(0xB11B)
   let b = Rng::new(0xB11B)
@@ -157,6 +193,63 @@ test "seeded particle systems repeat the same emission" {
     assert_eq(a.vy, b.vy)
     assert_eq(a.size, b.size)
     assert_eq(a.life, b.life)
+  }
+}
+
+///|
+test "particle system rejects non-finite updates and emission inputs" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let particles = ParticleSystem::new(23)
+  particles.emit(@mo_creative.Glow, 10.0, 20.0, 2, life=1.0)
+  let initial_life = particles.particles()[0].life
+  particles.update(nan)
+  assert_eq(particles.live_count(), 2)
+  assert_eq(particles.particles()[0].life, initial_life)
+  particles.emit(
+    @mo_creative.Spark,
+    nan,
+    infinity,
+    1,
+    speed=nan,
+    size=infinity,
+    life=nan,
+  )
+  assert_eq(particles.live_count(), 3)
+  let spawned = particles.particles()[2]
+  assert_eq(spawned.x, 0.0)
+  assert_eq(spawned.y, 0.0)
+  assert_true(spawned.vx.is_finite())
+  assert_true(spawned.vy.is_finite())
+  assert_true(spawned.life.is_finite())
+  assert_true(spawned.life > 0.0)
+  assert_true(spawned.max_life.is_finite())
+  assert_true(spawned.size.is_finite())
+  particles.update(infinity)
+  assert_eq(particles.live_count(), 0)
+}
+
+///|
+test "particle system expires all particles on huge finite deltas" {
+  let particles = ParticleSystem::new(29)
+  particles.emit(@mo_creative.Debris, 0.0, 0.0, 3, life=1.0)
+  particles.update(1.0e308)
+  assert_eq(particles.live_count(), 0)
+}
+
+///|
+test "particle compaction drops non-finite pooled records" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let particles = ParticleSystem::new(31)
+  particles.emit(@mo_creative.Dust, 0.0, 0.0, 3, life=1.0)
+  particles.particles()[1].x = nan
+  particles.update(0.1)
+  assert_eq(particles.live_count(), 2)
+  for particle in particles.particles() {
+    assert_true(particle.x.is_finite())
+    assert_true(particle.y.is_finite())
+    assert_true(particle.life.is_finite())
   }
 }
 

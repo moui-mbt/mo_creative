@@ -75,8 +75,10 @@ used as a pass/fail condition because it is display- and runner-dependent.
 from `requestVideoFrameCallback`, with a 30 FPS rAF fallback, so it also follows
 the source video cadence. Their local target is that cadence, not 60 FPS for
 every rAF callback. `image-playground` has no fixed source cadence; its local
-target is normal rAF, but headless Chromium measured about 30 FPS while cycling
-filters, so its gate is the same CI floor rather than a 60 FPS target.
+target is normal rAF. Before the 2026-12-13 image-upload host change, headless
+Chromium measured a three-run median of 30.00 FPS while cycling filters; the
+three-run median after the change was 36.55 FPS. Its gate remains the same CI
+floor rather than a fixed 60 FPS target.
 `typography-playground` also runs on normal rAF and remained near 60 FPS while
 cycling text and font parameters in the reference run. `audio-reactive-visualizer`
 runs on normal rAF with the synthetic fallback; enabling Web Audio is a separate
@@ -111,6 +113,33 @@ CI floor. P5 Playground measured 5,400 B, Video Player 2,728 B, Image Playground
 Reactive Visualizer measured 3,392 B; Platformer Lab measured -5,732 B. Heap
 values vary between runs and should be read from the artifact rather than
 treated as a fixed benchmark.
+
+### 2026-12-13 image-upload follow-up
+
+The 640×360 RGBA image is redrawn every frame, so the old host performed
+28,800 `image_chunk` calls per frame. Each call allocated a temporary
+eight-element JavaScript array and a new `DataView`, and `begin_image`
+allocated a new `ImageData` every frame. The host now caches one `DataView`,
+removes the array for full chunks, reuses one matching `ImageData`, clears it to
+preserve blank-buffer semantics, and validates dimensions and the 64 MiB bound
+before allocation. The MoonBit packer writes full 32-byte chunks without a
+per-chunk closure. The 32-byte Toy ABI is unchanged.
+
+Three consecutive `npm run perf` runs on the same local headless Chromium gave:
+
+| Metric | Before median | After median | Change |
+| --- | ---: | ---: | ---: |
+| Average FPS | 30.00 | 36.55 | +21.8% |
+| p95 frame interval | 50.0 ms | 49.9 ms | Within run noise |
+| 120-frame JS heap growth | 16,360 B | 16,360 B | Unchanged |
+
+The after runs were 32.58, 36.81, and 36.55 FPS; all three exceeded the before
+runs (27.48, 30.51, and 30.00 FPS). A later full-gate run measured 32.29 FPS,
+still above every before run but below the three-run after median, so the
+throughput gain has noticeable run-to-run variance. These are local
+measurements, not a cross-device promise. The full RGBA export copy in
+`examples/toy_canvas/host.mbt::draw_image` remains and is still the next
+ABI-sensitive optimization target.
 
 ### Running it locally
 
@@ -157,19 +186,48 @@ the normal CI budget. The tests assert behavior and bounds, not elapsed time.
 
 ### Hot-path microbenchmarks
 
-Two opt-in `moon bench` suites cover the allocation-sensitive paths used by the
-showcase:
+Three opt-in `moon bench` suites cover the allocation-sensitive paths used by
+the showcase:
 
 ```sh
 moon bench --target native --release particles_bench_test.mbt
 moon bench --target native --release p5/image_bench_test.mbt
+moon bench --target native --release p5/text_layout_bench_test.mbt
 ```
 
 The particle suite keeps 12 and 128 live particles across 1,000 updates. The
 image suite measures RGBA export, deep copy, and 8-pixel box blur at
-512×384 and 1024×768. These are developer diagnostics for before/after work,
-not CI gates; CI continues to use the deterministic soak tests and the browser
-frame/memory thresholds above.
+512×384 and 1024×768. The text suite keeps the word, character, and
+near-full-width word cases used by the audit. These are developer diagnostics
+for before/after work, not CI gates; CI continues to use the deterministic soak
+tests and the browser frame/memory thresholds above.
+
+### Opt-in text-layout measurement
+
+`p5/text_layout_bench_test.mbt` keeps the 2026-12-13 audit probe as a permanent
+native benchmark for the suspected repeated whole-candidate measurement in
+`p5/text_layout.mbt`. It injects a deterministic measure function and uses the
+bench framework's repeated samples; these are not CI gates.
+
+Three consecutive runs gave:
+
+| Input | Median (run range) |
+| --- | ---: |
+| 300 words × 5 chars | 97.06 µs (93.68–98.43 µs) |
+| 900 chars, char wrapping | 158.70 µs (157.48–160.07 µs) |
+| 1800 chars, char wrapping | 308.05 µs (307.48–310.91 µs) |
+| 3600 chars, char wrapping | 611.24 µs (595.03–627.25 µs) |
+| 900 near-full-width words | 5.20 ms (4.88–5.29 ms) |
+| 1800 near-full-width words | 19.60 ms (19.51–20.60 ms) |
+
+The near-full-width sequence grew from 5.20 ms to 19.60 ms (3.77×) when the
+input count doubled, while the char-wrapped cases stayed near 2×. This confirms
+a practical superlinear path caused by rebuilding a candidate string and
+remeasuring the whole candidate. A safe incremental counter would still need
+whole-candidate verification because host `measureText` may include kerning and
+ligatures and is not necessarily additive. The layout code was therefore not
+changed in this batch; the measured risk is recorded in
+[`typography.md`](typography.md).
 
 ### Not covered
 

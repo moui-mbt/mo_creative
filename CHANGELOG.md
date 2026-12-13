@@ -90,6 +90,26 @@ GitHub Release, or mooncakes version has been created.
   copies use block copies, and box blur fuses the four channel passes and
   reuses the destination buffer. Public APIs, pixel results, showcase URLs, and
   Toy manifests are unchanged.
+- `FixedStep` now sanitizes non-finite configuration and frame deltas, clamps
+  extreme finite frame time before integer conversion, and keeps its retained
+  accumulator finite. `FrameClock` ignores non-finite host timestamps and
+  inherits the same delta handling. NaN and negative deltas are ignored;
+  `+Infinity` accumulates one clamped frame.
+- `ParticleSystem` now preserves a finite-state invariant: NaN updates are
+  ignored, `+Infinity` clears the pool, non-finite emit fields use finite
+  defaults, and update compaction drops non-finite pooled records.
+- The Canvas2D Toy host now reuses one `ImageData`/`DataView` pair, removes
+  per-chunk JavaScript arrays for full chunks, and avoids per-chunk closures in
+  the MoonBit chunk packer while retaining the existing 32-byte Toy ABI.
+  `image-playground` measured a local three-run median of `30.00` FPS before
+  and `36.55` FPS after (+21.8%); p95 was `50.0` ms before and `49.9` ms after.
+  The full RGBA export copy per draw remains; see
+  [`docs/performance.md`](docs/performance.md).
+- The documentation now names `FrameClock::advance(now_ms)` accurately and the
+  contributing test matrix includes Platformer Lab and P5 Playground.
+- Added the opt-in `p5/text_layout_bench_test.mbt` native benchmark. It keeps
+  the audit's word, character, and near-full-width cases reproducible and
+  records the superlinear wrapping cost without changing layout semantics.
 - The module and npm tooling versions are set to the unreleased `0.1.3` branch
   target. `0.1.2` remains the current public release.
 - The root creative core is unchanged: audio features remain an example-level

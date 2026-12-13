@@ -42,6 +42,12 @@ Hosts may supply RGBA frames to `p5.Image` and normalized audio features to an
 example-level Toy ABI; PNG/WebM export and Web Audio analysis are browser-host
 features, not part of the MoonBit package API.
 
+The unreleased fixed-step and particle hardening changes only undefined or
+invalid runtime behavior: non-finite configuration and deltas no longer poison
+the accumulator or particle pool. Function names, signatures, finite-input
+pixel behavior, the Toy ABI, and showcase URLs are unchanged. Hosts do not need
+to migrate.
+
 ## Breaking changes
 
 A change is breaking when it removes or renames a public symbol, changes a

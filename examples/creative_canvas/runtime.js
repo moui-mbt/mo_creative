@@ -33,6 +33,8 @@ let textHandles = new Map();
 let nextTextHandle = 1;
 let imageHandles = new Map();
 let nextImageHandle = 1;
+let reusableImage = null;
+const MAX_HOST_IMAGE_BYTES = 64 * 1024 * 1024;
 const imageScratch = document.createElement("canvas");
 const imageScratchContext = imageScratch.getContext("2d");
 const imageTintScratch = document.createElement("canvas");
@@ -289,17 +291,46 @@ const canvasImports = {
   },
 
   begin_image(width, height) {
+    const imageWidth = Number(width);
+    const imageHeight = Number(height);
+    if (
+      !Number.isInteger(imageWidth) ||
+      !Number.isInteger(imageHeight) ||
+      imageWidth <= 0 ||
+      imageHeight <= 0
+    ) {
+      return 0;
+    }
+    const byteLength = imageWidth * imageHeight * 4;
+    if (!Number.isSafeInteger(byteLength) || byteLength > MAX_HOST_IMAGE_BYTES) {
+      return 0;
+    }
     const handle = nextImageHandle++;
-    const imageData = new ImageData(
-      Math.max(1, Number(width) || 0),
-      Math.max(1, Number(height) || 0),
-    );
-    imageHandles.set(handle, {
-      width: imageData.width,
-      height: imageData.height,
-      data: imageData.data,
-      imageData,
-    });
+    let entry = reusableImage;
+    reusableImage = null;
+    if (entry?.width !== imageWidth || entry?.height !== imageHeight) {
+      entry = null;
+    }
+    if (entry) {
+      entry.data.fill(0);
+    } else {
+      let imageData;
+      try {
+        imageData = new ImageData(imageWidth, imageHeight);
+      } catch (error) {
+        console.error(`begin_image: ${imageWidth}x${imageHeight} RGBA allocation failed`, error);
+        return 0;
+      }
+      entry = {
+        width: imageData.width,
+        height: imageData.height,
+        data: imageData.data,
+        imageData,
+        length: imageData.data.length,
+        view: new DataView(imageData.data.buffer),
+      };
+    }
+    imageHandles.set(handle, entry);
     return handle;
   },
 
@@ -308,13 +339,27 @@ const canvasImports = {
     if (!entry) {
       return;
     }
-    const words = [w0, w1, w2, w3, w4, w5, w6, w7];
-    const view = new DataView(entry.data.buffer);
     const base = Number(chunk) * 32;
-    for (let index = 0; index < words.length; index += 1) {
-      const offset = base + index * 4;
-      if (offset + 4 <= entry.data.length) {
-        view.setInt32(offset, words[index] | 0, true);
+    if (!Number.isSafeInteger(base) || base < 0 || base >= entry.length) {
+      return;
+    }
+    const view = entry.view;
+    if (base + 32 <= entry.length) {
+      view.setInt32(base, w0 | 0, true);
+      view.setInt32(base + 4, w1 | 0, true);
+      view.setInt32(base + 8, w2 | 0, true);
+      view.setInt32(base + 12, w3 | 0, true);
+      view.setInt32(base + 16, w4 | 0, true);
+      view.setInt32(base + 20, w5 | 0, true);
+      view.setInt32(base + 24, w6 | 0, true);
+      view.setInt32(base + 28, w7 | 0, true);
+    } else {
+      const words = [w0, w1, w2, w3, w4, w5, w6, w7];
+      for (let index = 0; index < words.length; index += 1) {
+        const offset = base + index * 4;
+        if (offset + 4 <= entry.length) {
+          view.setInt32(offset, words[index] | 0, true);
+        }
       }
     }
   },
@@ -350,7 +395,12 @@ const canvasImports = {
   },
 
   end_image(handle) {
+    const entry = imageHandles.get(handle);
+    if (!entry) {
+      return;
+    }
     imageHandles.delete(handle);
+    reusableImage = entry;
   },
 
   begin_path() {

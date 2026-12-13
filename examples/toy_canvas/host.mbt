@@ -460,26 +460,33 @@ pub impl @p5.Surface for ToyCanvasSurface with fn draw_image(
   let chunks = (length + 31) / 32
   for chunk in 0..<chunks {
     let base = chunk * 32
-    let word = fn(index : Int32) {
-      let offset = base + index * 4
-      let b0 = if offset + 0 < length { bytes[offset + 0].to_int() } else { 0 }
-      let b1 = if offset + 1 < length { bytes[offset + 1].to_int() } else { 0 }
-      let b2 = if offset + 2 < length { bytes[offset + 2].to_int() } else { 0 }
-      let b3 = if offset + 3 < length { bytes[offset + 3].to_int() } else { 0 }
-      b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+    if base + 32 <= length {
+      host_image_chunk(
+        handle,
+        chunk,
+        rgba_word(bytes, base),
+        rgba_word(bytes, base + 4),
+        rgba_word(bytes, base + 8),
+        rgba_word(bytes, base + 12),
+        rgba_word(bytes, base + 16),
+        rgba_word(bytes, base + 20),
+        rgba_word(bytes, base + 24),
+        rgba_word(bytes, base + 28),
+      )
+    } else {
+      host_image_chunk(
+        handle,
+        chunk,
+        rgba_word_or_zero(bytes, base, length),
+        rgba_word_or_zero(bytes, base + 4, length),
+        rgba_word_or_zero(bytes, base + 8, length),
+        rgba_word_or_zero(bytes, base + 12, length),
+        rgba_word_or_zero(bytes, base + 16, length),
+        rgba_word_or_zero(bytes, base + 20, length),
+        rgba_word_or_zero(bytes, base + 24, length),
+        rgba_word_or_zero(bytes, base + 28, length),
+      )
     }
-    host_image_chunk(
-      handle,
-      chunk,
-      word(0),
-      word(1),
-      word(2),
-      word(3),
-      word(4),
-      word(5),
-      word(6),
-      word(7),
-    )
   }
   let (has_tint, tr, tg, tb, ta) = match tint {
     Some(color) => (1, color.r, color.g, color.b, color.a)
@@ -641,4 +648,22 @@ pub impl @p5.Surface for ToyCanvasSurface with fn set_blend_mode(self, mode) {
 pub impl @p5.Surface for ToyCanvasSurface with fn set_smoothing(self, enabled) {
   let _ = self
   host_set_smoothing(if enabled { 1 } else { 0 })
+}
+
+///|
+fn rgba_word(bytes : Bytes, offset : Int32) -> Int32 {
+  let b0 = bytes[offset + 0].to_int()
+  let b1 = bytes[offset + 1].to_int()
+  let b2 = bytes[offset + 2].to_int()
+  let b3 = bytes[offset + 3].to_int()
+  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+///|
+fn rgba_word_or_zero(bytes : Bytes, offset : Int32, length : Int32) -> Int32 {
+  let b0 = if offset + 0 < length { bytes[offset + 0].to_int() } else { 0 }
+  let b1 = if offset + 1 < length { bytes[offset + 1].to_int() } else { 0 }
+  let b2 = if offset + 2 < length { bytes[offset + 2].to_int() } else { 0 }
+  let b3 = if offset + 3 < length { bytes[offset + 3].to_int() } else { 0 }
+  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
 }

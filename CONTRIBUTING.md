@@ -108,7 +108,10 @@ for pkg in \
   examples/video_player/sketch \
   examples/image_playground/sketch \
   examples/typography_playground/sketch \
-  examples/audio_reactive/sketch
+  examples/audio_reactive/sketch \
+  examples/platformer_lab/game \
+  examples/platformer_lab/sketch \
+  examples/p5_playground/sketch
 do
   moon test "$pkg" --target native
   moon test "$pkg" --target wasm-gc
