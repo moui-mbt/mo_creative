@@ -144,21 +144,13 @@ pub fn Image::height(self : Image) -> Int32 {
 ///|
 /// Returns an independent RGBA8 copy of the image.
 pub fn Image::to_rgba(self : Image) -> Bytes {
-  let output = FixedArray::make(self.data_.length(), b'\x00')
-  for index in 0..<self.data_.length() {
-    output[index] = self.data_[index]
-  }
-  output.unsafe_reinterpret_as_bytes()
+  self.data_.copy().unsafe_reinterpret_as_bytes()
 }
 
 ///|
 /// Returns an independent, deep copy of the image.
 pub fn Image::copy(self : Image) -> Image {
-  let output = FixedArray::make(self.data_.length(), b'\x00')
-  for index in 0..<self.data_.length() {
-    output[index] = self.data_[index]
-  }
-  { width_: self.width_, height_: self.height_, data_: output, }
+  { width_: self.width_, height_: self.height_, data_: self.data_.copy(), }
 }
 
 ///|
