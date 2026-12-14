@@ -7,7 +7,6 @@ packageToy({
   slug: "typography-playground",
   title: "Typography Playground",
   extraSourceFiles: [
-    ["runtime.js", "examples/creative_canvas/runtime.js"],
     ["export-tools.js", "examples/creative_canvas/export-tools.js"],
   ],
 });

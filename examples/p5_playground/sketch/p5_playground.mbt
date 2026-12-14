@@ -4,7 +4,7 @@
 /// Every demo is a normal `@p5.Sketch` drawing into the host-provided
 /// `Surface`. The package has no MoUI, TEA, native-host, HTTP, or codec
 /// dependency, so it runs in native tests with `Recorder` and in the browser
-/// Toy with `ToyCanvasSurface`.
+/// Toy with `BrowserCanvasSurface`.
 pub struct P5Playground {
   priv shapes : @p5.Sketch
   priv flow : @p5.Sketch

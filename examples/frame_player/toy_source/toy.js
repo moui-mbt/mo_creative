@@ -24,16 +24,14 @@ const FRAME_INTERVAL_MS = 1000 / 30;
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const reducedMotion = Boolean(reduceMotionMedia?.matches);
 
-window.__moCreativeOwnsMotionKeys = true;
-
-let instance = null;
+let api = null;
 let playing = !reducedMotion;
 let speed = 1;
 let pattern = 0;
 let frameWidth = 240;
 let frameHeight = 135;
 let sourceTimeMs = 0;
-let lastTickMs = 0;
+let lastFrameNow = -1;
 let lastUploadMs = 0;
 let exportSupport = null;
 let webmRecorder = null;
@@ -102,7 +100,8 @@ function generateFrame(width, height, timeMs, patternId) {
         );
         continue;
       }
-      const wave = 0.5 + 0.5 * Math.sin((u * 2.2 + v * 1.5 + time * 0.7) * Math.PI * 2);
+      const wave =
+        0.5 + 0.5 * Math.sin((u * 2.2 + v * 1.5 + time * 0.7) * Math.PI * 2);
       const diagonal = 0.5 + 0.5 * Math.sin((u - v) * 7.0 - time * 1.4);
       writePixel(
         data,
@@ -126,14 +125,13 @@ function packWord(data, offset) {
 }
 
 function uploadFrame() {
-  if (!instance?.exports.toy_frame_begin) {
+  if (!api?.runtime_frame_begin) {
     return false;
   }
   const rgba = generateFrame(frameWidth, frameHeight, sourceTimeMs, pattern);
-  const api = instance.exports;
-  api.toy_frame_begin(frameWidth, frameHeight);
+  api.runtime_frame_begin(frameWidth, frameHeight);
   for (let offset = 0; offset < rgba.length; offset += 32) {
-    api.toy_frame_chunk(
+    api.runtime_frame_chunk(
       offset,
       packWord(rgba, offset),
       packWord(rgba, offset + 4),
@@ -145,9 +143,9 @@ function uploadFrame() {
       packWord(rgba, offset + 28),
     );
   }
-  api.toy_frame_end();
-  const ok = api.toy_last_frame_ok?.() === 1;
-  window.__framePlayerFrameCount = api.toy_frame_count?.() ?? 0;
+  api.runtime_frame_end();
+  const ok = api.runtime_last_frame_ok?.() === 1;
+  window.__framePlayerFrameCount = api.runtime_frame_count?.() ?? 0;
   return ok;
 }
 
@@ -156,7 +154,6 @@ function syncPlayButton() {
     playToggle.textContent = playing ? "暂停" : "播放";
     playToggle.setAttribute("aria-pressed", String(playing));
   }
-  window.__moCreativeMotion = { reduced: reducedMotion, paused: !playing };
   window.__moCreativeSetMotionPaused?.(!playing);
 }
 
@@ -166,72 +163,81 @@ function syncSpeedLabel() {
   }
 }
 
-function renderHostFrame() {
+function renderHostFrame(drawNow = false) {
   if (!uploadFrame()) {
     setExportStatus("MoonBit 未能接收当前 host 帧", "error");
+  } else if (drawNow) {
+    api?.runtime_tick?.(performance.now());
   }
 }
 
 function readFrameSize() {
-  const [width, height] = FRAME_SIZES[frameSizeSelect?.value] ?? FRAME_SIZES["240x135"];
+  const [width, height] =
+    FRAME_SIZES[frameSizeSelect?.value] ?? FRAME_SIZES["240x135"];
   frameWidth = width;
   frameHeight = height;
 }
 
-function startHostLoop() {
-  lastTickMs = performance.now();
-  const frame = now => {
-    const delta = Math.max(0, Math.min(250, now - lastTickMs));
-    lastTickMs = now;
-    if (playing) {
-      sourceTimeMs += delta * speed;
-      if (now - lastUploadMs >= FRAME_INTERVAL_MS) {
-        lastUploadMs = now;
-        renderHostFrame();
-      }
-    }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+function hostFrame(now) {
+  if (!api) {
+    return;
+  }
+  const nextPlaying = api.runtime_is_playing?.() === 1;
+  if (nextPlaying !== playing) {
+    playing = nextPlaying;
+    syncPlayButton();
+  }
+  if (lastFrameNow < 0) {
+    lastFrameNow = now;
+  }
+  const delta = Math.max(0, Math.min(250, now - lastFrameNow));
+  lastFrameNow = now;
+  if (!playing) {
+    return;
+  }
+  sourceTimeMs += delta * speed;
+  if (now - lastUploadMs >= FRAME_INTERVAL_MS) {
+    lastUploadMs = now;
+    renderHostFrame(false);
+  }
 }
 
 function bindControls() {
   playToggle?.addEventListener("click", () => {
-    playing = instance?.exports.toy_toggle_playing?.() === 1;
+    playing = api?.runtime_toggle_playing?.() === 1;
     syncPlayButton();
-    lastTickMs = performance.now();
+    lastFrameNow = -1;
     lastUploadMs = 0;
-  });
-
-  canvas?.addEventListener("keydown", event => {
-    if (event.code === "Space" || event.code === "KeyP") {
-      event.preventDefault();
-      if (!event.repeat) {
-        playToggle?.click();
-      }
-    }
   });
 
   speedInput?.addEventListener("input", () => {
     speed = Math.max(0.1, Math.min(4, Number(speedInput.value) || 1));
     syncSpeedLabel();
-    instance?.exports.toy_set_speed?.(speed);
+    api?.runtime_set_speed?.(speed);
   });
 
   patternSelect?.addEventListener("change", () => {
     pattern = Math.max(0, Number(patternSelect.value) || 0);
-    instance?.exports.toy_set_pattern?.(pattern);
-    renderHostFrame();
+    api?.runtime_set_pattern?.(pattern);
+    renderHostFrame(true);
   });
 
   frameSizeSelect?.addEventListener("change", () => {
     readFrameSize();
-    renderHostFrame();
+    renderHostFrame(true);
+  });
+
+  window.addEventListener("mo-creative-input", () => {
+    if (!api) {
+      return;
+    }
+    playing = api.runtime_is_playing?.() === 1;
+    syncPlayButton();
   });
 
   reduceMotionMedia?.addEventListener?.("change", event => {
     if (event.matches && playing) {
-      playing = instance?.exports.toy_toggle_playing?.() === 1;
+      playing = api?.runtime_toggle_playing?.() === 1;
       syncPlayButton();
     }
   });
@@ -281,7 +287,10 @@ function bindExportControls() {
 
   webmButton?.addEventListener("click", async () => {
     if (!exportSupport?.webm) {
-      setExportStatus(`WebM 导出不可用：${exportSupport?.reason ?? "unknown reason"}`, "error");
+      setExportStatus(
+        `WebM 导出不可用：${exportSupport?.reason ?? "unknown reason"}`,
+        "error",
+      );
       return;
     }
     webmRecorder ??= createWebmRecorder(canvas, {
@@ -321,20 +330,22 @@ window.addEventListener("pagehide", () => {
   webmRecorder?.dispose();
 });
 
-window.__moCreativeRegisterReadyHook?.(async ({ instance: wasmInstance }) => {
-  instance = wasmInstance;
+window.__moCreativeRegisterFrameHook?.(hostFrame);
+
+window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
+  api = instance.exports;
   readFrameSize();
-  if (!playing) {
-    playing = instance.exports.toy_toggle_playing?.() === 1;
+  playing = api.runtime_is_playing?.() === 1;
+  if (playing && reducedMotion) {
+    playing = api.runtime_toggle_playing?.() === 1;
   }
   syncPlayButton();
   syncSpeedLabel();
   bindControls();
   bindExportControls();
-  instance.exports.toy_set_speed?.(speed);
-  instance.exports.toy_set_pattern?.(pattern);
-  renderHostFrame();
+  api.runtime_set_speed?.(speed);
+  api.runtime_set_pattern?.(pattern);
   sourceTimeMs = 0;
   lastUploadMs = performance.now();
-  startHostLoop();
+  renderHostFrame(true);
 });

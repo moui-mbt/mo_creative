@@ -1,5 +1,5 @@
 ///|
-let surface : @canvas.ToyCanvasSurface = @canvas.ToyCanvasSurface::new()
+let surface : @canvas.BrowserCanvasSurface = @canvas.BrowserCanvasSurface::new()
 
 ///|
 let sketch : @p5.Sketch = @p5.Sketch::new(surface as &@p5.Surface, 960.0, 540.0)
@@ -26,7 +26,43 @@ pub fn start() -> Unit {
 }
 
 ///|
-#export_name("toy_tick")
+#export_name("runtime_tick")
 pub fn tick(now_ms : Double) -> Unit {
   draw_frame(now_ms)
+}
+
+///|
+#export_name("runtime_key")
+pub fn key(_code : Int32, _modifiers : Int32, _down : Int32) -> Int32 {
+  0
+}
+
+///|
+#export_name("runtime_pointer_down")
+pub fn pointer_down(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_move")
+pub fn pointer_move(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_up")
+pub fn pointer_up(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_cancel")
+pub fn pointer_cancel() -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_blur")
+pub fn blur() -> Unit {
+  ()
 }

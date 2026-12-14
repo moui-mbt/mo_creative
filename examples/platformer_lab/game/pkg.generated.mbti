@@ -16,6 +16,12 @@ pub const VIEW_HEIGHT : Double = 540.0
 
 pub const VIEW_WIDTH : Double = 960.0
 
+pub fn apply_platformer_key(PlatformerGame, Int32, Bool) -> Bool
+
+pub fn clear_platformer_input(PlatformerGame) -> Unit
+
+pub fn platformer_input_for_key(Int32) -> PlatformerInput?
+
 // Errors
 
 // Types and methods
@@ -82,10 +88,26 @@ pub fn PlatformerGame::ticks(Self) -> Int32
 pub fn PlatformerGame::time(Self) -> Double
 
 #derive(Eq, @debug.Debug)
+pub(all) enum PlatformerInput {
+  Action(Int32)
+  Restart
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum PlatformerPhase {
   Playing
   Won
 }
+
+pub struct PlatformerPointer {
+  // private fields
+}
+pub fn PlatformerPointer::cancel(Self, PlatformerGame) -> Unit
+pub fn PlatformerPointer::down(Self, PlatformerGame, Double) -> Unit
+pub fn PlatformerPointer::is_active(Self) -> Bool
+pub fn PlatformerPointer::new() -> Self
+pub fn PlatformerPointer::pointer_move(Self, PlatformerGame, Double) -> Unit
+pub fn PlatformerPointer::up(Self, PlatformerGame, Double) -> Unit
 
 // Type aliases
 

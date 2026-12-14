@@ -20,9 +20,9 @@
 | `p5/` | p5 风格颜色、路径、变换、Surface、Image、文本布局、Sketch、Recorder、离屏 Graphics | 仅 MoonBit core `math`；不依赖根包 |
 | `sketch/` | host-facing `FrameClock` | 根包 `FixedStep` |
 | `motion/` | 固定 tick 平台跳跃运动内核 | 根包 |
-| `examples/toy_canvas/` | 共享 Canvas2D `Surface` host adapter | `p5/` |
+| `examples/browser_canvas/` | 共享 Canvas2D `Surface` host adapter | `p5/` |
 | `examples/*/game`、`examples/*/sketch` | 游戏规则、创意 sketch、p5 绘制 | 根包、`p5/`、`sketch/`、`motion/` |
-| `examples/*/toy_wasm` | wasm-gc Toy 组合根，调用 host extern | 对应 game/sketch；大多数还依赖 `toy_canvas` |
+| `examples/*/toy_wasm` | wasm-gc Toy 组合根，调用 host extern | 对应 game/sketch；大多数还依赖 `browser_canvas` |
 | `showcase/`、`scripts/` | 静态展示页、Toy 打包、浏览器 smoke/perf/a11y | Node 工具链 |
 
 依赖方向总体是单向的：
@@ -38,10 +38,10 @@ moonbitlang/core
       |
       +--> p5/  (independent of root)
                |
-               +--> examples/toy_canvas
+               +--> examples/browser_canvas
                +--> examples/*/sketch
 
-examples/*/toy_wasm --> game/sketch + p5 + (usually) toy_canvas
+examples/*/toy_wasm --> game/sketch + p5 + (usually) browser_canvas
 scripts/ + showcase/ --> package all 13 Toys --> _site
 ```
 
@@ -58,7 +58,7 @@ browser fetch/decode/createImageBitmap/Web Audio/measureText
   -> 归一化的 RGBA、FFT 数值或文本度量
   -> wasm-gc Toy ABI / p5.Image / p5.layout_text
   -> MoonBit 规则、滤镜、布局或 p5 Sketch
-  -> ToyCanvasSurface / Runtime canvasImports
+  -> BrowserCanvasSurface / Runtime canvasImports
   -> Canvas2D 绘制与浏览器导出
 ```
 
@@ -66,8 +66,8 @@ browser fetch/decode/createImageBitmap/Web Audio/measureText
 
 ```text
 pointer/keyboard event
-  -> examples/creative_canvas/runtime.js 或各 Toy JS
-  -> toy_pointer_* / toy_tick
+  -> examples/browser_canvas/runtime.js
+  -> runtime_pointer_* / runtime_tick
   -> examples/*/game + sketch
   -> p5 Surface 指令
   -> Canvas2D
@@ -76,18 +76,19 @@ pointer/keyboard event
 共享 Canvas2D ABI 使用 `moon_game_canvas` import module；图像上传以 32 字节为
 一个 chunk，每个 chunk 携带 8 个小端 32 位字。`Image::to_rgba` 产生 RGBA8，
 MoonBit host 将字节打包为 words，JS 端写入 `ImageData`，再由 `draw_image`
-缩放到 canvas。`toy_canvas/host.mbt` 与 `examples/creative_canvas/runtime.js`
-是这条路径的主要适配层。
+缩放到 canvas。`browser_canvas/host.mbt` 与
+`examples/browser_canvas/runtime.js` 是这条路径的主要适配层。
 
-Moon Runner 是例外：`examples/moon_runner/toy_wasm/host.mbt` 保留了另一份
-Canvas2D host，使用历史 import module 名 `moon_runner_canvas`，因此没有复用
-`examples/toy_canvas/`。这是当前架构最明显的重复实现，详见 P2 发现。
+Moon Runner 已删除重复的 Canvas2D host，改为 import
+`examples/browser_canvas/`，并使用统一的 `moon_game_canvas` import module。
+五个游戏的键位、滑动方向、拖动阈值与暂停/重开语义都已移入 MoonBit
+`input.mbt`；Toy JavaScript 只导入共享 runtime。
 
 ### 1.3 Toy ABI、资源与打包流
 
 - 13 个 Toy 由 `scripts/package-all-toys.mjs` 逐个调用各自的
-  `package-toy.mjs`；包内是 `index.html`、样式、`toy.js`、可选 runtime/asset
-  以及 `app.wasm`。
+  `package-toy.mjs`；包内是 `index.html`、样式、`toy.js`、统一的
+  `runtime.js`、可选 asset 以及 `app.wasm`。
 - `scripts/package-toy-lib.mjs` 校验 zip 根目录的 `index.html`、相对资源路径、
   无 iframe/外链/`node_modules`/source map、扩展名白名单、index 小于 1 MiB、
   unpacked/zip 小于 50 MiB，并生成 package report 与 SHA-256。
@@ -100,16 +101,14 @@ Canvas2D host，使用历史 import module 名 `moon_runner_canvas`，因此没�
 
 共享 `runtime.js` 的启动顺序是：读取 canvas 配置 -> 绑定 pointer/keyboard/
 resize 事件 -> fetch `app.wasm` -> `WebAssembly.instantiate` -> `_start` ->
-ready hooks -> 首帧。`requestAnimationFrame` 循环在 `toy_tick` 中推进；
-`prefers-reduced-motion` 会初始化为暂停，播放/暂停按钮可以恢复。DPR 在
-resize 时重新配置，最大 DPR 为 2。
+ready hooks -> 首帧。`requestAnimationFrame` id 被保存，循环在
+`runtime_tick` 中推进；`prefers-reduced-motion` 会初始化为暂停，播放/暂停
+按钮可以恢复。DPR 在 resize 时重新配置，最大 DPR 为 2。
 
-视频和 host frame player 有各自的 `pagehide` 清理（暂停视频、取消
-`requestVideoFrameCallback`/fallback rAF、释放 WebM recorder）。共享
-`runtime.js` 和五个游戏的 `toy_source/toy.js` 没有保存 rAF id，也没有
-`pagehide`/`visibilitychange` teardown；详见 P2/P3 发现。页面真正卸载时浏览器
-会销毁上下文，因此这里没有被测量到的持续泄漏，但不能在 iframe 复用或测试
-teardown 中主动停止循环。
+pointer/key/blur/wheel/resize 监听器共用一个 `AbortController`。`blur`
+清空 MoonBit 输入状态；`visibilitychange` 隐藏时取消 rAF 并调用
+`runtime_blur`；`pagehide` 取消 rAF、abort 监听器、调用 `runtime_blur` 并
+发布 `hidden` 状态。视频和 host frame player 保留各自的媒体/录制清理。
 
 总体评价：项目分层、host 边界、Toy 自包含打包和质量门禁是成熟的；根包仍然
 轻量，浏览器媒体能力没有被搬入根包。主要结构债是 Moon Runner 的重复 host、
@@ -169,9 +168,9 @@ teardown 中主动停止循环。
 
 ### P1-4：640×360 image-playground 每帧重复分配并上传完整 RGBA
 
-- 位置/函数：`examples/toy_canvas/host.mbt:443-499`（`draw_image`、
+- 位置/函数：`examples/browser_canvas/host.mbt:443-499`（`draw_image`、
   `rgba_word`/`rgba_word_or_zero`）与
-  `examples/creative_canvas/runtime.js:293-404`（`begin_image`、
+  `examples/browser_canvas/runtime.js:293-404`（`begin_image`、
   `image_chunk`、`end_image`）。
 - 原因：旧 host 每帧调用 `image.to_rgba()` 得到完整 RGBA，再发起 28,800 次
   `image_chunk`；每次 chunk 分配一个 8 元素 JS 数组和一个新 `DataView`；
@@ -233,47 +232,31 @@ teardown 中主动停止循环。
 - 验证：增加“同一 image 多次 draw_image 的分配/内存”测试与
   `p5/image_bench_test.mbt` 相邻的内存测量；不能只用墙钟阈值。
 
-### P2-2：Moon Runner 保留第二份完整 Canvas2D host
+### P2-2：Moon Runner 重复 Canvas2D host（已解决）
 
-- 位置/函数：`examples/moon_runner/toy_wasm/host.mbt:1-645`，对照
-  `examples/toy_canvas/host.mbt` 的同名 `ToyCanvasSurface` 实现。
-- 原因：两份 host 只有 import module 名不同（`moon_runner_canvas` vs
-  `moon_game_canvas`）以及注释/本批 chunk 优化不同；Moon Runner 没有
-  import `examples/toy_canvas`。
-- 实际影响：任何 host ABI/性能修复都要在两处同步；本批的 MoonBit chunk
-  打包优化没有覆盖这份副本。Moon Runner 当前没有 image draw_image 调用，
-  所以没有可测量的端到端收益，未在本批重构。
-- 修复建议：下一次 host 变更时把 Moon Runner JS 的 import 名迁移到
-  `moon_game_canvas`，删除重复 host，复用 `examples/toy_canvas`；需要
-  同步更新 `toy_source/toy.js` 和 Toy 打包验证。
-- 风险：中。直接触碰 Toy ABI/组合根，需重新打包并跑 13 入口 smoke。
-- 验证：`diff` 两文件、`node scripts/package-all-toys.mjs`、`npm run smoke`。
+- 处理：删除 Moon Runner 的第二份 host，`toy_wasm/moon.pkg` 改为 import
+  `examples/browser_canvas`，Toy JS import module 统一为
+  `moon_game_canvas`，浏览器脚本只导入共享 `runtime.js`。
+- 验证：`examples/browser_canvas/host.mbt` 是唯一 Canvas2D host；
+  13 个 Toy 均由 `scripts/package-all-toys.mjs` 重新打包，`npm run smoke`
+  覆盖 Moon Runner 的 canvas 输出、键鼠行为与 URL 不变。
+- 风险：已通过 13 入口 smoke、perf、a11y 与 Toy zip 约束验证。
 
-### P2-3：共享运行时和游戏 Toy 的 rAF/事件生命周期清理不完整
+### P2-3：共享运行时的 rAF/事件生命周期（已解决）
 
-- 位置/函数：`examples/creative_canvas/runtime.js:68-82`（`startFrameLoop`）、
-  `:579-639`（事件绑定）、`:667-675`（resize/boot）；游戏
-  `examples/*/toy_source/toy.js` 中对应循环（例如
-  `examples/moon_runner/toy_source/toy.js:561-563`）。
-- 原因：`requestAnimationFrame` 的返回值没有保存，页面没有
-  `pagehide`/`visibilitychange` 时取消循环；pointer/keyboard/resize 监听器
-  也没有对应的 teardown/AbortController。
-- 实际影响：正常页面卸载由浏览器销毁上下文，故没有测得持续内存增长；
-  但 iframe 复用、嵌入宿主切换或 Playwright teardown 无法主动停止循环，
-  可能多执行回调并保留闭包引用。视频/Frame Player 已有 pagehide 清理
-  （`examples/video_player/toy_source/toy.js:489-498`、
-  `examples/frame_player/toy_source/toy.js:320-322`），共享 runtime 没有。
-- 修复建议：保存 rAF id，`pagehide` 时 cancel；使用一个
-  `AbortController` 统一绑定/移除输入和 resize 监听；暂停时保留“恢复”
-  语义，避免破坏 reduced-motion。
-- 风险：低。不会改变可见绘制，但需测试暂停/恢复、iframe 卸载和 resize。
-- 验证：Playwright 触发 `pagehide` 后断言不再调用 `toy_tick`；现有
-  smoke/a11y 继续通过。
+- 处理：`examples/browser_canvas/runtime.js` 保存 `rafId`，暂停、隐藏、
+  `pagehide` 时取消；pointer/key/blur/wheel/resize 监听器共用一个
+  `AbortController`；`pagehide` 同时 abort 监听器并调用 `runtime_blur`。
+- `visibilitychange` 隐藏与 `pagehide` 都会停止后续 `runtime_tick`；
+  `__moCreativeRuntimeTickCount` 供 Playwright 直接断言。暂停/恢复与
+  `prefers-reduced-motion` 语义保留，视频/Frame Player 的媒体清理未回退。
+- 验证：Browser smoke 触发 `pagehide` 后等待并确认 tick 计数不再增长；
+  a11y smoke 的 reduced-motion canvas 静态断言继续通过。
 
 ### P2-4：浏览器 ABI 边界缺少直接负向测试
 
-- 位置/函数：`examples/creative_canvas/runtime.js:293-334` 的整数/64 MiB
-  校验、`:337-364` 的越界 chunk 校验，以及 `examples/toy_canvas/host.mbt`
+- 位置/函数：`examples/browser_canvas/runtime.js:293-334` 的整数/64 MiB
+  校验、`:337-364` 的越界 chunk 校验，以及 `examples/browser_canvas/host.mbt`
   的 partial chunk 零填充。
 - 原因：当前验证主要靠 13 个入口的 smoke/perf；没有针对
   `begin_image(0, ...)`、非整数尺寸、超大 byte length、越界 chunk 和
@@ -379,8 +362,8 @@ teardown 中主动停止循环。
 - 证据：P1-4；PR #15 已指出 `draw_image` 是端到端热点。
 - 预期：降低每帧 JS 分配/DataView 创建/partial 临时数组开销，提升平均
   FPS；不改变 32-byte Toy ABI。
-- 风险/回滚：中；回滚 `examples/creative_canvas/runtime.js` 与
-  `examples/toy_canvas/host.mbt`，保留 `p5` 与 Toy 打包即可恢复旧 host。
+- 风险/回滚：中；回滚 `examples/browser_canvas/runtime.js` 与
+  `examples/browser_canvas/host.mbt`，保留 `p5` 与 Toy 打包即可恢复旧 host。
 - 选择原因：有真实 before/after 3 次测量，且不需要 ABI 变更；比直接改
   `draw_image` 的 ABI 或 text layout 语义风险低。
 
@@ -402,8 +385,8 @@ teardown 中主动停止循环。
 | `sketch/clock.mbt` | 忽略非有限 host 时间戳，避免 `last_ms` 被 NaN 污染 |
 | `core_test.mbt` | 新增 FixedStep/Particle 边界回归测试 |
 | `sketch/clock_test.mbt` | 新增 FrameClock NaN/Infinity 回归测试 |
-| `examples/toy_canvas/host.mbt` | 完整 32-byte chunk 直接打包，partial chunk 保留零填充 |
-| `examples/creative_canvas/runtime.js` | ImageData/DataView 复用、尺寸/64 MiB 校验、full-chunk 直接写入 |
+| `examples/browser_canvas/host.mbt` | 完整 32-byte chunk 直接打包，partial chunk 保留零填充 |
+| `examples/browser_canvas/runtime.js` | ImageData/DataView 复用、尺寸/64 MiB 校验、full-chunk 直接写入 |
 | `p5/text_layout_bench_test.mbt` | 新增 opt-in native word/char/near-full-width benchmark |
 | `docs/api.md` | FixedStep/Particle 语义、FrameClock 参数/非有限时间戳 |
 | `docs/compatibility.md` | 说明本批只影响无效输入，Toy ABI/URL 不变 |
@@ -624,7 +607,7 @@ Lab game/sketch、P5 Playground sketch；有意跳过 wasm-only Toy 组合根，
    copy-on-write 和显式释放，测量重复录制图片的内存曲线。
 4. **P2（lifecycle）**：保存 rAF id、统一 `pagehide`/`visibilitychange` 与
    AbortController 清理，覆盖共享 runtime 和五个游戏 Toy。
-5. **P2（去重）**：把 Moon Runner 迁移到 `examples/toy_canvas` 和
+5. **P2（去重）**：把 Moon Runner 迁移到 `examples/browser_canvas` 和
    `moon_game_canvas`，删除重复 host，并重新打包/测试 13 个 Toy。
 6. **P3（numerical contracts）**：明确 Aabb/Circle 的 NaN/负尺寸合同；
    为 ParticleSystem 增加只读 view 或 copy accessor；评估合理

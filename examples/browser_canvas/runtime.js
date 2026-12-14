@@ -40,18 +40,31 @@ const imageScratchContext = imageScratch.getContext("2d");
 const imageTintScratch = document.createElement("canvas");
 const imageTintContext = imageTintScratch.getContext("2d");
 const readyHooks = [];
+const frameHooks = [];
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const motionToggle = document.querySelector("[data-motion-toggle]");
+const lifecycleController = new AbortController();
+const consumedKeys = new Set();
 let motionPaused = Boolean(reduceMotionMedia?.matches);
 let frameLoopStarted = false;
+let frameLoopStopped = false;
+let pageHidden = Boolean(document.hidden);
+let rafId = 0;
 let lastFrameMs = -1;
-const keyboardPointer = { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2 };
 
 window.__moCreativeRegisterReadyHook = hook => {
   if (typeof hook === "function") {
     readyHooks.push(hook);
   }
 };
+
+window.__moCreativeRegisterFrameHook = hook => {
+  if (typeof hook === "function") {
+    frameHooks.push(hook);
+  }
+};
+
+window.__moCreativeRuntimeTickCount = 0;
 
 function publishMotionState(reduced = Boolean(reduceMotionMedia?.matches)) {
   window.__moCreativeMotion = { reduced, paused: motionPaused };
@@ -65,28 +78,45 @@ function syncMotionControl() {
   motionToggle.setAttribute("aria-pressed", String(!motionPaused));
 }
 
+function stopFrameLoop() {
+  if (rafId !== 0) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  frameLoopStarted = false;
+}
+
 function startFrameLoop() {
-  if (frameLoopStarted || !instance) {
+  if (frameLoopStarted || frameLoopStopped || pageHidden || motionPaused || !instance) {
     return;
   }
   frameLoopStarted = true;
   lastFrameMs = -1;
   const frame = now => {
+    rafId = 0;
+    if (frameLoopStopped || pageHidden || motionPaused || !instance) {
+      frameLoopStarted = false;
+      return;
+    }
     const next = Math.max(now, lastFrameMs);
     lastFrameMs = next;
-    if (!motionPaused) {
-      instance.exports.toy_tick?.(next);
+    for (const hook of frameHooks) {
+      hook(next);
     }
-    requestAnimationFrame(frame);
+    instance.exports.runtime_tick?.(next);
+    window.__moCreativeRuntimeTickCount += 1;
+    rafId = requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
 }
 
 function setMotionPaused(paused) {
   motionPaused = paused;
   publishMotionState();
   syncMotionControl();
-  if (!motionPaused) {
+  if (motionPaused) {
+    stopFrameLoop();
+  } else {
     startFrameLoop();
   }
 }
@@ -576,73 +606,244 @@ function localPoint(event) {
   ];
 }
 
-function bindInput() {
-  canvas.addEventListener("pointermove", event => {
-    const [x, y] = localPoint(event);
-    instance?.exports.toy_pointer_move?.(x, y);
-  });
+function notifyInput() {
+  window.__moCreativeInputHook?.();
+  window.dispatchEvent(new Event("mo-creative-input"));
+}
 
-  canvas.addEventListener("pointerdown", event => {
-    canvas.focus({ preventScroll: true });
-    event.preventDefault();
-    canvas.setPointerCapture?.(event.pointerId);
-    const [x, y] = localPoint(event);
-    instance?.exports.toy_pointer_down?.(x, y);
-  });
+const KEY_CODES = {
+  Enter: 13,
+  ShiftLeft: 16,
+  ShiftRight: 16,
+  Escape: 27,
+  Space: 32,
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+  KeyA: 65,
+  KeyD: 68,
+  KeyN: 78,
+  KeyP: 80,
+  KeyR: 82,
+  KeyS: 83,
+  KeyW: 87,
+};
 
-  const releasePointer = event => {
-    const [x, y] = localPoint(event);
-    instance?.exports.toy_pointer_up?.(x, y);
-  };
-  canvas.addEventListener("pointerup", releasePointer);
-  canvas.addEventListener("pointercancel", releasePointer);
-  canvas.addEventListener("pointerleave", () => {
-    instance?.exports.toy_pointer_leave?.();
-  });
-  canvas.addEventListener("contextmenu", event => event.preventDefault());
-  canvas.addEventListener("blur", () => {
-    instance?.exports.toy_pointer_leave?.();
-  });
-  canvas.addEventListener("keydown", event => {
-    if (event.code === "Space" || event.code === "KeyP") {
-      if (!window.__moCreativeOwnsMotionKeys) {
-        event.preventDefault();
-        setMotionPaused(!motionPaused);
-      }
-      return;
-    }
-    let dx = 0;
-    let dy = 0;
-    if (event.code === "ArrowLeft") dx = -24;
-    if (event.code === "ArrowRight") dx = 24;
-    if (event.code === "ArrowUp") dy = -24;
-    if (event.code === "ArrowDown") dy = 24;
-    if (dx === 0 && dy === 0) {
-      return;
-    }
-    event.preventDefault();
-    keyboardPointer.x = Math.max(0, Math.min(LOGICAL_WIDTH, keyboardPointer.x + dx));
-    keyboardPointer.y = Math.max(0, Math.min(LOGICAL_HEIGHT, keyboardPointer.y + dy));
-    instance?.exports.toy_pointer_move?.(keyboardPointer.x, keyboardPointer.y);
-  });
-  if (motionToggle) {
-    motionToggle.addEventListener("click", () => {
-      setMotionPaused(!motionPaused);
-    });
+function keyCodeFor(event) {
+  const code = Number(event.keyCode);
+  if (Number.isInteger(code) && code > 0) {
+    return code;
   }
-  reduceMotionMedia?.addEventListener?.("change", event => {
-    if (event.matches) {
-      setMotionPaused(true);
-    } else {
-      publishMotionState(false);
+  if (event.code?.startsWith("Digit")) {
+    return 48 + Number(event.code.slice(5));
+  }
+  return KEY_CODES[event.code] ?? 0;
+}
+
+function modifierMask(event) {
+  return (
+    (event.shiftKey ? 1 : 0) |
+    (event.ctrlKey ? 2 : 0) |
+    (event.altKey ? 4 : 0) |
+    (event.metaKey ? 8 : 0)
+  );
+}
+
+function forwardKey(event, down) {
+  const code = keyCodeFor(event);
+  if (code === 0) {
+    return;
+  }
+  if (down && event.repeat) {
+    if (consumedKeys.has(code)) {
+      event.preventDefault();
     }
-  });
+    return;
+  }
+  const consumed = instance?.exports.runtime_key?.(code, modifierMask(event), down ? 1 : 0) === 1;
+  if (consumed) {
+    event.preventDefault();
+    if (down) {
+      consumedKeys.add(code);
+    } else {
+      consumedKeys.delete(code);
+    }
+  } else if (
+    down &&
+    !window.__moCreativeOwnsMotionKeys &&
+    (code === 32 || code === 80)
+  ) {
+    event.preventDefault();
+    setMotionPaused(!motionPaused);
+  }
+  notifyInput();
+}
+
+function bindInput() {
+  const options = { signal: lifecycleController.signal };
+  canvas.addEventListener(
+    "pointermove",
+    event => {
+      const [x, y] = localPoint(event);
+      instance?.exports.runtime_pointer_move?.(x, y);
+      notifyInput();
+    },
+    options,
+  );
+
+  canvas.addEventListener(
+    "pointerdown",
+    event => {
+      canvas.focus({ preventScroll: true });
+      event.preventDefault();
+      canvas.setPointerCapture?.(event.pointerId);
+      const [x, y] = localPoint(event);
+      instance?.exports.runtime_pointer_down?.(x, y);
+      notifyInput();
+    },
+    options,
+  );
+
+  window.addEventListener(
+    "pointerup",
+    event => {
+      const [x, y] = localPoint(event);
+      instance?.exports.runtime_pointer_up?.(x, y);
+      notifyInput();
+    },
+    options,
+  );
+
+  window.addEventListener(
+    "pointercancel",
+    () => {
+      instance?.exports.runtime_pointer_cancel?.();
+      notifyInput();
+    },
+    options,
+  );
+
+  canvas.addEventListener(
+    "pointerleave",
+    event => {
+      if (event.buttons === 0) {
+        instance?.exports.runtime_pointer_cancel?.();
+        notifyInput();
+      }
+    },
+    options,
+  );
+
+  canvas.addEventListener("contextmenu", event => event.preventDefault(), options);
+  window.addEventListener("keydown", event => forwardKey(event, true), options);
+  window.addEventListener("keyup", event => forwardKey(event, false), options);
+  window.addEventListener(
+    "blur",
+    () => {
+      consumedKeys.clear();
+      instance?.exports.runtime_blur?.();
+      notifyInput();
+    },
+    options,
+  );
+
+  canvas.addEventListener(
+    "wheel",
+    event => {
+      const consumed = instance?.exports.runtime_wheel?.(event.deltaY) === 1;
+      if (consumed) {
+        event.preventDefault();
+      }
+      notifyInput();
+    },
+    { passive: false, signal: lifecycleController.signal },
+  );
+
+  if (motionToggle) {
+    motionToggle.addEventListener(
+      "click",
+      () => {
+        setMotionPaused(!motionPaused);
+      },
+      options,
+    );
+  }
+  reduceMotionMedia?.addEventListener?.(
+    "change",
+    event => {
+      if (event.matches) {
+        setMotionPaused(true);
+      } else {
+        publishMotionState(false);
+      }
+    },
+    options,
+  );
+}
+
+function bindLifecycle() {
+  const options = { signal: lifecycleController.signal };
+  window.addEventListener(
+    "resize",
+    () => {
+      const next = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
+      if (next !== dpr) {
+        configureCanvas();
+      }
+    },
+    options,
+  );
+
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      pageHidden = Boolean(document.hidden);
+      if (pageHidden) {
+        stopFrameLoop();
+        instance?.exports.runtime_blur?.();
+      } else if (!motionPaused) {
+        startFrameLoop();
+      }
+    },
+    options,
+  );
+
+  window.addEventListener(
+    "pagehide",
+    event => {
+      frameLoopStopped = true;
+      stopFrameLoop();
+      if (!event.persisted) lifecycleController.abort();
+      consumedKeys.clear();
+      instance?.exports.runtime_blur?.();
+      setState("hidden");
+    },
+    { signal: lifecycleController.signal },
+  );
+
+  window.addEventListener(
+    "pageshow",
+    event => {
+      if (!event.persisted) {
+        return;
+      }
+      frameLoopStopped = false;
+      pageHidden = Boolean(document.hidden);
+      if (!motionPaused) {
+        startFrameLoop();
+      }
+      setState("running");
+    },
+    { signal: lifecycleController.signal },
+  );
 }
 
 async function boot() {
   setState("loading");
   configureCanvas();
   bindInput();
+  bindLifecycle();
   const response = await fetch("./app.wasm", { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`app.wasm: ${response.status} ${response.statusText}`);
@@ -653,23 +854,36 @@ async function boot() {
   });
   instance = result.instance;
   instance.exports._start?.();
+  window.__moCreativeRuntime = {
+    instance,
+    canvas,
+    ctx,
+    setState,
+    setMotionPaused,
+    startFrameLoop,
+    get exports() {
+      return instance?.exports;
+    },
+  };
   for (const hook of readyHooks) {
-    await hook({ instance, canvas, ctx, setState, title });
+    await hook({
+      instance,
+      canvas,
+      ctx,
+      setState,
+      setMotionPaused,
+      title,
+    });
   }
   loading?.classList.add("is-hidden");
-  setState("running");
+  if (!frameLoopStopped) {
+    setState("running");
+  }
   syncMotionControl();
-  if (!motionPaused) {
+  if (!motionPaused && !pageHidden && !frameLoopStopped) {
     startFrameLoop();
   }
 }
-
-window.addEventListener("resize", () => {
-  const next = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
-  if (next !== dpr) {
-    configureCanvas();
-  }
-});
 
 setState("loading");
 boot().catch(fail);

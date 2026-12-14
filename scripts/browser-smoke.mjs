@@ -8,7 +8,9 @@ import { chromium } from "playwright";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const siteDir = join(repoRoot, "_site");
-const reportPath = join(repoRoot, "artifacts", "browser-smoke.json");
+const reportPath = process.env.MO_CREATIVE_ARTIFACTS_DIR
+  ? join(resolve(process.env.MO_CREATIVE_ARTIFACTS_DIR), "browser-smoke.json")
+  : join(repoRoot, "artifacts", "browser-smoke.json");
 const screenshotsDir = join(repoRoot, "docs", "images");
 const withScreenshots = process.argv.includes("--screenshots");
 const expectedEntries = [
@@ -288,6 +290,29 @@ async function inspectPage(page, url, label, stateKey) {
     fail(`${label}: failed request: ${failedRequests.join("; ")}`);
   }
   return metrics;
+}
+
+async function inspectRuntimeLifecycle(page, label) {
+  const before = await page.evaluate(() => {
+    const count = window.__moCreativeRuntimeTickCount;
+    if (!Number.isFinite(count)) {
+      return null;
+    }
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+    return count;
+  });
+  if (before === null) {
+    fail(`${label}: shared runtime tick counter is unavailable`);
+  }
+  if (before < 1) {
+    fail(`${label}: shared runtime did not tick before pagehide`);
+  }
+  await page.waitForTimeout(250);
+  const after = await page.evaluate(() => window.__moCreativeRuntimeTickCount);
+  if (after !== before) {
+    fail(`${label}: runtime_tick continued after pagehide (${before} -> ${after})`);
+  }
+  return { ticksBeforePagehide: before, ticksAfterPagehide: after };
 }
 
 async function inspectFramePlayer(page, label) {
@@ -948,7 +973,7 @@ async function inspectAudioVisualizer(page, label) {
   }
   if (
     !ui.hostLabel.toLowerCase().includes("web audio fft") ||
-    !ui.hostLabel.toLowerCase().includes("toy abi") ||
+    !ui.hostLabel.toLowerCase().includes("runtime abi") ||
     !ui.hostLabel.toLowerCase().includes("no moonbit decoder")
   ) {
     fail(`${label}: host Web Audio boundary label is missing`);
@@ -1179,10 +1204,12 @@ async function main() {
           entry.id === "audio-reactive-visualizer"
             ? await inspectAudioVisualizer(page, entry.title)
             : undefined;
+        const lifecycle = await inspectRuntimeLifecycle(page, entry.title);
         results[entry.id] = {
           status: 200,
           creative: entry.creative,
           ...metrics,
+          lifecycle,
           ...(frameUi ? { framePlayer: frameUi } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),

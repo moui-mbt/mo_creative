@@ -259,10 +259,11 @@ in the Moon Runner example packages.
 ### Toy host
 
 `examples/moon_runner/toy_wasm/` is a wasm-gc `foreign_library` that exports
-`_start`, `toy_tick`, `toy_primary`, `toy_dash`, `toy_pause`, and
-`toy_restart`. It is a composition root and host adapter, not a second source of
-game rules. The browser controller is
-`examples/moon_runner/toy_source/toy.js`.
+`_start`, `runtime_tick`, `runtime_key`, `runtime_pointer_down/move/up`,
+`runtime_pointer_cancel`, and `runtime_blur`. It is a composition root and host
+adapter, not a second source of game rules. Key mapping lives in
+`examples/moon_runner/game/input.mbt`; the browser controller only imports the
+shared `examples/browser_canvas/runtime.js`.
 
 ## Creative sketch entry points
 
@@ -272,7 +273,7 @@ game rules. The browser controller is
 `examples/generative_orbit/sketch/generative_orbit.mbt`. Its interface covers
 `new(seed?)`, `setup`, `update`, `draw`, `snapshot`, `particle_count`, `time`,
 and `frame_count`. The Toy entry is `examples/generative_orbit/toy_wasm/main.mbt`
-with `_start` and `toy_tick`.
+with `_start`, `runtime_tick`, and the shared raw input ABI.
 
 Generated interface:
 [`examples/generative_orbit/sketch/pkg.generated.mbti`](../examples/generative_orbit/sketch/pkg.generated.mbti).
@@ -282,8 +283,8 @@ Generated interface:
 `ParticleType` is defined in
 `examples/particle_type/sketch/particle_type.mbt`. Its interface covers setup,
 update, draw, pointer state, snapshots, and particle counts. The Toy entry is
-`examples/particle_type/toy_wasm/main.mbt` with `_start`, `toy_tick`, and
-pointer exports.
+`examples/particle_type/toy_wasm/main.mbt` with `_start`, `runtime_tick`,
+`runtime_key`, and the shared pointer exports.
 
 Generated interface:
 [`examples/particle_type/sketch/pkg.generated.mbti`](../examples/particle_type/sketch/pkg.generated.mbti).
@@ -294,8 +295,9 @@ Generated interface:
 `@p5.Sketch` instances for Shapes, Flow, Bouncing Balls, and Introduction,
 switches among them with `set_demo`/`next_demo`, and routes pointer, wheel, and
 key input to the active sketch. Its Toy entry is
-`examples/p5_playground/toy_wasm/main.mbt` with `_start`, `toy_tick`,
-`toy_set_demo`, `toy_next_demo`, `toy_reset`, pointer, wheel, and key exports.
+`examples/p5_playground/toy_wasm/main.mbt` with `_start`, `runtime_tick`,
+`runtime_set_demo`, `runtime_next_demo`, `runtime_reset`, pointer, wheel, and
+key exports.
 See [`p5.md`](p5.md) for the migrated API scope and host boundary.
 
 Generated interface:
@@ -311,8 +313,8 @@ state, and draws it scaled to the sketch canvas. Its interface includes
 `pattern`, `set_pattern`, and `draw`.
 
 The Toy entry `examples/frame_player/toy_wasm/main.mbt` exports the staged
-`toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` upload ABI plus
-`toy_last_frame_ok`, playback controls, and `toy_tick`. The browser host
+`runtime_frame_begin` / `runtime_frame_chunk` / `runtime_frame_end` upload ABI
+plus `runtime_last_frame_ok`, playback controls, and `runtime_tick`. The browser host
 generates every frame in JavaScript; there is no built-in decoder. See
 [`docs/video.md`](video.md) for the byte contract, PNG/WebM export, browser
 support, and limitations.
@@ -327,9 +329,10 @@ draws it scaled to the sketch canvas. Its interface includes `set_frame`,
 `media_time_ms`, `digest`, and `draw`.
 
 The Toy entry `examples/video_player/toy_wasm/main.mbt` exports the same staged
-`toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` upload ABI as the frame
-player, plus `toy_set_media_time`, `toy_media_time_ms`, `toy_frame_count`, and
-`toy_tick`. The browser loads and decodes
+`runtime_frame_begin` / `runtime_frame_chunk` / `runtime_frame_end` upload ABI
+as the frame player, plus `runtime_set_media_time`, `runtime_media_time_ms`,
+`runtime_frame_count`, `runtime_take_play_toggle`, and `runtime_tick`. The
+browser loads and decodes
 `examples/video_player/assets/sample.webm`; MoonBit never opens or decodes the
 WebM. See [`docs/video.md`](video.md) for the asset license, codec/autoplay
 boundaries, and PNG/WebM export contract.
@@ -351,9 +354,9 @@ strength to `0..=8` pixels. Invalid strength raises
 `ImageError::InvalidFilter` without changing the current selection.
 
 The Toy entry `examples/image_playground/toy_wasm/main.mbt` exports the staged
-`toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` upload ABI plus
-`toy_set_filter`, `toy_reset_filter`, `toy_filter_kind`,
-`toy_filter_strength`, dimensions, frame count, and `toy_tick`. The browser
+`runtime_frame_begin` / `runtime_frame_chunk` / `runtime_frame_end` upload ABI
+plus `runtime_set_filter`, `runtime_reset_filter`, `runtime_filter_kind`,
+`runtime_filter_strength`, dimensions, frame count, and `runtime_tick`. The browser
 fetches and decodes `examples/image_playground/assets/sample.png` with
 `loadImageRgba`, then uploads RGBA. MoonBit never opens the file. See
 [`image.md`](image.md).
@@ -370,8 +373,9 @@ lines. Its interface includes `text`, `set_text`, `font_size`, `set_font_size`,
 `line_count`, `ascent`, `descent`, `line_gap`, `truncated`, and `draw`.
 
 The Toy entry `examples/typography_playground/toy_wasm/main.mbt` exports the
-UTF-16 text upload ABI (`toy_text_begin` / `toy_text_append` /
-`toy_text_commit`), parameter setters, layout diagnostics, and `toy_tick`. The
+UTF-16 text upload ABI (`runtime_text_begin` / `runtime_text_append` /
+`runtime_text_commit`), parameter setters, layout diagnostics, and
+`runtime_tick`. The
 browser surface measures each candidate line with Canvas2D `measureText` and
 draws with local system font stacks; MoonBit never opens a font file. See
 [`typography.md`](typography.md).
@@ -386,9 +390,11 @@ Each game has an independent rules package and a Toy composition root:
 | Meteor Break | `examples/meteor_break/game/` | [`pkg.generated.mbti`](../examples/meteor_break/game/pkg.generated.mbti) | `examples/meteor_break/toy_wasm/main.mbt` |
 | Moon Snake | `examples/moon_snake/game/` | [`pkg.generated.mbti`](../examples/moon_snake/game/pkg.generated.mbti) | `examples/moon_snake/toy_wasm/main.mbt` |
 
-The shared game Canvas2D surface is `examples/toy_canvas/`. The shared creative
-Canvas2D surface is `examples/creative_canvas/`. Both are host adapters; rules
-stay in the example game or sketch packages.
+The shared Canvas2D surface is `examples/browser_canvas/`, and
+`examples/browser_canvas/runtime.js` is the single browser runtime used by every
+Toy and the showcase. `examples/creative_canvas/` only contains browser export
+and image-decoding helpers. These are host adapters; rules stay in the example
+game or sketch packages.
 
 ## Generated interfaces and documentation
 

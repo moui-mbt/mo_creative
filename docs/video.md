@@ -102,27 +102,33 @@ Passing a different rectangle scales the image; `opacity` is clamped to
 same staged upload ABI:
 
 ```text
-toy_frame_begin(width, height)
-toy_frame_chunk(offset, w0, w1, w2, w3, w4, w5, w6, w7)
-toy_frame_end()
-toy_last_frame_ok()
-toy_last_frame_error()
-toy_frame_count()
-toy_set_media_time(ms)
-toy_media_time_ms()
-toy_tick(now_ms)
+runtime_frame_begin(width, height)
+runtime_frame_chunk(offset, w0, w1, w2, w3, w4, w5, w6, w7)
+runtime_frame_end()
+runtime_last_frame_ok()
+runtime_last_frame_error()
+runtime_frame_count()
+runtime_set_media_time(ms)
+runtime_media_time_ms()
+runtime_take_play_toggle()
+runtime_tick(now_ms)
 ```
 
 Each chunk carries 32 RGBA bytes as eight little-endian 32-bit words. `offset`
 is the byte offset in the staging buffer; the final chunk may contain unused
-padding. `toy_frame_end` validates the staging data through
+padding. `runtime_frame_end` validates the staging data through
 `Image::from_rgba`; invalid dimensions or lengths leave the previous frame
 intact and report failure to the host.
 
-The video player calls `toy_set_media_time` before `toy_frame_begin`, so
+The video player calls `runtime_set_media_time` before `runtime_frame_begin`, so
 MoonBit records the browser's current media clock without decoding anything.
-`toy_tick` redraws the latest `p5.Image` when playback pauses or the browser
+`runtime_tick` redraws the latest `p5.Image` when playback pauses or the browser
 seeks to a new decoded frame.
+
+Both frame Toys import `examples/browser_canvas/runtime.js`. The shared runtime
+owns wasm instantiation, Canvas2D imports, the rAF id, page lifecycle cleanup,
+and raw input forwarding; the Toy scripts only generate/upload frames, bind
+their controls, and register frame/ready hooks.
 
 ## Video player controls and failures
 

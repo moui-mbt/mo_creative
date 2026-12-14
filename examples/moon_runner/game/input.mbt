@@ -40,3 +40,32 @@ pub fn action_for_event(event : @engine.InputEvent) -> RunnerAction? {
     @engine.PointerUp => Some(Release)
   }
 }
+
+///|
+pub fn key_name_for_code(code : Int32) -> String? {
+  match code {
+    13 => Some("Enter")
+    16 => Some("ShiftLeft")
+    27 => Some("Escape")
+    32 => Some("Space")
+    37 => Some("ArrowLeft")
+    38 => Some("ArrowUp")
+    39 => Some("ArrowRight")
+    40 => Some("ArrowDown")
+    65 => Some("KeyA")
+    68 => Some("KeyD")
+    80 => Some("KeyP")
+    82 => Some("KeyR")
+    83 => Some("KeyS")
+    87 => Some("KeyW")
+    _ => None
+  }
+}
+
+///|
+pub fn key_code_action(code : Int32, down : Bool) -> RunnerAction? {
+  match key_name_for_code(code) {
+    Some(key) => key_action(key, down)
+    None => None
+  }
+}

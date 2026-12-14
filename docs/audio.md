@@ -11,7 +11,7 @@ MoonBit decoder, audio asset, native audio backend, or external audio service.
 oscillators + seeded noise
   -> AudioContext / AnalyserNode
   -> RMS, peak, bass, mid, treble, centroid, 32 FFT bins
-  -> toy_audio_begin / toy_audio_bin* / toy_audio_commit
+  -> runtime_audio_begin / runtime_audio_bin* / runtime_audio_commit
   -> AudioFeatures -> AudioReactiveVisualizer -> p5
 ```
 
@@ -44,39 +44,42 @@ Every value is clamped to `0..=1`. Non-finite values become `0` before they
 reach MoonBit. The exact smoothing, exponent, and analyser settings are
 implementation details of this example, not a portable audio specification.
 
-## Toy ABI
+## Runtime ABI
 
 The host sends one packet per animation frame. The packet is intentionally
 staged so an incomplete or invalid update cannot partially replace the previous
 observation.
 
 ```text
-toy_audio_begin(rms, peak, bass, mid, treble, centroid)
-toy_audio_bin(index, value)                    // index 0..31, in order
-toy_audio_commit() -> 1 on success, 0 on failure
+runtime_audio_begin(rms, peak, bass, mid, treble, centroid)
+runtime_audio_bin(index, value)                    // index 0..31, in order
+runtime_audio_commit() -> 1 on success, 0 on failure
 ```
 
-`toy_audio_begin` starts a packet and records the six scalar features.
-`toy_audio_bin` accepts only the next expected index and clamps the bin value to
-`0..=1`. `toy_audio_commit` succeeds only when exactly 32 bins have arrived and
+`runtime_audio_begin` starts a packet and records the six scalar features.
+`runtime_audio_bin` accepts only the next expected index and clamps the bin value to
+`0..=1`. `runtime_audio_commit` succeeds only when exactly 32 bins have arrived and
 no bin was rejected; otherwise it returns `0`, marks the packet invalid, and
-leaves the previous visual state intact. `toy_audio_last_ok` reports the last
+leaves the previous visual state intact. `runtime_audio_last_ok` reports the last
 packet validity.
 
 The composition root also exports:
 
 ```text
-toy_set_intensity(value)   toy_set_palette(code)
-toy_audio_packets()        toy_audio_fft_bins()
-toy_audio_rms()            toy_audio_bass()
-toy_audio_mid()            toy_audio_treble()
-toy_audio_beat()           toy_audio_pulse()
-toy_audio_energy()         toy_audio_intensity()
-toy_audio_palette()        toy_frame_count()
-toy_tick(now_ms)           _start()
+runtime_set_intensity(value)   runtime_set_palette(code)
+runtime_audio_packets()        runtime_audio_fft_bins()
+runtime_audio_rms()            runtime_audio_bass()
+runtime_audio_mid()            runtime_audio_treble()
+runtime_audio_beat()           runtime_audio_pulse()
+runtime_audio_energy()         runtime_audio_intensity()
+runtime_audio_palette()        runtime_frame_count()
+runtime_tick(now_ms)           _start()
 ```
 
-The browser publishes diagnostic state through
+The shared `examples/browser_canvas/runtime.js` owns fetch/instantiate,
+Canvas2D, the rAF driver, lifecycle cleanup, and raw input forwarding. The Toy
+script only analyses Web Audio and registers frame/ready hooks. The browser
+publishes diagnostic state through
 `window.__audioReactiveState` and `window.__audioReactiveInfo`, including
 `audioEnabled`, `audioMode`, `audioPackets`, `featurePackets`, `fftBins`,
 the latest smoothed features, controls, and animation state. These are browser
@@ -133,7 +136,8 @@ The example is covered by:
   audio, the user-gesture audio toggle, intensity/palette controls, and
   non-blank Canvas2D output;
 - `npm run perf` and `npm run a11y` through the dynamic showcase manifest;
-- package validation for the five root-level Toy files, relative paths,
+- package validation for the staged Toy files including the shared
+  `runtime.js`, relative paths,
   `index.html` at or below 1 MiB, and the complete package at or below 50 MiB.
 
 The browser smoke does not compare sound output or certify a codec/device

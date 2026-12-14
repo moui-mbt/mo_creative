@@ -7,7 +7,6 @@ packageToy({
   slug: "frame-player",
   title: "Host Frame Player",
   extraSourceFiles: [
-    ["runtime.js", "examples/creative_canvas/runtime.js"],
     ["export-tools.js", "examples/creative_canvas/export-tools.js"],
   ],
 });

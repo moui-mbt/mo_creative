@@ -1,6 +1,6 @@
 import {
   "moui-mbt/mo_creative/examples/audio_reactive/sketch" @audio,
-  "moui-mbt/mo_creative/examples/toy_canvas" @canvas,
+  "moui-mbt/mo_creative/examples/browser_canvas" @canvas,
   "moui-mbt/mo_creative/p5",
 }
 

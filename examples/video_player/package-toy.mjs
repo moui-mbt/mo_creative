@@ -7,7 +7,6 @@ packageToy({
   slug: "video-player",
   title: "Video Player",
   extraSourceFiles: [
-    ["runtime.js", "examples/creative_canvas/runtime.js"],
     ["export-tools.js", "examples/creative_canvas/export-tools.js"],
     ["assets/sample.webm", "examples/video_player/assets/sample.webm"],
   ],

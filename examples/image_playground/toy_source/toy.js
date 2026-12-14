@@ -24,7 +24,7 @@ const exportStatus = document.querySelector("#export-status");
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const reducedMotion = Boolean(reduceMotionMedia?.matches);
 
-let instance = null;
+let api = null;
 let decodedImage = null;
 let frameCount = 0;
 let lastFrameError = 0;
@@ -49,17 +49,17 @@ function packWord(data, offset) {
 }
 
 function publishState() {
-  const api = instance?.exports;
   window.__imagePlaygroundState = {
     ready: Boolean(decodedImage && frameCount > 0 && failureMessage.length === 0),
     source: IMAGE_URL,
     sourceType: decodedImage?.sourceType ?? "",
-    width: api?.toy_image_width?.() ?? decodedImage?.width ?? 0,
-    height: api?.toy_image_height?.() ?? decodedImage?.height ?? 0,
-    frameCount: api?.toy_frame_count?.() ?? frameCount,
-    hasImage: api?.toy_has_image?.() === 1,
-    filterKind: api?.toy_filter_kind?.() ?? Number(filterSelect?.value ?? 1),
-    strength: api?.toy_filter_strength?.() ?? Number(strengthInput?.value ?? 1),
+    width: api?.runtime_image_width?.() ?? decodedImage?.width ?? 0,
+    height: api?.runtime_image_height?.() ?? decodedImage?.height ?? 0,
+    frameCount: api?.runtime_frame_count?.() ?? frameCount,
+    hasImage: api?.runtime_has_image?.() === 1,
+    filterKind: api?.runtime_filter_kind?.() ?? Number(filterSelect?.value ?? 1),
+    strength:
+      api?.runtime_filter_strength?.() ?? Number(strengthInput?.value ?? 1),
     lastFrameError,
     reducedMotion,
     error: failureMessage,
@@ -67,14 +67,13 @@ function publishState() {
 }
 
 function uploadImage() {
-  const api = instance?.exports;
-  if (!api?.toy_frame_begin || !decodedImage) {
+  if (!api?.runtime_frame_begin || !decodedImage) {
     return false;
   }
   const { width, height, rgba } = decodedImage;
-  api.toy_frame_begin(width, height);
+  api.runtime_frame_begin(width, height);
   for (let offset = 0; offset < rgba.length; offset += 32) {
-    api.toy_frame_chunk(
+    api.runtime_frame_chunk(
       offset,
       packWord(rgba, offset),
       packWord(rgba, offset + 4),
@@ -86,13 +85,13 @@ function uploadImage() {
       packWord(rgba, offset + 28),
     );
   }
-  api.toy_frame_end();
-  lastFrameError = api.toy_last_frame_error?.() ?? 0;
-  frameCount = api.toy_frame_count?.() ?? frameCount;
-  if (api.toy_last_frame_ok?.() !== 1) {
+  api.runtime_frame_end();
+  lastFrameError = api.runtime_last_frame_error?.() ?? 0;
+  frameCount = api.runtime_frame_count?.() ?? frameCount;
+  if (api.runtime_last_frame_ok?.() !== 1) {
     return false;
   }
-  api.toy_tick?.(performance.now());
+  api.runtime_tick?.(performance.now());
   return true;
 }
 
@@ -119,13 +118,12 @@ function syncStrengthOutput() {
 }
 
 function applyFilter() {
-  const api = instance?.exports;
-  if (!api?.toy_set_filter) {
+  if (!api?.runtime_set_filter) {
     return false;
   }
   const kind = Number(filterSelect?.value ?? 0);
   const strength = Number(strengthInput?.value ?? 0);
-  const ok = api.toy_set_filter(kind, strength) === 1;
+  const ok = api.runtime_set_filter(kind, strength) === 1;
   syncStrengthOutput();
   if (!ok) {
     setStatus(
@@ -147,11 +145,10 @@ function applyFilter() {
 }
 
 function resetFilter() {
-  const api = instance?.exports;
-  if (!api?.toy_reset_filter) {
+  if (!api?.runtime_reset_filter) {
     return;
   }
-  if (api.toy_reset_filter() !== 1) {
+  if (api.runtime_reset_filter() !== 1) {
     setStatus(imageStatus, "重置滤镜失败：MoonBit 返回错误", "error");
     publishState();
     return;
@@ -219,8 +216,8 @@ function bindControls() {
 syncStrengthOutput();
 publishState();
 
-window.__moCreativeRegisterReadyHook?.(async ({ instance: wasmInstance }) => {
-  instance = wasmInstance;
+window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
+  api = instance.exports;
   bindControls();
   updateExportControls(inspectExportSupport(canvas));
   setStatus(imageStatus, "浏览器正在 fetch 并解码 sample.png…", "busy");

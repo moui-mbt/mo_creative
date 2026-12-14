@@ -27,7 +27,7 @@ const exportStatus = document.querySelector("#export-status");
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const reducedMotion = Boolean(reduceMotionMedia?.matches);
 
-let instance = null;
+let api = null;
 let exportSupport = null;
 let failureMessage = "";
 let fontStatusMessage = "正在检查系统字体栈…";
@@ -46,11 +46,11 @@ function controlNumber(element, fallback) {
 }
 
 function syncOutputs() {
-  const api = instance?.exports;
-  const fontSize = api?.toy_font_size?.() ?? controlNumber(fontSizeInput, 42);
-  const lineHeight = api?.toy_line_height?.() ?? controlNumber(lineHeightInput, 58);
-  const letterSpacing = api?.toy_letter_spacing?.() ?? controlNumber(letterSpacingInput, 0);
-  const wrapWidth = api?.toy_wrap_width?.() ?? controlNumber(wrapWidthInput, 680);
+  const fontSize = api?.runtime_font_size?.() ?? controlNumber(fontSizeInput, 42);
+  const lineHeight = api?.runtime_line_height?.() ?? controlNumber(lineHeightInput, 58);
+  const letterSpacing =
+    api?.runtime_letter_spacing?.() ?? controlNumber(letterSpacingInput, 0);
+  const wrapWidth = api?.runtime_wrap_width?.() ?? controlNumber(wrapWidthInput, 680);
   if (fontSizeOutput) {
     fontSizeOutput.textContent = fontSize.toFixed(0);
   }
@@ -69,16 +69,15 @@ function syncOutputs() {
 }
 
 function publishState() {
-  const api = instance?.exports;
   const hostMetricsState = window.__moCreativeHostTextMetrics ?? null;
   const metricCalls = Number(hostMetricsState?.calls ?? 0);
   const text = textInput?.value ?? "";
-  const alignmentCode = api?.toy_alignment?.() ?? Number(alignSelect?.value ?? 0);
+  const alignmentCode = api?.runtime_alignment?.() ?? Number(alignSelect?.value ?? 0);
   const state = {
     ready: Boolean(
-      instance &&
-        api?.toy_text_commit &&
-        (api?.toy_frame_count?.() ?? 0) > 0 &&
+      api &&
+        api.runtime_text_commit &&
+        (api.runtime_frame_count?.() ?? 0) > 0 &&
         failureMessage.length === 0,
     ),
     empty: text.length === 0,
@@ -91,22 +90,23 @@ function publishState() {
     fontStack: hostMetricsState?.fontStack ?? "unknown",
     fontStatus: fontStatusMessage,
     text,
-    layoutWidth: api?.toy_layout_width?.() ?? 0,
-    layoutHeight: api?.toy_layout_height?.() ?? 0,
-    lineCount: api?.toy_line_count?.() ?? 0,
-    ascent: api?.toy_ascent?.() ?? 0,
-    descent: api?.toy_descent?.() ?? 0,
-    lineGap: api?.toy_line_gap?.() ?? 0,
-    fontSize: api?.toy_font_size?.() ?? controlNumber(fontSizeInput, 42),
+    layoutWidth: api?.runtime_layout_width?.() ?? 0,
+    layoutHeight: api?.runtime_layout_height?.() ?? 0,
+    lineCount: api?.runtime_line_count?.() ?? 0,
+    ascent: api?.runtime_ascent?.() ?? 0,
+    descent: api?.runtime_descent?.() ?? 0,
+    lineGap: api?.runtime_line_gap?.() ?? 0,
+    fontSize: api?.runtime_font_size?.() ?? controlNumber(fontSizeInput, 42),
     alignment: ALIGNMENTS[alignmentCode] ?? "left",
     alignmentCode,
-    letterSpacing: api?.toy_letter_spacing?.() ?? controlNumber(letterSpacingInput, 0),
-    lineHeight: api?.toy_line_height?.() ?? controlNumber(lineHeightInput, 58),
-    wrapWidth: api?.toy_wrap_width?.() ?? controlNumber(wrapWidthInput, 680),
+    letterSpacing:
+      api?.runtime_letter_spacing?.() ?? controlNumber(letterSpacingInput, 0),
+    lineHeight: api?.runtime_line_height?.() ?? controlNumber(lineHeightInput, 58),
+    wrapWidth: api?.runtime_wrap_width?.() ?? controlNumber(wrapWidthInput, 680),
     family: familySelect?.value ?? "sans-serif",
-    weight: api?.toy_weight?.() ?? controlNumber(weightSelect, 600),
-    frameCount: api?.toy_frame_count?.() ?? 0,
-    truncated: api?.toy_is_truncated?.() === 1,
+    weight: api?.runtime_weight?.() ?? controlNumber(weightSelect, 600),
+    frameCount: api?.runtime_frame_count?.() ?? 0,
+    truncated: api?.runtime_is_truncated?.() === 1,
     reducedMotion,
     error: failureMessage,
   };
@@ -115,25 +115,18 @@ function publishState() {
 }
 
 function uploadText(text) {
-  const api = instance?.exports;
-  if (!api?.toy_text_begin || !api?.toy_text_append || !api?.toy_text_commit) {
+  if (!api?.runtime_text_begin || !api?.runtime_text_append || !api?.runtime_text_commit) {
     throw new Error("MoonBit 文本上传 API 不可用");
   }
-  api.toy_text_begin();
+  api.runtime_text_begin();
   for (const symbol of text) {
     const codePoint = symbol.codePointAt(0) ?? 0xfffd;
-    if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
-      api.toy_text_append(0xfffd);
-    } else {
-      api.toy_text_append(codePoint);
-    }
+    api.runtime_text_append(
+      codePoint >= 0xd800 && codePoint <= 0xdfff ? 0xfffd : codePoint,
+    );
   }
-  const ok = api.toy_text_commit();
-  if (
-    ok !== 1 &&
-    api.toy_last_text_upload_ok &&
-    api.toy_last_text_upload_ok() !== 1
-  ) {
+  const ok = api.runtime_text_commit();
+  if (ok !== 1 && api.runtime_last_text_upload_ok?.() !== 1) {
     throw new Error("MoonBit 拒绝了文本上传");
   }
   return true;
@@ -160,7 +153,7 @@ function refreshLayoutStatus() {
 }
 
 function updateText() {
-  if (!instance) {
+  if (!api) {
     return;
   }
   uploadText(textInput?.value ?? "");
@@ -168,7 +161,6 @@ function updateText() {
 }
 
 function updateNumeric(setterName, input, fallback) {
-  const api = instance?.exports;
   if (!api?.[setterName]) {
     return;
   }
@@ -177,7 +169,6 @@ function updateNumeric(setterName, input, fallback) {
 }
 
 function updateSelect(setterName, value, fallback = 0) {
-  const api = instance?.exports;
   if (!api?.[setterName]) {
     return;
   }
@@ -194,10 +185,9 @@ async function inspectFontStack() {
       const available = document.fonts.check(
         '16px system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif',
       );
-      if (available) {
-        return "系统字体栈可用 · 字形由浏览器绘制";
-      }
-      return "系统字体报告未就绪 · 浏览器将使用本地字体回退，布局继续工作";
+      return available
+        ? "系统字体栈可用 · 字形由浏览器绘制"
+        : "系统字体报告未就绪 · 浏览器将使用本地字体回退，布局继续工作";
     }
     return "Font Loading API 不可用 · 使用系统字体栈，布局继续工作";
   } catch (error) {
@@ -250,28 +240,28 @@ function showFailure(message) {
 function bindControls() {
   textInput?.addEventListener("input", updateText);
   fontSizeInput?.addEventListener("input", () =>
-    updateNumeric("toy_set_font_size", fontSizeInput, 42),
+    updateNumeric("runtime_set_font_size", fontSizeInput, 42),
   );
   lineHeightInput?.addEventListener("input", () =>
-    updateNumeric("toy_set_line_height", lineHeightInput, 58),
+    updateNumeric("runtime_set_line_height", lineHeightInput, 58),
   );
   letterSpacingInput?.addEventListener("input", () =>
-    updateNumeric("toy_set_letter_spacing", letterSpacingInput, 0),
+    updateNumeric("runtime_set_letter_spacing", letterSpacingInput, 0),
   );
   wrapWidthInput?.addEventListener("input", () =>
-    updateNumeric("toy_set_wrap_width", wrapWidthInput, 680),
+    updateNumeric("runtime_set_wrap_width", wrapWidthInput, 680),
   );
   alignSelect?.addEventListener("change", () =>
-    updateSelect("toy_set_align", alignSelect.value),
+    updateSelect("runtime_set_align", alignSelect.value),
   );
   familySelect?.addEventListener("change", () => {
     const familyCode = ["sans-serif", "monospace", "serif"].indexOf(
       familySelect.value,
     );
-    updateSelect("toy_set_family", Math.max(0, familyCode), 0);
+    updateSelect("runtime_set_family", Math.max(0, familyCode), 0);
   });
   weightSelect?.addEventListener("change", () =>
-    updateSelect("toy_set_weight", weightSelect.value, 600),
+    updateSelect("runtime_set_weight", weightSelect.value, 600),
   );
   pngButton?.addEventListener("click", async () => {
     if (!exportSupport?.png) {
@@ -304,8 +294,8 @@ if (textInput) {
 syncOutputs();
 publishState();
 
-window.__moCreativeRegisterReadyHook?.(async ({ instance: wasmInstance }) => {
-  instance = wasmInstance;
+window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
+  api = instance.exports;
   bindControls();
   updateExportControls(inspectExportSupport(canvas));
   setStatus(layoutStatus, "浏览器正在提供 Canvas2D measureText…", "busy");

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { chromium } from "playwright";
 import {
   fail,
@@ -12,7 +12,9 @@ import {
   waitForRunning,
 } from "./showcase-harness.mjs";
 
-const reportPath = join(repoRoot, "artifacts", "perf-smoke.json");
+const reportPath = process.env.MO_CREATIVE_ARTIFACTS_DIR
+  ? join(resolve(process.env.MO_CREATIVE_ARTIFACTS_DIR), "perf-smoke.json")
+  : join(repoRoot, "artifacts", "perf-smoke.json");
 const WARMUP_FRAMES = 45;
 const MEASURE_FRAMES = 120;
 const SOAK_FRAMES = 600;

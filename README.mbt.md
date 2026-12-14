@@ -230,7 +230,7 @@ compatibility aliases for the old pre-release root symbols are provided in
 | `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
 | `motion/` and Platformer Lab game/sketch | `native`, `wasm-gc`, `wasm` |
 | The other three game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/toy_canvas/` and thirteen `toy_wasm/` roots | `wasm-gc` |
+| `examples/browser_canvas/` and thirteen `toy_wasm/` roots | `wasm-gc` |
 
 CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
 `motion/` and Platformer Lab packages, the other three game cores, and all
@@ -349,8 +349,8 @@ host-audio path. The browser lazily creates an `AudioContext` after a user
 gesture, generates oscillators plus seeded noise, and uses an `AnalyserNode`
 with `fftSize = 1024` to extract RMS, peak, bass/mid/treble energy, spectral
 centroid, and 32 log-spaced FFT bins. It sends the normalized `0..=1` numbers
-through a staged Toy ABI: `toy_audio_begin`, exactly 32 ordered
-`toy_audio_bin` calls, then `toy_audio_commit`.
+through a staged runtime ABI: `runtime_audio_begin`, exactly 32 ordered
+`runtime_audio_bin` calls, then `runtime_audio_commit`.
 
 MoonBit copies the features into `AudioFeatures`, smooths them in
 `AudioReactiveVisualizer`, detects simple bass transients, keeps a seeded
@@ -374,7 +374,10 @@ analyser mapping, packet contract, fallback, and control behavior.
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
 game owns its rules package. Platformer Lab additionally reuses the `motion/`
-kernel. They remain examples and do not define the kit's public API.
+kernel. Every Toy imports the same `examples/browser_canvas/runtime.js` for
+wasm loading, Canvas2D imports, the rAF driver, lifecycle cleanup, and raw input
+forwarding; semantic key, pointer, drag, and pause mappings stay in MoonBit.
+They remain examples and do not define the kit's public API.
 
 ## p5 drawing layer
 

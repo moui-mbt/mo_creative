@@ -1,21 +1,8 @@
-const LOGICAL_WIDTH = 960;
-const LOGICAL_HEIGHT = 540;
-const MAX_DPR = 2;
+import "./runtime.js";
+
 const FFT_BINS = 32;
 const FFT_SIZE = 1024;
-const SYSTEM_FONT_STACK =
-  'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
-const MONOSPACE_FONT_STACK =
-  '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
-const SERIF_FONT_STACK =
-  'Georgia, "Times New Roman", "Songti SC", "SimSun", serif';
 
-const config = document.querySelector("script[data-state-key]")?.dataset ?? {};
-const stateKey = config.stateKey || "__audioReactiveState";
-const title = config.title || "Audio Reactive Visualizer";
-const canvas = document.querySelector("#game");
-const loading = document.querySelector("#loading");
-const failure = document.querySelector("#failure");
 const playToggle = document.querySelector("#play-toggle");
 const audioToggle = document.querySelector("#audio-toggle");
 const intensityInput = document.querySelector("#intensity");
@@ -23,19 +10,10 @@ const intensityOutput = document.querySelector("#intensity-output");
 const paletteSelect = document.querySelector("#palette");
 const audioStatus = document.querySelector("#audio-status");
 const analysisStatus = document.querySelector("#analysis-status");
-const ctx = canvas.getContext("2d", {
-  alpha: false,
-  desynchronized: true,
-});
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-let reducedMotion = Boolean(reduceMotionMedia?.matches);
-let motionPaused = reducedMotion;
-let frameLoopStarted = false;
-let lastFrameMs = -1;
+
 let instance = null;
 let failureMessage = "";
-let dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
-
 let audioContext = null;
 let analyser = null;
 let masterGain = null;
@@ -54,21 +32,8 @@ let lastFeaturePacket = null;
 let timeData = null;
 let frequencyData = null;
 
-const textHandles = new Map();
-let nextTextHandle = 1;
-const imageHandles = new Map();
-let nextImageHandle = 1;
-const imageScratch = document.createElement("canvas");
-const imageScratchContext = imageScratch.getContext("2d");
-const imageTintScratch = document.createElement("canvas");
-const imageTintContext = imageTintScratch.getContext("2d");
-
-window.__moCreativeOwnsMotionKeys = true;
-window.__moCreativeMotion = { reduced: reducedMotion, paused: motionPaused };
-window.__moCreativeSetMotionPaused = paused => setMotionPaused(paused);
-
-function setState(value) {
-  window[stateKey] = value;
+function api() {
+  return instance?.exports;
 }
 
 function setStatus(element, message, state = "idle") {
@@ -79,518 +44,23 @@ function setStatus(element, message, state = "idle") {
   element.dataset.state = state;
 }
 
-function fail(error) {
-  console.error(error);
-  failureMessage = error?.message ?? String(error);
-  loading?.classList.add("is-hidden");
-  if (failure) {
-    failure.hidden = false;
-    failure.textContent =
-      `${title} 启动失败。请通过本地 HTTP 服务打开页面，并确认 app.wasm 存在。`;
-  }
-  setState("failed");
-  publishState();
-}
-
-function configureCanvas() {
-  dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
-  canvas.width = Math.round(LOGICAL_WIDTH * dpr);
-  canvas.height = Math.round(LOGICAL_HEIGHT * dpr);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-}
-
-function colorChannels(r, g, b) {
-  return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
-}
-
-function alpha(value) {
-  return Math.max(0, Math.min(1, Number(value) || 0));
-}
-
-function fontStackFor(familyCode) {
-  if (Number(familyCode) === 1) {
-    return { name: "monospace", stack: MONOSPACE_FONT_STACK };
-  }
-  if (Number(familyCode) === 2) {
-    return { name: "serif", stack: SERIF_FONT_STACK };
-  }
-  return { name: "system", stack: SYSTEM_FONT_STACK };
-}
-
-function applyTextFont(fontSize, fontWeight, italic, familyCode) {
-  const family = fontStackFor(familyCode);
-  const style = Number(italic) ? "italic " : "";
-  const weight = Math.max(100, Math.min(900, Number(fontWeight) || 400));
-  ctx.font = `${style}${weight} ${Math.max(1, Number(fontSize) || 1)}px ${family.stack}`;
-  return family;
-}
-
-function canvasLetterSpacingSupported() {
-  return "letterSpacing" in ctx;
-}
-
-function setCanvasLetterSpacing(spacing) {
-  const value = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
-  if (canvasLetterSpacingSupported()) {
-    ctx.letterSpacing = `${value}px`;
-  }
-  return value;
-}
-
-function measureTextWidth(value, spacing) {
-  const letterSpacing = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
-  if (letterSpacing === 0 || canvasLetterSpacingSupported()) {
-    return Math.max(0, ctx.measureText(value).width);
-  }
-  const parts = Array.from(value);
-  if (parts.length === 0) {
-    return 0;
-  }
-  let width = 0;
-  for (const part of parts) {
-    width += ctx.measureText(part).width;
-  }
-  return Math.max(0, width + Math.max(0, parts.length - 1) * letterSpacing);
-}
-
-function textMetricValues(fontSize) {
-  const probe = ctx.measureText("Mg");
-  const size = Math.max(1, Number(fontSize) || 1);
-  const ascent = Math.max(
-    0,
-    Number.isFinite(probe.fontBoundingBoxAscent)
-      ? probe.fontBoundingBoxAscent
-      : Number.isFinite(probe.actualBoundingBoxAscent)
-        ? probe.actualBoundingBoxAscent
-        : size * 0.8,
-  );
-  const descent = Math.max(
-    0,
-    Number.isFinite(probe.fontBoundingBoxDescent)
-      ? probe.fontBoundingBoxDescent
-      : Number.isFinite(probe.actualBoundingBoxDescent)
-        ? probe.actualBoundingBoxDescent
-        : size * 0.2,
-  );
-  const lineGap = Math.max(0, size * 1.2 - ascent - descent);
-  return { ascent, descent, lineGap };
-}
-
-function roundedRectPath(x, y, width, height, radius) {
-  const maximum = Math.max(0, Math.min(Math.abs(width), Math.abs(height)) / 2);
-  const r = Math.max(0, Math.min(radius, maximum));
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(x, y, width, height, r);
-    return;
-  }
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function setStrokeStyle(r, g, b, a, lineWidth, cap, join) {
-  ctx.strokeStyle = colorChannels(r, g, b);
-  ctx.globalAlpha = alpha(a);
-  ctx.lineWidth = Math.max(0.01, Number(lineWidth) || 1);
-  ctx.lineCap = ["round", "square", "butt"][Number(cap) || 0] || "round";
-  ctx.lineJoin = ["miter", "bevel", "round"][Number(join) || 0] || "miter";
-}
-
-const compositeModes = [
-  "source-over",
-  "multiply",
-  "screen",
-  "overlay",
-  "darken",
-  "lighten",
-  "lighter",
-  "difference",
-  "exclusion",
-  "hard-light",
-  "soft-light",
-  "color-dodge",
-  "color-burn",
-];
-
-const canvasImports = {
-  begin_frame(width, height) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    if (canvasLetterSpacingSupported()) {
-      ctx.letterSpacing = "0px";
-    }
-    ctx.clearRect(0, 0, width * dpr, height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  },
-
-  end_frame() {},
-
-  set_transform(a, b, c, d, tx, ty) {
-    ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, tx * dpr, ty * dpr);
-  },
-
-  save() {
-    ctx.save();
-  },
-
-  restore() {
-    ctx.restore();
-  },
-
-  fill_rect(x, y, width, height, r, g, b, a) {
-    ctx.fillStyle = colorChannels(r, g, b);
-    ctx.globalAlpha = alpha(a);
-    ctx.fillRect(x, y, width, height);
-  },
-
-  fill_rounded_rect(x, y, width, height, radius, r, g, b, a) {
-    roundedRectPath(x, y, width, height, radius);
-    ctx.fillStyle = colorChannels(r, g, b);
-    ctx.globalAlpha = alpha(a);
-    ctx.fill();
-  },
-
-  stroke_rounded_rect(x, y, width, height, radius, widthOfStroke, r, g, b, a) {
-    roundedRectPath(x, y, width, height, radius);
-    setStrokeStyle(r, g, b, a, widthOfStroke, 0, 0);
-    ctx.stroke();
-  },
-
-  clear_rect(x, y, width, height) {
-    ctx.clearRect(x, y, width, height);
-  },
-
-  begin_image(width, height) {
-    const handle = nextImageHandle++;
-    const imageData = new ImageData(
-      Math.max(1, Number(width) || 0),
-      Math.max(1, Number(height) || 0),
-    );
-    imageHandles.set(handle, {
-      width: imageData.width,
-      height: imageData.height,
-      data: imageData.data,
-      imageData,
-    });
-    return handle;
-  },
-
-  image_chunk(handle, chunk, w0, w1, w2, w3, w4, w5, w6, w7) {
-    const entry = imageHandles.get(handle);
-    if (!entry) {
-      return;
-    }
-    const words = [w0, w1, w2, w3, w4, w5, w6, w7];
-    const view = new DataView(entry.data.buffer);
-    const base = Number(chunk) * 32;
-    for (let index = 0; index < words.length; index += 1) {
-      const offset = base + index * 4;
-      if (offset + 4 <= entry.data.length) {
-        view.setInt32(offset, words[index] | 0, true);
-      }
-    }
-  },
-
-  draw_image(handle, x, y, width, height, opacity, hasTint, tr, tg, tb, ta) {
-    const entry = imageHandles.get(handle);
-    if (!entry || width <= 0 || height <= 0) {
-      return;
-    }
-    imageScratch.width = entry.width;
-    imageScratch.height = entry.height;
-    imageScratchContext.putImageData(entry.imageData, 0, 0);
-    let source = imageScratch;
-    if (Number(hasTint)) {
-      imageTintScratch.width = entry.width;
-      imageTintScratch.height = entry.height;
-      imageTintContext.clearRect(0, 0, entry.width, entry.height);
-      imageTintContext.drawImage(imageScratch, 0, 0);
-      imageTintContext.globalCompositeOperation = "multiply";
-      imageTintContext.globalAlpha = alpha(ta);
-      imageTintContext.fillStyle = colorChannels(tr, tg, tb);
-      imageTintContext.fillRect(0, 0, entry.width, entry.height);
-      imageTintContext.globalCompositeOperation = "destination-in";
-      imageTintContext.globalAlpha = 1;
-      imageTintContext.drawImage(imageScratch, 0, 0);
-      imageTintContext.globalCompositeOperation = "source-over";
-      source = imageTintScratch;
-    }
-    ctx.save();
-    ctx.globalAlpha = alpha(opacity);
-    ctx.drawImage(source, x, y, width, height);
-    ctx.restore();
-  },
-
-  end_image(handle) {
-    imageHandles.delete(handle);
-  },
-
-  begin_path() {
-    ctx.beginPath();
-  },
-
-  path_move_to(x, y) {
-    ctx.moveTo(x, y);
-  },
-
-  path_line_to(x, y) {
-    ctx.lineTo(x, y);
-  },
-
-  path_quad_to(cx, cy, x, y) {
-    ctx.quadraticCurveTo(cx, cy, x, y);
-  },
-
-  path_cubic_to(c1x, c1y, c2x, c2y, x, y) {
-    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
-  },
-
-  path_close() {
-    ctx.closePath();
-  },
-
-  fill_path(r, g, b, a) {
-    ctx.fillStyle = colorChannels(r, g, b);
-    ctx.globalAlpha = alpha(a);
-    ctx.fill();
-  },
-
-  stroke_path(r, g, b, a, strokeWidth, cap, join) {
-    setStrokeStyle(r, g, b, a, strokeWidth, cap, join);
-    ctx.stroke();
-  },
-
-  clip_path() {
-    ctx.save();
-    ctx.clip();
-  },
-
-  clip_end() {
-    ctx.restore();
-  },
-
-  begin_text() {
-    const handle = nextTextHandle++;
-    textHandles.set(handle, "");
-    return handle;
-  },
-
-  text_append(handle, codePoint) {
-    const value = textHandles.get(handle);
-    if (value !== undefined) {
-      textHandles.set(handle, value + String.fromCodePoint(Number(codePoint)));
-    }
-  },
-
-  measure_text(
-    handle,
-    fontSize,
-    fontWeight,
-    italic,
-    familyCode,
-    letterSpacing,
-    field,
-  ) {
-    const value = textHandles.get(handle) ?? "";
-    applyTextFont(fontSize, fontWeight, italic, familyCode);
-    const spacing = setCanvasLetterSpacing(letterSpacing);
-    let result = 0;
-    if (Number(field) === 0) {
-      result = measureTextWidth(value, spacing);
-    } else {
-      const metrics = textMetricValues(fontSize);
-      if (Number(field) === 1) result = metrics.ascent;
-      if (Number(field) === 2) result = metrics.descent;
-      if (Number(field) === 3) result = metrics.lineGap;
-    }
-    return result;
-  },
-
-  end_text(handle) {
-    textHandles.delete(handle);
-  },
-
-  fill_text(
-    handle,
-    x,
-    y,
-    r,
-    g,
-    b,
-    a,
-    fontSize,
-    fontWeight,
-    italic,
-    familyCode,
-    alignH,
-    alignV,
-    hasStroke,
-    sr,
-    sg,
-    sb,
-    sa,
-    strokeWidth,
-    letterSpacing,
-  ) {
-    const value = textHandles.get(handle) ?? "";
-    textHandles.delete(handle);
-    if (value.length === 0) {
-      return;
-    }
-    applyTextFont(fontSize, fontWeight, italic, familyCode);
-    const spacing = setCanvasLetterSpacing(letterSpacing);
-    ctx.textAlign = ["left", "center", "right"][Number(alignH) || 0] ?? "left";
-    ctx.textBaseline =
-      ["top", "middle", "bottom", "alphabetic"][Number(alignV) || 0] ??
-      "alphabetic";
-    ctx.fillStyle = colorChannels(r, g, b);
-    ctx.globalAlpha = alpha(a);
-    const manualSpacing = spacing !== 0 && !canvasLetterSpacingSupported();
-    if (manualSpacing) {
-      const total = measureTextWidth(value, spacing);
-      let cursor =
-        x -
-        (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
-      ctx.textAlign = "left";
-      for (const part of Array.from(value)) {
-        ctx.fillText(part, cursor, y);
-        cursor += ctx.measureText(part).width + spacing;
-      }
-      if (Number(hasStroke)) {
-        setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
-        cursor =
-          x -
-          (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
-        for (const part of Array.from(value)) {
-          ctx.strokeText(part, cursor, y);
-          cursor += ctx.measureText(part).width + spacing;
-        }
-      }
-    } else {
-      ctx.fillText(value, x, y);
-      if (Number(hasStroke)) {
-        setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
-        ctx.strokeText(value, x, y);
-      }
-    }
-  },
-
-  set_blend_mode(mode) {
-    ctx.globalCompositeOperation =
-      compositeModes[Number(mode) || 0] ?? "source-over";
-  },
-
-  set_smoothing(enabled) {
-    ctx.imageSmoothingEnabled = Boolean(Number(enabled));
-  },
-};
-
-function localPoint(event) {
-  const rect = canvas.getBoundingClientRect();
-  return [
-    ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
-    ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
-  ];
-}
-
-function publishMotionState() {
-  window.__moCreativeMotion = { reduced: reducedMotion, paused: motionPaused };
+function syncMotionControls() {
+  const motion = window.__moCreativeMotion ?? {};
   if (playToggle) {
-    playToggle.textContent = motionPaused ? "播放" : "暂停";
-    playToggle.setAttribute("aria-pressed", String(!motionPaused));
+    playToggle.textContent = motion.paused ? "播放" : "暂停";
+    playToggle.setAttribute("aria-pressed", String(!motion.paused));
   }
-}
-
-function setMotionPaused(paused) {
-  motionPaused = paused;
-  publishMotionState();
-  publishState();
-  if (!motionPaused) {
-    startFrameLoop();
-  }
-}
-
-function bindInput() {
-  playToggle?.addEventListener("click", () => setMotionPaused(!motionPaused));
-  audioToggle?.addEventListener("click", () => {
-    toggleAudio().catch(error => {
-      audioError = error.message;
-      audioMode = "synthetic";
-      audioEnabled = false;
-      syncAudioButton();
-      setStatus(audioStatus, `Web Audio 无法启动：${error.message}`, "error");
-    });
-  });
-  intensityInput?.addEventListener("input", () => {
-    const api = instance?.exports;
-    const value = Number(intensityInput.value);
-    api?.toy_set_intensity?.(Number.isFinite(value) ? value : 1);
-    syncOutputs();
-    publishState();
-  });
-  paletteSelect?.addEventListener("change", () => {
-    const api = instance?.exports;
-    api?.toy_set_palette?.(Number(paletteSelect.value) || 0);
-    publishState();
-  });
-  canvas.addEventListener("keydown", event => {
-    if (event.code === "Space" || event.code === "KeyP") {
-      event.preventDefault();
-      setMotionPaused(!motionPaused);
-    }
-  });
-  canvas.addEventListener("pointermove", event => {
-    const [x, y] = localPoint(event);
-    instance?.exports.toy_pointer_move?.(x, y);
-  });
-  canvas.addEventListener("pointerdown", event => {
-    canvas.focus({ preventScroll: true });
-    event.preventDefault();
-    const [x, y] = localPoint(event);
-    instance?.exports.toy_pointer_down?.(x, y);
-  });
-  const releasePointer = event => {
-    const [x, y] = localPoint(event);
-    instance?.exports.toy_pointer_up?.(x, y);
-  };
-  canvas.addEventListener("pointerup", releasePointer);
-  canvas.addEventListener("pointercancel", releasePointer);
-  canvas.addEventListener("pointerleave", () => {
-    instance?.exports.toy_pointer_leave?.();
-  });
-  canvas.addEventListener("contextmenu", event => event.preventDefault());
-  reduceMotionMedia?.addEventListener?.("change", event => {
-    reducedMotion = Boolean(event.matches);
-    if (reducedMotion) {
-      setMotionPaused(true);
-    } else {
-      publishMotionState();
-    }
-  });
 }
 
 function syncOutputs() {
   if (intensityOutput) {
     const value = Number(
-      instance?.exports.toy_audio_intensity?.() ??
-        intensityInput?.value ??
-        1,
+      api()?.runtime_audio_intensity?.() ?? intensityInput?.value ?? 1,
     );
     intensityOutput.textContent = value.toFixed(2);
   }
-  if (paletteSelect && instance?.exports.toy_audio_palette) {
-    paletteSelect.value = String(instance.exports.toy_audio_palette());
+  if (paletteSelect && api()?.runtime_audio_palette) {
+    paletteSelect.value = String(api().runtime_audio_palette());
   }
 }
 
@@ -611,7 +81,8 @@ function syncAudioButton() {
 }
 
 function publishState() {
-  const api = instance?.exports;
+  const exports = api();
+  const motion = window.__moCreativeMotion ?? {};
   const state = {
     ready: Boolean(instance && failureMessage.length === 0),
     audioEnabled,
@@ -620,24 +91,25 @@ function publishState() {
     contextState: audioContext?.state ?? "none",
     analyserCalls,
     audioPackets,
-    featurePackets: api?.toy_audio_packets?.() ?? 0,
-    fftBins: api?.toy_audio_fft_bins?.() ?? 0,
-    rms: api?.toy_audio_rms?.() ?? 0,
-    bass: api?.toy_audio_bass?.() ?? 0,
-    mid: api?.toy_audio_mid?.() ?? 0,
-    treble: api?.toy_audio_treble?.() ?? 0,
-    beat: api?.toy_audio_beat?.() ?? 0,
-    pulse: api?.toy_audio_pulse?.() ?? 0,
-    energy: api?.toy_audio_energy?.() ?? 0,
-    intensity: api?.toy_audio_intensity?.() ?? 1,
-    palette: api?.toy_audio_palette?.() ?? 0,
-    frameCount: api?.toy_frame_count?.() ?? 0,
-    reduced: reducedMotion,
-    paused: motionPaused,
+    featurePackets: exports?.runtime_audio_packets?.() ?? 0,
+    fftBins: exports?.runtime_audio_fft_bins?.() ?? 0,
+    rms: exports?.runtime_audio_rms?.() ?? 0,
+    bass: exports?.runtime_audio_bass?.() ?? 0,
+    mid: exports?.runtime_audio_mid?.() ?? 0,
+    treble: exports?.runtime_audio_treble?.() ?? 0,
+    beat: exports?.runtime_audio_beat?.() ?? 0,
+    pulse: exports?.runtime_audio_pulse?.() ?? 0,
+    energy: exports?.runtime_audio_energy?.() ?? 0,
+    intensity: exports?.runtime_audio_intensity?.() ?? 1,
+    palette: exports?.runtime_audio_palette?.() ?? 0,
+    frameCount: exports?.runtime_frame_count?.() ?? 0,
+    reduced: Boolean(motion.reduced),
+    paused: Boolean(motion.paused),
     error: failureMessage,
     lastFeature: lastFeaturePacket,
   };
   window.__audioReactiveInfo = state;
+  syncMotionControls();
   return state;
 }
 
@@ -813,11 +285,17 @@ function analyseAudio() {
     weighted += index * binHz * magnitude;
     total += magnitude;
   }
-  const centroid = total > 0 ? clamp01(weighted / total / (audioContext.sampleRate / 2)) : 0;
+  const centroid =
+    total > 0
+      ? clamp01(weighted / total / (audioContext.sampleRate / 2))
+      : 0;
   const fft = new Array(FFT_BINS);
   for (let index = 0; index < FFT_BINS; index += 1) {
-    const from = 30 * Math.pow((audioContext.sampleRate / 2) / 30, index / FFT_BINS);
-    const to = 30 * Math.pow((audioContext.sampleRate / 2) / 30, (index + 1) / FFT_BINS);
+    const from =
+      30 * Math.pow((audioContext.sampleRate / 2) / 30, index / FFT_BINS);
+    const to =
+      30 *
+      Math.pow((audioContext.sampleRate / 2) / 30, (index + 1) / FFT_BINS);
     const value = averageBin(frequencyData, from / binHz, to / binHz);
     fft[index] = clamp01(Math.pow(value, 0.82));
   }
@@ -835,15 +313,22 @@ function analyseAudio() {
 
 function fallbackFeatures(seconds) {
   const t = seconds;
-  const rms = clamp01(0.18 + 0.075 * Math.sin(t * 1.7) + 0.035 * Math.sin(t * 3.1));
-  const bass = clamp01(0.24 + 0.13 * Math.sin(t * 1.08) + 0.04 * Math.sin(t * 2.4));
+  const rms = clamp01(
+    0.18 + 0.075 * Math.sin(t * 1.7) + 0.035 * Math.sin(t * 3.1),
+  );
+  const bass = clamp01(
+    0.24 + 0.13 * Math.sin(t * 1.08) + 0.04 * Math.sin(t * 2.4),
+  );
   const mid = clamp01(0.19 + 0.09 * Math.sin(t * 2.2 + 1.1));
   const treble = clamp01(0.13 + 0.055 * Math.sin(t * 3.6 + 2.0));
   const fft = new Array(FFT_BINS);
   for (let index = 0; index < FFT_BINS; index += 1) {
     const envelope = Math.exp(-index / 20);
     const wave = 0.5 + 0.5 * Math.sin(t * 2.1 + index * 0.55);
-    fft[index] = clamp01((0.08 + 0.42 * wave) * envelope + bass * 0.28 * Math.exp(-index / 7));
+    fft[index] = clamp01(
+      (0.08 + 0.42 * wave) * envelope +
+        bass * 0.28 * Math.exp(-index / 7),
+    );
   }
   return {
     rms,
@@ -858,8 +343,12 @@ function fallbackFeatures(seconds) {
 }
 
 function pushAudioFeatures(nowMs) {
-  const api = instance?.exports;
-  if (!api?.toy_audio_begin || !api?.toy_audio_bin || !api?.toy_audio_commit) {
+  const exports = api();
+  if (
+    !exports?.runtime_audio_begin ||
+    !exports.runtime_audio_bin ||
+    !exports.runtime_audio_commit
+  ) {
     return;
   }
   const features =
@@ -873,7 +362,7 @@ function pushAudioFeatures(nowMs) {
     mid: features.mid,
     treble: features.treble,
   };
-  api.toy_audio_begin(
+  exports.runtime_audio_begin(
     features.rms,
     features.peak,
     features.bass,
@@ -882,10 +371,9 @@ function pushAudioFeatures(nowMs) {
     features.centroid,
   );
   for (let index = 0; index < FFT_BINS; index += 1) {
-    api.toy_audio_bin(index, features.fft[index]);
+    exports.runtime_audio_bin(index, features.fft[index]);
   }
-  const ok = api.toy_audio_commit() === 1;
-  if (!ok) {
+  if (exports.runtime_audio_commit() !== 1) {
     audioError = "MoonBit rejected the audio feature packet";
   }
   audioPackets += 1;
@@ -898,60 +386,60 @@ function pushAudioFeatures(nowMs) {
   );
 }
 
-function startFrameLoop() {
-  if (frameLoopStarted || !instance) {
-    return;
-  }
-  frameLoopStarted = true;
-  lastFrameMs = -1;
-  const frame = now => {
-    const next = Math.max(now, lastFrameMs);
-    const delta = lastFrameMs < 0 ? 16.6667 : Math.min(50, next - lastFrameMs);
-    lastFrameMs = next;
-    if (!motionPaused) {
-      pushAudioFeatures(next);
-      instance.exports.toy_tick?.(next);
-      publishState();
-    }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
-
-async function boot() {
-  setState("loading");
-  configureCanvas();
-  bindInput();
-  syncOutputs();
-  syncAudioButton();
-  publishMotionState();
+playToggle?.addEventListener("click", () => {
+  const paused = Boolean(window.__moCreativeMotion?.paused);
+  window.__moCreativeSetMotionPaused?.(!paused);
   publishState();
-  const response = await fetch("./app.wasm", { cache: "no-store" });
-  if (!response.ok) {
-    throw new Error(`app.wasm: ${response.status} ${response.statusText}`);
-  }
-  const bytes = await response.arrayBuffer();
-  const result = await WebAssembly.instantiate(bytes, {
-    moon_game_canvas: canvasImports,
-  });
-  instance = result.instance;
-  instance.exports._start?.();
-  syncOutputs();
-  loading?.classList.add("is-hidden");
-  setState("running");
-  setStatus(analysisStatus, "等待第一帧 host 特征…", "busy");
-  publishState();
-  if (!motionPaused) {
-    startFrameLoop();
-  }
-}
-
-window.addEventListener("resize", () => {
-  const next = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
-  if (next !== dpr) {
-    configureCanvas();
-  }
 });
 
-setState("loading");
-boot().catch(fail);
+audioToggle?.addEventListener("click", () => {
+  toggleAudio().catch(error => {
+    audioError = error.message;
+    audioMode = "synthetic";
+    audioEnabled = false;
+    syncAudioButton();
+    setStatus(audioStatus, `Web Audio 无法启动：${error.message}`, "error");
+  });
+});
+
+intensityInput?.addEventListener("input", () => {
+  const value = Number(intensityInput.value);
+  api()?.runtime_set_intensity?.(Number.isFinite(value) ? value : 1);
+  syncOutputs();
+  publishState();
+});
+
+paletteSelect?.addEventListener("change", () => {
+  api()?.runtime_set_palette?.(Number(paletteSelect.value) || 0);
+  publishState();
+});
+
+window.addEventListener("mo-creative-input", () => {
+  publishState();
+});
+
+reduceMotionMedia?.addEventListener?.("change", () => {
+  requestAnimationFrame(() => publishState());
+});
+
+window.__moCreativeRegisterReadyHook(async runtime => {
+  instance = runtime.instance;
+  syncMotionControls();
+  syncOutputs();
+  syncAudioButton();
+  setStatus(analysisStatus, "等待第一帧 host 特征…", "busy");
+  publishState();
+});
+
+window.__moCreativeRegisterFrameHook(nowMs => {
+  if (!instance) {
+    return;
+  }
+  pushAudioFeatures(nowMs);
+  publishState();
+});
+
+setStatus(analysisStatus, "等待第一帧 host 特征…", "busy");
+syncMotionControls();
+syncAudioButton();
+window.__audioReactiveInfo = publishState();
