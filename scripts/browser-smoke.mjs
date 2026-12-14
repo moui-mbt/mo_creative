@@ -1334,6 +1334,30 @@ window.toy = {
 };`,
     }),
   );
+  await context.route("https://www.bilibilitoy.com/toy/mo-creative/**", route => {
+    const url = new URL(route.request().url());
+    const prefix = "/toy/mo-creative/";
+    const relative = decodeURIComponent(
+      url.pathname.startsWith(prefix)
+        ? url.pathname.slice(prefix.length)
+        : url.pathname.replace(/^\//, ""),
+    );
+    const file = resolve(siteDir, relative || "index.html");
+    if (
+      (file !== siteDir && !file.startsWith(`${siteDir}${sep}`)) ||
+      !existsSync(file) ||
+      statSync(file).isDirectory()
+    ) {
+      route.fulfill({ status: 404, body: "not found" });
+      return;
+    }
+    route.fulfill({
+      status: 200,
+      contentType:
+        mimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream",
+      body: readFileSync(file),
+    });
+  });
   const results = {};
   try {
     const homePage = await context.newPage();
@@ -1433,6 +1457,55 @@ window.toy = {
       } finally {
         await page.close();
       }
+    }
+
+    const toyHostPage = await context.newPage();
+    try {
+      console.log("Smoke: Typography Playground (bilibilitoy host)");
+      await toyHostPage.goto(
+        "https://www.bilibilitoy.com/toy/mo-creative/demos/typography-playground/index.html",
+        { waitUntil: "domcontentloaded", timeout: 30_000 },
+      );
+      await toyHostPage.waitForFunction(
+        () => window.__typographyPlaygroundState?.ready === true,
+        null,
+        { timeout: 10_000 },
+      );
+      const realHost = await toyHostPage.evaluate(() => ({
+        hostname: location.hostname,
+        hasToy: Boolean(window.toy?.checkInputSafety),
+      }));
+      if (realHost.hostname !== "www.bilibilitoy.com") {
+        fail(`real Toy host: unexpected hostname ${realHost.hostname}`);
+      }
+      if (!realHost.hasToy) {
+        fail("real Toy host: the official SDK did not expose checkInputSafety");
+      }
+      await toyHostPage.locator("#text-input").fill("real toy host text");
+      await toyHostPage.locator("#apply-text").click();
+      await toyHostPage.waitForFunction(
+        () => window.__typographyPlaygroundState?.inputSafety === "ok",
+        null,
+        { timeout: 5_000 },
+      );
+      const approved = await toyHostPage.evaluate(() => ({
+        inputSafety: window.__typographyPlaygroundState?.inputSafety,
+        text: window.__typographyPlaygroundState?.text,
+        sdkCalls: Number(window.__toySafetyCalls ?? 0),
+      }));
+      if (approved.sdkCalls !== 1 || approved.text !== "real toy host text") {
+        fail(
+          `real Toy host: expected one SDK call and approved text, got ${JSON.stringify(approved)}`,
+        );
+      }
+      results["typography-real-host"] = {
+        hostname: realHost.hostname,
+        hasToy: realHost.hasToy,
+        inputSafety: approved.inputSafety,
+        sdkCalls: approved.sdkCalls,
+      };
+    } finally {
+      await toyHostPage.close();
     }
   } finally {
     await context.close();

@@ -93,9 +93,10 @@ submission:
    keep the previous approved text and show an explicit status message.
 6. Non-Bilibili hosts (local preview, GitHub Pages, or the showcase build) use
    an explicit `preview` mode so the public showcase remains editable without
-   pretending the platform check ran. Hosts matching `bilibili.com` or
-   `b23.tv` always enforce the SDK; if the loader fails there, the result is
-   `unavailable` and the text is blocked.
+   pretending the platform check ran. Hosts matching `bilibili.com`,
+   `bilibilitoy.com` (the actual Toy app iframe origin), or `b23.tv` always
+   enforce the SDK; if the loader fails there, the result is `unavailable`
+   and the text is blocked.
 
 The public state object exposes the approved text separately from the pending
 textarea value:

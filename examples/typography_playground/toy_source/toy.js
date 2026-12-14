@@ -84,6 +84,8 @@ function isBilibiliToyHost() {
   return (
     host === "bilibili.com" ||
     host.endsWith(".bilibili.com") ||
+    host === "bilibilitoy.com" ||
+    host.endsWith(".bilibilitoy.com") ||
     host === "b23.tv" ||
     host.endsWith(".b23.tv")
   );

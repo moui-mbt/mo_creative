@@ -142,9 +142,10 @@ GitHub Release, or mooncakes version has been created.
   `checkInputSafety` at submit time. `ok` is the only state that reaches the
   MoonBit text ABI; `rejected`, `unavailable`, `307044`, oversized text, and
   unknown responses keep the previous approved text. Typing no longer calls
-  the SDK. The packager and showcase validator allowlist only the official
-  `s1.hdslb.com` Toy SDK URL and continue to reject every other external
-  runtime dependency. See
+  the SDK. Enforcement covers the real `bilibilitoy.com` iframe origin as well
+  as `bilibili.com` and `b23.tv`. The packager and showcase validator
+  allowlist only the official `s1.hdslb.com` Toy SDK URL and continue to reject
+  every other external runtime dependency. See
   [`docs/bilibili-toy-input-safety.md`](docs/bilibili-toy-input-safety.md).
 
 ## [0.1.2] - 2026-12-12
