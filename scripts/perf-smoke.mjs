@@ -106,11 +106,13 @@ async function startInteractions(page, entryId) {
       const fontSize = document.querySelector("#font-size");
       const align = document.querySelector("#align");
       const spacing = document.querySelector("#letter-spacing");
+      const apply = document.querySelector("#apply-text");
       if (
         !(text instanceof HTMLTextAreaElement) ||
         !(fontSize instanceof HTMLInputElement) ||
         !(align instanceof HTMLSelectElement) ||
-        !(spacing instanceof HTMLInputElement)
+        !(spacing instanceof HTMLInputElement) ||
+        !(apply instanceof HTMLButtonElement)
       ) {
         throw new Error("typography playground controls are missing");
       }
@@ -147,6 +149,7 @@ async function startInteractions(page, entryId) {
         fontSize.dispatchEvent(new Event("input", { bubbles: true }));
         align.dispatchEvent(new Event("change", { bubbles: true }));
         spacing.dispatchEvent(new Event("input", { bubbles: true }));
+        apply.click();
         window.__moPerfInteractionCount += 1;
       }, 120);
     });
@@ -364,6 +367,13 @@ async function main() {
     deviceScaleFactor: 1,
     reducedMotion: "no-preference",
   });
+  await context.route("https://s1.hdslb.com/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/javascript; charset=utf-8",
+      body: "",
+    }),
+  );
   const report = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),

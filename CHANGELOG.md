@@ -135,6 +135,18 @@ GitHub Release, or mooncakes version has been created.
   host contract, and the new p5 image/graphics APIs stay in `p5/`, not in the
   game-independent root package.
 
+### Fixed
+
+- Bilibili Toy review rejection `input_safety_sdk_missing`: Typography
+  Playground now loads the official Toy SDK and gates player-edited text on
+  `checkInputSafety` at submit time. `ok` is the only state that reaches the
+  MoonBit text ABI; `rejected`, `unavailable`, `307044`, oversized text, and
+  unknown responses keep the previous approved text. Typing no longer calls
+  the SDK. The packager and showcase validator allowlist only the official
+  `s1.hdslb.com` Toy SDK URL and continue to reject every other external
+  runtime dependency. See
+  [`docs/bilibili-toy-input-safety.md`](docs/bilibili-toy-input-safety.md).
+
 ## [0.1.2] - 2026-12-12
 
 `0.1.2` is the first public release. It is published as an annotated GitHub tag

@@ -338,9 +338,15 @@ and never reads a font file or performs shaping.
 The page exposes editable text, font size, line height, letter spacing, wrap
 width, alignment, family, and weight controls, plus PNG snapshot export. Empty
 text and font-stack failures have explicit status messages. The UI labels the
-boundary `host font metrics, no MoonBit shaping`. See
+boundary `host font metrics, no MoonBit shaping`. Player-edited text in the
+Bilibili Toy is submitted explicitly and checked with the official
+`checkInputSafety` SDK; `ok` is the only state that reaches the MoonBit text
+ABI, while rejected, unavailable, rate-limited, and oversized input keep the
+previous text. Non-Bilibili showcase hosts use an explicit preview mode. See
 [`docs/typography.md`](docs/typography.md) for the ABI, fallback, browser
-differences, and shaping limits.
+differences, and shaping limits, and
+[`docs/bilibili-toy-input-safety.md`](docs/bilibili-toy-input-safety.md) for the
+SDK contract.
 
 ### Audio Reactive Visualizer
 
@@ -453,7 +459,8 @@ platformer-lab, the existing two `sketches` entries plus p5-playground, and the
 typography-playground, and audio-reactive-visualizer.
 Validation rejects missing or
 absolute assets, external runtime URLs, source maps, forbidden files, and
-packages over 50 MiB.
+packages over 50 MiB. The only external runtime allowlist entry is the official
+Bilibili Toy SDK URL used by the typography input-safety guard.
 
 Each example has its own packager:
 

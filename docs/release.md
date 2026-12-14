@@ -154,8 +154,10 @@ static check was performed.
 Each package must contain `index.html` at the zip root and use relative paths.
 The packagers reject external runtime dependencies, iframes, source maps,
 forbidden files, non-whitelisted extensions, an entry over 1 MiB, or a package
-over 50 MiB. The JSON reports in `artifacts/*-package.json` include the size and
-SHA-256 for each zip.
+over 50 MiB. The only external runtime allowlist entry is the official
+Bilibili Toy SDK used by the typography input-safety guard; every other
+external URL is rejected. The JSON reports in `artifacts/*-package.json` include
+the size and SHA-256 for each zip.
 
 The release workflow regenerates a `SHA256SUMS` file for the ten zips. Do not
 hand-edit it.

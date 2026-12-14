@@ -10,6 +10,11 @@
     <title>Typography Playground · Mo Creative</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./style.css" />
+    <script
+      src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"
+      defer
+      data-toy-sdk
+    ></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
@@ -44,18 +49,29 @@
       </p>
 
       <form class="controls" aria-label="文本布局与 PNG 导出控件">
-        <label class="control control-text">
+        <label class="control control-text" for="text-input">
           <span>文本</span>
           <textarea
             id="text-input"
             rows="2"
             spellcheck="false"
-            aria-describedby="text-help layout-status"
+            aria-describedby="text-help input-safety-status layout-status"
           >Host font metrics
 make honest line breaks.
 浏览器提供 measureText，MoonBit 负责换行、对齐与行高。</textarea
           >
         </label>
+        <div class="text-submit">
+          <button
+            id="apply-text"
+            class="button button-primary"
+            type="button"
+            aria-describedby="input-safety-status"
+          >
+            应用文本
+          </button>
+          <span class="text-hint">Ctrl / ⌘ + Enter 也可提交</span>
+        </div>
         <div class="control-grid">
           <label class="control">
             <span>字号</span>
@@ -138,7 +154,11 @@ make honest line breaks.
       </form>
 
       <p id="text-help" class="status-line">
-        Tab 进入控件，方向键调整滑杆；文本与参数变化会立即重新度量并绘制。
+        Tab 进入控件，方向键调整滑杆。文本修改后点击“应用文本”或按
+        Ctrl / ⌘ + Enter；B站 Toy 内会先检测内容，通过后才重新度量并绘制。
+      </p>
+      <p id="input-safety-status" class="status-line" role="status" aria-live="polite">
+        B站 Toy 内提交文本时会经过玩家输入内容检测；未通过或检测不可用不会显示。
       </p>
       <p id="font-status" class="status-line" role="status" aria-live="polite">
         正在检查系统字体栈…
@@ -155,7 +175,8 @@ make honest line breaks.
         绘制每个字形；MoonBit 不读取字体文件，也不执行复杂 shaping、
         Arabic/Indic 连写或双向排版。空文本时画面显示明确的空状态。
         键盘路径：聚焦画面后按空格暂停或继续重绘；所有文本与排版控件均可用
-        Tab 到达，滑杆和选择器支持方向键，PNG 按钮支持回车或空格。
+        Tab 到达，滑杆和选择器支持方向键，PNG 按钮支持回车或空格。文本需先
+        提交并通过 B站玩家输入内容检测后才会显示。
       </p>
     </main>
     <footer class="page-footer sr-only">

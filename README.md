@@ -249,13 +249,14 @@ game/sketch、`motion/`、Platformer Lab 的 game/sketch、其余三款游戏和
 | [`frame_player`](examples/frame_player) | host 逐帧生成 RGBA，`p5.Image` 绘制；播放/暂停、速度、图案、尺寸与导出 | `Image::from_rgba`、`Sketch::image`、`Surface.draw_image` |
 | [`video_player`](examples/video_player) | 浏览器 `<video>` 解码本地 VP9 WebM，取帧为 RGBA；播放/暂停、seek、loop 与导出 | `Image::from_rgba`、`Sketch::image`、`Surface.draw_image`、host frame ABI |
 | [`image_playground`](examples/image_playground) | 浏览器解码自生成 PNG 为 RGBA8；滤镜选择、强度、重置与 PNG 导出 | `Image::from_rgba`、`Image::filter`/`filter_in_place`、`grayscale`、`invert`、`threshold`、`blur`、`Sketch::image` |
-| [`typography_playground`](examples/typography_playground) | 浏览器 `measureText` 提供真实字体度量；文本编辑、字号、对齐、字距、行高、换行宽度与 PNG 导出 | `FontSpec`、`TextMetrics`、`Sketch::measure_text`、`Sketch::layout_text`、`Sketch::text` |
+| [`typography_playground`](examples/typography_playground) | 浏览器 `measureText` 提供真实字体度量；文本编辑、字号、对齐、字距、行高、换行宽度与 PNG 导出；B站 Toy 内玩家提交文本经官方 `checkInputSafety` 检测 | `FontSpec`、`TextMetrics`、`Sketch::measure_text`、`Sketch::layout_text`、`Sketch::text` |
 | [`audio_reactive`](examples/audio_reactive) | 浏览器 Web Audio 生成并分析声音，上传 RMS/peak/频段/质心/32-bin FFT；MoonBit 平滑、检测低频瞬态并绘制 | `AudioFeatures`、`AudioReactiveVisualizer`、Toy audio feature ABI、p5 路径/圆/文字 |
 
 八者都没有计分、关卡、胜负或 Moon Runner 规则。frame player 的帧由浏览器
 host 生成，video player 的帧由浏览器 `<video>` 解码，image playground 的
 PNG 由浏览器解码，typography playground 的字体度量由浏览器 Canvas2D
-`measureText` 提供，audio visualizer 的音频信号与频谱由浏览器 Web Audio
+`measureText` 提供且 B站 Toy 文本提交走官方 `checkInputSafety` SDK，
+audio visualizer 的音频信号与频谱由浏览器 Web Audio
 生成/分析，P5 Playground 的媒体解码同样留在 host；MoonBit 只接收 RGBA
 像素、文本度量或 0..1 音频特征，执行滤镜、简单行布局与状态映射并绘制，
 不包含解码器、字体解码、shaping 引擎或音频解码器。各自带 Toy 入口、
@@ -528,7 +529,9 @@ CI 结构：
   Canvas2D `measureText` 提供宽度、ascent、descent 与 line gap，MoonBit
   只做简单行布局。当前不支持字体解码、复杂 shaping（Arabic/Indic 连写）、
   双向文本、字形级 kerning/ligature 或 grapheme-cluster 分段；实际绘制
-  仍由宿主字体栈决定，跨浏览器/操作系统断行可能不同。
+  仍由宿主字体栈决定，跨浏览器/操作系统断行可能不同。玩家编辑的文本在
+  B站 Toy 内提交时经官方 `checkInputSafety` 检测；非 B站 Showcase 使用
+  明示的 preview 模式，不冒充平台检测已通过。
 - 没有 WebGPU、后端切换或平台窗口 API；surface 由宿主提供。
 - 浏览器 smoke 只覆盖 CI 中的 Chromium；macOS 覆盖 native 测试，Windows
   覆盖 `moon check` 与 wasm-gc Toy 打包，native 测试由 Ubuntu/macOS 覆盖。

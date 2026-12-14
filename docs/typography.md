@@ -10,6 +10,11 @@ The reference implementation is
 runtime implements the measurement methods with Canvas2D `measureText`; the
 MoonBit side uses the same `p5` layout API available to tests and other hosts.
 
+For Bilibili Toy submission, the playground also gates player-edited text with
+the platform's `checkInputSafety` SDK. The complete contract, blocked states,
+non-Toy preview fallback, and packaging exception are in
+[`bilibili-toy-input-safety.md`](bilibili-toy-input-safety.md).
+
 ## Host measurement contract
 
 The portable contract is on the `p5.Surface` trait:

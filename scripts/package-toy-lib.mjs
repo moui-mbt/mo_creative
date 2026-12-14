@@ -54,6 +54,14 @@ const forbiddenSegments = new Set([
   "source-map",
   ".map",
 ]);
+const officialToySdkUrls = new Set([
+  "//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js",
+  "https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js",
+]);
+
+function isOfficialToySdkUrl(reference) {
+  return officialToySdkUrls.has(reference);
+}
 
 function fail(message) {
   throw new Error(message);
@@ -110,6 +118,9 @@ function validateHtml(fileName, text, packageDir) {
       continue;
     }
     if (/^(?:https?:)?\/\//i.test(target)) {
+      if (isOfficialToySdkUrl(target)) {
+        continue;
+      }
       fail(`${fileName}: external URL is not allowed: ${target}`);
     }
     if (target.startsWith("/")) {
@@ -161,8 +172,12 @@ function validateTextAssets(packageDir, names) {
     if (/\bfetch\(\s*["']\//.test(text)) {
       fail(`${name}: absolute fetch path is not allowed`);
     }
-    if (/https?:\/\//i.test(text)) {
-      fail(`${name}: external runtime dependency is not allowed`);
+    for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
+      if (!isOfficialToySdkUrl(match[0])) {
+        fail(
+          `${name}: external runtime dependency is not allowed: ${match[0]}`,
+        );
+      }
     }
   }
 }
@@ -311,7 +326,8 @@ export function packageToy({
     verified: {
       indexAtZipRoot: true,
       relativeAssetPaths: true,
-      externalRuntimeDependencies: false,
+      externalRuntimeDependencies: "official-toy-sdk-only",
+      officialToySdk: true,
       iframeEmbedding: false,
       whitelistedExtensions: true,
       sourceMaps: false,

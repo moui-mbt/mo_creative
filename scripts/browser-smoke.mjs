@@ -697,7 +697,10 @@ async function inspectTypographyPlayground(page, label) {
     const failure = document.querySelector("#failure");
     const layoutStatus = document.querySelector("#layout-status");
     const fontStatus = document.querySelector("#font-status");
+    const inputSafetyStatus = document.querySelector("#input-safety-status");
+    const apply = document.querySelector("#apply-text");
     const png = document.querySelector("#export-png");
+    const sdkScript = document.querySelector("script[data-toy-sdk]");
     return {
       state,
       host,
@@ -706,6 +709,12 @@ async function inspectTypographyPlayground(page, label) {
       failureVisible: Boolean(failure && !failure.hidden),
       layoutStatus: layoutStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
       fontStatus: fontStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      inputSafetyStatus:
+        inputSafetyStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      applyExists: apply instanceof HTMLButtonElement,
+      applyDisabled: Boolean(apply?.disabled),
+      sdkScriptSrc: sdkScript?.src ?? "",
+      sdkCalls: Number(window.__toySafetyCalls ?? 0),
       pngExists: png instanceof HTMLButtonElement,
       pngName: png?.getAttribute("aria-label") || png?.textContent?.trim() || "",
       pngDisabled: Boolean(png?.disabled),
@@ -750,6 +759,18 @@ async function inspectTypographyPlayground(page, label) {
   if (!ui.fontStatus) {
     fail(`${label}: font status message is missing`);
   }
+  if (!ui.applyExists || !ui.inputSafetyStatus) {
+    fail(`${label}: input-safety submit control or status is missing`);
+  }
+  if (
+    !ui.sdkScriptSrc.includes("s1.hdslb.com") ||
+    !ui.sdkScriptSrc.includes("toy-sdk.js")
+  ) {
+    fail(`${label}: the official Toy SDK script is not statically integrated`);
+  }
+  if (ui.state.inputSafety !== "initial") {
+    fail(`${label}: default developer text should start without a player check`);
+  }
 
   const before = await sampleCanvasHash(page);
   if (!before.available || before.distinctColors < 6) {
@@ -757,19 +778,207 @@ async function inspectTypographyPlayground(page, label) {
   }
   const originalText = ui.state.text;
 
-  await page.locator("#text-input").fill(
-    "Browser metrics\ndrive honest line breaks.\nMoonBit wraps and aligns.",
-  );
+  const nextText =
+    "Browser metrics\ndrive honest line breaks.\nMoonBit wraps and aligns.";
+  await page.locator("#text-input").fill(nextText);
+  const dirty = await page.evaluate(() => ({
+    state: window.__typographyPlaygroundState,
+    status:
+      document.querySelector("#input-safety-status")?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim() ?? "",
+    sdkCalls: Number(window.__toySafetyCalls ?? 0),
+  }));
+  if (!dirty.state?.textDirty || dirty.state.text === dirty.state.pendingText) {
+    fail(`${label}: editing text did not leave a pending submission`);
+  }
+  if (dirty.sdkCalls !== 0) {
+    fail(`${label}: typing text called checkInputSafety before submission`);
+  }
+  if (!dirty.status.includes("提交")) {
+    fail(`${label}: pending text status does not ask for submission: ${dirty.status}`);
+  }
+  await page.locator("#apply-text").click();
   await page.waitForFunction(
-    state => window.__typographyPlaygroundState?.text?.includes("wraps and aligns"),
+    () =>
+      window.__typographyPlaygroundState?.text?.includes("wraps and aligns") &&
+      window.__typographyPlaygroundState?.inputSafety === "ok",
     null,
     { timeout: 5_000 },
   );
+  const approved = await page.evaluate(() => ({
+    status:
+      document.querySelector("#input-safety-status")?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim() ?? "",
+    sdkCalls: Number(window.__toySafetyCalls ?? 0),
+  }));
+  if (approved.sdkCalls !== 1) {
+    fail(`${label}: expected exactly one checkInputSafety call, got ${approved.sdkCalls}`);
+  }
+  if (!approved.status.includes("通过")) {
+    fail(`${label}: approved input status did not report success: ${approved.status}`);
+  }
   await page.waitForTimeout(160);
   const afterText = await sampleCanvasHash(page);
   if (afterText.hash === before.hash) {
     fail(`${label}: editing text did not change canvas pixels`);
   }
+
+  await page.evaluate(() => {
+    window.toy.checkInputSafety = async () => {
+      window.__toySafetyCalls += 1;
+      return { passed: false, status: "rejected" };
+    };
+  });
+  await page.locator("#text-input").fill("blocked player text");
+  await page.locator("#apply-text").click();
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.inputSafety === "rejected",
+    null,
+    { timeout: 5_000 },
+  );
+  const rejected = await page.evaluate(() => ({
+    state: window.__typographyPlaygroundState,
+    status:
+      document.querySelector("#input-safety-status")?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim() ?? "",
+    sdkCalls: Number(window.__toySafetyCalls ?? 0),
+  }));
+  if (rejected.state.text.includes("blocked player text")) {
+    fail(`${label}: rejected text replaced the approved canvas text`);
+  }
+  if (!rejected.state.textDirty || rejected.sdkCalls !== 2) {
+    fail(`${label}: rejected submission did not remain pending or call the SDK once`);
+  }
+  if (!rejected.status.includes("未通过")) {
+    fail(`${label}: rejected input status is not explicit: ${rejected.status}`);
+  }
+  const afterRejected = await sampleCanvasHash(page);
+  if (afterRejected.hash !== afterText.hash) {
+    fail(`${label}: rejected text changed the canvas pixels`);
+  }
+
+  await page.evaluate(() => {
+    window.toy.checkInputSafety = async () => {
+      window.__toySafetyCalls += 1;
+      return { passed: false, status: "unavailable" };
+    };
+  });
+  await page.locator("#text-input").fill("unavailable player text");
+  await page.locator("#apply-text").click();
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.inputSafety === "unavailable",
+    null,
+    { timeout: 5_000 },
+  );
+  const unavailable = await page.evaluate(() => ({
+    state: window.__typographyPlaygroundState,
+    status:
+      document.querySelector("#input-safety-status")?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim() ?? "",
+    sdkCalls: Number(window.__toySafetyCalls ?? 0),
+  }));
+  if (unavailable.state.text.includes("unavailable player text")) {
+    fail(`${label}: unavailable input was treated as approved`);
+  }
+  if (!unavailable.status.includes("不可用") || unavailable.sdkCalls !== 3) {
+    fail(`${label}: unavailable input status or SDK call count is wrong`);
+  }
+
+  await page.evaluate(() => {
+    window.toy.checkInputSafety = async () => {
+      window.__toySafetyCalls += 1;
+      const error = new Error("rate limited");
+      error.type = "http_error";
+      error.code = 307044;
+      throw error;
+    };
+  });
+  await page.locator("#text-input").fill("rate limited player text");
+  await page.locator("#apply-text").click();
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.inputSafety === "rate-limited",
+    null,
+    { timeout: 5_000 },
+  );
+  const rateLimited = await page.evaluate(() => ({
+    state: window.__typographyPlaygroundState,
+    status:
+      document.querySelector("#input-safety-status")?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim() ?? "",
+    sdkCalls: Number(window.__toySafetyCalls ?? 0),
+  }));
+  if (rateLimited.state.text.includes("rate limited player text")) {
+    fail(`${label}: rate-limited input was treated as approved`);
+  }
+  if (!rateLimited.status.includes("307044") || rateLimited.sdkCalls !== 4) {
+    fail(`${label}: rate-limit status or SDK call count is wrong`);
+  }
+
+  await page.evaluate(() => {
+    window.toy.checkInputSafety = async () => {
+      window.__toySafetyCalls += 1;
+      return { passed: true, status: "ok" };
+    };
+  });
+  await page.locator("#text-input").fill("a".repeat(17_000));
+  await page.locator("#apply-text").click();
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.inputSafety === "too-long",
+    null,
+    { timeout: 5_000 },
+  );
+  const tooLong = await page.evaluate(() => ({
+    status:
+      document.querySelector("#input-safety-status")?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim() ?? "",
+    sdkCalls: Number(window.__toySafetyCalls ?? 0),
+  }));
+  if (!tooLong.status.includes("16384") || tooLong.sdkCalls !== 4) {
+    fail(`${label}: oversized input should be rejected locally without an SDK call`);
+  }
+
+  await page.locator("#text-input").fill("");
+  await page.locator("#apply-text").click();
+  await page.waitForFunction(
+    () => window.__typographyPlaygroundState?.empty === true,
+    null,
+    { timeout: 5_000 },
+  );
+  const emptyState = await page.evaluate(() => ({
+    state: window.__typographyPlaygroundState,
+    status: document.querySelector("#layout-status")?.textContent ?? "",
+    safetyStatus:
+      document.querySelector("#input-safety-status")?.textContent
+        ?.replace(/\s+/g, " ")
+        .trim() ?? "",
+  }));
+  if (
+    emptyState.state.lineCount !== 0 ||
+    emptyState.state.layoutWidth !== 0 ||
+    emptyState.state.inputSafety !== "empty" ||
+    !emptyState.status.includes("空文本") ||
+    !emptyState.safetyStatus.includes("空文本")
+  ) {
+    fail(`${label}: empty text does not have an explicit zero-layout state`);
+  }
+
+  await page.locator("#text-input").fill(originalText);
+  await page.locator("#apply-text").click();
+  await page.waitForFunction(
+    text =>
+      window.__typographyPlaygroundState?.text === text &&
+      window.__typographyPlaygroundState?.inputSafety === "ok",
+    originalText,
+    { timeout: 5_000 },
+  );
+  await page.waitForTimeout(140);
+  const afterRestore = await sampleCanvasHash(page);
 
   await page.locator("#font-size").evaluate(element => {
     element.value = "64";
@@ -782,7 +991,7 @@ async function inspectTypographyPlayground(page, label) {
   );
   await page.waitForTimeout(160);
   const afterFontSize = await sampleCanvasHash(page);
-  if (afterFontSize.hash === afterText.hash) {
+  if (afterFontSize.hash === afterRestore.hash) {
     fail(`${label}: changing font size did not change canvas pixels`);
   }
 
@@ -798,29 +1007,9 @@ async function inspectTypographyPlayground(page, label) {
     fail(`${label}: changing alignment did not change canvas pixels`);
   }
 
-  await page.locator("#text-input").fill("");
-  await page.waitForFunction(
-    () => window.__typographyPlaygroundState?.empty === true,
-    null,
-    { timeout: 5_000 },
-  );
-  const emptyState = await page.evaluate(() => ({
-    state: window.__typographyPlaygroundState,
-    status: document.querySelector("#layout-status")?.textContent ?? "",
-  }));
-  if (
-    emptyState.state.lineCount !== 0 ||
-    emptyState.state.layoutWidth !== 0 ||
-    !emptyState.status.includes("空文本")
-  ) {
-    fail(`${label}: empty text does not have an explicit zero-layout state`);
-  }
-
-  await page.locator("#text-input").fill(originalText);
-  await page.waitForTimeout(140);
   return {
     ...ui,
-    canvas: { before, afterText, afterFontSize, afterAlign },
+    canvas: { before, afterText, afterRestore, afterFontSize, afterAlign },
     emptyState: {
       lineCount: emptyState.state.lineCount,
       layoutWidth: emptyState.state.layoutWidth,
@@ -1131,6 +1320,20 @@ async function main() {
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
   });
+  await context.route("https://s1.hdslb.com/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/javascript; charset=utf-8",
+      body: `window.__toySafetyCalls = 0;
+window.toy = {
+  isSupport: async () => true,
+  checkInputSafety: async () => {
+    window.__toySafetyCalls += 1;
+    return { passed: true, status: "ok" };
+  },
+};`,
+    }),
+  );
   const results = {};
   try {
     const homePage = await context.newPage();
@@ -1178,9 +1381,13 @@ async function main() {
       const page = await context.newPage();
       try {
         console.log(`Smoke: ${entry.title}`);
+        const pageUrl =
+          entry.id === "typography-playground"
+            ? `${origin}/${entry.path}?toy-host=1`
+            : `${origin}/${entry.path}`;
         const metrics = await inspectPage(
           page,
-          `${origin}/${entry.path}`,
+          pageUrl,
           entry.title,
           entry.stateKey,
         );

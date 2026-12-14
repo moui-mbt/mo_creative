@@ -194,6 +194,18 @@ canvas:focus-visible {
   align-items: flex-start;
 }
 
+.text-submit {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.text-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 textarea {
   flex: 1;
   min-width: 0;
@@ -249,6 +261,17 @@ output {
   border-color: rgba(120, 231, 255, 0.62);
 }
 
+.button-primary {
+  border-color: rgba(120, 231, 255, 0.62);
+  background: rgba(120, 231, 255, 0.14);
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.button-primary:hover:not(:disabled) {
+  background: rgba(120, 231, 255, 0.22);
+}
+
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
@@ -267,6 +290,14 @@ output {
 }
 
 .status-line[data-state="empty"] {
+  color: var(--amber);
+}
+
+.status-line[data-state="busy"] {
+  color: var(--cyan);
+}
+
+.status-line[data-state="warn"] {
   color: var(--amber);
 }
 
@@ -291,6 +322,10 @@ output {
 
   .button {
     justify-self: start;
+  }
+
+  .text-submit {
+    justify-content: flex-start;
   }
 }
 
