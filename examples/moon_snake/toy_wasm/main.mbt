@@ -1,5 +1,5 @@
 ///|
-let toy_surface : @canvas.ToyCanvasSurface = @canvas.ToyCanvasSurface::new()
+let toy_surface : @canvas.BrowserCanvasSurface = @canvas.BrowserCanvasSurface::new()
 
 ///|
 let toy_sketch : @p5.Sketch = @p5.Sketch::new(
@@ -33,6 +33,9 @@ fn ToyClock::steps(self : ToyClock, now_ms : Double) -> Int32 {
 
 ///|
 let toy_clock : ToyClock = ToyClock::new()
+
+///|
+let gesture : @snake.SwipeGesture = @snake.SwipeGesture::new()
 
 ///|
 fn rgba(r : Double, g : Double, b : Double, a : Double) -> @p5.Color {
@@ -276,7 +279,7 @@ pub fn start() -> Unit {
 }
 
 ///|
-#export_name("toy_tick")
+#export_name("runtime_tick")
 pub fn tick(now_ms : Double) -> Unit {
   let steps = toy_clock.steps(now_ms)
   for _ in 0..<steps {
@@ -286,35 +289,59 @@ pub fn tick(now_ms : Double) -> Unit {
 }
 
 ///|
-#export_name("toy_action")
-pub fn action(direction : Int32) -> Unit {
-  let direction = match direction {
-    0 => Some(@snake.Up)
-    1 => Some(@snake.Right)
-    2 => Some(@snake.Down)
-    3 => Some(@snake.Left)
-    _ => None
+#export_name("runtime_key")
+pub fn key(code : Int32, modifiers : Int32, down : Int32) -> Int32 {
+  let _ = modifiers
+  match @snake.snake_input_for_key(code, down != 0) {
+    Some(@snake.Direction(direction)) => {
+      ignore(toy_game.turn(direction))
+      1
+    }
+    Some(@snake.Primary) => {
+      toy_game.primary(down != 0)
+      1
+    }
+    Some(@snake.Restart) =>
+      if down != 0 {
+        toy_game.restart()
+        1
+      } else {
+        0
+      }
+    None => 0
   }
-  match direction {
-    Some(direction) => ignore(toy_game.turn(direction))
-    None => ()
+}
+
+///|
+#export_name("runtime_pointer_down")
+pub fn pointer_down(x : Double, y : Double) -> Unit {
+  gesture.down(x, y)
+}
+
+///|
+#export_name("runtime_pointer_move")
+pub fn pointer_move(x : Double, y : Double) -> Unit {
+  gesture.drag(x, y)
+}
+
+///|
+#export_name("runtime_pointer_up")
+pub fn pointer_up(x : Double, y : Double) -> Unit {
+  match gesture.up(x, y) {
+    @snake.Tap => toy_game.primary(true)
+    @snake.Swipe(dx, dy) => ignore(toy_game.handle_swipe(dx, dy))
+    @snake.Cancelled => ()
   }
 }
 
 ///|
-#export_name("toy_swipe")
-pub fn swipe(dx : Double, dy : Double) -> Unit {
-  ignore(toy_game.handle_swipe(dx, dy))
+#export_name("runtime_pointer_cancel")
+pub fn pointer_cancel() -> Unit {
+  gesture.cancel()
 }
 
 ///|
-#export_name("toy_primary")
-pub fn primary(down : Int32) -> Unit {
-  toy_game.primary(down != 0)
-}
-
-///|
-#export_name("toy_restart")
-pub fn restart() -> Unit {
-  toy_game.restart()
+#export_name("runtime_blur")
+pub fn blur() -> Unit {
+  gesture.cancel()
 }

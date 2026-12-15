@@ -7,7 +7,15 @@ import {
 }
 
 // Values
+pub fn apply_break_key(MeteorBreak, Int32, Bool) -> Bool
+
+pub fn apply_break_pointer(MeteorBreak, Double, Bool) -> Unit
+
 pub fn ball_circle(Double, Double) -> @mo_creative.Circle
+
+pub fn break_input_for_key(Int32, Bool) -> BreakInput?
+
+pub fn clear_break_input(MeteorBreak) -> Unit
 
 pub fn move_for_key(String) -> PaddleMove?
 
@@ -25,6 +33,13 @@ pub(all) struct BreakBrick {
 }
 pub fn BreakBrick::aabb(Self) -> @mo_creative.Aabb
 pub fn BreakBrick::new(Double, Double, Double, Double, Int32, hits? : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BreakInput {
+  Move(PaddleMove)
+  Primary
+  Restart
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum BreakPhase {

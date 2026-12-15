@@ -15,6 +15,8 @@ pub fn direction_for_key(String) -> SnakeDirection?
 
 pub fn direction_for_swipe(Double, Double) -> SnakeDirection?
 
+pub fn snake_input_for_key(Int32, Bool) -> SnakeInput?
+
 // Errors
 
 // Types and methods
@@ -43,6 +45,13 @@ pub fn MoonSnake::time(Self) -> Double
 pub fn MoonSnake::turn(Self, SnakeDirection) -> Bool
 pub fn MoonSnake::update(Self, Double) -> Unit
 
+#derive(Eq, @debug.Debug)
+pub(all) enum PointerEnd {
+  Tap
+  Swipe(Double, Double)
+  Cancelled
+}
+
 #derive(Eq)
 pub(all) struct SnakeCell {
   x : Int32
@@ -65,10 +74,27 @@ pub(all) struct SnakeFood {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum SnakeInput {
+  Direction(SnakeDirection)
+  Primary
+  Restart
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum SnakePhase {
   Playing
   GameOver
 }
+
+pub struct SwipeGesture {
+  // private fields
+}
+pub fn SwipeGesture::cancel(Self) -> Unit
+pub fn SwipeGesture::down(Self, Double, Double) -> Unit
+pub fn SwipeGesture::drag(Self, Double, Double) -> Unit
+pub fn SwipeGesture::is_active(Self) -> Bool
+pub fn SwipeGesture::new() -> Self
+pub fn SwipeGesture::up(Self, Double, Double) -> PointerEnd
 
 // Type aliases
 

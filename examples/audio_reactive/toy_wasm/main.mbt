@@ -30,7 +30,7 @@ let bridge : AudioBridge = {
 }
 
 ///|
-let surface : @canvas.ToyCanvasSurface = @canvas.ToyCanvasSurface::new()
+let surface : @canvas.BrowserCanvasSurface = @canvas.BrowserCanvasSurface::new()
 
 ///|
 let sketch : @p5.Sketch = @p5.Sketch::new(surface as &@p5.Surface, 960.0, 540.0)
@@ -54,7 +54,7 @@ fn request_draw() -> Unit {
 ///|
 /// Starts one normalized feature packet. The browser sends six scalar features
 /// followed by exactly 32 ordered FFT bins and a commit.
-#export_name("toy_audio_begin")
+#export_name("runtime_audio_begin")
 pub fn audio_begin(
   rms : Double,
   peak : Double,
@@ -77,7 +77,7 @@ pub fn audio_begin(
 ///|
 /// Appends one FFT bin. Bins must arrive in order from 0 to 31; a duplicate,
 /// gap, or out-of-range index invalidates the packet.
-#export_name("toy_audio_bin")
+#export_name("runtime_audio_bin")
 pub fn audio_bin(index : Int32, value : Double) -> Unit {
   if !bridge.active ||
     index != bridge.cursor ||
@@ -98,7 +98,7 @@ pub fn audio_bin(index : Int32, value : Double) -> Unit {
 ///|
 /// Commits a complete packet into MoonBit state. Returns 1 on success and 0 on
 /// an incomplete or invalid packet; a failed packet leaves the previous state.
-#export_name("toy_audio_commit")
+#export_name("runtime_audio_commit")
 pub fn audio_commit() -> Int32 {
   if !bridge.active || !bridge.last_ok || bridge.cursor != AUDIO_FFT_BINS {
     bridge.active = false
@@ -125,7 +125,7 @@ pub fn audio_commit() -> Int32 {
 }
 
 ///|
-#export_name("toy_audio_last_ok")
+#export_name("runtime_audio_last_ok")
 pub fn audio_last_ok() -> Int32 {
   if bridge.last_ok {
     1
@@ -135,87 +135,87 @@ pub fn audio_last_ok() -> Int32 {
 }
 
 ///|
-#export_name("toy_set_intensity")
+#export_name("runtime_set_intensity")
 pub fn set_intensity(value : Double) -> Unit {
   visualizer.set_intensity(value)
   request_draw()
 }
 
 ///|
-#export_name("toy_set_palette")
+#export_name("runtime_set_palette")
 pub fn set_palette(code : Int32) -> Unit {
   visualizer.set_palette(code)
   request_draw()
 }
 
 ///|
-#export_name("toy_audio_packets")
+#export_name("runtime_audio_packets")
 pub fn audio_packets() -> Int32 {
   visualizer.packet_count()
 }
 
 ///|
-#export_name("toy_audio_fft_bins")
+#export_name("runtime_audio_fft_bins")
 pub fn audio_fft_bins() -> Int32 {
   AUDIO_FFT_BINS
 }
 
 ///|
-#export_name("toy_audio_rms")
+#export_name("runtime_audio_rms")
 pub fn audio_rms() -> Double {
   visualizer.smooth_rms()
 }
 
 ///|
-#export_name("toy_audio_bass")
+#export_name("runtime_audio_bass")
 pub fn audio_bass() -> Double {
   visualizer.smooth_bass()
 }
 
 ///|
-#export_name("toy_audio_mid")
+#export_name("runtime_audio_mid")
 pub fn audio_mid() -> Double {
   visualizer.smooth_mid()
 }
 
 ///|
-#export_name("toy_audio_treble")
+#export_name("runtime_audio_treble")
 pub fn audio_treble() -> Double {
   visualizer.smooth_treble()
 }
 
 ///|
-#export_name("toy_audio_beat")
+#export_name("runtime_audio_beat")
 pub fn audio_beat() -> Double {
   visualizer.beat()
 }
 
 ///|
-#export_name("toy_audio_pulse")
+#export_name("runtime_audio_pulse")
 pub fn audio_pulse() -> Double {
   visualizer.pulse()
 }
 
 ///|
-#export_name("toy_audio_energy")
+#export_name("runtime_audio_energy")
 pub fn audio_energy() -> Double {
   visualizer.energy()
 }
 
 ///|
-#export_name("toy_audio_intensity")
+#export_name("runtime_audio_intensity")
 pub fn audio_intensity() -> Double {
   visualizer.intensity()
 }
 
 ///|
-#export_name("toy_audio_palette")
+#export_name("runtime_audio_palette")
 pub fn audio_palette() -> Int32 {
   visualizer.palette()
 }
 
 ///|
-#export_name("toy_frame_count")
+#export_name("runtime_frame_count")
 pub fn frame_count() -> Int32 {
   visualizer.frame_count()
 }
@@ -232,7 +232,43 @@ pub fn start() -> Unit {
 }
 
 ///|
-#export_name("toy_tick")
+#export_name("runtime_tick")
 pub fn tick(now_ms : Double) -> Unit {
   draw_frame(now_ms)
+}
+
+///|
+#export_name("runtime_key")
+pub fn key(_code : Int32, _modifiers : Int32, _down : Int32) -> Int32 {
+  0
+}
+
+///|
+#export_name("runtime_pointer_down")
+pub fn pointer_down(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_move")
+pub fn pointer_move(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_up")
+pub fn pointer_up(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_cancel")
+pub fn pointer_cancel() -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_blur")
+pub fn blur() -> Unit {
+  ()
 }

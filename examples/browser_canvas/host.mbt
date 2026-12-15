@@ -1,11 +1,10 @@
 ///|
-/// A tiny Canvas2D surface for the Toy. It deliberately owns no game logic:
-/// every call is a direct host primitive, so the Toy package does not depend on
-/// the full MoUI web renderer or a WebGPU stack.
-extern "wasm" fn host_begin_frame(width : Double, height : Double) = "moon_runner_canvas" "begin_frame"
+/// Minimal Canvas2D surface shared by the Stage 2 example Toys. It is a host
+/// adapter only; game rules stay in the core package.
+extern "wasm" fn host_begin_frame(width : Double, height : Double) = "moon_game_canvas" "begin_frame"
 
 ///|
-extern "wasm" fn host_end_frame() = "moon_runner_canvas" "end_frame"
+extern "wasm" fn host_end_frame() = "moon_game_canvas" "end_frame"
 
 ///|
 extern "wasm" fn host_set_transform(
@@ -15,13 +14,13 @@ extern "wasm" fn host_set_transform(
   d : Double,
   tx : Double,
   ty : Double,
-) = "moon_runner_canvas" "set_transform"
+) = "moon_game_canvas" "set_transform"
 
 ///|
-extern "wasm" fn host_save() = "moon_runner_canvas" "save"
+extern "wasm" fn host_save() = "moon_game_canvas" "save"
 
 ///|
-extern "wasm" fn host_restore() = "moon_runner_canvas" "restore"
+extern "wasm" fn host_restore() = "moon_game_canvas" "restore"
 
 ///|
 extern "wasm" fn host_fill_rect(
@@ -33,7 +32,7 @@ extern "wasm" fn host_fill_rect(
   g : Double,
   b : Double,
   a : Double,
-) = "moon_runner_canvas" "fill_rect"
+) = "moon_game_canvas" "fill_rect"
 
 ///|
 extern "wasm" fn host_fill_rounded_rect(
@@ -46,7 +45,7 @@ extern "wasm" fn host_fill_rounded_rect(
   g : Double,
   b : Double,
   a : Double,
-) = "moon_runner_canvas" "fill_rounded_rect"
+) = "moon_game_canvas" "fill_rounded_rect"
 
 ///|
 extern "wasm" fn host_stroke_rounded_rect(
@@ -60,7 +59,7 @@ extern "wasm" fn host_stroke_rounded_rect(
   g : Double,
   b : Double,
   a : Double,
-) = "moon_runner_canvas" "stroke_rounded_rect"
+) = "moon_game_canvas" "stroke_rounded_rect"
 
 ///|
 extern "wasm" fn host_clear_rect(
@@ -68,10 +67,10 @@ extern "wasm" fn host_clear_rect(
   y : Double,
   width : Double,
   height : Double,
-) = "moon_runner_canvas" "clear_rect"
+) = "moon_game_canvas" "clear_rect"
 
 ///|
-extern "wasm" fn host_begin_image(width : Int32, height : Int32) -> Int32 = "moon_runner_canvas" "begin_image"
+extern "wasm" fn host_begin_image(width : Int32, height : Int32) -> Int32 = "moon_game_canvas" "begin_image"
 
 ///|
 extern "wasm" fn host_image_chunk(
@@ -85,7 +84,7 @@ extern "wasm" fn host_image_chunk(
   w5 : Int32,
   w6 : Int32,
   w7 : Int32,
-) = "moon_runner_canvas" "image_chunk"
+) = "moon_game_canvas" "image_chunk"
 
 ///|
 extern "wasm" fn host_draw_image(
@@ -100,19 +99,19 @@ extern "wasm" fn host_draw_image(
   tg : Double,
   tb : Double,
   ta : Double,
-) = "moon_runner_canvas" "draw_image"
+) = "moon_game_canvas" "draw_image"
 
 ///|
-extern "wasm" fn host_end_image(handle : Int32) = "moon_runner_canvas" "end_image"
+extern "wasm" fn host_end_image(handle : Int32) = "moon_game_canvas" "end_image"
 
 ///|
-extern "wasm" fn host_begin_path() = "moon_runner_canvas" "begin_path"
+extern "wasm" fn host_begin_path() = "moon_game_canvas" "begin_path"
 
 ///|
-extern "wasm" fn host_path_move_to(x : Double, y : Double) = "moon_runner_canvas" "path_move_to"
+extern "wasm" fn host_path_move_to(x : Double, y : Double) = "moon_game_canvas" "path_move_to"
 
 ///|
-extern "wasm" fn host_path_line_to(x : Double, y : Double) = "moon_runner_canvas" "path_line_to"
+extern "wasm" fn host_path_line_to(x : Double, y : Double) = "moon_game_canvas" "path_line_to"
 
 ///|
 extern "wasm" fn host_path_quad_to(
@@ -120,7 +119,7 @@ extern "wasm" fn host_path_quad_to(
   cy : Double,
   x : Double,
   y : Double,
-) = "moon_runner_canvas" "path_quad_to"
+) = "moon_game_canvas" "path_quad_to"
 
 ///|
 extern "wasm" fn host_path_cubic_to(
@@ -130,13 +129,13 @@ extern "wasm" fn host_path_cubic_to(
   c2y : Double,
   x : Double,
   y : Double,
-) = "moon_runner_canvas" "path_cubic_to"
+) = "moon_game_canvas" "path_cubic_to"
 
 ///|
-extern "wasm" fn host_path_close() = "moon_runner_canvas" "path_close"
+extern "wasm" fn host_path_close() = "moon_game_canvas" "path_close"
 
 ///|
-extern "wasm" fn host_fill_path(r : Double, g : Double, b : Double, a : Double) = "moon_runner_canvas" "fill_path"
+extern "wasm" fn host_fill_path(r : Double, g : Double, b : Double, a : Double) = "moon_game_canvas" "fill_path"
 
 ///|
 extern "wasm" fn host_stroke_path(
@@ -147,19 +146,19 @@ extern "wasm" fn host_stroke_path(
   width : Double,
   cap : Int32,
   join : Int32,
-) = "moon_runner_canvas" "stroke_path"
+) = "moon_game_canvas" "stroke_path"
 
 ///|
-extern "wasm" fn host_clip_path() = "moon_runner_canvas" "clip_path"
+extern "wasm" fn host_clip_path() = "moon_game_canvas" "clip_path"
 
 ///|
-extern "wasm" fn host_clip_end() = "moon_runner_canvas" "clip_end"
+extern "wasm" fn host_clip_end() = "moon_game_canvas" "clip_end"
 
 ///|
-extern "wasm" fn host_begin_text() -> Int32 = "moon_runner_canvas" "begin_text"
+extern "wasm" fn host_begin_text() -> Int32 = "moon_game_canvas" "begin_text"
 
 ///|
-extern "wasm" fn host_text_append(handle : Int32, code_point : Int32) = "moon_runner_canvas" "text_append"
+extern "wasm" fn host_text_append(handle : Int32, code_point : Int32) = "moon_game_canvas" "text_append"
 
 ///|
 extern "wasm" fn host_measure_text(
@@ -170,10 +169,10 @@ extern "wasm" fn host_measure_text(
   family_code : Int32,
   letter_spacing : Double,
   field : Int32,
-) -> Double = "moon_runner_canvas" "measure_text"
+) -> Double = "moon_game_canvas" "measure_text"
 
 ///|
-extern "wasm" fn host_end_text(handle : Int32) = "moon_runner_canvas" "end_text"
+extern "wasm" fn host_end_text(handle : Int32) = "moon_game_canvas" "end_text"
 
 ///|
 extern "wasm" fn host_fill_text(
@@ -197,33 +196,33 @@ extern "wasm" fn host_fill_text(
   sa : Double,
   stroke_width : Double,
   letter_spacing : Double,
-) = "moon_runner_canvas" "fill_text"
+) = "moon_game_canvas" "fill_text"
 
 ///|
-extern "wasm" fn host_set_blend_mode(mode : Int32) = "moon_runner_canvas" "set_blend_mode"
+extern "wasm" fn host_set_blend_mode(mode : Int32) = "moon_game_canvas" "set_blend_mode"
 
 ///|
-extern "wasm" fn host_set_smoothing(enabled : Int32) = "moon_runner_canvas" "set_smoothing"
+extern "wasm" fn host_set_smoothing(enabled : Int32) = "moon_game_canvas" "set_smoothing"
 
 ///|
 #derive(Eq, Debug)
-pub(all) struct ToyCanvasSurface {
+pub(all) struct BrowserCanvasSurface {
   marker : Bool
 }
 
 ///|
-pub fn ToyCanvasSurface::new() -> ToyCanvasSurface {
+pub fn BrowserCanvasSurface::new() -> BrowserCanvasSurface {
   { marker: true, }
 }
 
 ///|
-pub fn ToyCanvasSurface::begin_frame(self : ToyCanvasSurface) -> Unit {
+pub fn BrowserCanvasSurface::begin_frame(self : BrowserCanvasSurface) -> Unit {
   let _ = self
   host_begin_frame(960.0, 540.0)
 }
 
 ///|
-pub fn ToyCanvasSurface::end_frame(self : ToyCanvasSurface) -> Unit {
+pub fn BrowserCanvasSurface::end_frame(self : BrowserCanvasSurface) -> Unit {
   let _ = self
   host_end_frame()
 }
@@ -312,7 +311,10 @@ fn blend_code(value : @p5.BlendMode) -> Int32 {
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn set_transform(self, matrix) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn set_transform(
+  self,
+  matrix,
+) {
   let _ = self
   host_set_transform(
     matrix.a,
@@ -325,26 +327,30 @@ pub impl @p5.Surface for ToyCanvasSurface with fn set_transform(self, matrix) {
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn save(self) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn save(self) {
   let _ = self
   host_save()
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn restore(self) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn restore(self) {
   let _ = self
   host_restore()
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn fill_path(self, path, color) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn fill_path(
+  self,
+  path,
+  color,
+) {
   let _ = self
   emit_path(path)
   host_fill_path(color.r, color.g, color.b, color.a)
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn stroke_path(
+pub impl @p5.Surface for BrowserCanvasSurface with fn stroke_path(
   self,
   path,
   color,
@@ -366,7 +372,7 @@ pub impl @p5.Surface for ToyCanvasSurface with fn stroke_path(
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn fill_rect(
+pub impl @p5.Surface for BrowserCanvasSurface with fn fill_rect(
   self,
   x,
   y,
@@ -379,7 +385,7 @@ pub impl @p5.Surface for ToyCanvasSurface with fn fill_rect(
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn fill_rounded_rect(
+pub impl @p5.Surface for BrowserCanvasSurface with fn fill_rounded_rect(
   self,
   x,
   y,
@@ -403,7 +409,7 @@ pub impl @p5.Surface for ToyCanvasSurface with fn fill_rounded_rect(
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn stroke_rounded_rect(
+pub impl @p5.Surface for BrowserCanvasSurface with fn stroke_rounded_rect(
   self,
   x,
   y,
@@ -429,7 +435,7 @@ pub impl @p5.Surface for ToyCanvasSurface with fn stroke_rounded_rect(
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn clear_rect(
+pub impl @p5.Surface for BrowserCanvasSurface with fn clear_rect(
   self,
   x,
   y,
@@ -441,7 +447,7 @@ pub impl @p5.Surface for ToyCanvasSurface with fn clear_rect(
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn draw_image(
+pub impl @p5.Surface for BrowserCanvasSurface with fn draw_image(
   self,
   image,
   x,
@@ -461,26 +467,33 @@ pub impl @p5.Surface for ToyCanvasSurface with fn draw_image(
   let chunks = (length + 31) / 32
   for chunk in 0..<chunks {
     let base = chunk * 32
-    let word = fn(index : Int32) {
-      let offset = base + index * 4
-      let b0 = if offset + 0 < length { bytes[offset + 0].to_int() } else { 0 }
-      let b1 = if offset + 1 < length { bytes[offset + 1].to_int() } else { 0 }
-      let b2 = if offset + 2 < length { bytes[offset + 2].to_int() } else { 0 }
-      let b3 = if offset + 3 < length { bytes[offset + 3].to_int() } else { 0 }
-      b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+    if base + 32 <= length {
+      host_image_chunk(
+        handle,
+        chunk,
+        rgba_word(bytes, base),
+        rgba_word(bytes, base + 4),
+        rgba_word(bytes, base + 8),
+        rgba_word(bytes, base + 12),
+        rgba_word(bytes, base + 16),
+        rgba_word(bytes, base + 20),
+        rgba_word(bytes, base + 24),
+        rgba_word(bytes, base + 28),
+      )
+    } else {
+      host_image_chunk(
+        handle,
+        chunk,
+        rgba_word_or_zero(bytes, base, length),
+        rgba_word_or_zero(bytes, base + 4, length),
+        rgba_word_or_zero(bytes, base + 8, length),
+        rgba_word_or_zero(bytes, base + 12, length),
+        rgba_word_or_zero(bytes, base + 16, length),
+        rgba_word_or_zero(bytes, base + 20, length),
+        rgba_word_or_zero(bytes, base + 24, length),
+        rgba_word_or_zero(bytes, base + 28, length),
+      )
     }
-    host_image_chunk(
-      handle,
-      chunk,
-      word(0),
-      word(1),
-      word(2),
-      word(3),
-      word(4),
-      word(5),
-      word(6),
-      word(7),
-    )
   }
   let (has_tint, tr, tg, tb, ta) = match tint {
     Some(color) => (1, color.r, color.g, color.b, color.a)
@@ -493,20 +506,20 @@ pub impl @p5.Surface for ToyCanvasSurface with fn draw_image(
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn clip_path(self, path) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn clip_path(self, path) {
   let _ = self
   emit_path(path)
   host_clip_path()
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn clip_end(self) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn clip_end(self) {
   let _ = self
   host_clip_end()
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn fill_text(
+pub impl @p5.Surface for BrowserCanvasSurface with fn fill_text(
   self,
   text,
   x,
@@ -556,7 +569,11 @@ pub impl @p5.Surface for ToyCanvasSurface with fn fill_text(
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn measure_width(_, text, font) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn measure_width(
+  _,
+  text,
+  font,
+) {
   let handle = host_begin_text()
   for ch in text {
     host_text_append(handle, ch.to_int())
@@ -579,7 +596,7 @@ pub impl @p5.Surface for ToyCanvasSurface with fn measure_width(_, text, font) {
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn text_metrics(_, font) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn text_metrics(_, font) {
   let handle = host_begin_text()
   host_text_append(handle, 77)
   host_text_append(handle, 103)
@@ -633,13 +650,34 @@ pub impl @p5.Surface for ToyCanvasSurface with fn text_metrics(_, font) {
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn set_blend_mode(self, mode) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn set_blend_mode(self, mode) {
   let _ = self
   host_set_blend_mode(blend_code(mode))
 }
 
 ///|
-pub impl @p5.Surface for ToyCanvasSurface with fn set_smoothing(self, enabled) {
+pub impl @p5.Surface for BrowserCanvasSurface with fn set_smoothing(
+  self,
+  enabled,
+) {
   let _ = self
   host_set_smoothing(if enabled { 1 } else { 0 })
+}
+
+///|
+fn rgba_word(bytes : Bytes, offset : Int32) -> Int32 {
+  let b0 = bytes[offset + 0].to_int()
+  let b1 = bytes[offset + 1].to_int()
+  let b2 = bytes[offset + 2].to_int()
+  let b3 = bytes[offset + 3].to_int()
+  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+///|
+fn rgba_word_or_zero(bytes : Bytes, offset : Int32, length : Int32) -> Int32 {
+  let b0 = if offset + 0 < length { bytes[offset + 0].to_int() } else { 0 }
+  let b1 = if offset + 1 < length { bytes[offset + 1].to_int() } else { 0 }
+  let b2 = if offset + 2 < length { bytes[offset + 2].to_int() } else { 0 }
+  let b3 = if offset + 3 < length { bytes[offset + 3].to_int() } else { 0 }
+  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
 }

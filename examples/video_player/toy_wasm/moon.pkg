@@ -1,5 +1,5 @@
 import {
-  "moui-mbt/mo_creative/examples/toy_canvas" @canvas,
+  "moui-mbt/mo_creative/examples/browser_canvas" @canvas,
   "moui-mbt/mo_creative/examples/video_player/sketch" @player,
   "moui-mbt/mo_creative/p5",
 }

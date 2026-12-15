@@ -27,8 +27,6 @@ const FRAME_INTERVAL_MS = 1000 / 30;
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const reducedMotion = Boolean(reduceMotionMedia?.matches);
 
-window.__moCreativeOwnsMotionKeys = true;
-
 const captureCanvas = document.createElement("canvas");
 captureCanvas.width = FRAME_WIDTH;
 captureCanvas.height = FRAME_HEIGHT;
@@ -37,7 +35,7 @@ const captureContext = captureCanvas.getContext("2d", {
   willReadFrequently: true,
 });
 
-let instance = null;
+let api = null;
 let sourceReady = false;
 let sourceNotified = false;
 let autoplayAttempted = false;
@@ -46,7 +44,7 @@ let lastFrameError = 0;
 let lastFallbackTime = -1;
 let lastFallbackUploadMs = 0;
 let videoFrameCallbackId = 0;
-let fallbackAnimationId = 0;
+let usesVideoFrameCallback = false;
 let exportSupport = null;
 let webmRecorder = null;
 let webmRecording = false;
@@ -153,15 +151,8 @@ function packWord(data, offset) {
   );
 }
 
-function drawCurrentFrame() {
-  if (!video?.paused) {
-    return;
-  }
-  instance?.exports.toy_tick?.(performance.now());
-}
-
 function uploadDecodedFrame() {
-  if (!instance?.exports.toy_frame_begin || !sourceReady) {
+  if (!api?.runtime_frame_begin || !sourceReady) {
     return false;
   }
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
@@ -169,17 +160,11 @@ function uploadDecodedFrame() {
   }
   try {
     captureContext.drawImage(video, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-    const rgba = captureContext.getImageData(
-      0,
-      0,
-      FRAME_WIDTH,
-      FRAME_HEIGHT,
-    ).data;
-    const api = instance.exports;
-    api.toy_set_media_time?.(video.currentTime * 1000);
-    api.toy_frame_begin(FRAME_WIDTH, FRAME_HEIGHT);
+    const rgba = captureContext.getImageData(0, 0, FRAME_WIDTH, FRAME_HEIGHT).data;
+    api.runtime_set_media_time?.(video.currentTime * 1000);
+    api.runtime_frame_begin(FRAME_WIDTH, FRAME_HEIGHT);
     for (let offset = 0; offset < rgba.length; offset += 32) {
-      api.toy_frame_chunk(
+      api.runtime_frame_chunk(
         offset,
         packWord(rgba, offset),
         packWord(rgba, offset + 4),
@@ -191,10 +176,10 @@ function uploadDecodedFrame() {
         packWord(rgba, offset + 28),
       );
     }
-    api.toy_frame_end();
-    const ok = api.toy_last_frame_ok?.() === 1;
-    lastFrameError = api.toy_last_frame_error?.() ?? 0;
-    frameCount = api.toy_frame_count?.() ?? frameCount;
+    api.runtime_frame_end();
+    const ok = api.runtime_last_frame_ok?.() === 1;
+    lastFrameError = api.runtime_last_frame_error?.() ?? 0;
+    frameCount = api.runtime_frame_count?.() ?? frameCount;
     if (!ok) {
       setStatus(
         videoStatus,
@@ -202,7 +187,7 @@ function uploadDecodedFrame() {
         "error",
       );
     }
-    drawCurrentFrame();
+    api.runtime_tick?.(performance.now());
     syncClockUi();
     publishState();
     return ok;
@@ -218,28 +203,44 @@ function scheduleVideoFrames() {
     return;
   }
   if (typeof video.requestVideoFrameCallback === "function") {
+    usesVideoFrameCallback = true;
     const onVideoFrame = () => {
       uploadDecodedFrame();
       videoFrameCallbackId = video.requestVideoFrameCallback(onVideoFrame);
     };
     videoFrameCallbackId = video.requestVideoFrameCallback(onVideoFrame);
+  }
+}
+
+function handleSharedFrame(now) {
+  if (!api) {
     return;
   }
-  const fallback = now => {
-    if (
-      sourceReady &&
-      video.readyState >= 2 &&
-      !video.paused &&
-      video.currentTime !== lastFallbackTime &&
-      now - lastFallbackUploadMs >= FRAME_INTERVAL_MS
-    ) {
-      lastFallbackTime = video.currentTime;
-      lastFallbackUploadMs = now;
-      uploadDecodedFrame();
-    }
-    fallbackAnimationId = requestAnimationFrame(fallback);
-  };
-  fallbackAnimationId = requestAnimationFrame(fallback);
+  consumePlayToggle();
+  if (
+    usesVideoFrameCallback ||
+    !sourceReady ||
+    video.readyState < 2 ||
+    video.paused ||
+    video.currentTime === lastFallbackTime ||
+    now - lastFallbackUploadMs < FRAME_INTERVAL_MS
+  ) {
+    return;
+  }
+  lastFallbackTime = video.currentTime;
+  lastFallbackUploadMs = now;
+  uploadDecodedFrame();
+}
+
+function consumePlayToggle() {
+  if (api?.runtime_take_play_toggle?.() !== 1 || !sourceReady) {
+    return;
+  }
+  if (video.paused) {
+    playVideo();
+  } else {
+    video.pause();
+  }
 }
 
 async function playVideo() {
@@ -273,7 +274,7 @@ async function playVideo() {
 }
 
 function startInitialPlayback() {
-  if (!instance || !sourceReady || autoplayAttempted) {
+  if (!api || !sourceReady || autoplayAttempted) {
     return;
   }
   autoplayAttempted = true;
@@ -318,6 +319,8 @@ function handleSourceReady() {
 }
 
 function bindPlaybackControls() {
+  window.addEventListener("mo-creative-input", consumePlayToggle);
+
   playToggle?.addEventListener("click", () => {
     if (!sourceReady) {
       return;
@@ -334,15 +337,6 @@ function bindPlaybackControls() {
       autoplayGate.hidden = true;
     }
     playVideo();
-  });
-
-  canvas?.addEventListener("keydown", event => {
-    if (event.code === "Space" || event.code === "KeyP") {
-      event.preventDefault();
-      if (!event.repeat) {
-        playToggle?.click();
-      }
-    }
   });
 
   seek?.addEventListener("input", () => {
@@ -491,14 +485,13 @@ window.addEventListener("pagehide", () => {
   if (videoFrameCallbackId && video?.cancelVideoFrameCallback) {
     video.cancelVideoFrameCallback(videoFrameCallbackId);
   }
-  if (fallbackAnimationId) {
-    cancelAnimationFrame(fallbackAnimationId);
-  }
   webmRecorder?.dispose();
 });
 
-window.__moCreativeRegisterReadyHook?.(async ({ instance: wasmInstance }) => {
-  instance = wasmInstance;
+window.__moCreativeRegisterFrameHook?.(handleSharedFrame);
+
+window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
+  api = instance.exports;
   bindExportControls();
   scheduleVideoFrames();
   handleSourceReady();

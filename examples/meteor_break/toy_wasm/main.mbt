@@ -1,5 +1,5 @@
 ///|
-let toy_surface : @canvas.ToyCanvasSurface = @canvas.ToyCanvasSurface::new()
+let toy_surface : @canvas.BrowserCanvasSurface = @canvas.BrowserCanvasSurface::new()
 
 ///|
 let toy_sketch : @p5.Sketch = @p5.Sketch::new(
@@ -394,7 +394,7 @@ pub fn start() -> Unit {
 }
 
 ///|
-#export_name("toy_tick")
+#export_name("runtime_tick")
 pub fn tick(now_ms : Double) -> Unit {
   let steps = toy_clock.steps(now_ms)
   for _ in 0..<steps {
@@ -404,31 +404,45 @@ pub fn tick(now_ms : Double) -> Unit {
 }
 
 ///|
-#export_name("toy_action")
-pub fn action(action : Int32, down : Int32) -> Unit {
-  match action {
-    0 => toy_game.handle_key("ArrowLeft", down != 0)
-    1 => toy_game.handle_key("ArrowRight", down != 0)
-    2 => toy_game.primary(down != 0)
-    3 => if down != 0 { toy_game.restart() }
-    _ => ()
+#export_name("runtime_key")
+pub fn key(code : Int32, modifiers : Int32, down : Int32) -> Int32 {
+  let _ = modifiers
+  if @break.apply_break_key(toy_game, code, down != 0) {
+    1
+  } else {
+    0
   }
 }
 
 ///|
-#export_name("toy_pointer")
-pub fn pointer(x : Double) -> Unit {
+#export_name("runtime_pointer_down")
+pub fn pointer_down(x : Double, y : Double) -> Unit {
+  let _ = y
+  @break.apply_break_pointer(toy_game, x, true)
+}
+
+///|
+#export_name("runtime_pointer_move")
+pub fn pointer_move(x : Double, y : Double) -> Unit {
+  let _ = y
   toy_game.set_pointer(x)
 }
 
 ///|
-#export_name("toy_primary")
-pub fn primary(down : Int32) -> Unit {
-  toy_game.primary(down != 0)
+#export_name("runtime_pointer_up")
+pub fn pointer_up(x : Double, y : Double) -> Unit {
+  let _ = y
+  @break.apply_break_pointer(toy_game, x, false)
 }
 
 ///|
-#export_name("toy_restart")
-pub fn restart() -> Unit {
-  toy_game.restart()
+#export_name("runtime_pointer_cancel")
+pub fn pointer_cancel() -> Unit {
+  toy_game.primary(false)
+}
+
+///|
+#export_name("runtime_blur")
+pub fn blur() -> Unit {
+  @break.clear_break_input(toy_game)
 }

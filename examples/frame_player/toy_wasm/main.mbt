@@ -15,7 +15,7 @@ let bridge : FrameBridge = {
 }
 
 ///|
-let surface : @canvas.ToyCanvasSurface = @canvas.ToyCanvasSurface::new()
+let surface : @canvas.BrowserCanvasSurface = @canvas.BrowserCanvasSurface::new()
 
 ///|
 let sketch : @p5.Sketch = @p5.Sketch::new(surface as &@p5.Surface, 960.0, 540.0)
@@ -71,7 +71,7 @@ fn write_word(offset : Int32, word : Int32) -> Unit {
 ///|
 /// Starts one host frame upload. The browser generates RGBA8 bytes itself; the
 /// Toy never decodes a video file.
-#export_name("toy_frame_begin")
+#export_name("runtime_frame_begin")
 pub fn frame_begin(width : Int32, height : Int32) -> Unit {
   reset_bridge(width, height)
 }
@@ -79,7 +79,7 @@ pub fn frame_begin(width : Int32, height : Int32) -> Unit {
 ///|
 /// Uploads 32 RGBA bytes as eight little-endian words. `offset` is a byte
 /// offset into the staging buffer; the last chunk may be partially valid.
-#export_name("toy_frame_chunk")
+#export_name("runtime_frame_chunk")
 pub fn frame_chunk(
   offset : Int32,
   w0 : Int32,
@@ -102,7 +102,7 @@ pub fn frame_chunk(
 }
 
 ///|
-#export_name("toy_frame_end")
+#export_name("runtime_frame_end")
 pub fn frame_end() -> Unit {
   if bridge.width > 0 && bridge.height > 0 {
     let rgba = bridge.buffer.unsafe_reinterpret_as_bytes()
@@ -117,7 +117,7 @@ pub fn frame_end() -> Unit {
 }
 
 ///|
-#export_name("toy_last_frame_ok")
+#export_name("runtime_last_frame_ok")
 pub fn last_frame_ok() -> Int32 {
   if bridge.last_frame_ok {
     1
@@ -127,7 +127,7 @@ pub fn last_frame_ok() -> Int32 {
 }
 
 ///|
-#export_name("toy_toggle_playing")
+#export_name("runtime_toggle_playing")
 pub fn toggle_playing() -> Int32 {
   if player.toggle_playing() {
     1
@@ -137,25 +137,25 @@ pub fn toggle_playing() -> Int32 {
 }
 
 ///|
-#export_name("toy_set_speed")
+#export_name("runtime_set_speed")
 pub fn set_speed(speed : Double) -> Unit {
   player.set_speed(speed)
 }
 
 ///|
-#export_name("toy_set_pattern")
+#export_name("runtime_set_pattern")
 pub fn set_pattern(pattern : Int32) -> Unit {
   player.set_pattern(pattern)
 }
 
 ///|
-#export_name("toy_frame_count")
+#export_name("runtime_frame_count")
 pub fn frame_count() -> Int32 {
   player.frame_count()
 }
 
 ///|
-#export_name("toy_is_playing")
+#export_name("runtime_is_playing")
 pub fn is_playing() -> Int32 {
   if player.is_playing() {
     1
@@ -182,7 +182,51 @@ pub fn start() -> Unit {
 }
 
 ///|
-#export_name("toy_tick")
+#export_name("runtime_tick")
 pub fn tick(now_ms : Double) -> Unit {
   draw_frame(now_ms)
+}
+
+///|
+#export_name("runtime_key")
+pub fn key(code : Int32, modifiers : Int32, down : Int32) -> Int32 {
+  let _ = modifiers
+  if code == 32 || code == 80 {
+    if down != 0 {
+      ignore(player.toggle_playing())
+    }
+    1
+  } else {
+    0
+  }
+}
+
+///|
+#export_name("runtime_pointer_down")
+pub fn pointer_down(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_move")
+pub fn pointer_move(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_up")
+pub fn pointer_up(_x : Double, _y : Double) -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_pointer_cancel")
+pub fn pointer_cancel() -> Unit {
+  ()
+}
+
+///|
+#export_name("runtime_blur")
+pub fn blur() -> Unit {
+  ()
 }

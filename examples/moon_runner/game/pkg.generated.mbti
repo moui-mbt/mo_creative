@@ -11,6 +11,10 @@ pub fn action_for_event(@mo_creative.InputEvent) -> RunnerAction?
 
 pub fn key_action(String, Bool) -> RunnerAction?
 
+pub fn key_code_action(Int32, Bool) -> RunnerAction?
+
+pub fn key_name_for_code(Int32) -> String?
+
 // Errors
 
 // Types and methods

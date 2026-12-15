@@ -19,9 +19,10 @@ GitHub Release, or mooncakes version has been created.
   copied and normalized to exactly 32 bins, and the visualizer provides
   smoothing, bass-transient detection, pulse/energy history, intensity/palette
   controls, and p5 drawing.
-- `examples/audio_reactive/toy_wasm`: staged Toy audio ABI
-  (`toy_audio_begin`, 32 ordered `toy_audio_bin` calls, `toy_audio_commit`),
-  feature/state getters, intensity/palette setters, and `toy_tick`.
+- `examples/audio_reactive/toy_wasm`: staged runtime audio ABI
+  (`runtime_audio_begin`, 32 ordered `runtime_audio_bin` calls,
+  `runtime_audio_commit`), feature/state getters, intensity/palette setters,
+  and `runtime_tick`.
 - `examples/audio_reactive/toy_source`: browser Web Audio host that lazily
   starts an `AudioContext` after a user gesture, generates oscillators plus
   seeded noise, extracts RMS, peak, bass/mid/treble, spectral centroid, and 32
@@ -85,6 +86,24 @@ GitHub Release, or mooncakes version has been created.
 
 ### Changed
 
+- Consolidated the browser host into `examples/browser_canvas/runtime.js` and
+  `examples/browser_canvas/host.mbt` (renamed from the former Toy Canvas package).
+  Every Toy now stages the same runtime, and the five game `toy.js` files only
+  import it instead of copying a Canvas host and input logic.
+- Replaced the pre-release `toy_*` wasm exports with `runtime_tick`,
+  `runtime_key`, `runtime_pointer_down/move/up`, `runtime_pointer_cancel`,
+  `runtime_blur`, and `runtime_audio_*`. Raw keys and pointer coordinates cross
+  the ABI; game key mapping, swipe thresholds, tap-vs-drag, pause/restart, and
+  focus-loss clearing live in MoonBit `input.mbt` packages with native and
+  wasm-gc tests. There are no `toy_*` ABI aliases.
+- Moon Runner now imports `examples/browser_canvas` and uses the
+  `moon_game_canvas` import module. Its duplicate
+  `examples/moon_runner/toy_wasm/host.mbt` is deleted.
+- The shared runtime stores and cancels its rAF id, uses one `AbortController`
+  for pointer/key/resize listeners, clears MoonBit input on blur, cancels work
+  on `pagehide`/hidden visibility, and keeps pause/resume and
+  `prefers-reduced-motion` semantics. Browser smoke asserts that
+  `runtime_tick` stops after `pagehide`.
 - Performance hot paths now avoid redundant whole-buffer work: particle updates
   compact the pooled array in place instead of replacing it, image/export
   copies use block copies, and box blur fuses the four channel passes and

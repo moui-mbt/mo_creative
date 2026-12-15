@@ -2,14 +2,23 @@
 package "moui-mbt/mo_creative/examples/p5_playground/sketch"
 
 import {
+  "moonbitlang/core/debug",
   "moui-mbt/mo_creative/p5",
 }
 
 // Values
+pub fn p5_key_action(Int32) -> P5KeyAction?
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum P5KeyAction {
+  Demo(Int32)
+  Reset
+  Key(String)
+}
+
 pub struct P5Playground {
   mut demo : Int32
   // private fields

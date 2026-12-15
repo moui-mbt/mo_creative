@@ -149,7 +149,7 @@ MoonBit capabilities. No dates are promised.
   loading, and the MoUI surface adapter remain out of scope.
 - Added `examples/p5_playground` as the twelfth showcase entry, combining the
   MoUI Shapes, Flow, Bouncing Balls, and Introduction sketches behind one Toy
-  with keyboard/button switching and the existing `examples/toy_canvas` host.
+  with keyboard/button switching and the existing `examples/browser_canvas` host.
 - Added [`p5.md`](p5.md), gallery/showcase packaging entries, native and
   wasm-gc tests, and browser accessibility coverage without changing the
   existing eleven URLs.
@@ -173,6 +173,29 @@ MoonBit capabilities. No dates are promised.
 - [`moengine-motion.md`](moengine-motion.md) records the authorized source
   commit and the generic-motion-only boundary. No MoEngine assets, levels, RPG
   rules, `.pak` cartridges, Python generators, or `vendor/MoUI` were copied.
+
+### P2.3: Unified browser runtime and MoonBit input
+
+- Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed
+  the MoonBit surface to `BrowserCanvasSurface`, and moved the shared browser
+  runtime to `examples/browser_canvas/runtime.js`.
+- Deleted Moon Runner's duplicate 645-line Canvas2D host and switched it to
+  `examples/browser_canvas` with the `moon_game_canvas` import module.
+- Replaced the pre-release `toy_*` exports with the raw input ABI
+  `runtime_tick`, `runtime_key`, `runtime_pointer_down/move/up`,
+  `runtime_pointer_cancel`, and `runtime_blur`. Star Merge, Meteor Break, Moon
+  Snake, Platformer Lab, and Moon Runner map keys and gestures in MoonBit
+  `input.mbt` packages instead of game JavaScript.
+- The shared runtime owns wasm loading, Canvas2D imports, the rAF driver, Web
+  Audio/image/video boundaries, raw event forwarding, lifecycle cleanup, and
+  export hooks. The five game `toy.js` files are one-line runtime imports; all
+  thirteen Toys stage the same `runtime.js`.
+- Lifecycle work stores/cancels the rAF id, uses one `AbortController` for
+  pointer/key/resize listeners, calls `runtime_blur` on focus loss and
+  `pagehide`, and keeps pause/resume plus `prefers-reduced-motion` behavior.
+  Browser smoke asserts that `runtime_tick` stops after `pagehide`.
+- Rebuilt and verified all thirteen Toys without changing their showcase URLs,
+  entry names, `_site/games/*`, or `_site/demos/*`.
 
 ## Release
 

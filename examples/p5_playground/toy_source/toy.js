@@ -19,7 +19,6 @@ const DEMOS = [
   },
 ];
 
-const canvas = document.querySelector("#game");
 const loading = document.querySelector("#loading");
 const failure = document.querySelector("#failure");
 const status = document.querySelector("#demo-status");
@@ -28,13 +27,9 @@ const motionToggle = document.querySelector("[data-motion-toggle]");
 const demoButtons = [...document.querySelectorAll("[data-demo]")];
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
-let instance = null;
+let api = null;
 let failureMessage = "";
 let demo = 0;
-
-// Space is a demo action for Bouncing Balls, so the shared runtime must not
-// consume it as a motion toggle.
-window.__moCreativeOwnsMotionKeys = true;
 
 function setStatus(element, message, state = "idle") {
   if (!element) {
@@ -52,9 +47,8 @@ function syncButtons() {
 }
 
 function publishState() {
-  const api = instance?.exports;
   const state = {
-    ready: Boolean(instance && api?.toy_demo && failureMessage.length === 0),
+    ready: Boolean(api?.runtime_demo && failureMessage.length === 0),
     demo,
     demoName: DEMOS[demo]?.name ?? "Shapes",
     demoCount: DEMOS.length,
@@ -67,13 +61,10 @@ function publishState() {
 }
 
 function describeDemo() {
-  const api = instance?.exports;
   if (!api) {
     return "正在启动 MoonBit p5 绘制层…";
   }
-  if (api.toy_demo) {
-    demo = api.toy_demo() | 0;
-  }
+  demo = api.runtime_demo?.() ?? demo;
   syncButtons();
   return `当前：${DEMOS[demo].name} · ${DEMOS[demo].hint}`;
 }
@@ -84,22 +75,20 @@ function refreshStatus(state = "ready") {
 }
 
 function selectDemo(index) {
-  const api = instance?.exports;
-  if (!api?.toy_set_demo) {
+  if (!api?.runtime_set_demo) {
     return;
   }
   const next = Math.max(0, Math.min(DEMOS.length - 1, Number(index) | 0));
-  api.toy_set_demo(next);
+  api.runtime_set_demo(next);
   demo = next;
   refreshStatus();
 }
 
 function resetDemo() {
-  const api = instance?.exports;
-  if (!api?.toy_reset) {
+  if (!api?.runtime_reset) {
     return;
   }
-  api.toy_reset();
+  api.runtime_reset();
   refreshStatus();
 }
 
@@ -119,86 +108,25 @@ function showFailure(message) {
   publishState();
 }
 
-function keyCodePoint(event) {
-  if (event.key && [...event.key].length === 1) {
-    return event.key.codePointAt(0) ?? 0;
-  }
-  if (event.code === "Space") {
-    return 32;
-  }
-  if (event.code.startsWith("Digit")) {
-    return Number(event.code.slice(5));
-  }
-  if (event.code.startsWith("Key")) {
-    return event.code.charCodeAt(3);
-  }
-  return event.key?.codePointAt(0) ?? 0;
-}
-
 function bindControls() {
   for (const button of demoButtons) {
     button.addEventListener("click", () => selectDemo(button.dataset.demo));
   }
   resetButton?.addEventListener("click", resetDemo);
   motionToggle?.addEventListener("click", () => publishState());
-
-  canvas?.addEventListener("keydown", event => {
-    if (!instance) {
-      return;
-    }
-    const digit = event.code.startsWith("Digit")
-      ? Number(event.code.slice(5)) - 1
-      : -1;
-    if (digit >= 0 && digit < DEMOS.length) {
-      event.preventDefault();
-      selectDemo(digit);
-      return;
-    }
-    if (event.code === "KeyR") {
-      event.preventDefault();
-      resetDemo();
-      return;
-    }
-    if (event.code === "KeyN" || event.code === "Space") {
-      event.preventDefault();
-      instance.exports.toy_key_down?.(keyCodePoint(event));
-    }
+  window.addEventListener("mo-creative-input", () => {
+    demo = api?.runtime_demo?.() ?? demo;
+    refreshStatus();
   });
-  canvas?.addEventListener("keyup", event => {
-    if (!instance) {
-      return;
-    }
-    if (!event.key || [...event.key].length !== 1) {
-      return;
-    }
-    const digit = event.code.startsWith("Digit")
-      ? Number(event.code.slice(5)) - 1
-      : -1;
-    if (event.code === "KeyR" || (digit >= 0 && digit < DEMOS.length)) {
-      return;
-    }
-    instance.exports.toy_key_up?.(keyCodePoint(event));
-  });
-  canvas?.addEventListener(
-    "wheel",
-    event => {
-      if (!instance) {
-        return;
-      }
-      event.preventDefault();
-      instance.exports.toy_pointer_wheel?.(event.deltaY);
-    },
-    { passive: false },
-  );
 }
 
 bindControls();
 publishState();
 
-window.__moCreativeRegisterReadyHook?.(async ({ instance: wasmInstance }) => {
-  instance = wasmInstance;
+window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
+  api = instance.exports;
   try {
-    demo = instance.exports.toy_demo?.() ?? 0;
+    demo = api.runtime_demo?.() ?? 0;
     refreshStatus();
     loading?.classList.add("is-hidden");
   } catch (error) {

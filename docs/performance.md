@@ -84,6 +84,16 @@ cycling text and font parameters in the reference run. `audio-reactive-visualize
 runs on normal rAF with the synthetic fallback; enabling Web Audio is a separate
 user gesture and is not part of the performance gate.
 
+### 2026-12-15 shared-runtime lifecycle check
+
+`scripts/browser-smoke.mjs` now dispatches `pagehide` after each entry's normal
+checks and asserts that `window.__moCreativeRuntimeTickCount` does not advance
+for 250 ms. In the local reference run, all thirteen entries reported identical
+counts before and after `pagehide`. The shared
+`examples/browser_canvas/runtime.js` is 889 lines and is staged into every Toy
+zip; the five game `toy.js` files total 5 lines, down from 2,965 lines, because
+Canvas hosting and input semantics no longer live in game JavaScript.
+
 ### Reference baseline
 
 The following is a local reference run on 2026-12-12, not a cross-device
@@ -138,7 +148,7 @@ runs (27.48, 30.51, and 30.00 FPS). A later full-gate run measured 32.29 FPS,
 still above every before run but below the three-run after median, so the
 throughput gain has noticeable run-to-run variance. These are local
 measurements, not a cross-device promise. The full RGBA export copy in
-`examples/toy_canvas/host.mbt::draw_image` remains and is still the next
+`examples/browser_canvas/host.mbt::draw_image` remains and is still the next
 ABI-sensitive optimization target.
 
 ### Running it locally

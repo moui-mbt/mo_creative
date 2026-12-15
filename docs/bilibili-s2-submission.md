@@ -31,9 +31,14 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
   - **P5 Playground**：四个可切换的 p5 sketch，展示 image、offscreen graphics 与 tint；
 - P3.6 新增的可选可玩示例（未发布 `0.1.3`）：
   - **Platformer Lab**：120 Hz 平台跳跃运动内核，展示 coyote time、jump buffer、逐轴 swept AABB 与可变跳跃高度
+- 未发布 `0.1.3` 的运行时整理（不影响已发布入口 URL）：
+  - 十三个 Toy 共用 `examples/browser_canvas/runtime.js` 与
+    `moon_game_canvas` Canvas2D host；游戏 `toy.js` 只导入 runtime，不再复制
+    Canvas host 或按键/滑动方向逻辑；输入语义与拖动阈值在 MoonBit 中测试。
 
 四个游戏共用根包的通用 creative core：固定步长、种子随机、AABB/圆碰撞、
-输入事件、粒子、相机和 Canvas2D Toy 桥；各游戏的规则、关卡与计分位于自己的
+输入事件、粒子、相机和统一的 `examples/browser_canvas` 浏览器 host；各游戏
+的规则、关卡与计分位于自己的
 `examples/<game>/game` 包。两个 creative sketch 只依赖 p5 绘制层与通用宿主
 能力，展示 `noise`、颜色、变换、粒子和 sketch 生命周期。P2.1 新增的 frame
 player 同样只依赖 p5 与浏览器 host；P3.1 新增的 video player 由浏览器

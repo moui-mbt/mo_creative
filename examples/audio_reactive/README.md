@@ -5,7 +5,7 @@ oscillator 与 seeded noise，`AnalyserNode` 提取 RMS、peak、低频/中频/�
 频谱质心与 32 个 FFT bin；数值特征通过 Toy ABI 每帧送入 MoonBit。
 MoonBit 只负责平滑、低频瞬态检测、能量历史和 p5 绘制。
 
-页面明确标注 **“web audio fft -> toy abi, no moonbit decoder”**。这里没有
+页面明确标注 **“web audio fft -> runtime abi, no moonbit decoder”**。这里没有
 音频文件、外部音源、CDN 或 MoonBit codec；声音默认关闭，首次点击
 “启用声音”才创建 `AudioContext`。
 
@@ -38,15 +38,17 @@ npm run serve
 一个特征包由以下调用组成：
 
 ```text
-toy_audio_begin(rms, peak, bass, mid, treble, centroid)
-toy_audio_bin(index, value)                    // 0..31，按顺序
-toy_audio_commit() -> 1 | 0
+runtime_audio_begin(rms, peak, bass, mid, treble, centroid)
+runtime_audio_bin(index, value)                    // 0..31，按顺序
+runtime_audio_commit() -> 1 | 0
 ```
 
-`toy_audio_commit` 只在六个标量已给出、32 个 bin 按顺序到齐且没有被拒绝的
+`runtime_audio_commit` 只在六个标量已给出、32 个 bin 按顺序到齐且没有被拒绝的
 bin 时成功。失败包不会替换上一帧状态。其他导出包括强度/配色设置、特征
-读取、beat/pulse/energy 读取、`toy_audio_packets`、`toy_audio_fft_bins`、
-`toy_frame_count` 与 `toy_tick`。
+读取、beat/pulse/energy 读取、`runtime_audio_packets`、`runtime_audio_fft_bins`、
+`runtime_frame_count` 与 `runtime_tick`。Toy 脚本通过共享
+`examples/browser_canvas/runtime.js` 启动；Canvas host、rAF、生命周期与原始
+键鼠转发都不在 `toy.js` 中。
 
 完整契约、归一化和 fallback 说明见
 [`docs/audio.md`](../../docs/audio.md)。
@@ -60,7 +62,7 @@ moon test examples/audio_reactive/sketch --target wasm-gc
 
 测试覆盖：`AudioFeatures` 的 clamp、深拷贝与 32-bin 规范化；低频瞬态、
 pulse/energy 历史；强度/配色 clamp；空特征下仍产生非空确定性 Recorder
-输出；相同特征序列产生相同绘制结果。浏览器 smoke 另查 toy ABI 包计数、
+输出；相同特征序列产生相同绘制结果。浏览器 smoke 另查 runtime ABI 包计数、
 32 个 FFT bin、synthetic fallback、控件与 Web Audio 启用状态。
 
 ## 限制

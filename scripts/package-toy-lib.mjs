@@ -20,7 +20,9 @@ export const repoRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-export const artifactsDir = join(repoRoot, "artifacts");
+export const artifactsDir = process.env.MO_CREATIVE_ARTIFACTS_DIR
+  ? resolve(process.env.MO_CREATIVE_ARTIFACTS_DIR)
+  : join(repoRoot, "artifacts");
 
 const megaByte = 1024 * 1024;
 const allowedExtensions = new Set([
@@ -230,7 +232,6 @@ export function packageToy({
   slug,
   title,
   extraSourceFiles = [],
-  toyScript = "",
   styleSheet = "",
 }) {
   const moduleDir = join(repoRoot, "examples", example);
@@ -264,10 +265,8 @@ export function packageToy({
       "style.css",
       styleSheet ? join(repoRoot, styleSheet) : join(sourceDir, "style.css"),
     ],
-    [
-      "toy.js",
-      toyScript ? join(repoRoot, toyScript) : join(sourceDir, "toy.js"),
-    ],
+    ["toy.js", join(sourceDir, "toy.js")],
+    ["runtime.js", join(repoRoot, "examples/browser_canvas/runtime.js")],
     ["favicon.svg", join(sourceDir, "favicon.svg")],
     ...extraSourceFiles.map(([name, source]) => [name, join(repoRoot, source)]),
     ["app.wasm", wasmCandidates[0]],

@@ -231,7 +231,7 @@ pre-release 根包符号的兼容别名。版本与弃用政策见
 | `examples/moon_runner/game` 与 `examples/moon_runner/sketch` | `native`、`wasm-gc`、`wasm` |
 | `motion/` 与 Platformer Lab 的 game/sketch | `native`、`wasm-gc`、`wasm` |
 | 其余三款游戏核心 | `native`、`wasm-gc`、`wasm` |
-| `examples/toy_canvas/` 与十三个 `toy_wasm/` | `wasm-gc` |
+| `examples/browser_canvas/` 与十三个 `toy_wasm/` | `wasm-gc` |
 
 CI 在 native 与 wasm-gc 下显式测试根包、`p5/`、`sketch/`、Moon Runner 的
 game/sketch、`motion/`、Platformer Lab 的 game/sketch、其余三款游戏和八个
@@ -323,7 +323,10 @@ PNG/JPEG 解码器，也不读取文件或 URL**。详见
 
 五款游戏复用根包的固定步长、种子随机、AABB/圆碰撞、粒子、相机和
 Canvas2D Toy 桥，但各自拥有独立的规则包；Platformer Lab 另外复用
-`motion/` 的运动内核。它们仍是 examples，不定义套件的 public API。
+`motion/` 的运动内核。所有 Toy 都从 `examples/browser_canvas/runtime.js`
+导入同一套 wasm 加载、Canvas2D import、rAF、生命周期清理与原始键鼠转发；
+按键、指针、拖动阈值和暂停等语义留在 MoonBit。它们仍是 examples，不定义
+套件的 public API。
 
 ## 架构与目录
 
@@ -333,7 +336,7 @@ moon.mod                      MoonBit module 0.1.3
 p5/                           p5 风格颜色、数学、路径、surface、Sketch、Recorder
 sketch/                       通用 host 侧 FrameClock
 motion/                       纯 fixed-tick 平台跳跃运动内核
-examples/creative_canvas/     共享 Canvas2D Toy 宿主与浏览器导出工具
+examples/creative_canvas/     共享浏览器导出与图片解码工具
 examples/generative_orbit/    非游戏生成式轨道 sketch + Toy
 examples/particle_type/       非游戏粒子文字 sketch + Toy
 examples/p5_playground/       四个可切换的 p5 风格 sketch + Toy
@@ -342,7 +345,7 @@ examples/video_player/        host <video> 解码 WebM 的帧播放器 + PNG/Web
 examples/image_playground/    host 解码 PNG + MoonBit 图片滤镜 + PNG 导出
 examples/typography_playground/ host measureText + MoonBit 文本布局 + PNG 导出
 examples/audio_reactive/      Web Audio FFT 特征 + MoonBit 状态与 p5 绘制
-examples/toy_canvas/          五款游戏共享的 Canvas2D Surface
+examples/browser_canvas/      共享 Canvas2D host 与浏览器 runtime.js
 examples/moon_runner/game/    Moon Runner 规则、关卡、计分、输入映射、Runner
 examples/moon_runner/sketch/  Moon Runner p5 paint
 examples/moon_runner/toy_wasm/ Moon Runner Toy composition root

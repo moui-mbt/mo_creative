@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 import {
@@ -13,7 +13,9 @@ import {
   waitForRunning,
 } from "./showcase-harness.mjs";
 
-const reportPath = join(repoRoot, "artifacts", "a11y-smoke.json");
+const reportPath = process.env.MO_CREATIVE_ARTIFACTS_DIR
+  ? join(resolve(process.env.MO_CREATIVE_ARTIFACTS_DIR), "a11y-smoke.json")
+  : join(repoRoot, "artifacts", "a11y-smoke.json");
 
 function writeReport(report) {
   mkdirSync(dirname(reportPath), { recursive: true });

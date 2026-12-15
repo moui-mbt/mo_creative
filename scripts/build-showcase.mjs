@@ -21,13 +21,22 @@ const siteDir = join(repoRoot, "_site");
 const gamesDir = join(siteDir, "games");
 const sketchesDir = join(siteDir, "sketches");
 const demosDir = join(siteDir, "demos");
-const artifactsDir = join(repoRoot, "artifacts");
+const artifactsDir = process.env.MO_CREATIVE_ARTIFACTS_DIR
+  ? resolve(process.env.MO_CREATIVE_ARTIFACTS_DIR)
+  : join(repoRoot, "artifacts");
 const reportPath = join(artifactsDir, "showcase-build.json");
 
 const megaByte = 1024 * 1024;
 const maxEntryBytes = megaByte;
 const maxPackageBytes = 50 * megaByte;
-const toyFiles = ["index.html", "style.css", "toy.js", "favicon.svg", "app.wasm"];
+const toyFiles = [
+  "index.html",
+  "style.css",
+  "toy.js",
+  "runtime.js",
+  "favicon.svg",
+  "app.wasm",
+];
 const games = [
   {
     id: "moon-runner",
@@ -94,7 +103,6 @@ const sketches = [
     packageScript: "examples/p5_playground/package-toy.mjs",
     report: "p5-playground-toy-package.json",
     tags: ["p5-style", "create_graphics", "create_image", "四个 sketch"],
-    extraFiles: ["runtime.js"],
   },
 ];
 const demos = [
@@ -105,7 +113,7 @@ const demos = [
     packageScript: "examples/frame_player/package-toy.mjs",
     report: "frame-player-toy-package.json",
     tags: ["host frames", "p5.Image", "PNG / WebM", "无解码器"],
-    extraFiles: ["runtime.js", "export-tools.js"],
+    extraFiles: ["export-tools.js"],
   },
   {
     id: "video-player",
@@ -114,7 +122,7 @@ const demos = [
     packageScript: "examples/video_player/package-toy.mjs",
     report: "video-player-toy-package.json",
     tags: ["<video> decode", "p5.Image", "VP9 WebM", "PNG / WebM"],
-    extraFiles: ["runtime.js", "export-tools.js", "assets/sample.webm"],
+    extraFiles: ["export-tools.js", "assets/sample.webm"],
   },
   {
     id: "image-playground",
@@ -124,7 +132,6 @@ const demos = [
     report: "image-playground-toy-package.json",
     tags: ["host PNG decode", "p5.Image", "filters", "PNG export"],
     extraFiles: [
-      "runtime.js",
       "export-tools.js",
       "image-loader.js",
       "assets/sample.png",
@@ -137,7 +144,7 @@ const demos = [
     packageScript: "examples/typography_playground/package-toy.mjs",
     report: "typography-playground-toy-package.json",
     tags: ["host measureText", "text layout", "system fonts", "PNG export"],
-    extraFiles: ["runtime.js", "export-tools.js"],
+    extraFiles: ["export-tools.js"],
   },
   {
     id: "audio-reactive-visualizer",

@@ -32,7 +32,7 @@ pub fn direction_for_key(key : String) -> MergeDirection? {
 
 ///|
 pub fn direction_for_swipe(dx : Double, dy : Double) -> MergeDirection? {
-  if dx.abs() < 18.0 && dy.abs() < 18.0 {
+  if dx.abs() < 24.0 && dy.abs() < 24.0 {
     return None
   }
   if dx.abs() >= dy.abs() {
