@@ -179,48 +179,8 @@ function startServer() {
   });
 }
 
-async function inspectPage(page, url, label, stateKey) {
-  const pageErrors = [];
-  const failedRequests = [];
-  const consoleErrors = [];
-  page.on("pageerror", error => {
-    pageErrors.push(error.message);
-  });
-  page.on("console", message => {
-    if (message.type() === "error") {
-      consoleErrors.push(message.text());
-    }
-  });
-  page.on("requestfailed", request => {
-    failedRequests.push(`${request.url()}: ${request.failure()?.errorText ?? "failed"}`);
-  });
-  const response = await page.goto(url, {
-    waitUntil: "domcontentloaded",
-    timeout: 30_000,
-  });
-  if (!response) {
-    fail(`${label}: navigation produced no response`);
-  }
-  if (response.status() !== 200) {
-    fail(`${label}: expected HTTP 200, got ${response.status()}`);
-  }
-  try {
-    await page.waitForSelector("#game", { state: "attached", timeout: 20_000 });
-    await page.waitForFunction(
-      key => window[key] === "running",
-      stateKey,
-      { timeout: 30_000 },
-    );
-  } catch (error) {
-    const state = await page.evaluate(key => window[key], stateKey).catch(() => "unavailable");
-    fail(
-      `${label}: never reached running state (stateKey=${stateKey}, value=${state}); ` +
-        `pageErrors=${pageErrors.join("; ") || "none"}; ` +
-        `consoleErrors=${consoleErrors.join("; ") || "none"}`,
-    );
-  }
-  await page.waitForTimeout(750);
-  const metrics = await page.evaluate(() => {
+async function measureCanvas(page) {
+  return page.evaluate(() => {
     const canvas = document.querySelector("#game");
     if (!(canvas instanceof HTMLCanvasElement)) {
       return { error: "canvas is missing" };
@@ -261,6 +221,57 @@ async function inspectPage(page, url, label, stateKey) {
       lumaVariance: variance,
     };
   });
+}
+
+async function inspectPage(page, url, label, stateKey) {
+  const pageErrors = [];
+  const failedRequests = [];
+  const consoleErrors = [];
+  page.on("pageerror", error => {
+    pageErrors.push(error.message);
+  });
+  page.on("console", message => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
+  });
+  page.on("requestfailed", request => {
+    failedRequests.push(`${request.url()}: ${request.failure()?.errorText ?? "failed"}`);
+  });
+  const response = await page.goto(url, {
+    waitUntil: "domcontentloaded",
+    timeout: 30_000,
+  });
+  if (!response) {
+    fail(`${label}: navigation produced no response`);
+  }
+  if (response.status() !== 200) {
+    fail(`${label}: expected HTTP 200, got ${response.status()}`);
+  }
+  try {
+    await page.waitForSelector("#game", { state: "attached", timeout: 20_000 });
+    await page.waitForFunction(
+      key => window[key] === "running",
+      stateKey,
+      { timeout: 30_000 },
+    );
+  } catch (error) {
+    const state = await page.evaluate(key => window[key], stateKey).catch(() => "unavailable");
+    fail(
+      `${label}: never reached running state (stateKey=${stateKey}, value=${state}); ` +
+        `pageErrors=${pageErrors.join("; ") || "none"}; ` +
+        `consoleErrors=${consoleErrors.join("; ") || "none"}`,
+    );
+  }
+  let metrics;
+  const metricsDeadline = Date.now() + 5_000;
+  do {
+    await page.waitForTimeout(150);
+    metrics = await measureCanvas(page);
+    if (metrics.error || metrics.distinctColors >= 6) {
+      break;
+    }
+  } while (Date.now() < metricsDeadline);
   if (metrics.error) {
     fail(`${label}: ${metrics.error}`);
   }
