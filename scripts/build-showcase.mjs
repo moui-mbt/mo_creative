@@ -179,6 +179,14 @@ const allowedExtensions = new Set([
   ".aac",
   ".webm",
 ]);
+const officialToySdkUrls = new Set([
+  "//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js",
+  "https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js",
+]);
+
+function isOfficialToySdkUrl(reference) {
+  return officialToySdkUrls.has(reference);
+}
 const forbiddenSegments = new Set([".git", "node_modules"]);
 
 function fail(message) {
@@ -267,6 +275,9 @@ function checkAssetReference(reference, file, baseDir, allowExternal) {
     return;
   }
   if (/^(?:https?:)?\/\//i.test(reference)) {
+    if (isOfficialToySdkUrl(reference)) {
+      return;
+    }
     if (!allowExternal) {
       fail(`${file}: external runtime dependency is not allowed: ${reference}`);
     }
@@ -294,8 +305,12 @@ function validateCss(file) {
 
 function validateJs(file) {
   const text = readFileSync(file, "utf8");
-  if (/https?:\/\//i.test(text)) {
-    fail(`${file}: external runtime dependency is not allowed`);
+  for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
+    if (!isOfficialToySdkUrl(match[0])) {
+      fail(
+        `${file}: external runtime dependency is not allowed: ${match[0]}`,
+      );
+    }
   }
   for (const match of text.matchAll(/fetch\(\s*["']([^"']+)["']/gi)) {
     checkAssetReference(match[1], file, dirname(file), false);

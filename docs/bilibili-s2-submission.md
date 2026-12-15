@@ -179,6 +179,10 @@ node examples/platformer_lab/package-toy.mjs
 3. 上传该游戏的 zip，不要上传仓库、`toy_source/`、`_build/` 或 Showcase
    页面源码目录。
 4. 确认预览页从 zip 根目录的 `index.html` 启动，资源路径都指向包内文件。
+4b. 合集包含 Typography Playground 时，确认玩家提交文本调用官方
+    `checkInputSafety`，且 `rejected` / `unavailable` / `307044` 都不会显示新
+    文本；实现与测试见
+    [`bilibili-toy-input-safety.md`](bilibili-toy-input-safety.md)。
 5. 按对应游戏测试：
    - Moon Runner：点击跳跃、二次点击冲刺、长按冲刺、暂停、重开；
    - Star Merge：方向键/滑动推动、合并、失败重开；

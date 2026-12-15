@@ -51,7 +51,9 @@ tests.
   button, PNG export button, and motion toggle with accessible names.
 - for the typography playground, requires the text input, font-size range,
   alignment select, letter-spacing range, line-height range, wrap-width range,
-  font-family select, and PNG export button with accessible names.
+  font-family select, apply-text button, and PNG export button with accessible
+  names. The apply control has an explicit live status for detection success,
+  rejection, unavailable, rate-limit, and oversized-text states.
 - for the audio visualizer, requires the audio on/off button, playback button,
   intensity range, palette select, and a non-empty live analysis status with
   accessible names.
@@ -142,6 +144,12 @@ animation audit.
 The typography playground also publishes whether the host font stack reported a
 load failure. A failure is shown as status text while the browser continues with
 its local fallback; it does not remove or disable the layout controls.
+
+Player-edited typography text is submitted explicitly instead of updating on
+every keystroke. This keeps the Bilibili `checkInputSafety` call to one per
+submission and gives keyboard users a deterministic `Ctrl`/`Cmd` + `Enter`
+path; neither the pending text nor a rejected result replaces the approved
+canvas text.
 
 ## Contrast and state
 

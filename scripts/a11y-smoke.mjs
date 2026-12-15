@@ -269,6 +269,7 @@ function structureFailures(entry, structure, focus) {
       "line-height",
       "wrap-width",
       "font-family",
+      "apply-text",
       "export-png",
     ]) {
       const control =
@@ -567,6 +568,13 @@ async function main() {
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
   });
+  await context.route("https://s1.hdslb.com/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/javascript; charset=utf-8",
+      body: "",
+    }),
+  );
   const report = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
