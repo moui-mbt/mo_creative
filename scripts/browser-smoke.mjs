@@ -1395,12 +1395,165 @@ window.toy = {
         fail(`showcase index is missing expected text: ${phrase}`);
       }
     }
+    await homePage.waitForTimeout(150);
+    const homeStructure = await homePage.evaluate(() => {
+      const hero = document.querySelector(".hero-demo iframe");
+      const heroRect = hero?.getBoundingClientRect();
+      const posters = [...document.querySelectorAll("[data-run-iframe]")];
+      const posterImages = [
+        ...document.querySelectorAll("img[data-poster-src]"),
+      ];
+      return {
+        iframes: document.querySelectorAll("iframe").length,
+        navLinks: document.querySelectorAll(".site-nav a").length,
+        posterRuns: posters.length,
+        posterImages: posterImages.length,
+        posterImagesWithSrc: posterImages.filter(image =>
+          image.hasAttribute("src"),
+        ).length,
+        posterImagesLoaded: document.querySelectorAll(
+          ".run-poster[data-poster-loaded]",
+        ).length,
+        posterFallbacks: posters.every(
+          link =>
+            link.tagName === "A" &&
+            link.getAttribute("href") === link.dataset.runIframe,
+        ),
+        hero: hero
+          ? {
+              src: hero.getAttribute("src"),
+              loading: hero.getAttribute("loading"),
+              title: hero.getAttribute("title"),
+              aboveFold:
+                Boolean(heroRect) &&
+                heroRect.top >= 0 &&
+                heroRect.bottom <= window.innerHeight,
+            }
+          : null,
+      };
+    });
+    if (homeStructure.iframes > 1) {
+      fail(
+        `showcase index: expected at most one iframe before activation, got ${homeStructure.iframes}`,
+      );
+    }
+    if (
+      !homeStructure.hero ||
+      homeStructure.hero.src !== "./sketches/generative-orbit/index.html"
+    ) {
+      fail("showcase index: the initial iframe must be the Generative Orbit hero demo");
+    }
+    if (homeStructure.hero.loading !== "eager") {
+      fail("showcase index: the hero demo iframe must use loading=eager");
+    }
+    if (!homeStructure.hero.title) {
+      fail("showcase index: the hero demo iframe needs a descriptive title");
+    }
+    if (!homeStructure.hero.aboveFold) {
+      fail("showcase index: the hero demo iframe must be visible above the fold");
+    }
+    if (homeStructure.navLinks > 5) {
+      fail(
+        `showcase index: expected at most 5 top-level nav links, got ${homeStructure.navLinks}`,
+      );
+    }
+    if (homeStructure.posterRuns < 1) {
+      fail("showcase index: expected at least one poster-run control");
+    }
+    if (!homeStructure.posterFallbacks) {
+      fail("showcase index: poster controls must link to the full-screen route");
+    }
+    if (homeStructure.posterImages !== homeStructure.posterRuns) {
+      fail("showcase index: every poster control needs a deferred poster image");
+    }
+    if (
+      homeStructure.posterImagesWithSrc !== 0 ||
+      homeStructure.posterImagesLoaded !== 0
+    ) {
+      fail(
+        "showcase index: poster images must not load before the stage approaches the viewport",
+      );
+    }
+    const modifierClicks = await homePage.evaluate(() => {
+      const original = document.querySelector("a[data-run-iframe]");
+      const stage = original.closest("[data-run-stage]");
+      const results = {};
+      for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
+        const probe = document.createElement("a");
+        probe.href = "#modifier-probe";
+        probe.dataset.runIframe = original.dataset.runIframe;
+        stage.append(probe);
+        const event = new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          [key]: true,
+        });
+        results[key] = probe.dispatchEvent(event);
+        probe.remove();
+      }
+      return results;
+    });
+    if (Object.values(modifierClicks).some(notPrevented => !notPrevented)) {
+      fail("showcase index: modified poster clicks must not be intercepted");
+    }
+    const posterRun = homePage.locator("[data-run-iframe]").first();
+    const posterHref = await posterRun.getAttribute("href");
+    await posterRun.scrollIntoViewIfNeeded();
+    await homePage.waitForFunction(
+      () => document.querySelector(".run-poster img[data-poster-src]")?.hasAttribute("src"),
+      { timeout: 5_000 },
+    );
+    await posterRun.click();
+    await homePage.waitForFunction(
+      () => document.querySelectorAll("[data-run-stage] iframe").length > 0,
+      { timeout: 10_000 },
+    );
+    const runIframe = await homePage.evaluate(() => {
+      const iframe = document.querySelector("[data-run-stage] iframe");
+      return iframe
+        ? {
+            src: iframe.getAttribute("src"),
+            title: iframe.getAttribute("title"),
+            allow: iframe.getAttribute("allow"),
+            referrerpolicy: iframe.getAttribute("referrerpolicy"),
+            tabIndex: iframe.tabIndex,
+            focused: document.activeElement === iframe,
+          }
+        : null;
+    });
+    if (!runIframe) {
+      fail("showcase index: activating a poster control did not create an iframe");
+    }
+    if (posterHref && runIframe.src !== posterHref) {
+      fail(
+        `showcase index: poster control created ${runIframe.src}, expected ${posterHref}`,
+      );
+    }
+    if (!runIframe.title || !runIframe.allow || !runIframe.referrerpolicy) {
+      fail(
+        "showcase index: activated iframe is missing title, allow, or referrerpolicy",
+      );
+    }
+    if (runIframe.tabIndex !== 0 || !runIframe.focused) {
+      fail(
+        "showcase index: activated iframe must receive keyboard focus with tabIndex=0",
+      );
+    }
     if (homeErrors.length > 0) {
       fail(`showcase index: uncaught page error: ${homeErrors.join("; ")}`);
     }
     results.home = {
       status: 200,
       title: await homePage.title(),
+      iframes: homeStructure.iframes,
+      navLinks: homeStructure.navLinks,
+      posterRuns: homeStructure.posterRuns,
+      posterImages: homeStructure.posterImages,
+      posterImagesWithSrc: homeStructure.posterImagesWithSrc,
+      posterImagesLoaded: homeStructure.posterImagesLoaded,
+      hero: homeStructure.hero,
+      runIframe,
       errors: homeErrors,
     };
     if (withScreenshots) {
@@ -1411,6 +1564,74 @@ window.toy = {
       });
     }
     await homePage.close();
+
+    const mobilePage = await context.newPage();
+    const mobileErrors = [];
+    mobilePage.on("pageerror", error => mobileErrors.push(error.message));
+    try {
+      await mobilePage.setViewportSize({ width: 390, height: 844 });
+      await mobilePage.goto(`${origin}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      await mobilePage.waitForSelector("h1");
+      await mobilePage.waitForTimeout(150);
+      const mobileHero = await mobilePage.evaluate(() => {
+        const h1 = document.querySelector(".hero h1").getBoundingClientRect();
+        const demo = document.querySelector(".hero-demo").getBoundingClientRect();
+        const frame = document
+          .querySelector(".hero-demo iframe")
+          .getBoundingClientRect();
+        const nav = document.querySelector(".site-nav");
+        const navLinkWidth = href =>
+          [...nav.querySelectorAll("a")]
+            .find(link => link.getAttribute("href") === href)
+            ?.getBoundingClientRect().width ?? 0;
+        return {
+          viewport: { width: innerWidth, height: innerHeight },
+          h1Top: Math.round(h1.top),
+          demoTop: Math.round(demo.top),
+          frameTop: Math.round(frame.top),
+          frameBottom: Math.round(frame.bottom),
+          visibleFramePx: Math.round(
+            Math.max(0, Math.min(innerHeight, frame.bottom) - Math.max(0, frame.top)),
+          ),
+          h1BeforeDemo: h1.top < demo.top,
+          navScrollable: nav.scrollWidth > nav.clientWidth,
+          playLinkVisible: navLinkWidth("#play") > 0,
+          gamesLinkVisible: navLinkWidth("#games") > 0,
+          posterImagesWithSrc: document.querySelectorAll(
+            "img[data-poster-src][src]",
+          ).length,
+          posterImagesLoaded: document.querySelectorAll(
+            ".run-poster[data-poster-loaded]",
+          ).length,
+        };
+      });
+      if (!mobileHero.h1BeforeDemo) {
+        fail("showcase index: mobile hero h1 must come before the demo");
+      }
+      if (mobileHero.visibleFramePx < 180) {
+        fail(
+          `showcase index: mobile hero demo needs at least 180px above the fold, got ${mobileHero.visibleFramePx}px`,
+        );
+      }
+      if (!mobileHero.playLinkVisible || !mobileHero.gamesLinkVisible) {
+        fail("showcase index: mobile nav must keep #play and #games visible");
+      }
+      if (
+        mobileHero.posterImagesWithSrc !== 0 ||
+        mobileHero.posterImagesLoaded !== 0
+      ) {
+        fail("showcase index: mobile posters must not load before scroll");
+      }
+      if (mobileErrors.length > 0) {
+        fail(`showcase index: mobile page error: ${mobileErrors.join("; ")}`);
+      }
+      results.home.mobile = mobileHero;
+    } finally {
+      await mobilePage.close();
+    }
 
     for (const entry of entries) {
       const page = await context.newPage();

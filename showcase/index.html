@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#050816" />
+    <meta name="theme-color" content="#07090f" />
     <meta
       name="description"
       content="Mo Creative 是一个 MoonBit 写的 creative coding kit：p5 风格绘制层、确定性 sketch 生命周期、离屏 image/graphics、host 帧、浏览器 video 解码、浏览器 PNG 解码与 MoonBit 图片滤镜、浏览器文本度量与 MoonBit 文本布局、Web Audio 特征分析与 MoonBit 状态绘制、PNG/WebM 导出、八个非游戏示例与五个可玩示例。"
@@ -21,14 +21,14 @@
     <link rel="canonical" href="https://moui-mbt.github.io/mo_creative/" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
+    <script src="./showcase.js" defer></script>
     <title>Mo Creative · MoonBit creative coding kit</title>
   </head>
   <body id="top">
     <a class="skip-link" href="#sketches">跳到创意示例</a>
-    <div class="sky-glow" aria-hidden="true"></div>
 
-    <header class="site-header">
-      <a class="brand" href="#top" aria-label="Mo Creative 首页">
+    <header class="site-header" aria-label="Mo Creative 站点页眉">
+      <a class="brand" href="#top" aria-label="Mo Creative MoonBit creative coding kit 首页">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-copy">
           <strong>Mo Creative</strong>
@@ -38,10 +38,7 @@
       <nav class="site-nav" aria-label="主导航">
         <a href="#sketches">创意示例</a>
         <a href="#host-frames">Host frames</a>
-        <a href="#image-playground">图片滤镜</a>
-        <a href="#typography-playground">文本布局</a>
-        <a href="#audio-reactive-visualizer">音频响应</a>
-        <a href="#play">试玩</a>
+        <a href="#play">试玩 Moon Runner</a>
         <a href="#games">游戏示例</a>
         <a
           href="https://github.com/moui-mbt/mo_creative"
@@ -53,7 +50,7 @@
       </nav>
     </header>
 
-    <main>
+    <main aria-label="Mo Creative 示例目录">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="eyebrow">
@@ -74,16 +71,8 @@
               <span class="button-icon" aria-hidden="true">✦</span>
               看创意示例
             </a>
-            <a class="button button-ghost" href="#play">
+            <a class="hero-secondary" href="#play">
               试玩 Moon Runner <span aria-hidden="true">↓</span>
-            </a>
-            <a
-              class="button button-ghost"
-              href="https://github.com/moui-mbt/mo_creative"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              查看源码 <span aria-hidden="true">↗</span>
             </a>
           </div>
           <ul class="spec-list" aria-label="套件特性">
@@ -93,22 +82,26 @@
           </ul>
         </div>
 
-        <aside class="hero-art" aria-hidden="true">
-          <div class="orbit orbit-a"></div>
-          <div class="orbit orbit-b"></div>
-          <div class="orbit orbit-c"></div>
-          <div class="moon-disc">
-            <span class="moon-shade"></span>
-            <span class="crater crater-a"></span>
-            <span class="crater crater-b"></span>
-            <span class="crater crater-c"></span>
-            <span class="crater crater-d"></span>
+        <figure class="hero-demo">
+          <div class="hero-demo-frame">
+            <iframe
+              src="./sketches/generative-orbit/index.html"
+              title="Generative Orbit 实时演示：84 个粒子沿种子驱动的 noise 流场旋转"
+              loading="eager"
+              allow="fullscreen"
+              referrerpolicy="no-referrer"
+            ></iframe>
           </div>
-          <span class="crystal crystal-a"></span>
-          <span class="crystal crystal-b"></span>
-          <span class="crystal crystal-c"></span>
-          <span class="art-label">NOISE / RANDOM / COLOR<br />DRAW SOMETHING</span>
-        </aside>
+          <figcaption class="hero-demo-caption">
+            <span class="live-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              LIVE DEMO
+            </span>
+            <span>
+              Generative Orbit · 84 个粒子沿种子驱动的 noise 流场旋转
+            </span>
+          </figcaption>
+        </figure>
       </section>
 
       <section class="sketch-section" id="sketches" aria-labelledby="sketches-title">
@@ -127,14 +120,30 @@
 
         <div class="sketch-grid">
           <article class="sketch-card">
-            <div class="sketch-stage">
-              <iframe
-                src="./sketches/generative-orbit/index.html"
-                title="Generative Orbit 生成式轨道动画"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./sketches/generative-orbit/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./sketches/generative-orbit/index.html"
+                data-run-title="Generative Orbit 生成式轨道动画"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 Generative Orbit 生成式轨道动画"
+              >
+                <img
+                  data-poster-src="./images/generative-orbit.png"
+                  alt="Generative Orbit 生成式轨道动画预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -174,14 +183,30 @@
           </article>
 
           <article class="sketch-card">
-            <div class="sketch-stage">
-              <iframe
-                src="./sketches/particle-type/index.html"
-                title="Particle Type 指针粒子文字"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./sketches/particle-type/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./sketches/particle-type/index.html"
+                data-run-title="Particle Type 指针粒子文字"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 Particle Type 指针粒子文字"
+              >
+                <img
+                  data-poster-src="./images/particle-type.png"
+                  alt="Particle Type 指针粒子文字预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -221,14 +246,30 @@
           </article>
 
           <article class="sketch-card">
-            <div class="sketch-stage">
-              <iframe
-                src="./sketches/p5-playground/index.html"
-                title="P5 Playground：四个可切换的 p5 风格 sketch"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./sketches/p5-playground/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./sketches/p5-playground/index.html"
+                data-run-title="P5 Playground：四个可切换的 p5 风格 sketch"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 P5 Playground：四个可切换的 p5 风格 sketch"
+              >
+                <img
+                  data-poster-src="./images/p5-playground.png"
+                  alt="P5 Playground 四个 p5 风格 sketch 预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -277,14 +318,30 @@
           </article>
 
           <article class="sketch-card frame-demo-card" id="host-frames">
-            <div class="sketch-stage">
-              <iframe
-                src="./demos/frame-player/index.html"
-                title="Host Frame Player：浏览器逐帧生成 RGBA，MoonBit 使用 p5.Image 绘制"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./demos/frame-player/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./demos/frame-player/index.html"
+                data-run-title="Host Frame Player：浏览器逐帧生成 RGBA，MoonBit 使用 p5.Image 绘制"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 Host Frame Player：浏览器逐帧生成 RGBA，MoonBit 使用 p5.Image 绘制"
+              >
+                <img
+                  data-poster-src="./images/frame-player.png"
+                  alt="Host Frame Player 逐帧 RGBA 预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -333,14 +390,30 @@
           </article>
 
           <article class="sketch-card frame-demo-card" id="video-player">
-            <div class="sketch-stage">
-              <iframe
-                src="./demos/video-player/index.html"
-                title="Video Player：浏览器 <video> 解码 VP9 WebM，MoonBit 使用 p5.Image 绘制帧"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./demos/video-player/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./demos/video-player/index.html"
+                data-run-title="Video Player：浏览器 &lt;video&gt; 解码 VP9 WebM，MoonBit 使用 p5.Image 绘制帧"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 Video Player：浏览器 video 解码 VP9 WebM，MoonBit 使用 p5.Image 绘制帧"
+              >
+                <img
+                  data-poster-src="./images/video-player.png"
+                  alt="Video Player 视频解码与 p5.Image 预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -390,14 +463,30 @@
           </article>
 
           <article class="sketch-card frame-demo-card" id="image-playground">
-            <div class="sketch-stage">
-              <iframe
-                src="./demos/image-playground/index.html"
-                title="Image Playground：浏览器解码 PNG 为 RGBA，MoonBit p5.Image 执行滤镜"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./demos/image-playground/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./demos/image-playground/index.html"
+                data-run-title="Image Playground：浏览器解码 PNG 为 RGBA，MoonBit p5.Image 执行滤镜"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 Image Playground：浏览器解码 PNG 为 RGBA，MoonBit p5.Image 执行滤镜"
+              >
+                <img
+                  data-poster-src="./images/image-playground.png"
+                  alt="Image Playground 图片滤镜预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -450,14 +539,30 @@
             class="sketch-card frame-demo-card"
             id="typography-playground"
           >
-            <div class="sketch-stage">
-              <iframe
-                src="./demos/typography-playground/index.html"
-                title="Typography Playground：浏览器 measureText 提供字体度量，MoonBit 执行文本布局"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./demos/typography-playground/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./demos/typography-playground/index.html"
+                data-run-title="Typography Playground：浏览器 measureText 提供字体度量，MoonBit 执行文本布局"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 Typography Playground：浏览器 measureText 提供字体度量，MoonBit 执行文本布局"
+              >
+                <img
+                  data-poster-src="./images/typography-playground.png"
+                  alt="Typography Playground 文本布局预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -510,14 +615,30 @@
             class="sketch-card frame-demo-card"
             id="audio-reactive-visualizer"
           >
-            <div class="sketch-stage">
-              <iframe
-                src="./demos/audio-reactive-visualizer/index.html"
-                title="Audio Reactive Visualizer：浏览器 Web Audio 提取 32-bin FFT，MoonBit 接收特征并绘制"
-                loading="lazy"
-                allow="fullscreen"
-                referrerpolicy="no-referrer"
-              ></iframe>
+            <div class="sketch-stage" data-run-stage>
+              <a
+                class="run-poster"
+                href="./demos/audio-reactive-visualizer/index.html"
+                target="_blank"
+                rel="noopener"
+                data-run-iframe="./demos/audio-reactive-visualizer/index.html"
+                data-run-title="Audio Reactive Visualizer：浏览器 Web Audio 提取 32-bin FFT，MoonBit 接收特征并绘制"
+                data-run-allow="fullscreen"
+                data-run-referrerpolicy="no-referrer"
+                aria-label="点击运行 Audio Reactive Visualizer：浏览器 Web Audio 提取 32-bin FFT，MoonBit 接收特征并绘制"
+              >
+                <img
+                  data-poster-src="./images/audio-reactive-visualizer.png"
+                  alt="Audio Reactive Visualizer 频谱可视化预览"
+                  width="1280"
+                  height="720"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="run-poster-ui" aria-hidden="true">
+                  <span class="run-poster-action">▶ 点击运行</span>
+                </span>
+              </a>
             </div>
             <div class="sketch-copy">
               <div class="sketch-meta">
@@ -600,14 +721,30 @@
               全屏试玩 <span aria-hidden="true">↗</span>
             </a>
           </div>
-          <div class="game-stage">
-            <iframe
-              src="./games/moon-runner/index.html"
-              title="Moon Runner 月球跑酷示例：点击、触摸或按空格跳跃，再次点击或长按冲刺。"
-              loading="lazy"
-              allow="fullscreen"
-              referrerpolicy="no-referrer"
-            ></iframe>
+          <div class="game-stage" data-run-stage>
+            <a
+              class="run-poster"
+              href="./games/moon-runner/index.html"
+              target="_blank"
+              rel="noopener"
+              data-run-iframe="./games/moon-runner/index.html"
+              data-run-title="Moon Runner 月球跑酷示例：点击、触摸或按空格跳跃，再次点击或长按冲刺。"
+              data-run-allow="fullscreen"
+              data-run-referrerpolicy="no-referrer"
+              aria-label="点击运行 Moon Runner 月球跑酷示例：点击、触摸或按空格跳跃，再次点击或长按冲刺。"
+            >
+              <img
+                data-poster-src="./images/moon-runner.png"
+                alt="Moon Runner 月球跑酷游戏预览"
+                width="1280"
+                height="720"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="run-poster-ui" aria-hidden="true">
+                <span class="run-poster-action">▶ 点击运行</span>
+              </span>
+            </a>
           </div>
           <div class="frame-note">
             <span>触屏与键盘均可用</span>
@@ -793,7 +930,7 @@
       </section>
     </main>
 
-    <footer class="site-footer">
+    <footer class="site-footer" aria-label="Mo Creative 站点页脚">
       <p>Mo Creative · Apache-2.0 · built with MoonBit</p>
       <p class="footer-note">Showcase 是网页演示，不是 B站 Toy 上传页。</p>
     </footer>
