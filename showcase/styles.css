@@ -424,12 +424,13 @@ main {
 .frame-demo-card {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(270px, 0.45fr);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 0.55fr);
+  align-items: center;
   scroll-margin-top: 92px;
 }
 
 .frame-demo-card .sketch-stage {
+  width: 100%;
   border-right: 1px solid var(--line);
   border-bottom: 0;
 }
@@ -967,6 +968,17 @@ main {
   }
 }
 
+@media (max-width: 1100px) {
+  .frame-demo-card {
+    display: block;
+  }
+
+  .frame-demo-card .sketch-stage {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
 @media (max-width: 960px) {
   .hero {
     grid-template-columns: 1fr;
@@ -990,15 +1002,6 @@ main {
 
   .sketch-grid {
     grid-template-columns: 1fr;
-  }
-
-  .frame-demo-card {
-    display: block;
-  }
-
-  .frame-demo-card .sketch-stage {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
   }
 
   .runner-card {
