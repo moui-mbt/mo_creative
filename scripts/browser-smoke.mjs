@@ -1419,6 +1419,24 @@ window.toy = {
             link.tagName === "A" &&
             link.getAttribute("href") === link.dataset.runIframe,
         ),
+        cardOverlaps: [...document.querySelectorAll(".sketch-card")]
+          .map(card => {
+            const stage = card.querySelector(".sketch-stage");
+            const copy = card.querySelector(".sketch-copy");
+            if (!stage || !copy) {
+              return null;
+            }
+            const stageRect = stage.getBoundingClientRect();
+            const copyRect = copy.getBoundingClientRect();
+            const width =
+              Math.min(stageRect.right, copyRect.right) -
+              Math.max(stageRect.left, copyRect.left);
+            const height =
+              Math.min(stageRect.bottom, copyRect.bottom) -
+              Math.max(stageRect.top, copyRect.top);
+            return width > 1 && height > 1 ? Math.round(width * height) : 0;
+          })
+          .filter(area => area !== null),
         hero: hero
           ? {
               src: hero.getAttribute("src"),
@@ -1462,6 +1480,11 @@ window.toy = {
     }
     if (!homeStructure.posterFallbacks) {
       fail("showcase index: poster controls must link to the full-screen route");
+    }
+    if (homeStructure.cardOverlaps.some(area => area > 0)) {
+      fail(
+        "showcase index: stage and copy must not overlap in any sketch card",
+      );
     }
     if (homeStructure.posterImages !== homeStructure.posterRuns) {
       fail("showcase index: every poster control needs a deferred poster image");
