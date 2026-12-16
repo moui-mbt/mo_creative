@@ -220,6 +220,27 @@ function copyShowcase() {
   }
 }
 
+function copyPosterImages() {
+  const html = readFileSync(join(showcaseDir, "index.html"), "utf8");
+  const names = new Set();
+  for (const match of html.matchAll(/\.\/images\/([A-Za-z0-9._-]+\.png)/g)) {
+    names.add(match[1]);
+  }
+  if (names.size === 0) {
+    return;
+  }
+  const sourceDir = join(repoRoot, "docs", "images");
+  const targetDir = join(siteDir, "images");
+  mkdirSync(targetDir, { recursive: true });
+  for (const name of [...names].sort()) {
+    const source = join(sourceDir, name);
+    if (!existsSync(source)) {
+      fail(`showcase poster image is missing: docs/images/${name}`);
+    }
+    cpSync(source, join(targetDir, name));
+  }
+}
+
 function copyToy(entry, targetDir) {
   const toyDir = join(artifactsDir, `${entry.id}-toy`);
   mkdirSync(targetDir, { recursive: true });
@@ -460,6 +481,7 @@ function main() {
   }
 
   copyShowcase();
+  copyPosterImages();
   for (const game of games) {
     copyToy(game, join(gamesDir, game.id));
   }
