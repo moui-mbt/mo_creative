@@ -2,18 +2,27 @@
 
 ## Current release status
 
-Mo Creative `0.1.2` is the first public release. It is available from the
-annotated `v0.1.2` tag and the GitHub Release, but **not from mooncakes**:
-mooncakes publication is deferred by the owner. The commands in this document
-therefore use a checkout or a local workspace. The `moon add` command at the
-end is a post-publication instruction, not something that works today.
+Mo Creative has three distinct version states. Do not treat them as
+interchangeable:
 
-The repository `main` branch currently targets the unreleased `0.1.3` line,
-which adds the Audio Reactive Visualizer and an example-level host audio
-contract. No `v0.1.3` tag, GitHub Release, or mooncakes version exists. For a
-reproducible public baseline, use the `v0.1.2` tag described below; use `main`
-only when you intentionally want the unreleased example and documentation
-changes.
+| Version | GitHub tag / release | mooncakes | Contents |
+|---|---|---|---|
+| `0.1.2` | annotated `v0.1.2` tag and public GitHub Release | not published | First public generic-core release |
+| `0.1.3` | no tag or GitHub Release | published 2026-12-12 | Early Audio Reactive Visualizer snapshot; eleven entries and the old `toy_*` Toy ABI |
+| `0.1.4` | none yet | none yet | Repository release version for the thirteen-entry `main` line |
+
+`0.1.4` is the version prepared by this repository. Its tag, GitHub Release,
+and mooncakes publication are owner-approved release actions; see
+[`release.md`](release.md). Check the registry instead of assuming publication:
+
+```sh
+moon view moui-mbt/mo_creative
+```
+
+The `0.1.3` registry snapshot does not contain `motion/`, Platformer Lab,
+P5 Playground, `docs/p5.md`, the unified `runtime_*` browser host, or the
+Typography Playground input-safety fix. Do not use it as the API baseline for
+the current repository.
 
 ## Option 1: work in the repository
 
@@ -46,10 +55,10 @@ seeking; Python's built-in `http.server` does not.
 
 ## Option 2: use a checkout from another MoonBit module
 
-The current `moon.mod` format does not have a Git-URL dependency field. For an
-unpublished module, clone the repository and add the checkout as a member of a
-`moon.work` workspace. Workspace members are resolved from local source, so the
-declared version is not downloaded from mooncakes.
+The current `moon.mod` format does not have a Git-URL dependency field. To test
+this checkout, clone the repository and add it as a member of a `moon.work`
+workspace. Workspace members are resolved from local source, so the declared
+version is not downloaded from mooncakes.
 
 Start with two sibling directories:
 
@@ -71,13 +80,13 @@ git clone https://github.com/moui-mbt/mo_creative.git ../mo_creative
 git -C ../mo_creative rev-parse HEAD
 ```
 
-Before the first release, pin to a reviewed commit or `main`. For the public
-`0.1.2` release, a tag checkout is preferable. The checkout determines the
-actual API; `main` includes unreleased `0.1.3` example work:
+For a reproducible public baseline, use the `v0.1.2` tag. To test the current
+release candidate, use `main`:
 
 ```sh
 git -C ../mo_creative fetch --tags
-git -C ../mo_creative switch --detach v0.1.2
+git -C ../mo_creative switch --detach v0.1.2   # public baseline
+# or: git -C ../mo_creative switch main         # 0.1.4 release candidate
 ```
 
 Create `my-project/moon.work`:
@@ -94,7 +103,7 @@ Declare the module dependency in `my-project/moon.mod`:
 ```moonbit
 name = "your-name/my-project"
 import {
-  "moui-mbt/mo_creative@0.1.2",
+  "moui-mbt/mo_creative@0.1.4",
 }
 ```
 
@@ -102,7 +111,7 @@ Import the packages you actually use in `my-project/moon.pkg`:
 
 ```moonbit
 import {
-  "moui-mbt/mo_creative" @core,
+  "moui-mbt/mo_creative" @mo_creative,
   "moui-mbt/mo_creative/p5" @p5,
   "moui-mbt/mo_creative/sketch" @host,
 }
@@ -123,7 +132,7 @@ For CI, do the same checkout step before `moon check`:
 git clone --depth 1 https://github.com/moui-mbt/mo_creative.git ../mo_creative
 ```
 
-The `@0.1.2` part in `moon.mod` is ignored for a workspace member. The checked
+The `@0.1.4` part in `moon.mod` is ignored for a workspace member. The checked
 out commit is the actual API you are testing, so record that commit in bug
 reports.
 
@@ -134,29 +143,42 @@ Do not use the legacy `moon.mod.json` `{ path = ... }` dependency form in a new
 modules, as shown above. A symlink or a Git checkout is still a local checkout;
 there is no separate `git = "..."` field to add to `moon.mod`.
 
-## Option 3: after a future mooncakes publication
+## Option 3: install from mooncakes
 
-This is the intended command only after the owner has resolved mooncakes
-namespace access and `moon view moui-mbt/mo_creative` shows `0.1.2`:
+### Current registry snapshot
+
+`0.1.3` is available today, but it is the audio-only snapshot described above:
 
 ```sh
-moon add moui-mbt/mo_creative@0.1.2
+moon add moui-mbt/mo_creative@0.1.3
+```
+
+It can be used for the root core, `p5/`, and `sketch/` APIs that existed in that
+snapshot. It cannot provide `motion/`, the P5 Playground, Platformer Lab, or
+the current Toy runtime. Prefer a repository checkout when following the
+current documentation.
+
+### Next release
+
+After the owner publishes `0.1.4` and `moon view` reports it, install it with:
+
+```sh
+moon add moui-mbt/mo_creative@0.1.4
 ```
 
 Then import the package paths you need in `moon.pkg`:
 
 ```moonbit
 import {
-  "moui-mbt/mo_creative" @core,
+  "moui-mbt/mo_creative" @mo_creative,
   "moui-mbt/mo_creative/p5" @p5,
   "moui-mbt/mo_creative/sketch" @host,
+  "moui-mbt/mo_creative/motion" @motion,
 }
 ```
 
-Do not treat this section as evidence that the version is on mooncakes. The
-repository has a `v0.1.2` tag and GitHub Release, but mooncakes publication is
-deferred, so `moon view` may still report that no registry version is
-available.
+If `moon view` does not list `0.1.4`, the publication step has not happened
+yet. Do not treat this document alone as evidence that it exists.
 
 ## Supported targets
 

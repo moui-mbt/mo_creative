@@ -119,11 +119,14 @@ Requirements:
 - Node.js 22.12+ for showcase, packaging, Playwright smoke/axe, and the local
   static server.
 
-> **Release status:** `0.1.2` is the current public release. Publication uses
-> the annotated `v0.1.2` tag and a GitHub Release. This branch targets the
-> unreleased `0.1.3` version: there is no `v0.1.3` tag, GitHub Release, or
-> mooncakes entry yet, so `moon add` is not available. Use the repository
-> checkout, a tag checkout, or the local workspace instructions in
+> **Release status:** the repository version is `0.1.4`, the prepared release
+> for the thirteen entries on `main`. `0.1.2` is the first public GitHub
+> release, published with the annotated `v0.1.2` tag and a GitHub Release.
+> `0.1.3` is a mooncakes-only early snapshot from 2026-12-12 with the Audio
+> Reactive Visualizer as its eleventh entry; it has no `v0.1.3` tag, GitHub
+> Release, `motion/`, P5 Playground, or Platformer Lab. The `v0.1.4` tag,
+> GitHub Release, and mooncakes publication remain owner-approved release
+> actions; use `moon view moui-mbt/mo_creative` for the registry truth. See
 > [`docs/install.md`](docs/install.md).
 
 ```sh
@@ -199,11 +202,13 @@ refreshes the `docs/images/*.png` files referenced above.
 
 ## Version and migration
 
-`0.1.2` is the current public release and already uses the generic creative
-core; the root package is no longer a Moon Runner-specific API. This branch's
-unreleased `0.1.3` target adds a host-audio example, the generic p5 migration
-and P5 Playground, and a reusable platformer motion kernel without changing
-that generic root boundary. `Game`,
+`0.1.2` is the first public GitHub release and already uses the generic
+creative core; the root package is no longer a Moon Runner-specific API.
+`0.1.3` is a mooncakes-only audio snapshot. The repository's `0.1.4` release
+consolidates the host-audio example, the generic p5 migration and P5
+Playground, a reusable platformer motion kernel, the unified browser runtime,
+and the Toy input-safety fix without changing that generic root boundary or
+removing symbols published in `0.1.3`. `Game`,
 `Player`, `LevelGenerator`, `ScoreState`, `GameConfig`, `GamePhase`,
 `Obstacle`, `Crystal`, `Chunk`, `ObstacleKind`, and
 `InputCode`/`InputAction` are not defined by the root package.
@@ -585,15 +590,18 @@ CI jobs:
   adding sketches/games/Toys, and pull-request rules.
 - [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
   reporting route.
-- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6 work and later
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6 work and later
   candidates, with no dates promised.
+- [Hackathon submission map](docs/hackathon-submission.md): the nine MoonBit
+  Hackathon 2026 criteria, registry facts, AI-use statement, and pre-submit
+  checks.
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
   reduced-motion behavior, and known limits for the thirteen entries.
-- [Release runbook](docs/release.md): 0.1.2 tagging, draft GitHub release,
-  the deferred mooncakes decision, and failure handling; release actions
-  remain owner-only.
+- [Release runbook](docs/release.md): 0.1.4 tagging, draft GitHub release,
+  mooncakes publication, and failure handling; release actions remain
+  owner-only.
 - [API guide](docs/api.md), [install guide](docs/install.md), and
   [compatibility policy](docs/compatibility.md) document the public entry
   points and version rules.

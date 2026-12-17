@@ -5,10 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project follows the 0.x compatibility policy in
 [`docs/compatibility.md`](docs/compatibility.md).
 
-## [Unreleased] — 0.1.3 branch target
+## [0.1.4] - 2026-12-17
 
-This section describes the unreleased `0.1.3` branch target. No `v0.1.3` tag,
-GitHub Release, or mooncakes version has been created.
+`0.1.4` is the repository release version prepared from `main`. The `v0.1.4`
+tag, GitHub Release, and mooncakes publication remain owner actions; verify the
+registry with `moon view` instead of assuming this changelog entry is already
+published. The earlier `0.1.3` registry snapshot is documented separately
+below.
 
 ### Added
 
@@ -90,6 +93,13 @@ GitHub Release, or mooncakes version has been created.
   `examples/browser_canvas/host.mbt` (renamed from the former Toy Canvas package).
   Every Toy now stages the same runtime, and the five game `toy.js` files only
   import it instead of copying a Canvas host and input logic.
+- The showcase now keeps one live hero canvas and loads the remaining nine
+  entries from generated posters on click or near-viewport intersection. The
+  desktop first-load reference dropped from 9 iframes and 50 requests
+  (947,939 B transferred) to 1 iframe and 8 requests (133,405 B); mobile
+  transfer dropped from 850,762 B to 133,405 B. Browser smoke asserts one
+  initial iframe, nine poster runners, modifier-click behavior, and mobile
+  canvas visibility.
 - Replaced the pre-release `toy_*` wasm exports with `runtime_tick`,
   `runtime_key`, `runtime_pointer_down/move/up`, `runtime_pointer_cancel`,
   `runtime_blur`, and `runtime_audio_*`. Raw keys and pointer coordinates cross
@@ -129,14 +139,18 @@ GitHub Release, or mooncakes version has been created.
 - Added the opt-in `p5/text_layout_bench_test.mbt` native benchmark. It keeps
   the audit's word, character, and near-full-width cases reproducible and
   records the superlinear wrapping cost without changing layout semantics.
-- The module and npm tooling versions are set to the unreleased `0.1.3` branch
-  target. `0.1.2` remains the current public release.
+- The module and npm tooling versions are set to `0.1.4`, with release status,
+  install guidance, API notes, and the release runbook aligned to the registry
+  snapshot and the next publication step.
 - The root creative core is unchanged: audio features remain an example-level
   host contract, and the new p5 image/graphics APIs stay in `p5/`, not in the
   game-independent root package.
 
 ### Fixed
 
+- Wide showcase frame cards no longer stretch the 16:9 stage beyond its text
+  column. The card centers the stage, constrains it to the container width, and
+  stacks below 1100 px; browser smoke now rejects any frame-stage/copy overlap.
 - Bilibili Toy review rejection `input_safety_sdk_missing`: Typography
   Playground now loads the official Toy SDK and gates player-edited text on
   `checkInputSafety` at submit time. `ok` is the only state that reaches the
@@ -147,6 +161,16 @@ GitHub Release, or mooncakes version has been created.
   allowlist only the official `s1.hdslb.com` Toy SDK URL and continue to reject
   every other external runtime dependency. See
   [`docs/bilibili-toy-input-safety.md`](docs/bilibili-toy-input-safety.md).
+
+## [0.1.3] - 2026-12-12
+
+`0.1.3` is a mooncakes-only snapshot published from the Audio Reactive
+Visualizer branch. It has no `v0.1.3` Git tag or GitHub Release. The snapshot
+contained eleven showcase entries, the host audio feature packet, and the
+pre-unification `toy_*` Toy ABI. It did not contain `motion/`, Platformer Lab,
+P5 Playground, `docs/p5.md`, the unified `runtime_*` browser host, or the
+Typography Playground input-safety fix. `0.1.4` supersedes that snapshot; do
+not use `0.1.3` as the API baseline for the current repository.
 
 ## [0.1.2] - 2026-12-12
 

@@ -197,6 +197,19 @@ MoonBit capabilities. No dates are promised.
 - Rebuilt and verified all thirteen Toys without changing their showcase URLs,
   entry names, `_site/games/*`, or `_site/demos/*`.
 
+### P2.4: Showcase first-load and card layout
+
+- Replaced the nine eager demo iframes with one live hero canvas and nine
+  generated poster runners that load on click or near-viewport intersection.
+- Reduced the desktop first-load reference from 9 iframes and 50 requests
+  (947,939 B) to 1 iframe and 8 requests (133,405 B); mobile transfer dropped
+  from 850,762 B to 133,405 B.
+- Fixed wide frame-card stages overlapping their copy column by centering and
+  width-constraining the stage and stacking the card below 1100 px.
+- Added browser-smoke assertions for the one-iframe initial state, five
+  primary nav links, nine poster runners, modifier-click behavior, mobile
+  visibility, and zero stage/copy overlap.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -206,9 +219,27 @@ MoonBit capabilities. No dates are promised.
   and community files.
 - The annotated `v0.1.2` tag and GitHub Release publish the ten Toy packages,
   package reports, and `SHA256SUMS`.
-- mooncakes publication is deferred by the owner until the `moui-mbt`
-  namespace and publishing account are aligned.
+- `0.1.2` is not on mooncakes.
 - Uploading the Bilibili Toy and publishing its video remain owner actions.
+
+### P1.1: Publish the 0.1.3 registry snapshot
+
+- `0.1.3` was published to mooncakes on 2026-12-12 from the Audio Reactive
+  Visualizer snapshot: eleven entries and the old `toy_*` Toy ABI.
+- It has no `v0.1.3` tag or GitHub Release.
+- It is superseded by `0.1.4` and is not the API baseline for the current
+  repository.
+
+### P1.2: Prepare 0.1.4
+
+- Align `moon.mod`, npm tooling, changelog, README, install, API, compatibility,
+  and release docs to `0.1.4`.
+- Record the actual `0.1.3` registry snapshot so the repository no longer
+  claims that all post-0.1.2 work is unpublished.
+- Keep the thirteen showcase URLs, public API, host boundary, and Toy manifest
+  unchanged.
+- The `v0.1.4` tag, GitHub Release, and mooncakes publication remain
+  owner-approved actions.
 
 ## Later
 
