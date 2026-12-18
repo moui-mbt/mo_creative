@@ -31,7 +31,11 @@ tests.
 nav links, nine poster links with accessible names, and the titled hero iframe.
 Activated posters also expose a polite `正在载入演示…` status and mark their
 stage `aria-busy` until the iframe load event or the close control clears it;
-`npm run smoke` covers that transient state.
+`npm run smoke` covers that transient state. If the iframe does not load within
+12 seconds, the overlay becomes an assertive `演示载入超时` alert with a
+focusable `重试` control. Retrying re-requests the demo, restores the polite
+loading status, and returns focus to the iframe; smoke holds the first request
+and advances a simulated clock to cover the timeout and recovery path.
 
 For every entry it:
 

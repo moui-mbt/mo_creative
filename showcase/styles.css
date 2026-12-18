@@ -685,6 +685,43 @@ main {
   animation: run-loading-spin 800ms linear infinite;
 }
 
+.run-loading.is-error {
+  flex-direction: column;
+  gap: 14px;
+  pointer-events: auto;
+  text-align: center;
+}
+
+.run-loading.is-error::before {
+  display: none;
+}
+
+.run-retry {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid rgba(189, 239, 255, 0.34);
+  border-radius: 999px;
+  background: rgba(7, 10, 17, 0.84);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.run-retry:hover {
+  border-color: var(--accent);
+  background: rgba(15, 23, 35, 0.94);
+}
+
+.run-retry:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
 @keyframes run-loading-spin {
   to {
     transform: rotate(360deg);
