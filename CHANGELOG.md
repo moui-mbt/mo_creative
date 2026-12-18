@@ -88,6 +88,14 @@ project follows the 0.x compatibility policy in
   capture while the demo is active, and restored scrolling after it closes.
   The guarded iframe is `inert` until activation so keyboard users cannot focus
   the covered demo by accident.
+- The hero guard now follows viewport and pointer-capability changes instead of
+  being decided only at load. Desktop loads keep the iframe directly
+  interactive; resizing or rotating across the 760 px boundary adds or removes
+  the guard, overlay controls, and `inert` state without duplicating controls.
+  Browser smoke starts at desktop, resizes to 390 px, restores desktop, and
+  returns to 390 px; the 2026-12-19 run measured 352 px scroll while guarded,
+  0 px while intentionally interactive, 354 px after closing, and 354 px after
+  the resize round trip.
 - Interactive controls on the entry pages now meet the 24×24 minimum target
   size: the frame, video, image, typography, and audio sliders reserve 24 px of
   height, and the video loop checkbox is 24×24. Browser smoke checks every

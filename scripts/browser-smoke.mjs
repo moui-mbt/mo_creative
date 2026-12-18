@@ -2135,6 +2135,9 @@ window.toy = {
     const homeStructure = await homePage.evaluate(() => {
       const hero = document.querySelector(".hero-demo iframe");
       const heroRect = hero?.getBoundingClientRect();
+      const heroFrame = document.querySelector(".hero-demo-frame");
+      const heroActivate = heroFrame?.querySelector(".hero-activate");
+      const heroDeactivate = heroFrame?.querySelector(".hero-deactivate");
       const posters = [...document.querySelectorAll("[data-run-iframe]")];
       const posterImages = [
         ...document.querySelectorAll("img[data-poster-src]"),
@@ -2184,6 +2187,19 @@ window.toy = {
                 heroRect.bottom <= window.innerHeight,
             }
           : null,
+        heroGuard: {
+          controlsPresent:
+            heroActivate instanceof HTMLButtonElement &&
+            heroDeactivate instanceof HTMLButtonElement,
+          guarded: heroFrame?.classList.contains("is-touch-guarded") ?? true,
+          interactive:
+            heroFrame?.classList.contains("is-interactive") ?? true,
+          activateVisible:
+            heroActivate instanceof HTMLElement &&
+            heroActivate.getBoundingClientRect().width > 0,
+          closeHidden: heroDeactivate?.hidden ?? null,
+          iframeInert: hero?.inert ?? null,
+        },
         share: {
           ogImage:
             document
@@ -2227,6 +2243,18 @@ window.toy = {
     }
     if (!homeStructure.hero.aboveFold) {
       fail("showcase index: the hero demo iframe must be visible above the fold");
+    }
+    if (
+      !homeStructure.heroGuard.controlsPresent ||
+      homeStructure.heroGuard.guarded ||
+      homeStructure.heroGuard.interactive ||
+      homeStructure.heroGuard.activateVisible ||
+      homeStructure.heroGuard.closeHidden !== true ||
+      homeStructure.heroGuard.iframeInert !== false
+    ) {
+      fail(
+        `showcase index: the desktop hero must stay directly interactive without a touch guard: ${JSON.stringify(homeStructure.heroGuard)}`,
+      );
     }
     if (homeStructure.navLinks > 5) {
       fail(
@@ -2521,6 +2549,7 @@ window.toy = {
       posterImagesWithSrc: homeStructure.posterImagesWithSrc,
       posterImagesLoaded: homeStructure.posterImagesLoaded,
       hero: homeStructure.hero,
+      heroGuard: homeStructure.heroGuard,
       runIframe,
       runClose,
       loading: loadingEvidence,
@@ -2593,6 +2622,9 @@ window.toy = {
               )
             : null;
           return {
+            controlsPresent:
+              overlay instanceof HTMLButtonElement &&
+              close instanceof HTMLButtonElement,
             guarded: frame?.classList.contains("is-touch-guarded") ?? false,
             overlayVisible:
               overlay instanceof HTMLElement &&
@@ -2679,6 +2711,7 @@ window.toy = {
         );
       }
       if (
+        !mobileHero.heroGuard.controlsPresent ||
         !mobileHero.heroGuard.guarded ||
         !mobileHero.heroGuard.overlayVisible ||
         mobileHero.heroGuard.closeHidden !== true ||
@@ -2811,6 +2844,104 @@ window.toy = {
       ) {
         fail("showcase index: mobile posters must not load before scroll");
       }
+      await mobilePage.setViewportSize({ width: 1280, height: 900 });
+      await mobilePage.waitForTimeout(100);
+      const desktopResizeGuard = await mobilePage.evaluate(() => {
+        const frame = document.querySelector(".hero-demo-frame");
+        const iframe = frame?.querySelector("iframe");
+        const activate = frame?.querySelector(".hero-activate");
+        const close = frame?.querySelector(".hero-deactivate");
+        return {
+          controls: frame?.querySelectorAll(".hero-activate").length ?? -1,
+          guarded: frame?.classList.contains("is-touch-guarded") ?? true,
+          interactive: frame?.classList.contains("is-interactive") ?? true,
+          activateHidden: activate?.hidden ?? null,
+          closeHidden: close?.hidden ?? null,
+          activateVisible:
+            activate instanceof HTMLElement &&
+            activate.getBoundingClientRect().width > 0,
+          iframePointerEvents: iframe
+            ? getComputedStyle(iframe).pointerEvents
+            : null,
+          iframeInert: iframe?.inert ?? null,
+        };
+      });
+      if (
+        desktopResizeGuard.controls !== 1 ||
+        desktopResizeGuard.guarded ||
+        desktopResizeGuard.interactive ||
+        desktopResizeGuard.activateHidden !== true ||
+        desktopResizeGuard.closeHidden !== true ||
+        desktopResizeGuard.activateVisible ||
+        desktopResizeGuard.iframePointerEvents !== "auto" ||
+        desktopResizeGuard.iframeInert !== false
+      ) {
+        fail(
+          `showcase index: resizing the guarded hero to desktop must restore direct interaction: ${JSON.stringify(desktopResizeGuard)}`,
+        );
+      }
+      await mobilePage.setViewportSize({ width: 390, height: 844 });
+      await mobilePage.waitForTimeout(100);
+      const mobileResizeGuard = await mobilePage.evaluate(() => {
+        const frame = document.querySelector(".hero-demo-frame");
+        const iframe = frame?.querySelector("iframe");
+        const activate = frame?.querySelector(".hero-activate");
+        const close = frame?.querySelector(".hero-deactivate");
+        const iframeRect = iframe?.getBoundingClientRect();
+        const hit = iframeRect
+          ? document.elementFromPoint(
+              iframeRect.left + iframeRect.width / 2,
+              iframeRect.top + iframeRect.height / 2,
+            )
+          : null;
+        return {
+          controls: frame?.querySelectorAll(".hero-activate").length ?? -1,
+          guarded: frame?.classList.contains("is-touch-guarded") ?? false,
+          interactive: frame?.classList.contains("is-interactive") ?? true,
+          activateHidden: activate?.hidden ?? true,
+          closeHidden: close?.hidden ?? false,
+          overlayVisible:
+            activate instanceof HTMLElement &&
+            activate.getBoundingClientRect().width > 0,
+          centerHitsOverlay: hit === activate || activate?.contains(hit),
+          iframePointerEvents: iframe
+            ? getComputedStyle(iframe).pointerEvents
+            : null,
+          iframeInert: iframe?.inert ?? null,
+        };
+      });
+      if (
+        mobileResizeGuard.controls !== 1 ||
+        !mobileResizeGuard.guarded ||
+        mobileResizeGuard.interactive ||
+        mobileResizeGuard.activateHidden !== false ||
+        mobileResizeGuard.closeHidden !== true ||
+        !mobileResizeGuard.overlayVisible ||
+        !mobileResizeGuard.centerHitsOverlay ||
+        mobileResizeGuard.iframePointerEvents !== "none" ||
+        mobileResizeGuard.iframeInert !== true
+      ) {
+        fail(
+          `showcase index: resizing the hero back to mobile must restore the touch guard: ${JSON.stringify(mobileResizeGuard)}`,
+        );
+      }
+      await resetScroll();
+      point = await swipePoint();
+      await touchSwipe(mobileCdp, point);
+      const scrollAfterResize = await mobilePage.evaluate(() =>
+        Math.round(window.scrollY),
+      );
+      if (scrollAfterResize < 200) {
+        fail(
+          `showcase index: swiping must scroll after the guard returns on resize, got ${scrollAfterResize}px`,
+        );
+      }
+      mobileHero.touchScroll.afterResize = scrollAfterResize;
+      mobileHero.resizeGuard = {
+        desktop: desktopResizeGuard,
+        mobile: mobileResizeGuard,
+      };
+      await resetScroll();
       if (mobileErrors.length > 0) {
         fail(`showcase index: mobile page error: ${mobileErrors.join("; ")}`);
       }

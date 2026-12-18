@@ -49,14 +49,15 @@
 
   const heroFrame = document.querySelector(".hero-demo-frame");
   const heroIframe = heroFrame?.querySelector("iframe");
-  const heroNeedsTap =
-    window.matchMedia?.("(hover: none), (pointer: coarse)").matches ||
-    window.innerWidth < 761;
-  if (heroFrame && heroIframe && heroNeedsTap) {
-    heroFrame.classList.add("is-touch-guarded");
+  if (heroFrame && heroIframe) {
+    const heroTouchMedia = window.matchMedia?.(
+      "(hover: none), (pointer: coarse)",
+    );
+    const heroNarrowMedia = window.matchMedia?.("(max-width: 760px)");
     const activate = document.createElement("button");
     activate.type = "button";
     activate.className = "hero-activate";
+    activate.hidden = true;
     activate.setAttribute(
       "aria-label",
       `点按互动：${heroIframe.title || "Mo Creative 实时演示"}`,
@@ -71,7 +72,11 @@
     deactivate.textContent = "结束互动";
     deactivate.setAttribute("aria-label", "结束互动，恢复页面浏览");
     deactivate.hidden = true;
+    let heroGuardActive = false;
     const setHeroInteractive = interactive => {
+      if (!heroGuardActive) {
+        return;
+      }
       heroFrame.classList.toggle("is-interactive", interactive);
       activate.hidden = interactive;
       deactivate.hidden = !interactive;
@@ -85,7 +90,29 @@
     activate.addEventListener("click", () => setHeroInteractive(true));
     deactivate.addEventListener("click", () => setHeroInteractive(false));
     heroFrame.append(activate, deactivate);
-    heroIframe.inert = true;
+    const syncHeroGuard = () => {
+      const shouldGuard =
+        Boolean(heroTouchMedia?.matches || heroNarrowMedia?.matches) ||
+        window.innerWidth <= 760;
+      if (shouldGuard === heroGuardActive) {
+        return;
+      }
+      heroGuardActive = shouldGuard;
+      heroFrame.classList.toggle("is-touch-guarded", shouldGuard);
+      heroFrame.classList.remove("is-interactive");
+      activate.hidden = !shouldGuard;
+      deactivate.hidden = true;
+      heroIframe.inert = shouldGuard;
+    };
+    for (const media of [heroTouchMedia, heroNarrowMedia]) {
+      if (media?.addEventListener) {
+        media.addEventListener("change", syncHeroGuard);
+      } else {
+        media?.addListener?.(syncHeroGuard);
+      }
+    }
+    window.addEventListener("resize", syncHeroGuard, { passive: true });
+    syncHeroGuard();
   }
 
   document.addEventListener("click", event => {
