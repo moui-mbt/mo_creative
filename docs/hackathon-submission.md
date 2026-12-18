@@ -36,23 +36,27 @@ file export.
 
 ## Release and registry status
 
-The repository version is `0.1.4`, but `moon.mod` is not a publication claim.
-The annotated tag, GitHub Release, and mooncakes publication are separate
-owner-approved actions. Check the live state rather than inferring it from the
-repository version:
+`0.1.4` is the current release. The annotated `v0.1.4` tag points at the
+release commit `0909edb`; the
+[GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
+is public with the thirteen Toy zips and `SHA256SUMS`; and
+[mooncakes](https://mooncakes.io/moui-mbt/mo_creative) lists `0.1.4` as the
+latest version with a successful build. A clean temporary project verified
+`moon add moui-mbt/mo_creative@0.1.4` with `moon check`.
+
+`0.1.2` is the earlier GitHub release with the annotated `v0.1.2` tag. `0.1.3`
+is a mooncakes-only Audio Reactive Visualizer snapshot with eleven entries and
+the old `toy_*` Toy ABI. It does not contain `motion/`, Platformer Lab, P5
+Playground, `docs/p5.md`, the unified `runtime_*` host, or the Typography
+input-safety fix, and it has no `v0.1.3` tag or GitHub Release. Reviewers should
+use `0.1.4` for the current thirteen-entry line.
+
+Check the live state:
 
 ```sh
 gh release view v0.1.4 --repo moui-mbt/mo_creative
 moon view moui-mbt/mo_creative
 ```
-
-The latest GitHub tag/Release is `v0.1.2`. The latest mooncakes entry is
-`0.1.3`, an early Audio Reactive Visualizer snapshot with eleven entries and
-the old `toy_*` Toy ABI. It does not contain `motion/`, Platformer Lab, P5
-Playground, `docs/p5.md`, the unified `runtime_*` host, or the Typography
-input-safety fix. Reviewers should use the repository for the current
-thirteen-entry line and should only treat `0.1.4` as published after both the
-GitHub release and `moon view` report it.
 
 ## AI use statement
 
@@ -94,8 +98,8 @@ CI also runs the per-package native and wasm-gc test matrix documented in
 ## Before submitting
 
 - Keep `main` CI and Pages green and confirm the evidence links still resolve.
-- Treat `0.1.4` as published only after the owner completes the tag, GitHub
-  Release, and mooncakes steps and `moon view` reports the version.
+- `0.1.4` is published; confirm the tag, GitHub Release, and mooncakes links
+  still resolve before citing them.
 - Complete the Feishu registration with the public repository and project
   description.
 - Register and sign in to MoonBit365 with the GitHub account used in the Feishu

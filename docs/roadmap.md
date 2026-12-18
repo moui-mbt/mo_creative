@@ -230,7 +230,7 @@ MoonBit capabilities. No dates are promised.
 - It is superseded by `0.1.4` and is not the API baseline for the current
   repository.
 
-### P1.2: Prepare 0.1.4
+### P1.2: Release 0.1.4
 
 - Align `moon.mod`, npm tooling, changelog, README, install, API, compatibility,
   and release docs to `0.1.4`.
@@ -238,8 +238,9 @@ MoonBit capabilities. No dates are promised.
   claims that all post-0.1.2 work is unpublished.
 - Keep the thirteen showcase URLs, public API, host boundary, and Toy manifest
   unchanged.
-- The `v0.1.4` tag, GitHub Release, and mooncakes publication remain
-  owner-approved actions.
+- Released on 2026-12-18 with the annotated `v0.1.4` tag, a public
+  [GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4),
+  and a [mooncakes](https://mooncakes.io/moui-mbt/mo_creative) version.
 
 ## Later
 

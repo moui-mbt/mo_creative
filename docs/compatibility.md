@@ -14,15 +14,15 @@ promise that every future idea will be implemented.
 - `0.1.3` is a mooncakes-only snapshot published on 2026-12-12. It added the
   Audio Reactive Visualizer as its eleventh showcase entry and the old `toy_*`
   Toy ABI. It has no `v0.1.3` tag or GitHub Release.
-- The repository version is `0.1.4`. It adds the generic p5 image/graphics
+- `0.1.4` is the current release. It adds the generic p5 image/graphics
   migration, P5 Playground, the reusable `motion/` platformer kernel,
   Platformer Lab, the unified `runtime_*` browser host, and hardening fixes.
   It does not add an audio decoder or audio pipeline to the root package. The
   root package interface is unchanged from the earlier public lines, and `p5`
   only adds symbols; no existing public symbol is removed or renamed.
-- The `0.1.4` tag, GitHub Release, and mooncakes publication are separate
-  owner-approved release actions. Check `moon view` for registry availability;
-  the repository version alone is not evidence of publication.
+- `0.1.4` was published on 2026-12-18 with the annotated `v0.1.4` tag, a public
+  GitHub Release, and a mooncakes version. Registry versions are immutable;
+  check `moon view` for the current registry state.
 - Patch releases should not intentionally break the public API, but 0.x
   releases are not a stability guarantee. Fixes that require a breaking
   change should use a new minor version.

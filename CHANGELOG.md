@@ -5,12 +5,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project follows the 0.x compatibility policy in
 [`docs/compatibility.md`](docs/compatibility.md).
 
-## [0.1.4] - 2026-12-17
+## [0.1.4] - 2026-12-18
 
-`0.1.4` is the repository release version prepared from `main`. The `v0.1.4`
-tag, GitHub Release, and mooncakes publication remain owner actions; verify the
-registry with `moon view` instead of assuming this changelog entry is already
-published. The earlier `0.1.3` registry snapshot is documented separately
+`0.1.4` was released from `main` on 2026-12-18. The annotated `v0.1.4` tag
+points at the release commit, the
+[GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
+is public with the thirteen Toy zips and `SHA256SUMS`, and
+[mooncakes](https://mooncakes.io/moui-mbt/mo_creative) lists `0.1.4` with a
+successful build. The earlier `0.1.3` registry snapshot is documented separately
 below.
 
 ### Added
@@ -140,8 +142,8 @@ below.
   the audit's word, character, and near-full-width cases reproducible and
   records the superlinear wrapping cost without changing layout semantics.
 - The module and npm tooling versions are set to `0.1.4`, with release status,
-  install guidance, API notes, and the release runbook aligned to the registry
-  snapshot and the next publication step.
+  install guidance, API notes, and the release runbook aligned to the `0.1.3`
+  registry snapshot ahead of the `0.1.4` release.
 - The root creative core is unchanged: audio features remain an example-level
   host contract, and the new p5 image/graphics APIs stay in `p5/`, not in the
   game-independent root package.
