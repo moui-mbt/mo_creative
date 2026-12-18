@@ -1367,6 +1367,20 @@ main {
     white-space: nowrap;
   }
 
+  .site-header .brand,
+  .site-nav a,
+  .hero-secondary,
+  .frame-fullscreen,
+  .frame-note a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .site-nav a {
+    padding: 8px 4px;
+  }
+
   .run-close {
     min-height: 44px;
     padding: 10px 16px;
@@ -1415,7 +1429,7 @@ main {
 
   .frame-bar,
   .frame-note {
-    padding: 10px 12px;
+    padding: 0 12px;
   }
 
   .frame-note span:nth-child(2) {
