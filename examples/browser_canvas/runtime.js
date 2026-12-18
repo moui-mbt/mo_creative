@@ -878,6 +878,15 @@ function modifierMask(event) {
 }
 
 function forwardKey(event, down) {
+  const target = event.target;
+  if (
+    target !== canvas &&
+    target !== document.body &&
+    target !== document.documentElement &&
+    target !== window
+  ) {
+    return;
+  }
   const code = keyCodeFor(event);
   if (code === 0) {
     return;

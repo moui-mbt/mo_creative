@@ -160,7 +160,38 @@ async function inspectKeyboardFocus(page, expectedFocusables) {
   return { skip: order[0], second: order[1], order };
 }
 
-function structureFailures(entry, structure, focus) {
+async function inspectSkipLink(page) {
+  const link = await page.evaluate(() => {
+    const anchor = document.querySelector(".skip-link");
+    const href = anchor?.getAttribute("href") ?? "";
+    const id = href.startsWith("#") ? href.slice(1) : "";
+    const target = id ? document.getElementById(id) : null;
+    return {
+      text: anchor?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+      href,
+      targetId: target?.id ?? "",
+      targetTabIndex: target?.tabIndex ?? null,
+    };
+  });
+  if (!link.targetId) {
+    return { ...link, activeId: "", hash: "" };
+  }
+  await page.evaluate(() => {
+    if (location.hash) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  });
+  await page.locator(".skip-link").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  const activated = await page.evaluate(() => ({
+    activeId: document.activeElement?.id ?? "",
+    hash: location.hash,
+  }));
+  return { ...link, ...activated };
+}
+
+function structureFailures(entry, structure, focus, skipLink) {
   const failures = [];
   if (!structure.lang) {
     failures.push("html lang is missing");
@@ -177,8 +208,19 @@ function structureFailures(entry, structure, focus) {
   if (structure.h1.length !== 1 || !structure.h1[0]) {
     failures.push(`expected exactly one non-empty h1, got ${JSON.stringify(structure.h1)}`);
   }
-  if (!structure.skipLink) {
+  if (!skipLink.text || !skipLink.targetId) {
     failures.push("skip link has no readable text");
+  } else if (skipLink.targetTabIndex !== -1) {
+    failures.push(
+      `skip link target #${skipLink.targetId} must have tabindex=-1, got ${skipLink.targetTabIndex}`,
+    );
+  } else if (
+    skipLink.activeId !== skipLink.targetId ||
+    skipLink.hash !== `#${skipLink.targetId}`
+  ) {
+    failures.push(
+      `skip link did not move focus to #${skipLink.targetId}: ${JSON.stringify(skipLink)}`,
+    );
   }
   if (!structure.canvas) {
     failures.push("#game canvas is missing");
@@ -493,6 +535,7 @@ async function inspectEntry(context, entry, origin) {
     await waitForRunning(page, entry, origin);
     const structure = await inspectStructure(page);
     const focus = await inspectKeyboardFocus(page, structure.focusables);
+    const skipLink = await inspectSkipLink(page);
     const axeResults = await new AxeBuilder({ page }).analyze();
     const serious = axeResults.violations
       .filter(violation => ["serious", "critical"].includes(violation.impact))
@@ -505,7 +548,7 @@ async function inspectEntry(context, entry, origin) {
           summary: node.failureSummary,
         })),
       }));
-    const failures = structureFailures(entry, structure, focus);
+    const failures = structureFailures(entry, structure, focus, skipLink);
     for (const violation of serious) {
       failures.push(
         `axe ${violation.impact}: ${violation.id} — ${violation.help} ` +
@@ -526,6 +569,7 @@ async function inspectEntry(context, entry, origin) {
       category: entry.category,
       structure,
       focus,
+      skipLink,
       axe: {
         violationCount: axeResults.violations.length,
         seriousOrCritical: serious,
@@ -606,6 +650,7 @@ async function inspectHome(context, origin, label, viewport) {
           document.querySelector(".hero-demo iframe")?.getAttribute("title") ?? "",
       };
     });
+    structure.skipLink = await inspectSkipLink(page);
     const axeResults = await new AxeBuilder({ page }).analyze();
     const serious = axeResults.violations
       .filter(violation => ["serious", "critical"].includes(violation.impact))
@@ -636,8 +681,19 @@ async function inspectHome(context, origin, label, viewport) {
         `expected exactly one non-empty h1, got ${JSON.stringify(structure.h1)}`,
       );
     }
-    if (!structure.skipLink.text || !structure.skipLink.target.startsWith("#")) {
+    if (!structure.skipLink.text || !structure.skipLink.targetId) {
       failures.push("skip link is missing readable text or an in-page target");
+    } else if (structure.skipLink.targetTabIndex !== -1) {
+      failures.push(
+        `skip link target #${structure.skipLink.targetId} must have tabindex=-1, got ${structure.skipLink.targetTabIndex}`,
+      );
+    } else if (
+      structure.skipLink.activeId !== structure.skipLink.targetId ||
+      structure.skipLink.hash !== `#${structure.skipLink.targetId}`
+    ) {
+      failures.push(
+        `skip link did not move focus to #${structure.skipLink.targetId}: ${JSON.stringify(structure.skipLink)}`,
+      );
     }
     if (structure.navLinks.length !== 5) {
       failures.push(`expected five primary nav links, got ${structure.navLinks.length}`);

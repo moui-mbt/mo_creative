@@ -52,6 +52,10 @@ MoonBit capabilities. No dates are promised.
   seven showcase pages.
 - Added the axe serious/critical gate and structural accessibility assertions,
   with `artifacts/a11y-smoke.json` uploaded by CI.
+- Skip links on the showcase home and all fourteen entries now move focus to
+  `main#main-content` instead of only scrolling, and the shared runtime leaves
+  Enter/Space/arrow keys to native controls when focus is on a link, button,
+  input, or select.
 - Documented the methodology and limits in [`performance.md`](performance.md)
   and [`accessibility.md`](accessibility.md).
 

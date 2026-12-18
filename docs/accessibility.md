@@ -57,7 +57,8 @@ For every entry it:
 
 - runs axe and fails on `serious` or `critical` violations;
 - requires `header`, one `main`, and `footer` landmarks;
-- requires one non-empty `h1` and a readable skip link;
+- requires one non-empty `h1` and a readable skip link that moves focus to
+  `main#main-content` (which uses `tabindex="-1"`);
 - requires `#game` to have `role="img"`, an accessible name, an accessible
   description through `aria-describedby`, keyboard shortcut metadata, and a
   keyboard-reachable tab index;
@@ -103,9 +104,10 @@ npm run a11y
 
 ## Shared page structure
 
-All fourteen pages now provide:
+The showcase home and all fourteen entry pages now provide:
 
-- a skip link to `#main-content`;
+- a skip link to `#main-content` that moves keyboard focus to the main
+  landmark instead of only scrolling;
 - a `header`, one `main#main-content`, and a `footer` (the visible heading and
   footer text may be screen-reader-only where the visual design already carries
   the title);
@@ -146,6 +148,11 @@ and the video player also expose a visible pause/play button.
 The keyboard paths are descriptions of the existing controls; this work does
 not add a new game framework or claim that every game is fully playable with
 every assistive technology.
+
+The shared runtime only forwards game keys when focus is on the canvas or the
+page body. When focus is on a link, button, input, or select, Enter, Space, and
+arrow keys keep their native browser behavior; the accessibility smoke presses
+Enter on every skip link and verifies that focus lands on `main#main-content`.
 
 ## Reduced motion
 
