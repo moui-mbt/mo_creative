@@ -74,7 +74,11 @@ fn roll_shop_card(run : YirenRun) -> ShopSlot {
 }
 
 ///|
-pub fn refresh_shop(run : YirenRun, free : Bool) -> Bool {
+fn refresh_shop_with_message(
+  run : YirenRun,
+  free : Bool,
+  message : String,
+) -> Bool {
   if !free && run.gold < 2 {
     run.bump("炁币不足，刷新需要 2")
     return false
@@ -89,13 +93,25 @@ pub fn refresh_shop(run : YirenRun, free : Bool) -> Bool {
   }
   run.shop = next
   run.selection = NoneSelected
-  if free {
-    run.bump("回合开始，商店免费刷新")
-  } else {
-    run.bump("花费 2 炁币刷新商店")
+  run.bump(message)
+  true
+}
+
+///|
+pub fn refresh_shop(run : YirenRun, free : Bool) -> Bool {
+  let ok = refresh_shop_with_message(
+    run,
+    free,
+    if free {
+      "回合开始，商店免费刷新"
+    } else {
+      "花费 2 炁币刷新商店"
+    },
+  )
+  if ok && !free {
     run.push_sound(Reroll)
   }
-  true
+  ok
 }
 
 ///|
@@ -133,11 +149,44 @@ pub fn buy_shop_slot(run : YirenRun, index : Int32) -> Bool {
 }
 
 ///|
+pub fn has_free_reroll(run : YirenRun) -> Bool {
+  if run.round_free_reroll_used {
+    return false
+  }
+  for augment in run.augments {
+    if augment_def(augment).kind == TongtianTalisman {
+      return true
+    }
+  }
+  false
+}
+
+///|
+pub fn refresh_cost(run : YirenRun) -> Int32 {
+  if has_free_reroll(run) {
+    0
+  } else {
+    2
+  }
+}
+
+///|
 pub fn reroll_shop(run : YirenRun) -> Bool {
   if run.screen != Planning || run.phase != Prepare {
     return false
   }
-  refresh_shop(run, false)
+  if refresh_cost(run) == 0 {
+    run.round_free_reroll_used = true
+    let ok = refresh_shop_with_message(
+      run, true, "通天箓：本回合首次刷新免费",
+    )
+    if ok {
+      run.push_sound(Reroll)
+    }
+    ok
+  } else {
+    refresh_shop(run, false)
+  }
 }
 
 ///|

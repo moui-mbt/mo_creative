@@ -377,13 +377,18 @@ fn draw_action_bar(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
   sketch.no_stroke()
   sketch.fill(rgba(8.0, 12.0, 17.0, 194.0))
   sketch.rect(1016.0, 602.0, 248.0, 114.0, tl=8.0, tr=8.0, br=8.0, bl=8.0)
+  let refresh_cost = @game.refresh_cost(run)
   button(
     sketch,
     @game.refresh_rect(),
     "刷新",
-    "2 炁 · R",
+    if refresh_cost == 0 {
+      "免费 · R"
+    } else {
+      "2 炁 · R"
+    },
     run.hover() == @game.RefreshButton,
-    run.gold() >= 2,
+    refresh_cost == 0 || run.gold() >= 2,
   )
   button(
     sketch,
@@ -683,6 +688,7 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "第 3/7/11 回合后法器三选一；第 5/9 回合随机获得法器，",
       "第 11 回合额外再给 1 件。", "第 2/5/8/11 回合后三选一卦象，效果含经济、生命、能量、",
       "伤害、攻速、暴击、吸血、护盾、上阵位与法器掉落。",
+      "第 5/11 回合会混入一门八奇技；奇技是规则级强化，可与普通卦象并存。",
     ],
     [
       "战斗、时停与快捷键", "30 tick/秒固定逻辑；战斗最长 45 秒，时限按剩余总生命判定。",
@@ -1380,6 +1386,12 @@ pub fn draw_result_banner(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
 ///|
 pub fn draw_augment_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
   let choices = run.augment_choices()
+  let mut wonder_offer = false
+  for choice in choices {
+    if @game.is_wonder_augment(choice) {
+      wonder_offer = true
+    }
+  }
   sketch.no_stroke()
   sketch.fill(rgba(3.0, 6.0, 9.0, 196.0))
   sketch.rect(0.0, 0.0, 1280.0, 720.0)
@@ -1387,22 +1399,42 @@ pub fn draw_augment_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
   sketch.text_style(@p5.TextStyle::Bold)
   sketch.text_size(30.0)
   sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::Top)
-  sketch.text("卦象三选一", 640.0, 180.0)
+  sketch.text(
+    if wonder_offer {
+      "奇技现世 · 三选一"
+    } else {
+      "卦象三选一"
+    },
+    640.0,
+    180.0,
+  )
   sketch.fill(paper_dim)
   sketch.text_style(@p5.TextStyle::Normal)
   sketch.text_size(13.0)
   sketch.text(
-    "选择这一路的走向；卦象会进入战斗快照与结算。", 640.0,
+    if wonder_offer {
+      "八奇技只现于第 5、11 回合后的三选一；选择一门改写棋局。"
+    } else {
+      "选择这一路的走向；卦象会进入战斗快照与结算。"
+    },
+    640.0,
     220.0,
   )
   for index in 0..<choices.length() {
     let def = @game.augment_def(choices[index])
+    let wonder = @game.is_wonder_augment(choices[index])
     let rect = @game.augment_rect(index)
     let hover = run.hover() == @game.AugmentHit(index)
     sketch.no_stroke()
     sketch.fill(
       if hover {
-        rgba(48.0, 58.0, 50.0, 248.0)
+        if wonder {
+          rgba(70.0, 32.0, 28.0, 250.0)
+        } else {
+          rgba(48.0, 58.0, 50.0, 248.0)
+        }
+      } else if wonder {
+        rgba(34.0, 20.0, 20.0, 246.0)
       } else {
         rgba(18.0, 24.0, 28.0, 244.0)
       },
@@ -1418,7 +1450,19 @@ pub fn draw_augment_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
       bl=10.0,
     )
     sketch.no_fill()
-    sketch.stroke(if hover { qi } else { gold.with_alpha(0.34) })
+    sketch.stroke(
+      if hover {
+        if wonder {
+          cinnabar
+        } else {
+          qi
+        }
+      } else if wonder {
+        cinnabar.with_alpha(0.72)
+      } else {
+        gold.with_alpha(0.34)
+      },
+    )
     sketch.stroke_weight(if hover { 2.0 } else { 1.0 })
     sketch.rect(
       rect.x,
@@ -1431,7 +1475,19 @@ pub fn draw_augment_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
       bl=10.0,
     )
     sketch.no_stroke()
-    sketch.fill(if hover { qi } else { gold })
+    sketch.fill(
+      if wonder {
+        if hover {
+          blood
+        } else {
+          cinnabar
+        }
+      } else if hover {
+        qi
+      } else {
+        gold
+      },
+    )
     sketch.text_style(@p5.TextStyle::Bold)
     sketch.text_size(52.0)
     sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
@@ -1451,10 +1507,32 @@ pub fn draw_augment_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
     sketch.fill(muted)
     sketch.text_size(11.0)
     sketch.text(
-      "点击此卦象选择",
+      if wonder {
+        "点击此奇技选择"
+      } else {
+        "点击此卦象选择"
+      },
       rect.x + rect.w / 2.0,
       rect.y + rect.h - 22.0,
     )
+    if wonder {
+      sketch.no_stroke()
+      sketch.fill(cinnabar)
+      sketch.rect(
+        rect.x + rect.w - 82.0,
+        rect.y + 12.0,
+        66.0,
+        24.0,
+        tl=6.0,
+        tr=6.0,
+        br=6.0,
+        bl=6.0,
+      )
+      sketch.fill(paper)
+      sketch.text_size(11.0)
+      sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
+      sketch.text("八奇技", rect.x + rect.w - 49.0, rect.y + 24.0)
+    }
   }
 }
 

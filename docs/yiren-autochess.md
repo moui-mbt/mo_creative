@@ -37,6 +37,8 @@ rewards, streak, combat summary, and that fight's top-three damage leaders;
 rounds 2/5/8/11 add a three-choice augment, while rounds 3/7/11 add a
 three-choice item draft. After rounds 1/4/9, a 异人委托 event offers a paid
 job, a cautious alternative, and a true decline before the next round starts.
+The round-5 and round-11 augment screens mix one unowned 八奇技 into the three
+choices, making those two rewards the run's main build-defining moments.
 Round 12 is the boss. Victory and defeat both show a full run recap and offer
 a new run immediately.
 
@@ -343,9 +345,27 @@ item draft is resolved first:
 | 嗜血 | All units +8% lifesteal |
 | 天工 | Immediately gain two items |
 
-Augments are not UI-only: their effects are folded into `CombatMods` and the
-serialized snapshot, and the run tests assert both the economy and combat
-paths.
+On rounds 5 and 11, one of the three augment choices is replaced by an unowned
+八奇技 (eight wonders). The standard augment pool excludes the eight wonder ids,
+so a wonder can only be taken from those two rare offers; each wonder can be
+owned once, and a run can take at most two. If all eight are already owned, the
+screen falls back to three ordinary augments.
+
+| 八奇技 | Effect |
+|---|---|
+| 炁体源流 | Each allied unit refunds 50 energy after its first cast in a combat |
+| 拘灵遣将 | Allied kills heal 15% max HP and permanently add +8% attack, stacking |
+| 通天箓 | The first shop reroll in each round is free |
+| 风后奇门 | Allied units always count as standing on their home element cell |
+| 双全手 | Each allied unit survives its first lethal hit at 25% max HP, once per combat |
+| 神机百炼 | All item stat effects are increased by 50% |
+| 六库仙贼 | All allied units gain +15% lifesteal; overhealing becomes shield |
+| 大罗洞观 | Enemy units start combat with 40 less energy |
+
+Augments are not UI-only: ordinary effects are folded into `CombatMods`, while
+the eight wonders also drive per-unit combat state and the reroll cost. The
+serialized snapshot includes the owned augment ids, and run tests assert both
+the economy and combat paths for every wonder.
 
 ## Combat
 
@@ -471,8 +491,8 @@ shop, economy, or combat rules.
 `game` tests cover:
 
 - content contracts (40 buyable units, boss id 40, five factions/roles,
-  twenty-three items including five faction emblems, thirty augments, twelve
-  opponents, ability variety);
+  twenty-three items including five faction emblems, thirty ordinary augments
+  plus eight 八奇技, twelve opponents, ability variety);
 - shop odds/pools/refresh/purchase/full bench;
 - shop lock retaining the current slots for exactly one round;
 - interest, streak, XP levels, and round income;
@@ -486,6 +506,8 @@ shop, economy, or combat rules.
   time stop, and boss outcomes;
 - AI same-seed repeatability, unit count, cost caps, budgets, and boss gear;
 - the 12-round flow, augments, victory, defeat, restart;
+- rare 八奇技 offers on rounds 5/11, one-wonder-per-screen, no wonder on other
+  augment rounds, and every wonder's combat/economy trigger;
 - 1280×720 layout rectangles and non-overlap;
 - deterministic auto-deploy under the deploy cap, preferring power/synergies;
 - drag deployment from bench to a legal board cell;
@@ -508,8 +530,9 @@ shop, economy, or combat rules.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, the shop/bench/synergy HUD, the item-draft and
-异人委托 overlays, the scouting overlay with enemy units/items/synergies, the
-combat theater and boss stage, and the end-panel recap.
+异人委托 overlays, the rare 八奇技 augment treatment and free-reroll label, the
+scouting overlay with enemy units/items/synergies, the combat theater and boss
+stage, and the end-panel recap.
 
 ## IP and asset policy
 
@@ -529,7 +552,7 @@ lines, and event-driven projectiles while keeping the renderer-neutral
 replay tick events, and leave Canvas2D as the fallback; that requires a separate
 build and compatibility budget, so it is deferred.
 
-Other follow-ups: expand to 48+ units, 26+ items, 36+ augments, and 12+ 异人委托
+Other follow-ups: expand to 48+ units, 26+ items, 38+ augments, and 12+ 异人委托
 events; run seed-by-seed balance and human playtests; extend the touch deck
 with a fully reflowed portrait board, long-press unit details, and drag-cancel
 animation; and add optional voice/sample-based audio only if the IP and asset

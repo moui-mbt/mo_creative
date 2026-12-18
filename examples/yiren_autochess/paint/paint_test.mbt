@@ -92,6 +92,36 @@ test "emblem draft paints faction talismans and their descriptions" {
 }
 
 ///|
+test "wonder augment overlay paints the rare treatment and free reroll" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.screen = @game.Augment
+  run.augment_choices = [37, 3, 1]
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("奇技现世 · 三选一")))
+  assert_true(events.any(event => event.contains("八奇技")))
+  assert_true(events.any(event => event.contains("大罗洞观")))
+  assert_true(events.any(event => event.contains("点击此奇技选择")))
+  assert_true(!events.any(event => event.contains("炁体源流")))
+
+  let free_recorder = @p5.Recorder::new()
+  let free_sketch = @p5.Sketch::new(
+    free_recorder as &@p5.Surface,
+    1280.0,
+    720.0,
+  )
+  let free = YirenRun::new(seed=11U)
+  ignore(start_game(free))
+  free.augments = [32]
+  @paint.draw_frame(free_sketch, free)
+  let free_events = free_recorder.snapshot()
+  assert_true(free_events.any(event => event.contains("免费 · R")))
+}
+
+///|
 test "contract overlay paints the client, brief, and three choices" {
   let recorder = @p5.Recorder::new()
   let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)

@@ -87,6 +87,14 @@ pub(all) struct CombatUnit {
   mut kills : Int32
   mut last_target : Int32
   home_element : Bool
+  mut casts : Int32
+  first_cast_refund : Double
+  kill_heal_pct : Double
+  kill_bonus_pct : Double
+  cheat_death : Bool
+  mut cheat_death_used : Bool
+  cheat_death_heal_pct : Double
+  overheal_shield : Double
 }
 
 ///|
@@ -359,7 +367,8 @@ fn heal_unit(
     return 0.0
   }
   let before = unit.hp
-  let next = (unit.hp + amount).min(unit.max_hp)
+  let requested = amount.max(0.0)
+  let next = (unit.hp + requested).min(unit.max_hp)
   state.units[index].hp = next
   let actual = (next - before).max(0.0)
   let source_index = unit_index(state, source_uid)
@@ -369,6 +378,10 @@ fn heal_unit(
   }
   if actual > 0.0 {
     push_event(state, Heal, source_uid, uid, actual, "回春")
+  }
+  let overheal = (requested - actual).max(0.0)
+  if overheal > 0.0 && unit.overheal_shield > 0.0 {
+    add_shield(state, uid, overheal * unit.overheal_shield, source_uid)
   }
   actual
 }
@@ -467,8 +480,44 @@ fn mark_dead(state : CombatState, uid : Int32, source_uid : Int32) -> Unit {
   let source_index = unit_index(state, source_uid)
   if source_index >= 0 {
     state.units[source_index].kills = state.units[source_index].kills + 1
+    let source = state.units[source_index]
+    if source.alive && source.kill_bonus_pct > 0.0 {
+      state.units[source_index].ad = source.ad * (1.0 + source.kill_bonus_pct)
+      if source.kill_heal_pct > 0.0 {
+        ignore(
+          heal_unit(
+            state,
+            source_uid,
+            source.max_hp * source.kill_heal_pct,
+            source_uid,
+          ),
+        )
+      }
+      push_event(state, Heal, source_uid, source_uid, 0.0, "拘灵遣将")
+    }
   }
   push_event(state, Death, source_uid, uid, 0.0, state.units[index].name)
+}
+
+///|
+fn resolve_lethal(
+  state : CombatState,
+  target_index : Int32,
+  source_uid : Int32,
+) -> Unit {
+  let target = state.units[target_index]
+  if target.alive &&
+    target.cheat_death &&
+    !target.cheat_death_used &&
+    target.cheat_death_heal_pct > 0.0 {
+    state.units[target_index].cheat_death_used = true
+    state.units[target_index].hp = target.max_hp * target.cheat_death_heal_pct
+    state.units[target_index].burn_until = 0
+    state.units[target_index].burn_dps = 0.0
+    push_event(state, Heal, target.uid, target.uid, 0.0, "双全手·改命")
+  } else {
+    mark_dead(state, target.uid, source_uid)
+  }
 }
 
 ///|
@@ -549,7 +598,7 @@ pub fn damage_unit(
     }
   }
   if state.units[target_index].hp <= 0.0 {
-    mark_dead(state, target_uid, source_uid)
+    resolve_lethal(state, target_index, source_uid)
   }
   actual
 }
@@ -787,6 +836,21 @@ fn cast_ability(state : CombatState, index : Int32) -> Unit {
   let source_index = unit_index(state, source_uid)
   if source_index >= 0 && state.units[source_index].alive {
     state.units[source_index].energy = 0.0
+    if state.units[source_index].first_cast_refund > 0.0 &&
+      state.units[source_index].casts == 0 {
+      state.units[source_index].energy = state.units[source_index].first_cast_refund.min(
+        100.0,
+      )
+      push_event(
+        state,
+        Heal,
+        source_uid,
+        source_uid,
+        0.0,
+        "炁体源流·回炁",
+      )
+    }
+    state.units[source_index].casts = state.units[source_index].casts + 1
     if state.units[source_index].heal_after_cast > 0.0 {
       let amount = state.units[source_index].max_hp *
         state.units[source_index].heal_after_cast
@@ -871,7 +935,7 @@ fn process_burn(state : CombatState) -> Unit {
           "灼烧",
         )
         if state.units[index].hp <= 0.0 {
-          mark_dead(state, unit.uid, unit.burn_source_uid)
+          resolve_lethal(state, index, unit.burn_source_uid)
         }
       }
     }
@@ -1045,7 +1109,7 @@ priv struct ItemMods {
 }
 
 ///|
-fn item_mods(unit : OwnedUnit) -> ItemMods {
+fn item_mods(unit : OwnedUnit, power : Double) -> ItemMods {
   let mut attack_pct = 0.0
   let mut ap_pct = 0.0
   let mut armor = 0.0
@@ -1059,16 +1123,16 @@ fn item_mods(unit : OwnedUnit) -> ItemMods {
   for item_id in unit.items {
     let def = item_def(item_id)
     match def.kind {
-      AttackPct => attack_pct = attack_pct + def.value
-      ApPct => ap_pct = ap_pct + def.value
-      ArmorFlat => armor = armor + def.value
-      SpeedPct => speed_pct = speed_pct + def.value
-      HealAfterCast => heal_after_cast = heal_after_cast + def.value
-      EnergyFlat => energy = energy + def.value
-      CritChance => crit_bonus = crit_bonus + def.value
-      CritDamage => crit_damage_bonus = crit_damage_bonus + def.value
-      Lifesteal => lifesteal = lifesteal + def.value
-      StartShield => shield_pct = shield_pct + def.value
+      AttackPct => attack_pct = attack_pct + def.value * power
+      ApPct => ap_pct = ap_pct + def.value * power
+      ArmorFlat => armor = armor + def.value * power
+      SpeedPct => speed_pct = speed_pct + def.value * power
+      HealAfterCast => heal_after_cast = heal_after_cast + def.value * power
+      EnergyFlat => energy = energy + def.value * power
+      CritChance => crit_bonus = crit_bonus + def.value * power
+      CritDamage => crit_damage_bonus = crit_damage_bonus + def.value * power
+      Lifesteal => lifesteal = lifesteal + def.value * power
+      StartShield => shield_pct = shield_pct + def.value * power
       Emblem => ()
     }
   }
@@ -1096,6 +1160,15 @@ priv struct AugmentMods {
   mut crit_bonus : Double
   mut crit_damage_bonus : Double
   mut lifesteal : Double
+  mut first_cast_refund : Double
+  mut kill_heal_pct : Double
+  mut kill_bonus_pct : Double
+  mut force_home : Bool
+  mut cheat_death : Bool
+  mut cheat_death_heal_pct : Double
+  mut item_power : Double
+  mut overheal_shield : Double
+  mut enemy_start_energy_penalty : Double
 }
 
 ///|
@@ -1109,6 +1182,15 @@ fn empty_augment_mods() -> AugmentMods {
     crit_bonus: 0.0,
     crit_damage_bonus: 0.0,
     lifesteal: 0.0,
+    first_cast_refund: 0.0,
+    kill_heal_pct: 0.0,
+    kill_bonus_pct: 0.0,
+    force_home: false,
+    cheat_death: false,
+    cheat_death_heal_pct: 0.0,
+    item_power: 0.0,
+    overheal_shield: 0.0,
+    enemy_start_energy_penalty: 0.0,
   }
 }
 
@@ -1120,6 +1202,7 @@ fn make_combat_unit(
   mods : CombatMods,
   augment : AugmentMods,
   enemy_scale : Double,
+  start_energy_penalty : Double,
 ) -> CombatUnit {
   let def = unit_def(owned.unit_id)
   let star_multiplier = match owned.star {
@@ -1127,8 +1210,9 @@ fn make_combat_unit(
     3 => 3.6
     _ => 1.0
   }
-  let item = item_mods(owned)
-  let on_home = owned.pos >= 0 && unit_on_home_cell(owned.unit_id, owned.pos)
+  let item = item_mods(owned, 1.0 + augment.item_power)
+  let on_home = augment.force_home ||
+    (owned.pos >= 0 && unit_on_home_cell(owned.unit_id, owned.pos))
   let home_multiplier = if on_home {
     1.0 + HOME_ELEMENT_DAMAGE_BONUS
   } else {
@@ -1163,13 +1247,14 @@ fn make_combat_unit(
     (1.0 + mods.attack_speed_pct + item.speed_pct + augment.speed_pct),
     0.1,
   )
-  let start_energy = (def.start_energy +
+  let mut start_energy = (def.start_energy +
     mods.start_energy +
     item.energy +
     augment.energy +
     home_energy)
     .min(100.0)
     .max(0.0)
+  start_energy = (start_energy - start_energy_penalty).max(0.0)
   let shield = max_hp * (mods.shield_pct + item.shield_pct + augment.shield_pct)
   {
     uid,
@@ -1216,6 +1301,34 @@ fn make_combat_unit(
     kills: 0,
     last_target: -1,
     home_element: on_home,
+    casts: 0,
+    first_cast_refund: if team == 0 {
+      augment.first_cast_refund
+    } else {
+      0.0
+    },
+    kill_heal_pct: if team == 0 {
+      augment.kill_heal_pct
+    } else {
+      0.0
+    },
+    kill_bonus_pct: if team == 0 {
+      augment.kill_bonus_pct
+    } else {
+      0.0
+    },
+    cheat_death: team == 0 && augment.cheat_death,
+    cheat_death_used: false,
+    cheat_death_heal_pct: if team == 0 {
+      augment.cheat_death_heal_pct
+    } else {
+      0.0
+    },
+    overheal_shield: if team == 0 {
+      augment.overheal_shield
+    } else {
+      0.0
+    },
   }
 }
 
@@ -1258,6 +1371,28 @@ fn augment_mods_for(run : YirenRun) -> AugmentMods {
       CritDamageBonus =>
         mods.crit_damage_bonus = mods.crit_damage_bonus + def.value
       Lifesteal => mods.lifesteal = mods.lifesteal + def.value
+      QiOrigin => mods.first_cast_refund = mods.first_cast_refund + def.value
+      SpiritCommand =>
+        if mods.kill_bonus_pct == 0.0 {
+          mods.kill_heal_pct = 0.15
+          mods.kill_bonus_pct = 0.08
+        }
+      WindRearGate => mods.force_home = true
+      DualHands =>
+        if !mods.cheat_death {
+          mods.cheat_death = true
+          mods.cheat_death_heal_pct = def.value
+        }
+      DivineMachine => mods.item_power = mods.item_power + def.value
+      SixStorehouse =>
+        if mods.overheal_shield == 0.0 {
+          mods.lifesteal = mods.lifesteal + 0.15
+          mods.overheal_shield = 1.0
+        }
+      GreatLuoObservation =>
+        mods.enemy_start_energy_penalty = mods.enemy_start_energy_penalty +
+          def.value
+      TongtianTalisman => ()
       _ => ()
     }
   }
@@ -1280,7 +1415,7 @@ pub fn create_combat(
   for owned in player_units {
     if owned.pos >= 0 {
       units.push(
-        make_combat_unit(owned, 0, uid, player_mods, augment_mods, 1.0),
+        make_combat_unit(owned, 0, uid, player_mods, augment_mods, 1.0, 0.0),
       )
       uid = uid + 1
     }
@@ -1290,7 +1425,15 @@ pub fn create_combat(
   for owned in enemy_units {
     if owned.pos >= 0 {
       units.push(
-        make_combat_unit(owned, 1, uid, enemy_mods, enemy_augment, enemy_scale),
+        make_combat_unit(
+          owned,
+          1,
+          uid,
+          enemy_mods,
+          enemy_augment,
+          enemy_scale,
+          augment_mods.enemy_start_energy_penalty,
+        ),
       )
       uid = uid + 1
     }

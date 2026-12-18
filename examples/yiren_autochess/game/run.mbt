@@ -23,6 +23,7 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.shop = []
   run.pool = [30, 25, 20, 15, 10]
   run.shop_locked = false
+  run.round_free_reroll_used = false
   run.selection = NoneSelected
   run.hover = Nothing
   run.pressed = Nothing
@@ -108,6 +109,7 @@ pub fn next_round(run : YirenRun) -> Unit {
   run.time_stop_source = -1
   run.drag = empty_drag()
   run.tick_accumulator = 0.0
+  run.round_free_reroll_used = false
   if run.shop_locked {
     run.shop_locked = false
     run.bump("商店锁牌生效，保留上一回合的牌面")
@@ -341,7 +343,7 @@ pub fn finish_combat(run : YirenRun) -> Unit {
 fn generate_augment_choices(run : YirenRun) -> Unit {
   let pool : Array[Int32] = []
   for index in 0..<augment_count() {
-    if !run.augments.contains(index) {
+    if !is_wonder_augment(index) && !run.augments.contains(index) {
       pool.push(index)
     }
   }
@@ -349,6 +351,20 @@ fn generate_augment_choices(run : YirenRun) -> Unit {
   while choices.length() < 3 && pool.length() > 0 {
     let index = run.rng.int_range(0, pool.length())
     choices.push(pool.remove(index))
+  }
+  if run.round == 5 || run.round == 11 {
+    let start = run.round * 3 % WONDER_AUGMENT_COUNT
+    for offset in 0..<WONDER_AUGMENT_COUNT {
+      let id = WONDER_AUGMENT_START + (start + offset) % WONDER_AUGMENT_COUNT
+      if !run.augments.contains(id) {
+        if choices.length() == 0 {
+          choices.push(id)
+        } else {
+          choices[choices.length() - 1] = id
+        }
+        break
+      }
+    }
   }
   run.augment_choices = choices
 }
@@ -386,6 +402,21 @@ fn generate_contract(run : YirenRun) -> Unit {
 }
 
 ///|
+fn augment_choice_message(run : YirenRun) -> String {
+  let mut wonder = false
+  for choice in run.augment_choices {
+    if is_wonder_augment(choice) {
+      wonder = true
+    }
+  }
+  if wonder {
+    "奇技现世：八奇技与卦象三选一"
+  } else {
+    "卦象三选一：选择这一路的走向"
+  }
+}
+
+///|
 fn after_contract(run : YirenRun) -> Unit {
   if run.hp <= 0 {
     run.screen = GameOver
@@ -402,7 +433,7 @@ fn after_contract(run : YirenRun) -> Unit {
     run.screen = Augment
     run.phase = Prepare
     run.selection = NoneSelected
-    run.bump("卦象三选一：选择这一路的走向")
+    run.bump(augment_choice_message(run))
   } else {
     next_round(run)
   }
@@ -415,7 +446,7 @@ fn after_item_draft(run : YirenRun) -> Unit {
     run.screen = Augment
     run.phase = Prepare
     run.selection = NoneSelected
-    run.bump("卦象三选一：选择这一路的走向")
+    run.bump(augment_choice_message(run))
   } else {
     next_round(run)
   }
@@ -469,7 +500,7 @@ pub fn proceed_result(run : YirenRun) -> Bool {
     run.screen = Augment
     run.phase = Prepare
     run.selection = NoneSelected
-    run.bump("卦象三选一：选择这一路的走向")
+    run.bump(augment_choice_message(run))
     return true
   }
   next_round(run)
@@ -566,8 +597,9 @@ pub fn choose_augment(run : YirenRun, choice_index : Int32) -> Bool {
   }
   run.augment_choices = []
   run.pending_augment = false
-  run.push_log("卦象 · \{def.name}：\{def.description}")
-  run.announcement = "选择卦象 \{def.name}，\{def.description}。"
+  let label = if is_wonder_augment(id) { "奇技" } else { "卦象" }
+  run.push_log("\{label} · \{def.name}：\{def.description}")
+  run.announcement = "选择\{label} \{def.name}，\{def.description}。"
   run.announce_dirty = true
   run.push_sound(Augment)
   next_round(run)

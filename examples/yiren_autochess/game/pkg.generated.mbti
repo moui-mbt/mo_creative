@@ -47,6 +47,10 @@ pub const MAX_LEVEL : Int32 = 7
 
 pub const SHOP_SIZE : Int32 = 5
 
+pub const WONDER_AUGMENT_COUNT : Int32 = 8
+
+pub const WONDER_AUGMENT_START : Int32 = 30
+
 pub fn activate_time_stop(YirenRun) -> Bool
 
 pub fn active_synergies(Array[OwnedUnit]) -> Array[SynergyStatus]
@@ -151,6 +155,8 @@ pub fn grant_item(YirenRun) -> Int32?
 
 pub fn grant_items(YirenRun, Int32) -> Unit
 
+pub fn has_free_reroll(YirenRun) -> Bool
+
 pub fn help_close_rect() -> Rect
 
 pub fn help_next_rect() -> Rect
@@ -168,6 +174,8 @@ pub fn hit_test(YirenRun, Double, Double) -> HitTarget
 pub fn interest_cap(YirenRun) -> Int32
 
 pub fn interest_for(Int32, Int32) -> Int32
+
+pub fn is_wonder_augment(Int32) -> Bool
 
 pub fn item_count() -> Int32
 
@@ -216,6 +224,8 @@ pub fn pos_row(Int32) -> Int32
 pub fn pos_valid(Int32) -> Bool
 
 pub fn proceed_result(YirenRun) -> Bool
+
+pub fn refresh_cost(YirenRun) -> Int32
 
 pub fn refresh_rect() -> Rect
 
@@ -343,6 +353,14 @@ pub(all) enum AugmentKind {
   CritDamageBonus
   Lifesteal
   ExtraDeploy
+  QiOrigin
+  SpiritCommand
+  TongtianTalisman
+  WindRearGate
+  DualHands
+  DivineMachine
+  SixStorehouse
+  GreatLuoObservation
 }
 
 #derive(Eq, @debug.Debug)
@@ -463,6 +481,14 @@ pub(all) struct CombatUnit {
   mut kills : Int32
   mut last_target : Int32
   home_element : Bool
+  mut casts : Int32
+  first_cast_refund : Double
+  kill_heal_pct : Double
+  kill_bonus_pct : Double
+  cheat_death : Bool
+  mut cheat_death_used : Bool
+  cheat_death_heal_pct : Double
+  overheal_shield : Double
 }
 
 #derive(Eq, @debug.Debug)
@@ -783,6 +809,7 @@ pub(all) struct YirenRun {
   mut shop : Array[ShopSlot]
   mut pool : Array[Int32]
   mut shop_locked : Bool
+  mut round_free_reroll_used : Bool
   mut selection : Selection
   mut hover : HitTarget
   mut pressed : HitTarget

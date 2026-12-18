@@ -78,6 +78,10 @@ not part of the published `0.1.4` snapshot:
 - The Yiren game state additionally publishes the additive example-level
   `scout` screen value while the planning-only enemy-scouting overlay is open;
   it adds no state keys and does not change host behavior.
+- The Yiren example adds wonder augment ids 30–37 plus the example-level
+  `is_wonder_augment`, `refresh_cost`, and `has_free_reroll` helpers. These are
+  not changes to the shared host boundary, versioned library API, or showcase
+  state keys.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.

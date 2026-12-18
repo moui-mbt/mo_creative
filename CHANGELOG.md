@@ -83,6 +83,18 @@ project follows the 0.x compatibility policy in
   spends gold, rerolls the shop, advances the round, or changes AI/combat RNG;
   the published state gains only the additive example-level `scout` screen
   value.
+- Yiren Autochess adds the eight canonical 八奇技 as rare wonder augments (ids
+  30–37): 炁体源流 refunds 50 energy on a unit's first cast; 拘灵遣将 heals 15%
+  max HP and grants +8% attack on kills; 通天箓 makes the first shop reroll
+  each round free; 风后奇门 gives every allied unit its home-element bonus;
+  双全手 saves each unit once per combat at 25% max HP; 神机百炼 scales item
+  stats by 50%; 六库仙贼 adds 15% lifesteal and converts overheal into shield;
+  大罗洞观 starts enemies at 40 less energy. Wonders stay out of the ordinary
+  augment pool, and rounds 5/11 replace the last of the three choices with an
+  unowned wonder. The choice overlay marks them `奇技现世 · 三选一`/`八奇技`,
+  and 通天箓's free reroll shows `免费 · R`. Augment content grows from 30 to
+  38. The focused deterministic seed-44 run still wins with 26 HP; boss stats
+  are unchanged.
 - The shared browser runtime gains opt-in `[data-command-deck]` support:
   `button[data-command]` with optional `data-screens` forwards semantic ids to
   an exported `runtime_command`, and entries without the toolbar keep their

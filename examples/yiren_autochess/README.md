@@ -151,9 +151,15 @@ screen.
   tradeoffs or decline. Choices are validated against gold and item capacity;
   an event can reduce HP to zero and end the run. Events use an isolated RNG
   stream and do not repeat until the six-event pool is exhausted.
-- **Augments:** thirty possible 卦象; rounds 2/5/8/11 offer three distinct
-  choices, and every effect is part of the combat snapshot. When round 11 has
+- **Augments:** thirty ordinary 卦象 plus eight 八奇技; rounds 2/5/8/11 offer
+  three distinct choices. Rounds 5/11 replace one choice with an unowned
+  八奇技, and every effect is part of the combat snapshot. When round 11 has
   both a draft and an augment, the item draft is resolved first.
+- **八奇技:** 炁体源流 refunds 50 energy after a unit's first cast; 拘灵遣将
+  heals and stacks attack on kills; 通天箓 makes each round's first reroll
+  free; 风后奇门 treats every cell as home; 双全手 prevents one lethal hit;
+  神机百炼 amplifies item stats by 50%; 六库仙贼 adds lifesteal and turns
+  overhealing into shields; 大罗洞观 drains 40 starting energy from enemies.
 - **Combat:** fixed 30 ticks per second, 1,350 ticks maximum, deterministic
   targeting/pathing/order, energy at 100, physical/magic mitigation, shields,
   stun, slow, burn, lifesteal, critical hits, and at least six data-driven
@@ -259,8 +265,9 @@ hand-supplied asset.
 - Click, keyboard, drag placement, and a screen-aware touch command deck are
   implemented. A fully reflowed portrait board, long-press unit details, and a
   drag-cancellation animation remain follow-up work.
-- This slice contains 40 purchasable units, 23 items, 30 augments, and six
-  异人委托 events. The intended follow-up expands content after balance review.
+- This slice contains 40 purchasable units, 23 items, 30 ordinary augments,
+  eight 八奇技, and six 异人委托 events. The intended follow-up expands content
+  after balance review.
 - Balance is proven for a focused deterministic roster and a 79-seed terminal
   sweep; broad seed-by-seed win-rate tuning and human playtesting remain
   follow-up work.

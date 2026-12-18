@@ -1387,6 +1387,14 @@ pub(all) enum AugmentKind {
   CritDamageBonus
   Lifesteal
   ExtraDeploy
+  QiOrigin
+  SpiritCommand
+  TongtianTalisman
+  WindRearGate
+  DualHands
+  DivineMachine
+  SixStorehouse
+  GreatLuoObservation
 }
 
 ///|
@@ -1642,6 +1650,70 @@ let augment_table : Array[AugmentDef] = [
     value: 2.0,
     description: "立刻获得 2 件法器",
   },
+  {
+    id: 30,
+    name: "炁体源流",
+    glyph: "炁",
+    kind: QiOrigin,
+    value: 50.0,
+    description: "我方棋子每场战斗首次施法后返还 50 能量",
+  },
+  {
+    id: 31,
+    name: "拘灵遣将",
+    glyph: "灵",
+    kind: SpiritCommand,
+    value: 0.15,
+    description: "我方棋子击杀后回复 15% 生命，并永久 +8% 攻击（可叠加）",
+  },
+  {
+    id: 32,
+    name: "通天箓",
+    glyph: "箓",
+    kind: TongtianTalisman,
+    value: 1.0,
+    description: "每回合首次刷新商店免费",
+  },
+  {
+    id: 33,
+    name: "风后奇门",
+    glyph: "门",
+    kind: WindRearGate,
+    value: 0.0,
+    description: "我方棋子无视站位，始终享受本命格加成",
+  },
+  {
+    id: 34,
+    name: "双全手",
+    glyph: "双",
+    kind: DualHands,
+    value: 0.25,
+    description: "每名我方棋子每场战斗首次致命伤保留 1 命，并回复 25% 生命",
+  },
+  {
+    id: 35,
+    name: "神机百炼",
+    glyph: "机",
+    kind: DivineMachine,
+    value: 0.50,
+    description: "所有法器的基础属性效果 +50%",
+  },
+  {
+    id: 36,
+    name: "六库仙贼",
+    glyph: "库",
+    kind: SixStorehouse,
+    value: 0.15,
+    description: "我方全体吸血 +15%，过量治疗转化为护盾",
+  },
+  {
+    id: 37,
+    name: "大罗洞观",
+    glyph: "观",
+    kind: GreatLuoObservation,
+    value: 40.0,
+    description: "战斗开始时，敌方全体起始能量 -40",
+  },
 ]
 
 ///|
@@ -1656,6 +1728,17 @@ pub fn augment_def(id : Int32) -> AugmentDef {
 ///|
 pub fn augment_count() -> Int32 {
   augment_table.length()
+}
+
+///|
+pub const WONDER_AUGMENT_START : Int32 = 30
+
+///|
+pub const WONDER_AUGMENT_COUNT : Int32 = 8
+
+///|
+pub fn is_wonder_augment(id : Int32) -> Bool {
+  id >= WONDER_AUGMENT_START && id < WONDER_AUGMENT_START + WONDER_AUGMENT_COUNT
 }
 
 ///|

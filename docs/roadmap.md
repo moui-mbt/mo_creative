@@ -308,6 +308,24 @@ MoonBit capabilities. No dates are promised.
   additive example-level `scout` screen value; boss stats and all showcase URLs
   are unchanged.
 
+### P4.7: Yiren Autochess eight wonders
+
+- Added the eight canonical 八奇技 as rare wonder augments (ids 30–37):
+  炁体源流 refunds 50 energy on a unit's first cast; 拘灵遣将 heals 15% max HP
+  and grants +8% attack on kills; 通天箓 makes the first shop reroll each round
+  free; 风后奇门 gives every allied unit its home-element bonus; 双全手 saves
+  each unit once per combat at 25% max HP; 神机百炼 scales item stats by 50%;
+  六库仙贼 adds 15% lifesteal and converts overheal into shield; 大罗洞观
+  starts enemies at 40 less energy.
+- Wonders stay out of the ordinary augment pool. Rounds 5 and 11 replace the
+  last of the three choices with an unowned wonder, so a run can offer at most
+  two. Selection marks them `奇技现世 · 三选一`/`八奇技`, and the refresh button
+  shows `免费 · R` while 通天箓's reroll is available.
+- Augment content grows from 30 to 38. The focused deterministic seed-44 run
+  still wins with 26 HP and boss stats stay unchanged; native/wasm game tests
+  grow to 29, paint tests to 10, and the fourteen-entry showcase smoke, perf,
+  and accessibility gates stay green.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed
@@ -414,8 +432,8 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Yiren Autochess follow-ups
 
-- Expand content from 40 purchasable units, 23 items, and 30 augments toward
-  48+ units, 26+ items, and 36+ augments after the current rules prove stable.
+- Expand content from 40 purchasable units, 23 items, and 38 augments toward
+  48+ units, 26+ items, and 44+ augments after the current rules prove stable.
 - Expand the six 异人委托 events toward 12+ and add event chains or client
   relationships after the first event set proves readable in playtests.
 - Run seed-by-seed balance and human playtests beyond the deterministic focused

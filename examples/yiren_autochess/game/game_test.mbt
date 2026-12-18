@@ -42,12 +42,14 @@ using @game {
   faction_name,
   fight_rect,
   generate_enemy,
+  has_free_reroll,
   help_close_rect,
   help_next_rect,
   help_prev_rect,
   hit_test,
   interest_cap,
   interest_for,
+  is_wonder_augment,
   item_def,
   item_count,
   item_emblem_faction,
@@ -63,6 +65,7 @@ using @game {
   pointer_release_at,
   proceed_result,
   refresh_rect,
+  refresh_cost,
   refresh_shop,
   reroll_shop,
   resolve_merges,
@@ -99,6 +102,22 @@ fn fresh_run(seed : UInt32) -> YirenRun {
   let run = YirenRun::new(seed~)
   ignore(start_game(run))
   run
+}
+
+///|
+fn combat_index(state : @game.CombatState, team : Int32) -> Int32 {
+  let mut found = -1
+  for index in 0..<state.units.length() {
+    if found < 0 && state.units[index].team == team && state.units[index].alive {
+      found = index
+    }
+  }
+  found
+}
+
+///|
+fn dummy_enemy(items : Array[Int32]) -> Array[OwnedUnit] {
+  [{ uid: 500, unit_id: 10, star: 1, pos: 27, items, }]
 }
 
 ///|
@@ -148,7 +167,7 @@ test "content contract keeps the requested roster and boss" {
   assert_eq(faction_ids().length(), 5)
   assert_eq(role_ids().length(), 5)
   assert_eq(item_count(), 23)
-  assert_eq(augment_count(), 30)
+  assert_eq(augment_count(), 38)
   assert_eq(opponent_count(), 12)
   assert_eq(unit_def(40).name, "张之维")
   assert_true(unit_def(40).boss_only)
@@ -208,6 +227,18 @@ test "home element, new items, and augments reach combat" {
   assert_eq(augment_def(21).name, "开源")
   assert_eq(augment_def(22).name, "固元")
   assert_eq(augment_def(29).name, "天工")
+  assert_eq(augment_def(30).name, "炁体源流")
+  assert_eq(augment_def(31).name, "拘灵遣将")
+  assert_eq(augment_def(32).name, "通天箓")
+  assert_eq(augment_def(33).name, "风后奇门")
+  assert_eq(augment_def(34).name, "双全手")
+  assert_eq(augment_def(35).name, "神机百炼")
+  assert_eq(augment_def(36).name, "六库仙贼")
+  assert_eq(augment_def(37).name, "大罗洞观")
+  assert_true(is_wonder_augment(30))
+  assert_true(is_wonder_augment(37))
+  assert_true(!is_wonder_augment(29))
+  assert_true(!is_wonder_augment(38))
   let run = fresh_run(30U)
   run.level = 7
   ignore(add_unit_for_test(run, 10, 1, true, 25))
@@ -240,6 +271,292 @@ test "home element, new items, and augments reach combat" {
     }
     _ => assert_true(false)
   }
+}
+
+///|
+test "八奇技 appear as rare choices after rounds 5 and 11" {
+  let round5 = fresh_run(31U)
+  round5.round = 5
+  round5.hp = 25
+  round5.screen = @game.Result
+  round5.result = Some(result_info(5, true))
+  round5.pending_augment = true
+  round5.pending_contract = false
+  round5.pending_item_draft = false
+  assert_true(proceed_result(round5))
+  assert_eq(round5.screen, @game.Augment)
+  let choices5 = round5.augment_choices()
+  assert_eq(choices5.length(), 3)
+  let mut wonders5 = 0
+  for choice in choices5 {
+    if is_wonder_augment(choice) {
+      wonders5 = wonders5 + 1
+    }
+  }
+  assert_eq(wonders5, 1)
+  assert_true(choices5.contains(37))
+
+  let round11 = fresh_run(32U)
+  round11.round = 11
+  round11.hp = 25
+  round11.screen = @game.Result
+  round11.result = Some(result_info(11, true))
+  round11.pending_augment = true
+  round11.pending_contract = false
+  round11.pending_item_draft = false
+  assert_true(proceed_result(round11))
+  assert_eq(round11.screen, @game.Augment)
+  let choices11 = round11.augment_choices()
+  assert_eq(choices11.length(), 3)
+  let mut wonders11 = 0
+  for choice in choices11 {
+    if is_wonder_augment(choice) {
+      wonders11 = wonders11 + 1
+    }
+  }
+  assert_eq(wonders11, 1)
+  assert_true(choices11.contains(31))
+
+  let round2 = fresh_run(33U)
+  round2.round = 2
+  round2.hp = 25
+  round2.screen = @game.Result
+  round2.result = Some(result_info(2, true))
+  round2.pending_augment = true
+  round2.pending_contract = false
+  round2.pending_item_draft = false
+  assert_true(proceed_result(round2))
+  let choices2 = round2.augment_choices()
+  for choice in choices2 {
+    assert_true(!is_wonder_augment(choice))
+  }
+}
+
+///|
+test "wonder augments alter starting stats and resources" {
+  let qi = fresh_run(41U)
+  qi.level = 7
+  ignore(add_unit_for_test(qi, 10, 1, true, 24))
+  qi.augments = [30]
+  let qi_state = create_combat(qi, qi.board.copy(), dummy_enemy([]), 1, 41U)
+  let qi_index = combat_index(qi_state, 0)
+  assert_true(qi_index >= 0)
+  assert_eq(qi_state.units[qi_index].first_cast_refund, 50.0)
+  assert_eq(qi_state.units[qi_index].casts, 0)
+  qi_state.units[qi_index].energy = 100.0
+  qi_state.units[qi_index].act_cooldown = 0.0
+  step_combat_state(qi_state)
+  assert_eq(qi_state.units[qi_index].casts, 1)
+  assert_true(qi_state.units[qi_index].energy >= 49.9)
+  assert_true(qi_state.units[qi_index].energy <= 50.1)
+
+  let base = fresh_run(42U)
+  base.level = 7
+  ignore(add_unit_for_test(base, 10, 1, true, 24))
+  let base_state = create_combat(
+    base,
+    base.board.copy(),
+    dummy_enemy([]),
+    1,
+    42U,
+  )
+  let base_index = combat_index(base_state, 0)
+  assert_true(!base_state.units[base_index].home_element)
+
+  let wind = fresh_run(42U)
+  wind.level = 7
+  ignore(add_unit_for_test(wind, 10, 1, true, 24))
+  wind.augments = [33]
+  let wind_state = create_combat(
+    wind,
+    wind.board.copy(),
+    dummy_enemy([]),
+    1,
+    42U,
+  )
+  let wind_index = combat_index(wind_state, 0)
+  assert_true(wind_state.units[wind_index].home_element)
+  assert_true(
+    wind_state.units[wind_index].energy >=
+    base_state.units[base_index].energy + 9.9,
+  )
+  assert_true(
+    wind_state.units[wind_index].ad > base_state.units[base_index].ad * 1.09,
+  )
+
+  let plain = fresh_run(43U)
+  plain.level = 7
+  ignore(add_unit_for_test(plain, 10, 1, true, 24))
+  plain.board[0].items = [6]
+  let plain_state = create_combat(
+    plain,
+    plain.board.copy(),
+    dummy_enemy([]),
+    1,
+    43U,
+  )
+  let plain_index = combat_index(plain_state, 0)
+  let forge = fresh_run(43U)
+  forge.level = 7
+  ignore(add_unit_for_test(forge, 10, 1, true, 24))
+  forge.board[0].items = [6]
+  forge.augments = [35]
+  let forge_state = create_combat(
+    forge,
+    forge.board.copy(),
+    dummy_enemy([]),
+    1,
+    43U,
+  )
+  let forge_index = combat_index(forge_state, 0)
+  assert_true(
+    forge_state.units[forge_index].ad > plain_state.units[plain_index].ad * 1.1,
+  )
+
+  let store = fresh_run(44U)
+  store.level = 7
+  ignore(add_unit_for_test(store, 10, 1, true, 24))
+  store.board[0].items = [12]
+  store.augments = [36]
+  let store_state = create_combat(
+    store,
+    store.board.copy(),
+    dummy_enemy([]),
+    1,
+    44U,
+  )
+  let store_index = combat_index(store_state, 0)
+  let store_enemy = combat_index(store_state, 1)
+  assert_true(store_state.units[store_index].lifesteal >= 0.249)
+  let store_max_hp = store_state.units[store_index].max_hp
+  store_state.units[store_index].hp = store_max_hp - 1.0
+  ignore(
+    damage_unit(
+      store_state,
+      store_state.units[store_index].uid,
+      store_state.units[store_enemy].uid,
+      100.0,
+      true,
+      false,
+    ),
+  )
+  assert_true(store_state.units[store_index].shield > 0.0)
+
+  let luo_base = fresh_run(45U)
+  luo_base.level = 7
+  ignore(add_unit_for_test(luo_base, 10, 1, true, 24))
+  let luo_base_state = create_combat(
+    luo_base,
+    luo_base.board.copy(),
+    dummy_enemy([5]),
+    1,
+    45U,
+  )
+  let luo_base_enemy = combat_index(luo_base_state, 1)
+  assert_true(luo_base_state.units[luo_base_enemy].energy >= 34.9)
+
+  let luo = fresh_run(45U)
+  luo.level = 7
+  ignore(add_unit_for_test(luo, 10, 1, true, 24))
+  luo.augments = [37]
+  let luo_state = create_combat(luo, luo.board.copy(), dummy_enemy([5]), 1, 45U)
+  let luo_enemy = combat_index(luo_state, 1)
+  assert_true(luo_state.units[luo_enemy].energy <= 0.1)
+}
+
+///|
+test "wonder augments trigger on kills, lethal damage, and free rerolls" {
+  let spirit = fresh_run(51U)
+  spirit.level = 7
+  ignore(add_unit_for_test(spirit, 10, 1, true, 24))
+  spirit.augments = [31]
+  let spirit_state = create_combat(
+    spirit,
+    spirit.board.copy(),
+    dummy_enemy([]),
+    1,
+    51U,
+  )
+  let spirit_index = combat_index(spirit_state, 0)
+  let spirit_enemy = combat_index(spirit_state, 1)
+  spirit_state.units[spirit_index].hp = spirit_state.units[spirit_index].max_hp *
+    0.5
+  let spirit_ad = spirit_state.units[spirit_index].ad
+  spirit_state.units[spirit_enemy].hp = 1.0
+  ignore(
+    damage_unit(
+      spirit_state,
+      spirit_state.units[spirit_index].uid,
+      spirit_state.units[spirit_enemy].uid,
+      100.0,
+      true,
+      false,
+    ),
+  )
+  assert_true(!spirit_state.units[spirit_enemy].alive)
+  assert_true(spirit_state.units[spirit_index].ad > spirit_ad * 1.07)
+  assert_true(
+    spirit_state.units[spirit_index].hp >
+    spirit_state.units[spirit_index].max_hp * 0.6,
+  )
+
+  let dual = fresh_run(52U)
+  dual.level = 7
+  ignore(add_unit_for_test(dual, 10, 1, true, 24))
+  dual.augments = [34]
+  let dual_state = create_combat(
+    dual,
+    dual.board.copy(),
+    dummy_enemy([]),
+    1,
+    52U,
+  )
+  let dual_index = combat_index(dual_state, 0)
+  let dual_enemy = combat_index(dual_state, 1)
+  dual_state.units[dual_index].hp = 1.0
+  ignore(
+    damage_unit(
+      dual_state,
+      dual_state.units[dual_enemy].uid,
+      dual_state.units[dual_index].uid,
+      9999.0,
+      true,
+      false,
+    ),
+  )
+  assert_true(dual_state.units[dual_index].alive)
+  assert_true(dual_state.units[dual_index].cheat_death_used)
+  assert_true(
+    dual_state.units[dual_index].hp >=
+    dual_state.units[dual_index].max_hp * 0.249,
+  )
+  ignore(
+    damage_unit(
+      dual_state,
+      dual_state.units[dual_enemy].uid,
+      dual_state.units[dual_index].uid,
+      9999.0,
+      true,
+      false,
+    ),
+  )
+  assert_true(!dual_state.units[dual_index].alive)
+
+  let free = fresh_run(53U)
+  free.augments = [32]
+  let free_gold = free.gold
+  assert_true(has_free_reroll(free))
+  assert_eq(refresh_cost(free), 0)
+  assert_true(reroll_shop(free))
+  assert_eq(free.gold, free_gold)
+  assert_true(!has_free_reroll(free))
+  assert_eq(refresh_cost(free), 2)
+  assert_true(reroll_shop(free))
+  assert_eq(free.gold, free_gold - 2)
+  next_round(free)
+  assert_eq(free.round(), 2)
+  assert_true(has_free_reroll(free))
+  assert_eq(refresh_cost(free), 0)
 }
 
 ///|

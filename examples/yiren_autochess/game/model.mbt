@@ -215,6 +215,7 @@ pub(all) struct YirenRun {
   mut shop : Array[ShopSlot]
   mut pool : Array[Int32]
   mut shop_locked : Bool
+  mut round_free_reroll_used : Bool
   mut selection : Selection
   mut hover : HitTarget
   mut pressed : HitTarget
@@ -279,6 +280,7 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     shop: [],
     pool: [30, 25, 20, 15, 10],
     shop_locked: false,
+    round_free_reroll_used: false,
     selection: NoneSelected,
     hover: Nothing,
     pressed: Nothing,
