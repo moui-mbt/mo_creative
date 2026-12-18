@@ -63,8 +63,10 @@ project follows the 0.x compatibility policy in
   semantics, focus, and recovery.
 - Mobile showcase controls now keep a 44 px minimum touch target for the header
   brand, primary navigation, hero secondary action, and frame fullscreen/open
-  links while keeping the frame bars compact. The playable section copy now
-  correctly says six games and introduces Moon Runner separately.
+  links while keeping the frame bars compact. The card `全屏运行` and `源码`
+  links also keep a 44 px touch height, and browser smoke measures them at
+  390 px. The playable section copy now correctly says six games and introduces
+  Moon Runner separately.
 - Interactive controls on the entry pages now meet the 24×24 minimum target
   size: the frame, video, image, typography, and audio sliders reserve 24 px of
   height, and the video loop checkbox is 24×24. Browser smoke checks every

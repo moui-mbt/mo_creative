@@ -30,8 +30,8 @@ tests.
 390×844 and checks landmarks, the single `h1`, skip-link target, five primary
 nav links, nine poster links with accessible names, and the titled hero iframe.
 Browser smoke also requires the header brand, five primary nav links, hero
-secondary action, and frame fullscreen/open links to stay at least 44 px high
-at 390 px.
+secondary action, frame fullscreen/open links, and card `全屏运行`/`源码` links
+to stay at least 44 px high at 390 px.
 
 Activated posters also expose a polite `正在载入演示…` status and mark their
 stage `aria-busy` until the iframe load event or the close control clears it;

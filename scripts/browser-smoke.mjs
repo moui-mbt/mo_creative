@@ -2578,6 +2578,13 @@ window.toy = {
             heroSecondary: heightOf(".hero-secondary"),
             frameFullscreen: heightOf(".frame-fullscreen"),
             frameNote: heightOf(".frame-note a"),
+            textLink: Math.round(
+              Math.min(
+                ...[...document.querySelectorAll(".text-link")].map(
+                  link => link.getBoundingClientRect().height,
+                ),
+              ) * 10,
+            ) / 10,
           },
           playLinkVisible: navLinkWidth("#play") > 0,
           gamesLinkVisible: navLinkWidth("#games") > 0,
