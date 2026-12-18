@@ -22,6 +22,10 @@ project follows the 0.x compatibility policy in
   toggle, and local career records for best round, best winning HP, runs, and
   wins. Content grows to 24 buyable units, 10 items, and 16 augments, including
   multi-augment gold, win-heal, item-grant, and interest-cap stacking.
+- Yiren Autochess now keeps a per-round history and a run-wide, sorted damage
+  board. Each result shows the fight's top three damage dealers, and the end
+  screen adds a 12-round win/loss strip, total damage, highest single-fight
+  damage, and the top four run damage dealers.
 - Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
   `publish_state`, `announce`, `prefers_reduced_motion`, `play_sound`,
   `storage_int`, and `set_storage_int`. The shared runtime accepts optional

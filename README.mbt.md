@@ -394,7 +394,7 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 | Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
-| Yiren Autochess | 12-round single-player autochess: shop, merge, synergies, 10 items, 16 augments, time stop, boss, career records, restart | Enter start/continue, 1–5 buy, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help |
+| Yiren Autochess | 12-round single-player autochess: shop, merge, synergies, 10 items, 16 augments, time stop, boss, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
@@ -591,8 +591,10 @@ streaks, merge/refund/item transfer, synergy dedupe and combat mods, fixed-tick
 determinism, shields/lifesteal/statuses/time stop, AI budgets and same-seed
 replay, the 12-round flow, 1280×720 layout hit rectangles, deterministic
 auto-deploy, drag deployment, procedural sound/mute, career records, and a
-seeded boss victory on seed 2024 with 40 HP remaining. Its three paint tests
-cover deterministic title/planning frames and reduced-motion stability.
+seeded boss victory on seed 2024 with 40 HP remaining; the full-run test also
+asserts per-round history and sorted run-wide damage aggregation. Its four paint
+tests cover deterministic title/planning frames, reduced-motion stability, the
+planning HUD, and the end-panel recap.
 
 CI jobs:
 

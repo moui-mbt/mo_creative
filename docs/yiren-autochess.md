@@ -27,8 +27,9 @@ It also shows local career records. `开始棋局` starts round 1. Planning expo
 the shop, bench, board, synergy rail, item rail, and actions; bench and board
 units support click-to-place, drag-and-drop, and deterministic auto-deploy.
 `迎战` starts the deterministic battle. Results show the opponent, damage,
-rewards, streak, and combat summary; rounds 2/5/8/11 add a three-choice augment.
-Round 12 is the boss. Victory and defeat both offer a new run immediately.
+rewards, streak, combat summary, and that fight's top-three damage leaders;
+rounds 2/5/8/11 add a three-choice augment. Round 12 is the boss. Victory and
+defeat both show a full run recap and offer a new run immediately.
 
 The run is 12 rounds:
 
@@ -79,6 +80,18 @@ shop.
 - Career records: completing a run stores the best round, best winning HP, run
   count, and win count in namespaced `localStorage` integers. The title and end
   screens show them; storage failure leaves zeroed records.
+
+## Run recap
+
+Every finished fight appends a `RoundRecord` with the round, result, HP loss,
+HP/gold after settlement, surviving counts, total damage, and MVP. The result
+banner also shows the fight's top three damage dealers with proportional bars.
+
+`YirenRun.damage_board()` aggregates player-unit damage across the whole run by
+unit id, sorted by total damage; the end screen renders the top four together
+with the 12-round win/loss strip, total damage, and highest single-fight damage.
+The recap is presentation state over the deterministic `CombatSnapshot`, so it
+does not affect shop, AI, or combat randomness.
 
 ## Units
 
@@ -301,11 +314,13 @@ returns fallbacks; records are optional presentation state, never game rules.
 - drag deployment from bench to a legal board cell;
 - sound-event queueing, mute gating, and the start/buy cues;
 - career records updating once per completed run;
+- per-round history and run-wide damage aggregation, including sorted damage
+  leaderboards;
 - a deterministic focused buying plan on seed `2024` reaching victory over
   张之维 with 40 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
-reduced-motion stability, and the shop/bench/synergy HUD.
+reduced-motion stability, the shop/bench/synergy HUD, and the end-panel recap.
 
 ## IP and asset policy
 

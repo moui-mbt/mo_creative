@@ -190,6 +190,9 @@ MoonBit capabilities. No dates are promised.
   mute, and local career records for best round, best winning HP, runs, and
   wins. Expanded content from the first slice to 24 buyable units, 10 items,
   and 16 augments.
+- Added per-round `RoundRecord` history, a sorted run-wide damage board, a
+  top-three damage panel on each result, and an end-of-run recap with a
+  12-round win/loss strip, total damage, and top four damage dealers.
 - Added additive 1280×720 host capabilities (`new_sized`, `publish_state`,
   `announce`, `prefers_reduced_motion`, `play_sound`, `storage_int`,
   `set_storage_int`, runtime size/state attributes), compact 10 Hz state

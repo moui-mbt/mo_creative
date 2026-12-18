@@ -465,6 +465,37 @@ fn record_line(run : @game.YirenRun) -> String {
 }
 
 ///|
+fn draw_damage_line(
+  sketch : @p5.Sketch,
+  line : @game.DamageLine,
+  rank : Int32,
+  x : Double,
+  y : Double,
+  width : Double,
+  max_damage : Double,
+) -> Unit {
+  let ratio = if max_damage > 0.0 {
+    (line.amount / max_damage).min(1.0)
+  } else {
+    0.0
+  }
+  sketch.no_stroke()
+  sketch.fill(gold.with_alpha(0.14))
+  sketch.rect(x, y + 14.0, width, 3.0)
+  sketch.fill(gold.with_alpha(0.72))
+  sketch.rect(x, y + 14.0, width * ratio, 3.0)
+  sketch.fill(paper)
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(12.0)
+  sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+  sketch.text("\{rank}. \{line.name}", x, y, max_width=width - 58.0)
+  sketch.fill(muted)
+  sketch.text_align(@p5.HAlign::Right, vertical=@p5.VAlign::Top)
+  sketch.text(line.amount.round().to_int().to_string(), x + width, y)
+  sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+}
+
+///|
 pub fn draw_title(
   sketch : @p5.Sketch,
   run : @game.YirenRun,
@@ -732,24 +763,117 @@ pub fn draw_end_panel(
   sketch.fill(gold.with_alpha(0.8))
   sketch.text_size(12.0)
   sketch.text(record_line(run), 640.0, 294.0)
-  sketch.text("本局提示：", 380.0, 320.0)
-  let tips : Array[String] = if victory {
-    [
-      "下一局试试更低等级快刷 3 费核心，或提前做 3 星。", "卦象与法器会改变队伍上限；留意第 10 回合的时停考试。",
-      "想更稳：攒 20/30 炁吃满利息，再在 7 级追 5 费。",
-    ]
+  let history = run.history()
+  if history.length() == 0 {
+    let tips : Array[String] = if victory {
+      ["下一局试试更低等级快刷 3 费核心，或提前做 3 星。"]
+    } else {
+      ["检查经济、羁绊与站位；第 10 回合记得用时停。"]
+    }
+    let mut y = 352.0
+    for tip in tips {
+      sketch.fill(paper_dim)
+      sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+      sketch.text("· \{tip}", 380.0, y, max_width=540.0)
+      y = y + 30.0
+    }
   } else {
-    [
-      "检查经济：是否每回合都留 10/20/30 炁吃利息。", "检查羁绊：右侧下一档还差什么，是否值得拆阵。",
-      "检查站位：刺客会切后排，第 10 回合记得用时停。",
-    ]
-  }
-  let mut y = 352.0
-  for tip in tips {
-    sketch.fill(paper_dim)
+    sketch.fill(gold)
+    sketch.text_style(@p5.TextStyle::Bold)
+    sketch.text_size(12.0)
+    sketch.text("本局战绩", 380.0, 320.0)
+    let mut wins = 0
+    let mut losses = 0
+    let mut draws = 0
+    let mut best_hit = 0.0
+    for record in history {
+      if record.draw {
+        draws = draws + 1
+      } else if record.win {
+        wins = wins + 1
+      } else {
+        losses = losses + 1
+      }
+      best_hit = best_hit.max(record.total_damage)
+    }
+    for index in 0..<12 {
+      let row = index / 6
+      let column = index % 6
+      let x = 380.0 + column.to_double() * 44.0
+      let y = 338.0 + row.to_double() * 24.0
+      let color = if index < history.length() {
+        let record = history[index]
+        if record.draw {
+          qi.with_alpha(0.55)
+        } else if record.win {
+          jade.with_alpha(0.62)
+        } else {
+          cinnabar.with_alpha(0.62)
+        }
+      } else {
+        paper.with_alpha(0.08)
+      }
+      sketch.no_stroke()
+      sketch.fill(color)
+      sketch.rect(x, y, 34.0, 18.0, tl=3.0, tr=3.0, br=3.0, bl=3.0)
+      sketch.fill(if index < history.length() { paper } else { paper_dim })
+      sketch.text_style(@p5.TextStyle::Normal)
+      sketch.text_size(9.0)
+      sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
+      sketch.text(
+        if index < history.length() {
+          history[index].round.to_string()
+        } else {
+          "·"
+        },
+        x + 17.0,
+        y + 9.0,
+      )
+    }
     sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
-    sketch.text("· \{tip}", 380.0, y, max_width=540.0)
-    y = y + 30.0
+    sketch.fill(paper_dim)
+    sketch.text_size(11.0)
+    sketch.text("胜 \{wins} · 负 \{losses} · 平 \{draws}", 380.0, 394.0)
+    sketch.text(
+      "总伤害 \{run.total_player_damage().round().to_int()} · 最高单场 \{best_hit.round().to_int()}",
+      380.0,
+      412.0,
+      max_width=260.0,
+    )
+    let board = run.damage_board()
+    sketch.fill(gold)
+    sketch.text_style(@p5.TextStyle::Bold)
+    sketch.text_size(12.0)
+    sketch.text("本局伤害榜", 650.0, 320.0)
+    if board.length() > 0 {
+      let limit = board.length().min(4)
+      for index in 0..<limit {
+        draw_damage_line(
+          sketch,
+          board[index],
+          index + 1,
+          650.0,
+          336.0 + index.to_double() * 22.0,
+          280.0,
+          board[0].amount,
+        )
+      }
+    }
+    sketch.no_stroke()
+    sketch.fill(paper.with_alpha(0.12))
+    sketch.rect(380.0, 438.0, 540.0, 1.0)
+    sketch.fill(paper_dim)
+    sketch.text_style(@p5.TextStyle::Normal)
+    sketch.text_size(11.0)
+    sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+    let tip = if victory {
+      "复盘：想更稳，可在 7 级前攒 30 炁吃满利息。"
+    } else if losses > wins {
+      "复盘：先补前排与羁绊，再考虑追 3 星。"
+    } else {
+      "复盘：检查装备是否集中在核心输出上。"
+    }
+    sketch.text("· \{tip}", 380.0, 450.0, max_width=540.0)
   }
   button(
     sketch,
@@ -953,12 +1077,23 @@ pub fn draw_result_banner(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
     "当前连胜 0"
   }
   sketch.text(streak_text, 420.0, 360.0)
-  sketch.text(
-    "结算后进入下一回合商店；第 2/5/8/11 回合会弹出卦象三选一。",
-    420.0,
-    384.0,
-    max_width=440.0,
-  )
+  if result.top_damage.length() > 0 {
+    sketch.fill(muted)
+    sketch.text_size(11.0)
+    sketch.text("本场伤害榜", 420.0, 388.0)
+    let limit = result.top_damage.length().min(3)
+    for index in 0..<limit {
+      draw_damage_line(
+        sketch,
+        result.top_damage[index],
+        index + 1,
+        420.0,
+        406.0 + index.to_double() * 22.0,
+        460.0,
+        result.top_damage[0].amount,
+      )
+    }
+  }
   button(
     sketch,
     @game.continue_rect(),

@@ -36,6 +36,8 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.record_saved = false
   run.help_page = 0
   run.log = []
+  run.history = []
+  run.damage_board = []
   run.time = 0.0
   run.last_now_ms = 0.0
   run.has_clock = false
@@ -172,6 +174,64 @@ fn apply_combat_augments(run : YirenRun, win : Bool) -> Unit {
 }
 
 ///|
+fn sorted_damage(lines : Array[DamageLine]) -> Array[DamageLine] {
+  lines.sort_by((left, right) => {
+    let by_amount = right.amount.compare(left.amount)
+    if by_amount != 0 {
+      by_amount
+    } else {
+      left.unit_id.compare(right.unit_id)
+    }
+  })
+  lines
+}
+
+///|
+fn combat_damage_lines(snapshot : CombatSnapshot) -> Array[DamageLine] {
+  let lines : Array[DamageLine] = []
+  for unit in snapshot.units {
+    if unit.team == 0 && unit.damage_dealt > 0.0 {
+      lines.push({
+        unit_id: unit.unit_id,
+        name: unit.name,
+        amount: unit.damage_dealt,
+      })
+    }
+  }
+  sorted_damage(lines)
+}
+
+///|
+fn record_combat_damage(run : YirenRun, snapshot : CombatSnapshot) -> Unit {
+  for unit in snapshot.units {
+    if unit.team != 0 || unit.damage_dealt <= 0.0 {
+      continue
+    }
+    let mut found = false
+    for index in 0..<run.damage_board.length() {
+      if run.damage_board[index].unit_id == unit.unit_id {
+        let existing = run.damage_board[index]
+        run.damage_board[index] = {
+          unit_id: existing.unit_id,
+          name: existing.name,
+          amount: existing.amount + unit.damage_dealt,
+        }
+        found = true
+        break
+      }
+    }
+    if !found {
+      run.damage_board.push({
+        unit_id: unit.unit_id,
+        name: unit.name,
+        amount: unit.damage_dealt,
+      })
+    }
+  }
+  ignore(sorted_damage(run.damage_board))
+}
+
+///|
 fn drop_round_items(run : YirenRun) -> Unit {
   if run.round == 3 ||
     run.round == 5 ||
@@ -196,6 +256,7 @@ pub fn finish_combat(run : YirenRun) -> Unit {
   }
   let opponent = opponent_def(run.round)
   let snapshot = state.snapshot()
+  let top_damage = combat_damage_lines(snapshot)
   let win = state.done && state.winner == 1
   let draw = state.done && state.winner == 0
   let enemy_alive = snapshot.enemy_alive
@@ -217,6 +278,19 @@ pub fn finish_combat(run : YirenRun) -> Unit {
   add_xp(run, 2)
   apply_combat_augments(run, win)
   drop_round_items(run)
+  run.history.push({
+    round: run.round,
+    win,
+    draw,
+    damage,
+    hp_after: run.hp,
+    gold_after: run.gold,
+    player_alive: snapshot.player_alive,
+    enemy_alive,
+    total_damage: snapshot.player_damage,
+    mvp_name: state.mvp_name(),
+  })
+  record_combat_damage(run, snapshot)
   run.result = Some({
     round: run.round,
     win,
@@ -232,6 +306,7 @@ pub fn finish_combat(run : YirenRun) -> Unit {
     mvp_name: state.mvp_name(),
     seconds: snapshot.seconds,
     opponent_name: opponent.name,
+    top_damage,
   })
   run.screen = Result
   run.phase = Prepare

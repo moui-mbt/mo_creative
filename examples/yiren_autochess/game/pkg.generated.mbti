@@ -418,6 +418,13 @@ pub(all) struct CombatUnit {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct DamageLine {
+  unit_id : Int32
+  name : String
+  amount : Double
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum DragSource {
   DragNone
   DragBench
@@ -549,6 +556,7 @@ pub(all) struct ResultInfo {
   mvp_name : String
   seconds : Double
   opponent_name : String
+  top_damage : Array[DamageLine]
 }
 
 #derive(Eq, @debug.Debug)
@@ -558,6 +566,20 @@ pub(all) enum Role {
   Mage
   Assassin
   Guardian
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RoundRecord {
+  round : Int32
+  win : Bool
+  draw : Bool
+  damage : Int32
+  hp_after : Int32
+  gold_after : Int32
+  player_alive : Int32
+  enemy_alive : Int32
+  total_damage : Double
+  mvp_name : String
 }
 
 #derive(Eq, @debug.Debug)
@@ -700,6 +722,8 @@ pub(all) struct YirenRun {
   mut record_saved : Bool
   mut log : Array[String]
   mut last_round_start_at : Double
+  mut history : Array[RoundRecord]
+  mut damage_board : Array[DamageLine]
 }
 pub fn YirenRun::advance(Self, Double) -> Unit
 pub fn YirenRun::augment_choices(Self) -> Array[Int32]
@@ -713,6 +737,7 @@ pub fn YirenRun::board_unit(Self, Int32) -> OwnedUnit?
 pub fn YirenRun::bump(Self, String) -> Unit
 pub fn YirenRun::combat(Self) -> CombatState?
 pub fn YirenRun::complete_record(Self) -> Bool
+pub fn YirenRun::damage_board(Self) -> Array[DamageLine]
 pub fn YirenRun::deploy_cap(Self) -> Int32
 pub fn YirenRun::drag(Self) -> DragState
 pub fn YirenRun::drag_active(Self) -> Bool
@@ -720,6 +745,7 @@ pub fn YirenRun::enemy_preview(Self) -> Array[OwnedUnit]
 pub fn YirenRun::gold(Self) -> Int32
 pub fn YirenRun::has_bench_room(Self) -> Bool
 pub fn YirenRun::has_board_room(Self) -> Bool
+pub fn YirenRun::history(Self) -> Array[RoundRecord]
 pub fn YirenRun::hover(Self) -> HitTarget
 pub fn YirenRun::hp(Self) -> Int32
 pub fn YirenRun::is_finished(Self) -> Bool
@@ -761,6 +787,7 @@ pub fn YirenRun::take_announcement(Self) -> String
 pub fn YirenRun::take_sounds(Self) -> Array[SoundEvent]
 pub fn YirenRun::time_stop_active(Self) -> Bool
 pub fn YirenRun::time_stop_used(Self) -> Bool
+pub fn YirenRun::total_player_damage(Self) -> Double
 pub fn YirenRun::unit_at(Self, Int32) -> OwnedUnit?
 pub fn YirenRun::wins(Self) -> Int32
 pub fn YirenRun::xp(Self) -> Int32

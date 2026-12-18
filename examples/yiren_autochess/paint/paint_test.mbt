@@ -57,3 +57,46 @@ test "planning scene paints the shop, bench, and synergy rail" {
   assert_true(events.any(event => event.contains("羁绊")))
   assert_true(events.any(event => event.contains("棋局纪要")))
 }
+
+///|
+test "end panel paints round history and the damage leaderboard" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.screen = @game.Victory
+  run.round = 12
+  run.hp = 23
+  run.history.push({
+    round: 11,
+    win: true,
+    draw: false,
+    damage: 0,
+    hp_after: 23,
+    gold_after: 18,
+    player_alive: 2,
+    enemy_alive: 0,
+    total_damage: 912.0,
+    mvp_name: "冯宝宝",
+  })
+  run.history.push({
+    round: 12,
+    win: true,
+    draw: false,
+    damage: 0,
+    hp_after: 23,
+    gold_after: 24,
+    player_alive: 3,
+    enemy_alive: 0,
+    total_damage: 1240.0,
+    mvp_name: "王也",
+  })
+  run.damage_board.push({ unit_id: 10, name: "冯宝宝", amount: 1820.0, })
+  run.damage_board.push({ unit_id: 15, name: "王也", amount: 1332.0, })
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("本局战绩")))
+  assert_true(events.any(event => event.contains("本局伤害榜")))
+  assert_true(events.any(event => event.contains("总伤害 3152")))
+  assert_true(events.any(event => event.contains("胜 2 · 负 0 · 平 0")))
+}

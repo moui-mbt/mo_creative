@@ -142,6 +142,29 @@ pub(all) struct ShopSlot {
 
 ///|
 #derive(Eq, Debug)
+pub(all) struct DamageLine {
+  unit_id : Int32
+  name : String
+  amount : Double
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct RoundRecord {
+  round : Int32
+  win : Bool
+  draw : Bool
+  damage : Int32
+  hp_after : Int32
+  gold_after : Int32
+  player_alive : Int32
+  enemy_alive : Int32
+  total_damage : Double
+  mvp_name : String
+}
+
+///|
+#derive(Eq, Debug)
 pub(all) struct ResultInfo {
   round : Int32
   win : Bool
@@ -157,6 +180,7 @@ pub(all) struct ResultInfo {
   mvp_name : String
   seconds : Double
   opponent_name : String
+  top_damage : Array[DamageLine]
 }
 
 ///|
@@ -210,6 +234,8 @@ pub(all) struct YirenRun {
   mut record_saved : Bool
   mut log : Array[String]
   mut last_round_start_at : Double
+  mut history : Array[RoundRecord]
+  mut damage_board : Array[DamageLine]
 }
 
 ///|
@@ -264,6 +290,8 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     record_saved: false,
     log: ["异人棋局 · 一人之下"],
     last_round_start_at: 0.0,
+    history: [],
+    damage_board: [],
   }
   run
 }
@@ -341,6 +369,25 @@ pub fn YirenRun::pressed(self : YirenRun) -> HitTarget {
 ///|
 pub fn YirenRun::result(self : YirenRun) -> ResultInfo? {
   self.result
+}
+
+///|
+pub fn YirenRun::history(self : YirenRun) -> Array[RoundRecord] {
+  self.history.copy()
+}
+
+///|
+pub fn YirenRun::damage_board(self : YirenRun) -> Array[DamageLine] {
+  self.damage_board.copy()
+}
+
+///|
+pub fn YirenRun::total_player_damage(self : YirenRun) -> Double {
+  let mut total = 0.0
+  for line in self.damage_board {
+    total = total + line.amount
+  }
+  total
 }
 
 ///|

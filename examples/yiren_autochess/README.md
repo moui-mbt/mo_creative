@@ -107,7 +107,9 @@ run; both end screens offer a new run.
 - **Flow:** a 12-round state machine covering title, planning, combat, result,
   augment choice, victory, defeat, help, and restart. A completed run updates
   local career records (best round, best winning HP, runs, wins), shown on the
-  title and end screens.
+  title and end screens. Each result also shows a top-three damage leaderboard;
+  the end screen adds a 12-round win/loss strip, total damage, and the run-wide
+  damage board.
 
 ## Architecture
 
@@ -170,8 +172,9 @@ streaks, merges and refunds, synergy thresholds and snapshot effects, combat
 determinism and finite bounds, statuses/time stop/boss outcomes, AI
 determinism and budgets, flow/restart, layout hit rectangles, deterministic
 auto-deploy, drag deployment, sound/mute events, career records, and the
-seeded full run. `paint_test.mbt` checks deterministic 1280×720 frames,
-reduced-motion stability, and the planning HUD.
+seeded full run, including per-round history and sorted damage aggregation.
+`paint_test.mbt` checks deterministic 1280×720 frames, reduced-motion
+stability, the planning HUD, and the end-panel recap.
 
 ## Screenshot
 

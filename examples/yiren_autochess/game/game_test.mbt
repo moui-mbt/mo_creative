@@ -119,6 +119,7 @@ fn result_info(round : Int32, win : Bool) -> ResultInfo {
     mvp_name: "徐三",
     seconds: 4.0,
     opponent_name: opponent_def(round).name,
+    top_damage: [],
   }
 }
 
@@ -712,6 +713,22 @@ test "deterministic full run can defeat the boss" {
   assert_eq(run.screen, @game.Victory)
   assert_eq(run.round(), 12)
   assert_true(run.hp() > 0)
+  let history = run.history()
+  assert_eq(history.length(), 12)
+  assert_eq(history[11].round, 12)
+  assert_true(history[11].win)
+  assert_true(history[11].hp_after > 0)
+  let board = run.damage_board()
+  assert_true(board.length() > 0)
+  assert_true(board[0].amount > 0.0)
+  let mut ordered = true
+  for index in 0..<(board.length() - 1) {
+    if board[index].amount < board[index + 1].amount {
+      ordered = false
+    }
+  }
+  assert_true(ordered)
+  assert_true(run.total_player_damage() >= board[0].amount)
 }
 
 ///|
