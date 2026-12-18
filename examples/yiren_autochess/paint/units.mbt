@@ -94,6 +94,25 @@ fn draw_energy_arc(
 }
 
 ///|
+fn draw_home_marker(
+  sketch : @p5.Sketch,
+  x : Double,
+  y : Double,
+  size : Double,
+  time : Double,
+  reduced : Bool,
+) -> Unit {
+  let pulse = if reduced { 1.0 } else { 1.0 + @cmath.sin(time * 2.0) * 0.04 }
+  sketch.no_fill()
+  sketch.stroke(gold.with_alpha(0.78))
+  sketch.stroke_weight(1.4)
+  sketch.circle(x, y + 13.0, size * 0.56 * pulse)
+  sketch.stroke(gold.with_alpha(0.26))
+  sketch.stroke_weight(1.0)
+  sketch.circle(x, y + 13.0, size * 0.72 * pulse)
+}
+
+///|
 fn draw_token(
   sketch : @p5.Sketch,
   x : Double,
@@ -209,6 +228,9 @@ pub fn draw_planning_units(
     if unit.pos >= 0 {
       let def = @game.unit_def(unit.unit_id)
       let (x, y) = @game.board_center(unit.pos)
+      if @game.unit_on_home_cell(unit.unit_id, unit.pos) {
+        draw_home_marker(sketch, x, y - 10.0, 42.0, time, reduced)
+      }
       draw_token(
         sketch,
         x,
@@ -397,6 +419,9 @@ pub fn draw_combat_units(
     let (x, y) = @game.board_center(unit.pos)
     if unit.alive {
       let def = @game.unit_def(unit.unit_id)
+      if unit.home_element {
+        draw_home_marker(sketch, x, y - 10.0, 48.0, time, reduced)
+      }
       let low = unit.hp / unit.max_hp <= 0.28
       let breathing = if reduced {
         0.0

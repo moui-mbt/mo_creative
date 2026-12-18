@@ -131,7 +131,7 @@ pub fn generate_enemy(round : Int32, seed : UInt32) -> Array[OwnedUnit] {
     let mut unit_id = -1
     if boss_round && index < 5 {
       // The boss lineup leans into Tianshi identities before filling.
-      let tianshi_pool = [7, 12, 16]
+      let tianshi_pool = [7, 12, 16, 27]
       for candidate in tianshi_pool {
         if !used_ids.contains(candidate) {
           unit_id = candidate

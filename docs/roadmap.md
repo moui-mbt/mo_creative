@@ -181,15 +181,26 @@ MoonBit capabilities. No dates are promised.
   thirteen URLs, ids, titles, state keys, or default behavior.
 - Implemented a 12-round single-player autochess in pure MoonBit: finite shop
   pools and odds, economy/XP/streak, star merging, five factions and five roles,
-  ten items, sixteen augments, deterministic AI, fixed-tick combat with statuses,
-  one time stop, a boss round, and victory/defeat/restart.
+  deterministic AI, fixed-tick combat with statuses, one time stop, a boss
+  round, and victory/defeat/restart.
 - Added the renderer-neutral `CombatSnapshot`/event log, a deterministic full-run
-  test (seed 2024, victory with 40 HP), and 1280×720 layout/hit tests.
+  test (seed 59, victory with 31 HP), and 1280×720 layout/hit tests.
 - Added pointer drag-and-drop deployment and board movement with an 8 px
   threshold, a semantic sound-event queue with procedural WebAudio cues and
   mute, and local career records for best round, best winning HP, runs, and
   wins. Expanded content from the first slice to 24 buyable units, 10 items,
   and 16 augments.
+- Expanded content again to 32 buyable units, 14 items, and 22 augments, with
+  the boss moved to id 32. The new units fill the 2/3/4-cost bands and include
+  贾正亮 in the boss AI pool; the new items and augments cover critical chance,
+  critical damage, lifesteal, start shields, extra deployment, and gold.
+- Added the 五行本命格 board mechanic: each cell is one of five elements
+  (`pos % 5`), and a unit standing on its faction's element cell gains +10%
+  damage and +10 starting energy. Shop cards show the element row, the selection
+  panel marks an active home cell, and the board draws a gold home-cell ring.
+- Added a shared runtime `bindPageTools()` fullscreen toggle, a portrait rotate
+  hint, and landscape short-height chrome trimming to the Yiren page; the
+  game still renders at its 1280×720 logical size.
 - Added per-round `RoundRecord` history, a sorted run-wide damage board, a
   top-three damage panel on each result, and an end-of-run recap with a
   12-round win/loss strip, total damage, and top four damage dealers.
@@ -309,8 +320,8 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Yiren Autochess follow-ups
 
-- Expand content from 24 purchasable units, 10 items, and 16 augments toward 30+
-  units, 20+ items, and 20+ augments after the current rules prove stable.
+- Expand content from 32 purchasable units, 14 items, and 22 augments toward
+  40+ units, 18+ items, and 30+ augments after the current rules prove stable.
 - Run seed-by-seed balance and human playtests beyond the deterministic focused
   roster; tune economy and encounter pressure without weakening determinism.
 - Layer richer skill audio and animation over the existing procedural cues, add

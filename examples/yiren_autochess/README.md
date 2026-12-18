@@ -58,6 +58,10 @@ stop, press `Q`, click one of your units, then click an empty legal cell or
 another non-enemy-occupied cell to move or swap. All hit testing happens in
 MoonBit; JavaScript only forwards raw pointer coordinates.
 
+The page adds a `data-fullscreen-toggle` button (wired by the shared runtime)
+and a portrait rotate hint. The button hides itself when the Fullscreen API is
+unavailable; landscape short-height CSS trims page chrome around the canvas.
+
 ## Run structure
 
 | Round | Opponent | Type | Teaching / pressure |
@@ -92,10 +96,13 @@ run; both end screens offer a new run.
   three-star stats are 3.6×. Excess copied items return to the item rail.
 - **Synergies:** five factions at 2/3/4 and five roles at 2/3. Only distinct
   deployed unit ids count; bench copies and extra stars do not add stacks.
-- **Items:** ten 法器, at most 10 in the rail and 3 per unit. Repeated
+- **Home elements:** each board cell is one of the five elements (`pos % 5`);
+  a unit standing on its faction's element cell gains +10% damage and +10
+  starting energy.
+- **Items:** fourteen 法器, at most 10 in the rail and 3 per unit. Repeated
   percentage modifiers add in the same multiplier bucket rather than
   multiplying each other.
-- **Augments:** sixteen possible 卦象; rounds 2/5/8/11 offer three distinct
+- **Augments:** twenty-two possible 卦象; rounds 2/5/8/11 offer three distinct
   choices, and every effect is part of the combat snapshot.
 - **Combat:** fixed 30 ticks per second, 1,350 ticks maximum, deterministic
   targeting/pathing/order, energy at 100, physical/magic mitigation, shields,
@@ -145,8 +152,8 @@ ordered actions produce the same shops, AI lineups, and combat outcome.
 Combat advances only by fixed ticks; `advance(now_ms)` updates presentation time
 and the tick accumulator, not rules by wall-clock time.
 
-The deterministic full-run test uses a fixed buying plan and seed `2024`; it
-reaches round 12 and defeats 张之维 with 40 HP remaining. Other fixed seeds are
+The deterministic full-run test uses a fixed buying plan and seed `59`; it
+reaches round 12 and defeats 张之维 with 31 HP remaining. Other fixed seeds are
 not guaranteed to win — that is intended for a roguelike, and the result screen
 shows the decisions that led there.
 
@@ -168,11 +175,12 @@ npm run a11y
 ```
 
 `game_test.mbt` covers content contracts, shop odds and pools, economy and
-streaks, merges and refunds, synergy thresholds and snapshot effects, combat
-determinism and finite bounds, statuses/time stop/boss outcomes, AI
-determinism and budgets, flow/restart, layout hit rectangles, deterministic
-auto-deploy, drag deployment, sound/mute events, career records, and the
-seeded full run, including per-round history and sorted damage aggregation.
+streaks, merges and refunds, synergy thresholds and snapshot effects,
+home-element bonuses and the expanded item/augment pool, combat determinism
+and finite bounds, statuses/time stop/boss outcomes, AI determinism and
+budgets, flow/restart, layout hit rectangles, deterministic auto-deploy, drag
+deployment, sound/mute events, career records, and the seeded full run,
+including per-round history and sorted damage aggregation.
 `paint_test.mbt` checks deterministic 1280×720 frames, reduced-motion
 stability, the planning HUD, and the end-panel recap.
 
@@ -192,7 +200,7 @@ hand-supplied asset.
 - Click, keyboard, and drag placement are implemented; there is no dedicated
   mobile layout, long-press gesture, or drag cancellation animation beyond the
   responsive canvas.
-- This slice contains 24 purchasable units, 10 items, and 16 augments. The
+- This slice contains 32 purchasable units, 14 items, and 22 augments. The
   intended follow-up expands content after balance review.
 - Balance is proven for a focused deterministic roster and seed; broad
   seed-by-seed win-rate tuning and human playtesting remain follow-up work.

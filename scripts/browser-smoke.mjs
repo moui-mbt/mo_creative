@@ -1481,6 +1481,28 @@ async function inspectYirenAutochess(page, label) {
   if (!title || title.round !== 1 || !Array.isArray(title.shop)) {
     fail(`${label}: title state did not expose round/shop state: ${JSON.stringify(title)}`);
   }
+  if (
+    !title.shop.every(
+      card => typeof card.element === "string" && card.element.length > 0,
+    )
+  ) {
+    fail(`${label}: shop cards are missing the element field: ${JSON.stringify(title.shop)}`);
+  }
+  const pageTools = await page.evaluate(() => {
+    const toggle = document.querySelector("[data-fullscreen-toggle]");
+    const rotate = document.querySelector(".rotate-hint");
+    return {
+      hasFullscreenToggle: toggle instanceof HTMLButtonElement,
+      fullscreenHidden: toggle instanceof HTMLButtonElement ? toggle.hidden : true,
+      rotateText: rotate?.textContent?.trim() ?? "",
+    };
+  });
+  if (!pageTools.hasFullscreenToggle) {
+    fail(`${label}: page is missing the fullscreen toggle`);
+  }
+  if (!pageTools.rotateText.includes("横屏")) {
+    fail(`${label}: page is missing the portrait rotate hint`);
+  }
 
   await page.keyboard.press("Enter");
   const planning = await waitForScreen(["planning"]);
@@ -1602,6 +1624,7 @@ async function inspectYirenAutochess(page, label) {
 
   return {
     title,
+    pageTools,
     planning,
     bought,
     deployed,

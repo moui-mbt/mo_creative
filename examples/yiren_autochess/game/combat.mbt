@@ -5,6 +5,12 @@ pub const COMBAT_TICKS_PER_SECOND : Int32 = 30
 pub const COMBAT_MAX_TICKS : Int32 = 1350
 
 ///|
+pub const HOME_ELEMENT_DAMAGE_BONUS : Double = 0.10
+
+///|
+pub const HOME_ELEMENT_ENERGY : Double = 10.0
+
+///|
 pub const BOARD_COLS : Int32 = 7
 
 ///|
@@ -80,6 +86,7 @@ pub(all) struct CombatUnit {
   mut heal_dealt : Double
   mut kills : Int32
   mut last_target : Int32
+  home_element : Bool
 }
 
 ///|
@@ -1024,15 +1031,31 @@ pub fn CombatState::mvp_name(self : CombatState) -> String {
 }
 
 ///|
-fn item_mods(
-  unit : OwnedUnit,
-) -> (Double, Double, Double, Double, Double, Double) {
+priv struct ItemMods {
+  attack_pct : Double
+  ap_pct : Double
+  armor : Double
+  speed_pct : Double
+  energy : Double
+  heal_after_cast : Double
+  crit_bonus : Double
+  crit_damage_bonus : Double
+  lifesteal : Double
+  shield_pct : Double
+}
+
+///|
+fn item_mods(unit : OwnedUnit) -> ItemMods {
   let mut attack_pct = 0.0
   let mut ap_pct = 0.0
   let mut armor = 0.0
   let mut speed_pct = 0.0
   let mut energy = 0.0
   let mut heal_after_cast = 0.0
+  let mut crit_bonus = 0.0
+  let mut crit_damage_bonus = 0.0
+  let mut lifesteal = 0.0
+  let mut shield_pct = 0.0
   for item_id in unit.items {
     let def = item_def(item_id)
     match def.kind {
@@ -1042,9 +1065,50 @@ fn item_mods(
       SpeedPct => speed_pct = speed_pct + def.value
       HealAfterCast => heal_after_cast = heal_after_cast + def.value
       EnergyFlat => energy = energy + def.value
+      CritChance => crit_bonus = crit_bonus + def.value
+      CritDamage => crit_damage_bonus = crit_damage_bonus + def.value
+      Lifesteal => lifesteal = lifesteal + def.value
+      StartShield => shield_pct = shield_pct + def.value
     }
   }
-  (attack_pct, ap_pct, armor, speed_pct, energy, heal_after_cast)
+  {
+    attack_pct,
+    ap_pct,
+    armor,
+    speed_pct,
+    energy,
+    heal_after_cast,
+    crit_bonus,
+    crit_damage_bonus,
+    lifesteal,
+    shield_pct,
+  }
+}
+
+///|
+priv struct AugmentMods {
+  mut hp_pct : Double
+  mut energy : Double
+  mut damage_pct : Double
+  mut speed_pct : Double
+  mut shield_pct : Double
+  mut crit_bonus : Double
+  mut crit_damage_bonus : Double
+  mut lifesteal : Double
+}
+
+///|
+fn empty_augment_mods() -> AugmentMods {
+  {
+    hp_pct: 0.0,
+    energy: 0.0,
+    damage_pct: 0.0,
+    speed_pct: 0.0,
+    shield_pct: 0.0,
+    crit_bonus: 0.0,
+    crit_damage_bonus: 0.0,
+    lifesteal: 0.0,
+  }
 }
 
 ///|
@@ -1053,10 +1117,7 @@ fn make_combat_unit(
   team : Int32,
   uid : Int32,
   mods : CombatMods,
-  augment_hp_pct : Double,
-  augment_energy : Double,
-  augment_damage_pct : Double,
-  augment_speed_pct : Double,
+  augment : AugmentMods,
   enemy_scale : Double,
 ) -> CombatUnit {
   let def = unit_def(owned.unit_id)
@@ -1065,39 +1126,50 @@ fn make_combat_unit(
     3 => 3.6
     _ => 1.0
   }
-  let (item_attack, item_ap, item_armor, item_speed, item_energy, item_heal) = item_mods(
-    owned,
-  )
+  let item = item_mods(owned)
+  let on_home = owned.pos >= 0 && unit_on_home_cell(owned.unit_id, owned.pos)
+  let home_multiplier = if on_home {
+    1.0 + HOME_ELEMENT_DAMAGE_BONUS
+  } else {
+    1.0
+  }
+  let home_energy = if on_home { HOME_ELEMENT_ENERGY } else { 0.0 }
   let max_hp = safe_positive(
     def.hp *
     star_multiplier *
-    (1.0 + mods.hp_pct + augment_hp_pct) *
+    (1.0 + mods.hp_pct + augment.hp_pct) *
     enemy_scale,
     1.0,
   )
   let ad = safe_positive(
     def.ad *
     star_multiplier *
-    (1.0 + mods.attack_pct + item_attack + augment_damage_pct) *
+    (1.0 + mods.attack_pct + item.attack_pct + augment.damage_pct) *
+    home_multiplier *
     enemy_scale,
     1.0,
   )
   let ap = safe_positive(
-    def.ap * star_multiplier * (1.0 + mods.ap_pct + item_ap) * enemy_scale,
+    def.ap *
+    star_multiplier *
+    (1.0 + mods.ap_pct + item.ap_pct) *
+    home_multiplier *
+    enemy_scale,
     0.0,
   )
   let attack_speed = safe_positive(
     def.attack_speed *
-    (1.0 + mods.attack_speed_pct + item_speed + augment_speed_pct),
+    (1.0 + mods.attack_speed_pct + item.speed_pct + augment.speed_pct),
     0.1,
   )
   let start_energy = (def.start_energy +
     mods.start_energy +
-    item_energy +
-    augment_energy)
+    item.energy +
+    augment.energy +
+    home_energy)
     .min(100.0)
     .max(0.0)
-  let shield = max_hp * mods.shield_pct
+  let shield = max_hp * (mods.shield_pct + item.shield_pct + augment.shield_pct)
   {
     uid,
     unit_id: owned.unit_id,
@@ -1111,20 +1183,23 @@ fn make_combat_unit(
     max_hp,
     ad,
     ap,
-    armor: def.armor + mods.armor_flat + item_armor,
-    mr: def.mr + mods.mr_flat + item_armor * 0.5,
+    armor: def.armor + mods.armor_flat + item.armor,
+    mr: def.mr + mods.mr_flat + item.armor * 0.5,
     attack_speed,
     range: def.range,
-    crit: def.crit + mods.crit_bonus,
-    crit_damage: def.crit_damage + mods.crit_damage_bonus,
+    crit: def.crit + mods.crit_bonus + item.crit_bonus + augment.crit_bonus,
+    crit_damage: def.crit_damage +
+    mods.crit_damage_bonus +
+    item.crit_damage_bonus +
+    augment.crit_damage_bonus,
     energy: start_energy,
     shield,
-    lifesteal: mods.lifesteal,
+    lifesteal: mods.lifesteal + item.lifesteal + augment.lifesteal,
     damage_reduction: mods.damage_reduction,
     low_hp_bonus: mods.low_hp_damage_bonus,
     skill_damage_pct: mods.skill_damage_pct,
     half_hp_shield_pct: mods.half_hp_shield_pct,
-    heal_after_cast: item_heal,
+    heal_after_cast: item.heal_after_cast,
     act_cooldown: (30.0 / attack_speed).max(8.0) + (owned.pos % 4).to_double(),
     alive: true,
     death_tick: 0,
@@ -1139,6 +1214,7 @@ fn make_combat_unit(
     heal_dealt: 0.0,
     kills: 0,
     last_target: -1,
+    home_element: on_home,
   }
 }
 
@@ -1167,22 +1243,24 @@ fn stable_sort_units(units : Array[CombatUnit]) -> Unit {
 }
 
 ///|
-fn augment_mods_for(run : YirenRun) -> (Double, Double, Double, Double) {
-  let mut hp_pct = 0.0
-  let mut energy = 0.0
-  let mut damage_pct = 0.0
-  let mut speed_pct = 0.0
+fn augment_mods_for(run : YirenRun) -> AugmentMods {
+  let mods = empty_augment_mods()
   for augment in run.augments {
     let def = augment_def(augment)
     match def.kind {
-      HpPct => hp_pct = hp_pct + def.value
-      EnergyFlat => energy = energy + def.value
-      DamagePct => damage_pct = damage_pct + def.value
-      SpeedPct => speed_pct = speed_pct + def.value
+      HpPct => mods.hp_pct = mods.hp_pct + def.value
+      EnergyFlat => mods.energy = mods.energy + def.value
+      DamagePct => mods.damage_pct = mods.damage_pct + def.value
+      SpeedPct => mods.speed_pct = mods.speed_pct + def.value
+      ShieldPct => mods.shield_pct = mods.shield_pct + def.value
+      CritBonus => mods.crit_bonus = mods.crit_bonus + def.value
+      CritDamageBonus =>
+        mods.crit_damage_bonus = mods.crit_damage_bonus + def.value
+      Lifesteal => mods.lifesteal = mods.lifesteal + def.value
       _ => ()
     }
   }
-  (hp_pct, energy, damage_pct, speed_pct)
+  mods
 }
 
 ///|
@@ -1195,26 +1273,23 @@ pub fn create_combat(
 ) -> CombatState {
   let player_mods = combat_mods(player_units)
   let enemy_mods = combat_mods(enemy_units)
-  let (hp_pct, energy, damage_pct, speed_pct) = augment_mods_for(run)
+  let augment_mods = augment_mods_for(run)
   let units : Array[CombatUnit] = []
   let mut uid = 1
   for owned in player_units {
     if owned.pos >= 0 {
       units.push(
-        make_combat_unit(
-          owned, 0, uid, player_mods, hp_pct, energy, damage_pct, speed_pct, 1.0,
-        ),
+        make_combat_unit(owned, 0, uid, player_mods, augment_mods, 1.0),
       )
       uid = uid + 1
     }
   }
   let enemy_scale = 1.0 + round.to_double() * 0.012
+  let enemy_augment = empty_augment_mods()
   for owned in enemy_units {
     if owned.pos >= 0 {
       units.push(
-        make_combat_unit(
-          owned, 1, uid, enemy_mods, 0.0, 0.0, 0.0, 0.0, enemy_scale,
-        ),
+        make_combat_unit(owned, 1, uid, enemy_mods, enemy_augment, enemy_scale),
       )
       uid = uid + 1
     }

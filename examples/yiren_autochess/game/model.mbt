@@ -432,7 +432,14 @@ pub fn YirenRun::combat(self : YirenRun) -> CombatState? {
 
 ///|
 pub fn YirenRun::deploy_cap(self : YirenRun) -> Int32 {
-  self.level
+  let mut cap = self.level
+  for augment in self.augments {
+    let def = augment_def(augment)
+    if def.kind == ExtraDeploy {
+      cap = cap + def.value.to_int()
+    }
+  }
+  cap.min(9)
 }
 
 ///|

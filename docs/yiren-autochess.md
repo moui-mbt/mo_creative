@@ -95,9 +95,15 @@ does not affect shop, AI, or combat randomness.
 
 ## Units
 
-There are 24 purchasable units plus the boss-only 张之维. Five factions and five
-roles are represented. Unit data, ability data, stats, and text all live in
-`game/content.mbt`.
+There are 32 purchasable units plus the boss-only 张之维 (id 32). Five factions
+and five roles are represented. Unit data, ability data, stats, and text all
+live in `game/content.mbt`.
+
+The five factions map to the five board elements: 哪都通 → 金, 全性 → 火,
+天师府 → 水, 武侯派 → 土, 天下会 → 木. A cell's element is `pos % 5`, and a
+unit deployed on its faction's element cell is on its home element (本命格),
+gaining +10% damage and +10 starting energy. Shop cards and the selection panel
+show the unit's element row, and the board draws a gold home-cell ring.
 
 | Id | Unit | Cost | Faction | Role | Ability |
 |---:|---|---:|---|---|---|
@@ -125,7 +131,15 @@ roles are represented. Unit data, ability data, stats, and text all live in
 | 21 | 王震球 | 5 | 天下会 | 远程 | 毒火：范围定身与伤害 |
 | 22 | 马仙洪 | 5 | 全性 | 守护 | 神机百炼：护盾与法器 |
 | 23 | 陆瑾 | 5 | 天师府 | 守护 | 逆生：团队护盾与减伤 |
-| 24 | 张之维 | — | 天师府 | 术士 | Boss only: 天师度，全场雷法 |
+| 24 | 诸葛萌 | 2 | 武侯派 | 术士 | 萌火：追踪残血目标的小范围魔法 |
+| 25 | 风雅雅 | 2 | 天下会 | 远程 | 灵雀：灵体风暴与追击 |
+| 26 | 吴曼 | 3 | 全性 | 刺客 | 噬魂：处决残血目标并回能 |
+| 27 | 贾正亮 | 3 | 天师府 | 远程 | 飞针：直线物理弹幕 |
+| 28 | 梁挺 | 4 | 全性 | 近战 | 铁拳：前方范围物理重击 |
+| 29 | 张予德 | 4 | 哪都通 | 近战 | 炁体：突进处决并回复生命 |
+| 30 | 陈金魁 | 4 | 武侯派 | 远程 | 金魁符：远距离范围术法 |
+| 31 | 关石花 | 4 | 天下会 | 术士 | 出马：全场灵契风暴 |
+| 32 | 张之维 | — | 天师府 | 术士 | Boss only: 天师度，全场雷法 |
 
 Stars: 1/2/3 use unified 1×, 2×, 3.6× base attributes. Selling refunds
 `cost`, `3*cost`, or `9*cost`. Merging prefers a base already deployed or
@@ -177,6 +191,10 @@ bucket):
 | 玄玉圭 | +35% AP |
 | 金刚罩 | +55 armor |
 | 追风铃 | +35% attack speed |
+| 破煞锥 | +20% crit |
+| 玄铁令 | +40% crit damage |
+| 血饮袋 | +10% lifesteal |
+| 护身符 | +15% max-HP start shield |
 
 Item drops occur after rounds 3, 5, 7, 9, and 11; round 11 adds one more.
 Augments are offered after rounds 2, 5, 8, and 11:
@@ -199,6 +217,12 @@ Augments are offered after rounds 2, 5, 8, and 11:
 | 回天 | Heal 10 HP on a combat win |
 | 藏宝 | Immediately gain three items |
 | 息壤 | Interest cap +3 |
+| 金钟 | All units +15% max-HP start shield |
+| 破锋 | All units +20% crit |
+| 绝命 | All units +35% crit damage |
+| 饮血 | All units +12% lifesteal |
+| 广纳 | Deploy cap +1 |
+| 开源 | +3 gold each round |
 
 Augments are not UI-only: their effects are folded into `CombatMods` and the
 serialized snapshot, and the run tests assert both the economy and combat
@@ -295,16 +319,24 @@ Career records use `storage_int` / `set_storage_int` host calls, which map to
 small namespaced `localStorage` integers. The host catches storage failures and
 returns fallbacks; records are optional presentation state, never game rules.
 
+The shared runtime now exposes a small `bindPageTools()` hook for the Yiren
+page: a `data-fullscreen-toggle` button enters or leaves fullscreen and hides
+itself when the Fullscreen API is unavailable, while a portrait rotate hint
+asks phone players to rotate. Landscape short-height CSS trims page chrome; the
+game itself still renders at its 1280×720 logical size.
+
 ## Tests
 
 `game` tests cover:
 
-- content contracts (24 buyable units, boss, five factions/roles, ten items,
-  sixteen augments, twelve opponents, ability variety);
+- content contracts (32 buyable units, boss id 32, five factions/roles,
+  fourteen items, twenty-two augments, twelve opponents, ability variety);
 - shop odds/pools/refresh/purchase/full bench;
 - interest, streak, XP levels, and round income;
 - merge base selection, item transfer, and star refunds;
 - synergy dedupe, thresholds, and combat modifiers;
+- home-element detection and the +10% damage/+10 energy bonus, plus the new
+  crit, crit-damage, lifesteal, shield, extra-deploy, and gold content;
 - fixed-tick determinism, finite state, shields, lifesteal, stun, slow, burn,
   time stop, and boss outcomes;
 - AI same-seed repeatability, unit count, cost caps, budgets, and boss gear;
@@ -316,8 +348,8 @@ returns fallbacks; records are optional presentation state, never game rules.
 - career records updating once per completed run;
 - per-round history and run-wide damage aggregation, including sorted damage
   leaderboards;
-- a deterministic focused buying plan on seed `2024` reaching victory over
-  张之维 with 40 HP.
+- a deterministic focused buying plan on seed `59` reaching victory over
+  张之维 with 31 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, the shop/bench/synergy HUD, and the end-panel recap.
@@ -339,7 +371,7 @@ ids to 3D actors, replay tick events for animation, keep the same rules package,
 and leave Canvas2D as the fallback. That requires a separate WebGPU build and
 compatibility budget, so it is deferred.
 
-Other follow-ups: expand to 30+ units, 20+ items, and 20+ augments; run
+Other follow-ups: expand to 40+ units, 18+ items, and 30+ augments; run
 seed-by-seed balance and human playtests; layer richer hit/skill audio and
-animation over the existing procedural cues; and add mobile layout and
-long-press/drag polish without weakening the keyboard path.
+animation over the existing procedural cues; and add a dedicated mobile layout
+and long-press/drag polish without weakening the keyboard path.

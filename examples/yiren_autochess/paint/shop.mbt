@@ -120,6 +120,12 @@ fn draw_shop_card(
   sketch.text(@game.faction_name(def.faction), rect.x + 40.0, rect.y + 33.0)
   sketch.fill(muted)
   sketch.text(@game.role_name(def.role), rect.x + 40.0 + 44.0, rect.y + 33.0)
+  sketch.fill(faction_color(def.faction).with_alpha(0.95))
+  sketch.text(
+    "\{@game.element_name(@game.faction_element(def.faction))}行",
+    rect.x + 118.0,
+    rect.y + 33.0,
+  )
   sketch.fill(paper_dim.with_alpha(0.90))
   sketch.text_size(12.0)
   sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)

@@ -22,6 +22,12 @@ project follows the 0.x compatibility policy in
   toggle, and local career records for best round, best winning HP, runs, and
   wins. Content grows to 24 buyable units, 10 items, and 16 augments, including
   multi-augment gold, win-heal, item-grant, and interest-cap stacking.
+- Yiren Autochess deepens the slice to 32 buyable units, 14 items, and 22
+  augments; the boss moves to id 32. A new 五行本命格 rule gives a unit on its
+  faction's element cell +10% damage and +10 starting energy. Shop state now
+  includes a stable `element` field, and the page adds a shared-runtime
+  fullscreen toggle, a portrait rotate hint, and landscape short-height chrome
+  trimming. The deterministic full run now uses seed 59 and wins with 31 HP.
 - Yiren Autochess now keeps a per-round history and a run-wide, sorted damage
   board. Each result shows the fight's top three damage dealers, and the end
   screen adds a 12-round win/loss strip, total damage, highest single-fight

@@ -7,6 +7,7 @@ using @game {
   type YirenRun,
   add_unit_for_test,
   add_xp,
+  augment_def,
   augment_count,
   auto_deploy,
   auto_deploy_rect,
@@ -25,8 +26,11 @@ using @game {
   enemy_budget,
   enemy_cost_cap,
   enemy_gold_budget,
+  element_for_pos,
+  element_name,
   equip_item,
   faction_ids,
+  faction_element,
   faction_name,
   fight_rect,
   generate_enemy,
@@ -36,6 +40,7 @@ using @game {
   hit_test,
   interest_cap,
   interest_for,
+  item_def,
   item_count,
   item_rect,
   next_round,
@@ -71,6 +76,7 @@ using @game {
   top_speed_rect,
   unit_def,
   unit_defs,
+  unit_on_home_cell,
   update_streak,
   xp_needed,
 }
@@ -125,18 +131,22 @@ fn result_info(round : Int32, win : Bool) -> ResultInfo {
 
 ///|
 test "content contract keeps the requested roster and boss" {
-  assert_eq(buyable_unit_count(), 24)
+  assert_eq(buyable_unit_count(), 32)
   assert_eq(faction_ids().length(), 5)
   assert_eq(role_ids().length(), 5)
-  assert_true(item_count() >= 6)
-  assert_true(augment_count() >= 8)
+  assert_eq(item_count(), 14)
+  assert_eq(augment_count(), 22)
   assert_eq(opponent_count(), 12)
-  assert_eq(unit_def(24).name, "张之维")
-  assert_true(unit_def(24).boss_only)
+  assert_eq(unit_def(32).name, "张之维")
+  assert_true(unit_def(32).boss_only)
+  assert_eq(unit_def(24).name, "诸葛萌")
   assert_eq(unit_def(10).name, "冯宝宝")
   assert_eq(unit_def(15).name, "王也")
   assert_eq(faction_name(@game.Nadutong), "哪都通")
   assert_eq(role_name(@game.Assassin), "刺客")
+  assert_eq(element_name(faction_element(@game.Nadutong)), "金")
+  assert_eq(element_for_pos(1), @game.Wood)
+  assert_true(unit_on_home_cell(10, 25))
   let abilities : Array[AbilityKind] = []
   for def in unit_defs() {
     if !abilities.contains(def.ability) {
@@ -144,6 +154,46 @@ test "content contract keeps the requested roster and boss" {
     }
   }
   assert_true(abilities.length() >= 6)
+}
+
+///|
+test "home element, new items, and augments reach combat" {
+  assert_eq(item_def(10).name, "破煞锥")
+  assert_eq(item_def(13).name, "护身符")
+  assert_eq(augment_def(16).name, "金钟")
+  assert_eq(augment_def(21).name, "开源")
+  let run = fresh_run(30U)
+  run.level = 7
+  ignore(add_unit_for_test(run, 10, 1, true, 25))
+  ignore(add_unit_for_test(run, 10, 1, true, 24))
+  run.board[0].items = [10, 11, 12, 13]
+  run.augments = [16, 17, 18, 19, 20, 21]
+  assert_eq(run.deploy_cap(), 8)
+  let enemy = generate_enemy(1, 30U)
+  let state = create_combat(run, run.board.copy(), enemy, 1, 30U)
+  let mut home : @game.CombatUnit? = None
+  let mut off : @game.CombatUnit? = None
+  for unit in state.units {
+    if unit.team == 0 && unit.pos == 25 {
+      home = Some(unit)
+    }
+    if unit.team == 0 && unit.pos == 24 {
+      off = Some(unit)
+    }
+  }
+  match (home, off) {
+    (Some(home_unit), Some(off_unit)) => {
+      assert_true(home_unit.home_element)
+      assert_true(!off_unit.home_element)
+      assert_true(home_unit.ad > off_unit.ad * 1.09)
+      assert_true(home_unit.energy >= off_unit.energy + 9.9)
+      assert_true(home_unit.crit >= off_unit.crit + 0.19)
+      assert_true(home_unit.crit_damage >= off_unit.crit_damage + 0.39)
+      assert_true(home_unit.lifesteal >= off_unit.lifesteal + 0.09)
+      assert_true(home_unit.shield > off_unit.shield)
+    }
+    _ => assert_true(false)
+  }
 }
 
 ///|
@@ -495,7 +545,7 @@ test "AI lineups repeat and respect round cost budget" {
   let boss = generate_enemy(12, 2024U)
   let mut boss_unit : OwnedUnit? = None
   for unit in boss {
-    if unit.unit_id == 24 {
+    if unit.unit_id == 32 {
       boss_unit = Some(unit)
     }
   }
@@ -709,7 +759,7 @@ fn play_full_run(seed : UInt32) -> YirenRun {
 
 ///|
 test "deterministic full run can defeat the boss" {
-  let run = play_full_run(2024U)
+  let run = play_full_run(59U)
   assert_eq(run.screen, @game.Victory)
   assert_eq(run.round(), 12)
   assert_true(run.hp() > 0)

@@ -49,6 +49,7 @@ fn json_shop(run : YirenRun) -> String {
       "\"star\":1",
       "\"faction\":" + json_string(faction_name(def.faction)),
       "\"role\":" + json_string(role_name(def.role)),
+      "\"element\":" + json_string(element_name(faction_element(def.faction))),
     ]
     parts.push("{" + fields.join(",") + "}")
   }

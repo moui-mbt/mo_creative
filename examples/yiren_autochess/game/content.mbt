@@ -13,6 +13,18 @@ pub(all) enum Faction {
 }
 
 ///|
+/// The five board elements double as faction identities. A unit standing on
+/// its faction's element cell gains the home-cell bonus in combat.
+#derive(Eq, Debug)
+pub(all) enum Element {
+  Metal
+  Wood
+  Water
+  Fire
+  Earth
+}
+
+///|
 #derive(Eq, Debug)
 pub(all) enum Role {
   Melee
@@ -630,11 +642,179 @@ let unit_table : Array[UnitDef] = [
     0.0,
     "逆生：团队护盾与减伤",
   ),
+  unit(
+    24,
+    "诸葛萌",
+    "萌",
+    2,
+    Wuhou,
+    Mage,
+    Blast,
+    LowestHp,
+    400.0,
+    18.0,
+    48.0,
+    16.0,
+    24.0,
+    0.70,
+    3.0,
+    145.0,
+    1.0,
+    0.0,
+    "萌火：追踪残血目标的小范围魔法",
+  ),
+  unit(
+    25,
+    "风雅雅",
+    "雅",
+    2,
+    Tianxiahui,
+    Ranged,
+    Storm,
+    Nearest,
+    390.0,
+    42.0,
+    32.0,
+    18.0,
+    26.0,
+    0.80,
+    3.0,
+    135.0,
+    1.0,
+    0.0,
+    "灵雀：灵体风暴与追击",
+  ),
+  unit(
+    26,
+    "吴曼",
+    "曼",
+    3,
+    Quanxing,
+    Assassin,
+    Execute,
+    LowestHp,
+    520.0,
+    62.0,
+    28.0,
+    24.0,
+    26.0,
+    0.92,
+    1.0,
+    155.0,
+    0.0,
+    0.0,
+    "噬魂：处决残血目标并回能",
+  ),
+  unit(
+    27,
+    "贾正亮",
+    "亮",
+    3,
+    Tianshi,
+    Ranged,
+    Bolt,
+    Nearest,
+    500.0,
+    58.0,
+    34.0,
+    28.0,
+    34.0,
+    0.84,
+    4.0,
+    160.0,
+    0.0,
+    0.0,
+    "飞针：直线物理弹幕",
+  ),
+  unit(
+    28,
+    "梁挺",
+    "挺",
+    4,
+    Quanxing,
+    Melee,
+    Blast,
+    Front,
+    720.0,
+    74.0,
+    30.0,
+    40.0,
+    34.0,
+    0.76,
+    1.0,
+    175.0,
+    2.0,
+    0.0,
+    "铁拳：前方范围物理重击",
+  ),
+  unit(
+    29,
+    "张予德",
+    "予",
+    4,
+    Nadutong,
+    Melee,
+    Execute,
+    LowestHp,
+    660.0,
+    76.0,
+    40.0,
+    34.0,
+    36.0,
+    0.88,
+    1.0,
+    185.0,
+    0.0,
+    0.0,
+    "炁体：突进处决并回复生命",
+  ),
+  unit(
+    30,
+    "陈金魁",
+    "魁",
+    4,
+    Wuhou,
+    Ranged,
+    Blast,
+    LowestHp,
+    600.0,
+    36.0,
+    88.0,
+    28.0,
+    46.0,
+    0.72,
+    4.0,
+    190.0,
+    2.0,
+    0.0,
+    "金魁符：远距离范围术法",
+  ),
+  unit(
+    31,
+    "关石花",
+    "花",
+    4,
+    Tianxiahui,
+    Mage,
+    Storm,
+    Team,
+    640.0,
+    28.0,
+    84.0,
+    32.0,
+    42.0,
+    0.68,
+    4.0,
+    200.0,
+    3.0,
+    0.0,
+    "出马：全场灵契风暴",
+  ),
 ]
 
 ///|
 let boss_def : UnitDef = {
-  id: 24,
+  id: 32,
   name: "张之维",
   glyph: "维",
   cost: 5,
@@ -692,6 +872,49 @@ pub fn faction_name(faction : Faction) -> String {
 }
 
 ///|
+pub fn element_name(element : Element) -> String {
+  match element {
+    Metal => "金"
+    Wood => "木"
+    Water => "水"
+    Fire => "火"
+    Earth => "土"
+  }
+}
+
+///|
+pub fn faction_element(faction : Faction) -> Element {
+  match faction {
+    Nadutong => Metal
+    Quanxing => Fire
+    Tianshi => Water
+    Wuhou => Earth
+    Tianxiahui => Wood
+  }
+}
+
+///|
+pub fn element_for_pos(pos : Int32) -> Element {
+  match pos.max(0) % 5 {
+    0 => Metal
+    1 => Wood
+    2 => Water
+    3 => Fire
+    _ => Earth
+  }
+}
+
+///|
+pub fn unit_element(unit_id : Int32) -> Element {
+  faction_element(unit_def(unit_id).faction)
+}
+
+///|
+pub fn unit_on_home_cell(unit_id : Int32, pos : Int32) -> Bool {
+  unit_element(unit_id) == element_for_pos(pos)
+}
+
+///|
 pub fn role_name(role : Role) -> String {
   match role {
     Melee => "近战"
@@ -743,6 +966,10 @@ pub(all) enum ItemKind {
   SpeedPct
   HealAfterCast
   EnergyFlat
+  CritChance
+  CritDamage
+  Lifesteal
+  StartShield
 }
 
 ///|
@@ -838,6 +1065,38 @@ let item_table : Array[ItemDef] = [
     value: 0.35,
     description: "攻速 +35%",
   },
+  {
+    id: 10,
+    name: "破煞锥",
+    glyph: "煞",
+    kind: CritChance,
+    value: 0.20,
+    description: "暴击 +20%",
+  },
+  {
+    id: 11,
+    name: "玄铁令",
+    glyph: "铁",
+    kind: CritDamage,
+    value: 0.40,
+    description: "暴击伤害 +40%",
+  },
+  {
+    id: 12,
+    name: "血饮袋",
+    glyph: "血",
+    kind: Lifesteal,
+    value: 0.10,
+    description: "吸血 +10%",
+  },
+  {
+    id: 13,
+    name: "护身符",
+    glyph: "身",
+    kind: StartShield,
+    value: 0.15,
+    description: "开局护盾 +15% 最大生命",
+  },
 ]
 
 ///|
@@ -870,6 +1129,11 @@ pub(all) enum AugmentKind {
   WinHeal
   GrantItems
   InterestCap
+  ShieldPct
+  CritBonus
+  CritDamageBonus
+  Lifesteal
+  ExtraDeploy
 }
 
 ///|
@@ -1012,6 +1276,54 @@ let augment_table : Array[AugmentDef] = [
     kind: InterestCap,
     value: 3.0,
     description: "利息上限 +3",
+  },
+  {
+    id: 16,
+    name: "金钟",
+    glyph: "钟",
+    kind: ShieldPct,
+    value: 0.15,
+    description: "所有棋子开局护盾 +15% 最大生命",
+  },
+  {
+    id: 17,
+    name: "破锋",
+    glyph: "锋",
+    kind: CritBonus,
+    value: 0.20,
+    description: "所有棋子暴击 +20%",
+  },
+  {
+    id: 18,
+    name: "绝命",
+    glyph: "绝",
+    kind: CritDamageBonus,
+    value: 0.35,
+    description: "所有棋子暴击伤害 +35%",
+  },
+  {
+    id: 19,
+    name: "饮血",
+    glyph: "饮",
+    kind: Lifesteal,
+    value: 0.12,
+    description: "所有棋子吸血 +12%",
+  },
+  {
+    id: 20,
+    name: "广纳",
+    glyph: "纳",
+    kind: ExtraDeploy,
+    value: 1.0,
+    description: "上阵上限 +1",
+  },
+  {
+    id: 21,
+    name: "开源",
+    glyph: "源",
+    kind: GoldBonus,
+    value: 3.0,
+    description: "每回合额外 +3 炁币",
   },
 ]
 

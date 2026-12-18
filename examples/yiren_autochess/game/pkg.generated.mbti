@@ -29,6 +29,10 @@ pub const COMBAT_MAX_TICKS : Int32 = 1350
 
 pub const COMBAT_TICKS_PER_SECOND : Int32 = 30
 
+pub const HOME_ELEMENT_DAMAGE_BONUS : Double = 0.10
+
+pub const HOME_ELEMENT_ENERGY : Double = 10.0
+
 pub const LOGICAL_HEIGHT : Double = 720.0
 
 pub const LOGICAL_WIDTH : Double = 1280.0
@@ -97,6 +101,10 @@ pub fn cycle_speed(YirenRun) -> Unit
 
 pub fn damage_unit(CombatState, Int32, Int32, Double, Bool, Bool) -> Double
 
+pub fn element_for_pos(Int32) -> Element
+
+pub fn element_name(Element) -> String
+
 pub fn empty_mods() -> CombatMods
 
 pub fn enemy_budget(Int32) -> Int32
@@ -110,6 +118,8 @@ pub fn equip_item(YirenRun, Int32, Int32) -> Bool
 pub fn faction_color(Faction) -> (Int32, Int32, Int32)
 
 pub fn faction_count(Array[OwnedUnit], Faction) -> Int32
+
+pub fn faction_element(Faction) -> Element
 
 pub fn faction_ids() -> Array[Faction]
 
@@ -253,6 +263,10 @@ pub fn unit_def(Int32) -> UnitDef
 
 pub fn unit_defs() -> Array[UnitDef]
 
+pub fn unit_element(Int32) -> Element
+
+pub fn unit_on_home_cell(Int32, Int32) -> Bool
+
 pub fn unit_power(OwnedUnit) -> Int32
 
 pub fn update_streak(YirenRun, Bool, Bool) -> Unit
@@ -296,6 +310,11 @@ pub(all) enum AugmentKind {
   WinHeal
   GrantItems
   InterestCap
+  ShieldPct
+  CritBonus
+  CritDamageBonus
+  Lifesteal
+  ExtraDeploy
 }
 
 #derive(Eq, @debug.Debug)
@@ -415,6 +434,7 @@ pub(all) struct CombatUnit {
   mut heal_dealt : Double
   mut kills : Int32
   mut last_target : Int32
+  home_element : Bool
 }
 
 #derive(Eq, @debug.Debug)
@@ -441,6 +461,15 @@ pub(all) struct DragState {
   mut x : Double
   mut y : Double
   mut moved : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Element {
+  Metal
+  Wood
+  Water
+  Fire
+  Earth
 }
 
 #derive(Eq, @debug.Debug)
@@ -495,6 +524,10 @@ pub(all) enum ItemKind {
   SpeedPct
   HealAfterCast
   EnergyFlat
+  CritChance
+  CritDamage
+  Lifesteal
+  StartShield
 }
 
 #derive(Eq, @debug.Debug)

@@ -467,9 +467,9 @@ Yiren Autochess also has a p5-only presentation package at
 `examples/yiren_autochess/paint/`; it imports `game/` and `p5/` but owns no
 rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`,
 `auto_deploy`, `DragState`/`pointer_release_at`, `SoundEvent`/`sound_id`, and
-the career-record accessors, plus `RoundRecord`/`DamageLine`, `history`,
-`damage_board`, and `total_player_damage` for run recaps, are example-level
-APIs documented in
+the career-record accessors, plus `Element`/`faction_element`/`element_for_pos`
+for 五行本命格, `RoundRecord`/`DamageLine`, `history`, `damage_board`, and
+`total_player_damage` for run recaps, are example-level APIs documented in
 [`yiren-autochess.md`](yiren-autochess.md), not additions to the root package.
 
 The shared Canvas2D surface is `examples/browser_canvas/`, and

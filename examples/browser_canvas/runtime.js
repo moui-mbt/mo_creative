@@ -1162,6 +1162,40 @@ function bindInput() {
   );
 }
 
+function bindPageTools() {
+  const toggle = document.querySelector("[data-fullscreen-toggle]");
+  if (!toggle) {
+    return;
+  }
+  const supported = Boolean(
+    document.fullscreenEnabled &&
+      document.documentElement.requestFullscreen,
+  );
+  if (!supported) {
+    toggle.hidden = true;
+    return;
+  }
+  const options = { signal: lifecycleController.signal };
+  const sync = () => {
+    const active = Boolean(document.fullscreenElement);
+    toggle.textContent = active ? "退出全屏" : "全屏";
+    toggle.setAttribute("aria-pressed", String(active));
+  };
+  toggle.addEventListener(
+    "click",
+    () => {
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      } else {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    },
+    options,
+  );
+  document.addEventListener("fullscreenchange", sync, options);
+  sync();
+}
+
 function bindLifecycle() {
   const options = { signal: lifecycleController.signal };
   window.addEventListener(
@@ -1223,6 +1257,7 @@ async function boot() {
   setState("loading");
   configureCanvas();
   bindInput();
+  bindPageTools();
   bindLifecycle();
   const response = await fetch("./app.wasm", { cache: "no-store" });
   if (!response.ok) {

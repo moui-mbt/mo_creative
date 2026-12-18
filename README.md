@@ -334,7 +334,7 @@ PNG/JPEG 解码器，也不读取文件或 URL**。详见
 | **Meteor Break** | 挡板、陨石、砖块、生命与波次 | 拖动 / A D 移动，点击 / Space 发球，R 重开 |
 | **Moon Snake** | 网格贪吃蛇，食物成长、碰撞与重开 | 方向键 / WASD / 滑动，R 重开 |
 | **Platformer Lab** | 120 Hz 平台跳跃；金币、坠落重生、终点传送门，HUD 显示 coyote / buffer 窗口 | A / D 或方向键移动，Space / W 跳跃，R 重开，触屏左右移动与中间跳跃 |
-| **Yiren Autochess** | 12 回合单机自走棋；商店、合成、羁绊、10 法器、16 卦象、时停、Boss、生涯记录、伤害榜与通关复盘 | Enter 开始/继续，1–5 买牌，拖拽或 A 布阵，Space 迎战，Q 时停，F 速度，X 出售，H 帮助 |
+| **Yiren Autochess** | 12 回合单机自走棋；商店、合成、羁绊、五行本命格、14 法器、22 卦象、时停、Boss、生涯记录、伤害榜与通关复盘 | Enter 开始/继续，1–5 买牌，拖拽或 A 布阵，Space 迎战，Q 时停，F 速度，X 出售，H 帮助 |
 
 六款游戏复用根包的固定步长、种子随机、AABB/圆碰撞、粒子、相机和
 Canvas2D Toy 桥，但各自拥有独立的规则包；Platformer Lab 另外复用
@@ -502,11 +502,11 @@ wasm-gc 下运行。image playground 还覆盖真实 host RGBA 合成帧、滤�
 [`docs/performance.md`](docs/performance.md) 与
 [`docs/accessibility.md`](docs/accessibility.md)。
 
-异人棋局的 15 个 game 测试覆盖商店概率/有限池、经济与连胜、合成与出售、
+异人棋局的 16 个 game 测试覆盖商店概率/有限池、经济与连胜、合成与出售、
 羁绊去重与战斗修正、固定 tick 确定性、护盾/吸血/状态/时停、AI 预算与
-同 seed 复现、12 回合流程、1280×720 命中布局、一键布阵、拖拽布阵、
-程序化音效静音、生涯记录、回合历史与全局伤害聚合，以及 seed 2024 的确定性
-Boss 胜利（剩余 40 命数）；paint 的 4 个测试覆盖确定性帧、reduced-motion、
+同 seed 复现、五行本命格、12 回合流程、1280×720 命中布局、一键布阵、
+拖拽布阵、程序化音效静音、生涯记录、回合历史与全局伤害聚合，以及 seed 59
+的确定性 Boss 胜利（剩余 31 命数）；paint 的 4 个测试覆盖确定性帧、reduced-motion、
 规划 HUD 与结算复盘。
 
 CI 结构：

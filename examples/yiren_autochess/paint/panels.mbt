@@ -644,14 +644,16 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "2 星 = 2× 基础属性；3 星 = 3.6× 基础属性。", "只有已上阵的不同棋子计入羁绊；备战席与重复 copie 不计。",
       "阵营 2/3/4 件套，职业 2/3 件套；右侧实时显示下一档差几人。",
       "升星不会额外叠加羁绊；换阵时留意不要拆散关键件套。",
+      "棋盘每格有五行；棋子站上本命行格（阵营对应五行）时伤害 +10%、起始能量 +10。",
       "一键布阵按战力贪心填满上阵位，适合快速验证阵容。",
     ],
     [
       "法器与卦象", "法器栏最多 10 件；点法器再点棋子即可装备，每名棋子最多 3 件。",
-      "法器效果为加法乘区：雷纹符攻击、八卦盘法强、护心镜护甲、",
-      "疾风履攻速、回春囊施放后回血、聚炁珠起始能量。", "第 3/5/7/9/11 回合后掉落法器；第 11 回合额外再给 1 件。",
-      "第 2/5/8/11 回合后三选一卦象：聚财、淬体、通炁、杀伐、",
-      "疾行、回春、藏器、命数。卦象会进入战斗快照与结算。",
+      "法器覆盖攻击、法强、护甲、攻速、回春、起始能量、暴击、",
+      "暴击伤害、吸血与开局护盾；同类百分比在各自乘区相加。",
+      "第 3/5/7/9/11 回合后掉落法器；第 11 回合额外再给 1 件。",
+      "第 2/5/8/11 回合后三选一卦象，效果含经济、生命、能量、",
+      "伤害、攻速、暴击、吸血、护盾、上阵位与法器掉落。",
     ],
     [
       "战斗、时停与快捷键", "30 tick/秒固定逻辑；战斗最长 45 秒，时限按剩余总生命判定。",
@@ -936,16 +938,28 @@ fn draw_selection_panel(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
           let def = @game.unit_def(unit.unit_id)
           sketch.fill(paper)
           sketch.text_style(@p5.TextStyle::Bold)
-          sketch.text_size(14.0)
+          sketch.text_size(13.0)
           sketch.text(
-            "\{def.name} · \{star_text(unit.star)} · \{@game.faction_name(def.faction)}/\{@game.role_name(def.role)}",
+            "\{def.name} · \{star_text(unit.star)} · \{@game.faction_name(def.faction)}/\{@game.role_name(def.role)} · \{@game.element_name(@game.faction_element(def.faction))}行",
             802.0,
             500.0,
+            max_width=444.0,
           )
           sketch.fill(muted)
           sketch.text_style(@p5.TextStyle::Normal)
           sketch.text_size(11.0)
-          sketch.text(def.ability_text, 802.0, 520.0, max_width=444.0)
+          let home_text = if unit.pos >= 0 &&
+            @game.unit_on_home_cell(unit.unit_id, unit.pos) {
+            " · 本命格已生效"
+          } else {
+            ""
+          }
+          sketch.text(
+            def.ability_text + home_text,
+            802.0,
+            520.0,
+            max_width=444.0,
+          )
           let item_text = if unit.items.length() == 0 {
             "未装备法器"
           } else {
