@@ -34,6 +34,17 @@ project follows the 0.x compatibility policy in
   the 28,800 chunk calls previously made for every 640×360 frame. Local Image
   Playground runs improved from roughly 35 FPS to roughly 40 FPS; the 32-byte
   image-upload ABI is unchanged.
+- The shared Canvas2D host now uses `medium` image smoothing instead of `high`.
+  High-quality resampling made the low-resolution image upscales miss every
+  second vsync in software-rendered Chromium. The local gate moved Host Frame
+  Player from 39.78 FPS / 33.4 ms p95 to 59.90 FPS / 16.7 ms p95 and Image
+  Playground from 40.22 FPS / 33.4 ms p95 to 60.00 FPS / 16.7 ms p95.
+- `npm run smoke` now asserts that a stable Image Playground frame keeps
+  recording cache hits without additional uploads, and that active and idle
+  image-cache buffers stay within their configured bounds after more than eight
+  distinct digests force LRU eviction. It also records the canvas smoothing
+  quality, enforces a 25 ms host-frame generation/upload budget, and exercises
+  runtime frame-size changes.
 
 ## [0.1.4] - 2026-12-18
 

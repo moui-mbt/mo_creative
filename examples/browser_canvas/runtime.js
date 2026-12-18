@@ -44,6 +44,20 @@ const imageFreeList = [];
 let cachedImageBytes = 0;
 let freeImageBytes = 0;
 let imageUseClock = 0;
+const imageCacheStats = {
+  hits: 0,
+  uploads: 0,
+  evictions: 0,
+  entries: 0,
+  cachedBytes: 0,
+  freeEntries: 0,
+  freeBytes: 0,
+  maxEntries: MAX_CACHED_IMAGE_COUNT,
+  maxBytes: MAX_CACHED_IMAGE_BYTES,
+  maxFreeEntries: MAX_FREE_IMAGE_COUNT,
+  maxFreeBytes: MAX_FREE_IMAGE_BYTES,
+};
+window.__moCreativeImageCacheStats = imageCacheStats;
 const imageScratch = document.createElement("canvas");
 const imageScratchContext = imageScratch.getContext("2d");
 const imageTintScratch = document.createElement("canvas");
@@ -138,6 +152,13 @@ function setState(value) {
   window[stateKey] = value;
 }
 
+function syncImageCacheStats() {
+  imageCacheStats.entries = imageContentCache.size;
+  imageCacheStats.cachedBytes = cachedImageBytes;
+  imageCacheStats.freeEntries = imageFreeList.length;
+  imageCacheStats.freeBytes = freeImageBytes;
+}
+
 function createImageEntry(width, height) {
   let imageData;
   try {
@@ -178,6 +199,7 @@ function acquireImageEntry(width, height) {
     if (entry.width === width && entry.height === height) {
       imageFreeList.splice(index, 1);
       freeImageBytes -= entry.length;
+      syncImageCacheStats();
       return entry;
     }
   }
@@ -198,6 +220,7 @@ function trimFreeImageEntries() {
     dropped.view = null;
     dropped.context = null;
   }
+  syncImageCacheStats();
 }
 
 function evictImageEntries(keep) {
@@ -217,6 +240,7 @@ function evictImageEntries(keep) {
     imageContentCache.delete(oldest.key);
     imageHandles.delete(oldest.handle);
     cachedImageBytes -= oldest.length;
+    imageCacheStats.evictions += 1;
     oldest.key = "";
     oldest.handle = 0;
     oldest.ready = false;
@@ -243,7 +267,9 @@ function configureCanvas() {
   canvas.height = Math.round(LOGICAL_HEIGHT * dpr);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
+  // "high" forces expensive resampling on Canvas2D upscales; medium keeps
+  // full-rate animation on software-rendered headless and low-end browsers.
+  ctx.imageSmoothingQuality = "medium";
 }
 
 function colorChannels(r, g, b) {
@@ -482,6 +508,7 @@ const canvasImports = {
     const cached = imageContentCache.get(key);
     if (cached) {
       cached.lastUsed = ++imageUseClock;
+      imageCacheStats.hits += 1;
       return cached.handle;
     }
     const entry = acquireImageEntry(imageWidth, imageHeight);
@@ -497,6 +524,7 @@ const canvasImports = {
     imageContentCache.set(key, entry);
     cachedImageBytes += entry.length;
     evictImageEntries(entry);
+    syncImageCacheStats();
     return handle;
   },
 
@@ -512,6 +540,7 @@ const canvasImports = {
     try {
       entry.context.putImageData(entry.imageData, 0, 0);
       entry.ready = true;
+      imageCacheStats.uploads += 1;
     } catch (error) {
       entry.ready = false;
       console.error("commit_cached_image: RGBA upload failed", error);
@@ -580,6 +609,7 @@ const canvasImports = {
       cachedImageBytes -= entry.length;
       entry.key = "";
       entry.ready = false;
+      syncImageCacheStats();
     }
     reusableImage = entry;
   },

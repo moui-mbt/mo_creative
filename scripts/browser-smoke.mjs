@@ -221,6 +221,10 @@ async function measureCanvas(page) {
       height: canvas.height,
       cssWidth: box.width,
       cssHeight: box.height,
+      imageSmoothingQuality:
+        "imageSmoothingQuality" in context
+          ? context.imageSmoothingQuality
+          : null,
       distinctColors: colors.size,
       lumaMean: mean,
       lumaVariance: variance,
@@ -290,6 +294,14 @@ async function inspectPage(page, url, label, stateKey) {
       `${label}: canvas CSS size is too small (${metrics.cssWidth}x${metrics.cssHeight})`,
     );
   }
+  if (
+    metrics.imageSmoothingQuality !== null &&
+    metrics.imageSmoothingQuality !== "medium"
+  ) {
+    fail(
+      `${label}: image smoothing quality is ${metrics.imageSmoothingQuality}, expected medium`,
+    );
+  }
   const aspect = metrics.width / metrics.height;
   if (Math.abs(aspect - 16 / 9) > 0.03) {
     fail(`${label}: canvas aspect ratio is ${aspect.toFixed(3)}, expected 16:9`);
@@ -347,6 +359,9 @@ async function inspectFramePlayer(page, label) {
       webmDisabled: Boolean(webmButton?.disabled),
       support: window.__framePlayerExportSupport ?? null,
       frameCount: window.__framePlayerFrameCount ?? 0,
+      perf: window.__framePlayerPerfStats
+        ? { ...window.__framePlayerPerfStats }
+        : null,
     };
   });
   if (!ui.sourceLabel.toLowerCase().includes("host-supplied frames, no built-in decoder")) {
@@ -373,6 +388,15 @@ async function inspectFramePlayer(page, label) {
   if (ui.frameCount < 1) {
     fail(`${label}: no host frame reached MoonBit`);
   }
+  if (!ui.perf || ui.perf.samples < 1) {
+    fail(`${label}: host frame timing samples are missing`);
+  }
+  if (ui.perf.averageTotalMs >= 25) {
+    fail(
+      `${label}: host frame generation/upload averaged ` +
+        `${ui.perf.averageTotalMs.toFixed(2)}ms, above the 25ms budget`,
+    );
+  }
   const before = ui.playPressed;
   await page.locator("#play-toggle").click();
   await page.waitForTimeout(150);
@@ -382,7 +406,34 @@ async function inspectFramePlayer(page, label) {
   }
   await page.locator("#play-toggle").click();
   await page.waitForTimeout(80);
-  return ui;
+  const beforeResize = await page.evaluate(() => ({
+    frameCount: window.__framePlayerFrameCount ?? 0,
+  }));
+  await page.locator("#frame-size").selectOption("320x180");
+  await page.waitForTimeout(500);
+  const resize = await page.evaluate(() => ({
+    frameCount: window.__framePlayerFrameCount ?? 0,
+    size: document.querySelector("#frame-size")?.value ?? "",
+    perf: window.__framePlayerPerfStats
+      ? { ...window.__framePlayerPerfStats }
+      : null,
+  }));
+  if (resize.size !== "320x180") {
+    fail(`${label}: frame size control did not switch to 320x180`);
+  }
+  if (resize.frameCount <= beforeResize.frameCount) {
+    fail(
+      `${label}: resized host frames stopped reaching MoonBit ` +
+        `(${beforeResize.frameCount} -> ${resize.frameCount})`,
+    );
+  }
+  if (!resize.perf || resize.perf.averageTotalMs >= 25) {
+    fail(
+      `${label}: resized host frame timing is above the 25ms budget: ` +
+        JSON.stringify(resize.perf),
+    );
+  }
+  return { ...ui, resize };
 }
 
 async function inspectVideoPlayer(page, label) {
@@ -693,6 +744,78 @@ async function inspectImagePlayground(page, label) {
   if (Number(await page.locator("#strength").inputValue()) !== 1) {
     fail(`${label}: reset did not restore strength 1.00`);
   }
+  const cacheBefore = await page.evaluate(() => {
+    const stats = window.__moCreativeImageCacheStats;
+    return stats ? { ...stats } : null;
+  });
+  if (!cacheBefore || cacheBefore.uploads < 1 || cacheBefore.hits < 1) {
+    fail(
+      `${label}: image upload cache did not record uploads and hits: ` +
+        JSON.stringify(cacheBefore),
+    );
+  }
+  await page.waitForTimeout(700);
+  const cacheAfter = await page.evaluate(() => {
+    const stats = window.__moCreativeImageCacheStats;
+    return stats ? { ...stats } : null;
+  });
+  if (!cacheAfter || cacheAfter.uploads !== cacheBefore.uploads) {
+    fail(
+      `${label}: a stable image repeated uploads instead of using the cache: ` +
+        `${cacheBefore?.uploads} -> ${cacheAfter?.uploads}`,
+    );
+  }
+  if (cacheAfter.hits <= cacheBefore.hits) {
+    fail(
+      `${label}: cache hits did not grow across stable frames: ` +
+        `${cacheBefore.hits} -> ${cacheAfter.hits}`,
+    );
+  }
+  if (
+    cacheAfter.entries > cacheAfter.maxEntries ||
+    cacheAfter.cachedBytes > cacheAfter.maxBytes ||
+    cacheAfter.freeEntries > cacheAfter.maxFreeEntries ||
+    cacheAfter.freeBytes > cacheAfter.maxFreeBytes
+  ) {
+    fail(
+      `${label}: image upload cache exceeded its bounds: ` +
+        JSON.stringify(cacheAfter),
+    );
+  }
+  for (const value of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+    await page.locator("#strength").evaluate((element, next) => {
+      element.value = String(next);
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    }, value);
+    await page.waitForTimeout(70);
+  }
+  const cacheEviction = await page.evaluate(() => {
+    const stats = window.__moCreativeImageCacheStats;
+    return stats ? { ...stats } : null;
+  });
+  if (!cacheEviction || cacheEviction.uploads <= cacheAfter.uploads) {
+    fail(
+      `${label}: changing filter strengths did not upload new image digests: ` +
+        JSON.stringify(cacheEviction),
+    );
+  }
+  if (cacheEviction.evictions <= cacheAfter.evictions) {
+    fail(
+      `${label}: image cache did not evict entries after >8 digest changes: ` +
+        JSON.stringify(cacheEviction),
+    );
+  }
+  if (
+    cacheEviction.entries > cacheEviction.maxEntries ||
+    cacheEviction.cachedBytes > cacheEviction.maxBytes ||
+    cacheEviction.freeEntries > cacheEviction.maxFreeEntries ||
+    cacheEviction.freeBytes > cacheEviction.maxFreeBytes
+  ) {
+    fail(
+      `${label}: image cache exceeded its bounds after eviction: ` +
+        JSON.stringify(cacheEviction),
+    );
+  }
   return {
     ...ui,
     canvas: {
@@ -700,6 +823,11 @@ async function inspectImagePlayground(page, label) {
       afterFilter,
       afterStrength,
       afterReset,
+    },
+    cache: {
+      before: cacheBefore,
+      after: cacheAfter,
+      eviction: cacheEviction,
     },
   };
 }
