@@ -394,7 +394,7 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 | Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
-| Yiren Autochess | 12-round single-player autochess: shop, shop lock, merge, synergies, home elements, 18 items with rounds 3/7/11 item drafts, 30 augments, time stop, boss, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy or draft, L lock, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help |
+| Yiren Autochess | 12-round single-player autochess: shop, shop lock, merge, synergies, home elements, 18 items with rounds 3/7/11 item drafts, 30 augments, time stop, boss, ink battle theater, procedural score, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy or draft, L lock, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
@@ -595,9 +595,9 @@ career records, and a
 39-seed terminal sweep, plus item-draft offers, numeric-key selection, and the
 round-11 item/augment queue; the deterministic full run wins on seed 16 with
 28 HP remaining. The full-run test also asserts per-round history and sorted
-run-wide damage aggregation. Its five paint tests cover deterministic
+run-wide damage aggregation. Its six paint tests cover deterministic
 title/planning frames, reduced-motion stability, the planning HUD, the
-item-draft overlay, and the end-panel recap.
+item-draft overlay, the combat theater and boss stage, and the end-panel recap.
 
 CI jobs:
 

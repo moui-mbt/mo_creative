@@ -67,6 +67,92 @@ fn draw_time_stop_marks(
 }
 
 ///|
+fn draw_battle_stage(
+  sketch : @p5.Sketch,
+  state : @game.CombatState,
+  time : Double,
+  reduced : Bool,
+) -> Unit {
+  let boss = state.round == 12
+  sketch.no_stroke()
+  sketch.fill(
+    if boss {
+      rgba(120.0, 28.0, 24.0, 34.0)
+    } else {
+      rgba(18.0, 70.0, 78.0, 22.0)
+    },
+  )
+  sketch.ellipse(395.0, 310.0, 980.0, height=520.0)
+  sketch.stroke(gold.with_alpha(if boss { 0.10 } else { 0.07 }))
+  sketch.stroke_weight(1.0)
+  for index in 0..<15 {
+    let bottom_x = -40.0 + index.to_double() * 64.0
+    sketch.line(395.0, 250.0, bottom_x, 760.0)
+  }
+  sketch.no_fill()
+  sketch.stroke(
+    if boss {
+      cinnabar.with_alpha(0.16)
+    } else {
+      qi.with_alpha(0.10)
+    },
+  )
+  sketch.stroke_weight(1.2)
+  sketch.ellipse(395.0, 402.0, 760.0, height=214.0)
+  sketch.stroke(gold.with_alpha(0.10))
+  sketch.ellipse(395.0, 402.0, 690.0, height=186.0)
+  if !reduced {
+    for index in 0..<30 {
+      let seed = index.to_double() * 13.71
+      let speed = 8.0 + hash01(index, 7) * 17.0
+      let x = 30.0 + (seed * 71.0 + time * speed) % 730.0
+      let y = 80.0 + (seed * 43.0 - time * speed * 0.62).abs() % 430.0
+      let lift = @cmath.sin(time * 0.8 + seed).abs()
+      sketch.fill(
+        if index % 5 == 0 {
+          cinnabar.with_alpha(0.14 + lift * 0.14)
+        } else {
+          gold.with_alpha(0.08 + lift * 0.12)
+        },
+      )
+      sketch.ellipse(x, y, 1.6 + lift * 2.2, height=1.2 + lift * 1.4)
+    }
+  }
+  sketch.fill(rgba(3.0, 6.0, 10.0, 86.0))
+  sketch.rect(0.0, 0.0, 1280.0, 48.0)
+  sketch.rect(0.0, 686.0, 1280.0, 34.0)
+  sketch.fill(rgba(3.0, 6.0, 10.0, 58.0))
+  sketch.rect(0.0, 0.0, 22.0, 720.0)
+  sketch.rect(1258.0, 0.0, 22.0, 720.0)
+  sketch.no_stroke()
+  sketch.fill(
+    if boss {
+      cinnabar.with_alpha(0.82)
+    } else {
+      gold.with_alpha(0.62)
+    },
+  )
+  sketch.text_style(@p5.TextStyle::Bold)
+  sketch.text_size(12.0)
+  sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::Top)
+  sketch.text(
+    if boss {
+      "天师试炼 · 终局战阵"
+    } else {
+      "异人棋局 · 战阵"
+    },
+    395.0,
+    20.0,
+  )
+  if boss {
+    sketch.fill(cinnabar.with_alpha(0.055))
+    sketch.text_size(210.0)
+    sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
+    sketch.text("天", 395.0, 286.0)
+  }
+}
+
+///|
 fn draw_planning_scene(
   sketch : @p5.Sketch,
   run : @game.YirenRun,
@@ -99,6 +185,7 @@ fn draw_combat_scene(
   let (shake_x, shake_y) = shake_offset(state, reduced)
   sketch.push()
   sketch.translate(shake_x, shake_y)
+  draw_battle_stage(sketch, state, time, reduced)
   draw_board(sketch, run, time, reduced)
   draw_combat_target_lines(sketch, state, reduced)
   draw_combat_units(sketch, run, state, time, reduced)

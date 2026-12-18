@@ -187,9 +187,11 @@ home-element bonuses and the expanded item/augment pool, combat determinism
 and finite bounds, statuses/time stop/boss outcomes, AI determinism and
 budgets, flow/restart, layout hit rectangles, deterministic auto-deploy, drag
 deployment, sound/mute events, career records, and the seeded full run,
-including per-round history and sorted damage aggregation.
+including per-round history, sorted damage aggregation, item drafts, and the
+round-11 reward queue.
 `paint_test.mbt` checks deterministic 1280×720 frames, reduced-motion
-stability, the planning HUD, and the end-panel recap.
+stability, the planning HUD, the item-draft overlay, the combat theater and
+boss stage, and the end-panel recap.
 
 ## Screenshot
 
@@ -201,9 +203,10 @@ hand-supplied asset.
 
 ## Known gaps
 
-- Audio is limited to short procedural WebAudio cues synthesized by the host;
-  there is no music, voice, audio asset, or MoonBit audio decoder. The mute
-  control only gates those cues.
+- Audio is fully procedural: short WebAudio cues plus an adaptive drone,
+  pentatonic pluck, and combat/boss percussion score synthesized by the host.
+  There is no voice, sample asset, music file, or MoonBit audio decoder; the
+  in-game mute flag gates both cues and score.
 - Click, keyboard, and drag placement are implemented; there is no dedicated
   mobile layout, long-press gesture, or drag cancellation animation beyond the
   responsive canvas.
@@ -214,9 +217,10 @@ hand-supplied asset.
   follow-up work.
 - Career records are local-only and store four integers; there is no full
   save/load, account, network play, leaderboard, or commerce.
-- The renderer is deliberately Canvas2D. `CombatSnapshot` is renderer-neutral
-  and leaves a path for a future `moui_3d` battle theater, but WebGPU is out of
-  scope for this MVP.
+- The renderer is deliberately Canvas2D. The current battle theater uses
+  row-depth scaling, sorted actors, perspective stage lines, and event-driven
+  projectiles; `CombatSnapshot` remains renderer-neutral for a future
+  `moui_3d`/WebGPU theater, but WebGPU is out of scope for this slice.
 
 ## IP statement
 

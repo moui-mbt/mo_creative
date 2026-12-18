@@ -11,6 +11,7 @@ const config =
 const stateKey = config.stateKey || "__moCreativeState";
 const gameStateKey = config.gameStateKey || "__moCreativeGameState";
 const title = config.title || "Mo Creative sketch";
+const ambientScoreKind = config.ambientScore || "";
 function boundedNumber(value, fallback, minimum, maximum) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {
@@ -441,7 +442,16 @@ function ensureAudio() {
   return audioContext;
 }
 
-function tone(context, start, frequency, duration, type, volume, endFrequency) {
+function tone(
+  context,
+  start,
+  frequency,
+  duration,
+  type,
+  volume,
+  endFrequency,
+  destination = audioMaster,
+) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   oscillator.type = type;
@@ -456,12 +466,19 @@ function tone(context, start, frequency, duration, type, volume, endFrequency) {
   gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   oscillator.connect(gain);
-  gain.connect(audioMaster);
+  gain.connect(destination);
   oscillator.start(start);
   oscillator.stop(start + duration + 0.03);
 }
 
-function noiseBurst(context, start, duration, volume, cutoff) {
+function noiseBurst(
+  context,
+  start,
+  duration,
+  volume,
+  cutoff,
+  destination = audioMaster,
+) {
   const length = Math.max(1, Math.floor(context.sampleRate * duration));
   const buffer = context.createBuffer(1, length, context.sampleRate);
   const data = buffer.getChannelData(0);
@@ -478,8 +495,172 @@ function noiseBurst(context, start, duration, volume, cutoff) {
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
   source.connect(filter);
   filter.connect(gain);
-  gain.connect(audioMaster);
+  gain.connect(destination);
   source.start(start);
+}
+
+const SCORE_NOTES = [293.66, 349.23, 392.0, 440.0, 523.25, 587.33];
+const SCORE_PATTERN = [0, 2, 4, 3, 1, 2, 5, 4, 0, 3, 2, 4, 1, 5, 3, 2];
+const scoreState = {
+  kind: ambientScoreKind,
+  started: false,
+  gain: 0,
+  level: 0,
+};
+window.__moCreativeScore = scoreState;
+let scoreMaster = null;
+let scoreBus = null;
+let scoreNextTime = 0;
+let scoreStep = 0;
+let scoreTimer = 0;
+
+function ensureScoreBus(context) {
+  if (scoreMaster) {
+    return true;
+  }
+  scoreMaster = context.createGain();
+  scoreMaster.gain.value = 0.0001;
+  scoreMaster.connect(audioMaster);
+  scoreBus = context.createGain();
+  scoreBus.gain.value = 0.7;
+  scoreBus.connect(scoreMaster);
+  const droneFilter = context.createBiquadFilter();
+  droneFilter.type = "lowpass";
+  droneFilter.frequency.value = 270;
+  droneFilter.Q.value = 0.6;
+  droneFilter.connect(scoreBus);
+  for (const [frequency, detune, type, volume] of [
+    [73.42, -7, "sine", 0.020],
+    [110, 5, "sine", 0.012],
+    [146.83, 0, "triangle", 0.008],
+  ]) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    oscillator.detune.value = detune;
+    gain.gain.value = volume;
+    oscillator.connect(gain);
+    gain.connect(droneFilter);
+    oscillator.start();
+  }
+  return true;
+}
+
+function scoreIntensity() {
+  const state = window[gameStateKey];
+  if (!state || typeof state !== "object" || state.muted) {
+    return 0;
+  }
+  switch (state.screen) {
+    case "combat":
+      return Number(state.round) === 12 ? 1 : 0.82;
+    case "planning":
+      return 0.5;
+    case "title":
+      return 0.38;
+    case "result":
+      return 0.56;
+    case "victory":
+      return 0.9;
+    case "gameover":
+      return 0.24;
+    case "augment":
+    case "itemdraft":
+      return 0.66;
+    case "help":
+      return 0.3;
+    default:
+      return 0.38;
+  }
+}
+
+function scheduleScoreStep(context, start, step, level) {
+  if (!scoreBus) {
+    return;
+  }
+  const bar = step % 16;
+  if (step % 2 === 0) {
+    const note = SCORE_NOTES[SCORE_PATTERN[(step / 2) % 16]];
+    tone(context, start, note, 0.38, "triangle", 0.024 * level, note, scoreBus);
+    if (step % 8 === 0) {
+      tone(context, start, note * 2, 0.22, "sine", 0.012 * level, note, scoreBus);
+    }
+  }
+  if (level > 0.6 && (bar === 0 || bar === 4 || bar === 8 || bar === 12)) {
+    tone(context, start, 58, 0.24, "sine", 0.055 * level, 38, scoreBus);
+    tone(context, start, 112, 0.1, "triangle", 0.018 * level, 72, scoreBus);
+  }
+  if (level > 0.72 && bar % 4 === 2) {
+    noiseBurst(context, start, 0.045, 0.012 * level, 1900, scoreBus);
+  }
+  if (level > 0.95 && step % 16 === 0) {
+    tone(context, start, 73.42, 0.95, "sine", 0.05, 49, scoreBus);
+  }
+}
+
+function scheduleAmbientScore() {
+  if (!audioContext || !scoreBus || audioContext.state !== "running") {
+    return;
+  }
+  const level = scoreIntensity();
+  scoreState.level = level;
+  scoreState.gain = level;
+  const now = audioContext.currentTime;
+  scoreBus.gain.setTargetAtTime(
+    level <= 0 ? 0.0001 : 0.35 + level * 0.65,
+    now,
+    0.28,
+  );
+  if (level <= 0) {
+    scoreNextTime = now + 0.1;
+    return;
+  }
+  if (scoreNextTime < now) {
+    scoreNextTime = now + 0.05;
+  }
+  while (scoreNextTime < now + 0.8) {
+    scheduleScoreStep(audioContext, scoreNextTime, scoreStep, level);
+    scoreStep += 1;
+    scoreNextTime += 0.48;
+  }
+}
+
+function startAmbientScore() {
+  if (!ambientScoreKind || scoreState.started) {
+    return;
+  }
+  const context = ensureAudio();
+  if (!context || !ensureScoreBus(context)) {
+    return;
+  }
+  scoreState.started = true;
+  scoreNextTime = context.currentTime + 0.14;
+  scoreMaster.gain.setValueAtTime(0.0001, context.currentTime);
+  scoreMaster.gain.exponentialRampToValueAtTime(
+    0.2,
+    context.currentTime + 0.9,
+  );
+  scoreTimer = window.setInterval(scheduleAmbientScore, 250);
+  window.addEventListener(
+    "pagehide",
+    () => {
+      if (scoreTimer) {
+        clearInterval(scoreTimer);
+        scoreTimer = 0;
+      }
+    },
+    { once: true },
+  );
+}
+
+if (ambientScoreKind) {
+  for (const type of ["pointerdown", "keydown"]) {
+    window.addEventListener(type, startAmbientScore, {
+      capture: true,
+      passive: true,
+    });
+  }
 }
 
 function playCue(kind) {
@@ -582,6 +763,9 @@ const canvasImports = {
 
   play_sound(kind) {
     playCue(Number(kind) || 0);
+    if (ambientScoreKind) {
+      startAmbientScore();
+    }
   },
 
   storage_get(key, fallback) {

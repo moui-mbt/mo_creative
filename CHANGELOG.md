@@ -47,6 +47,16 @@ project follows the 0.x compatibility policy in
   in the published browser state and is covered by native, wasm-gc, paint, and
   browser-smoke tests. Number keys `1–3` now select augments and item drafts as
   well as shop cards, matching the on-screen help.
+- Yiren Autochess adds a Canvas2D battle theater: back-to-front row depth,
+  ground shadows, team rings, a vanishing-point stage, drifting embers,
+  projectile arcs, impact spokes, and a red 天师 boss stage. Reduced motion
+  keeps the static stage and disables moving darts and particles.
+- The shared runtime gains an opt-in procedural score via
+  `data-ambient-score="yiren"`: a low-pass drone, pentatonic plucks, combat
+  percussion, and a deeper boss cadence. Intensity follows the published
+  screen/round state and fades with the in-game mute flag. No audio files or
+  samples are added, and entries without the data attribute keep their prior
+  host behavior.
 - Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
   `publish_state`, `announce`, `prefers_reduced_motion`, `play_sound`,
   `storage_int`, and `set_storage_int`. The shared runtime accepts optional

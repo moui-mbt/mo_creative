@@ -227,6 +227,23 @@ MoonBit capabilities. No dates are promised.
   compatibility/changelog, screenshot generation, and
   [`yiren-autochess.md`](yiren-autochess.md).
 
+### P4.2: Yiren Autochess battle theater and score
+
+- Added a Canvas2D battle theater that draws combat units back-to-front by row
+  with depth scaling, longer ground shadows, team rings, and a boss aura. The
+  stage adds vanishing-point floor lines, drifting embers, projectile arcs,
+  impact spokes, and a red 天师 boss variant; reduced motion keeps the static
+  composition and removes moving darts and particles.
+- Added an opt-in adaptive procedural score to the shared runtime. The Yiren
+  page sets `data-ambient-score="yiren"`, which synthesizes a low-pass drone,
+  pentatonic plucks, combat percussion, and a boss cadence from the published
+  screen/round state; the in-game mute flag fades both cues and score. No audio
+  files or samples were added, and other entries keep their prior behavior.
+- Added a paint test for the combat theater and boss stage and extended the
+  browser smoke to verify the score starts from the Enter gesture. The
+  screenshot flow now buys and deploys a round-4 board and captures the
+  mid-combat theater instead of only the planning HUD.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed
@@ -337,10 +354,10 @@ These items are candidates, not commitments. Their order is indicative.
   48+ units, 22+ items, and 36+ augments after the current rules prove stable.
 - Run seed-by-seed balance and human playtests beyond the deterministic focused
   roster; tune economy and encounter pressure without weakening determinism.
-- Layer richer skill audio and animation over the existing procedural cues, add
-  mobile layout and drag/touch polish, and build a `moui_3d`/WebGPU battle
-  theater that consumes the existing combat snapshot and event log while
-  keeping Canvas2D as the fallback.
+- Add a dedicated mobile layout and long-press/drag polish, and consider
+  optional voice or sample-based audio only within the IP and asset policy.
+  A future `moui_3d`/WebGPU theater can consume the existing combat snapshot
+  and event log while keeping the Canvas2D theater as the fallback.
 
 ### Remaining host work
 

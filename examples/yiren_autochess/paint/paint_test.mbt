@@ -1,5 +1,5 @@
 ///|
-using @game {type YirenRun, start_game}
+using @game {type YirenRun, auto_deploy, begin_fight, buy_shop_slot, start_game}
 
 ///|
 test "title and planning frames are deterministic at 1280x720" {
@@ -73,6 +73,41 @@ test "item draft paints three choosable talismans" {
   assert_true(events.any(event => event.contains("八卦盘")))
   assert_true(events.any(event => event.contains("护心镜")))
   assert_true(events.any(event => event.contains("点击法器收入栏")))
+}
+
+///|
+test "combat theater paints depth and the boss stage" {
+  let run = YirenRun::new(seed=13U)
+  ignore(start_game(run))
+  ignore(buy_shop_slot(run, 0))
+  ignore(auto_deploy(run))
+  run.set_reduced_motion(true)
+  assert_true(begin_fight(run))
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("异人棋局 · 战阵")))
+  assert_true(events.any(event => event.contains("时停 Q")))
+
+  let boss = YirenRun::new(seed=14U)
+  ignore(start_game(boss))
+  ignore(buy_shop_slot(boss, 0))
+  ignore(auto_deploy(boss))
+  boss.round = 12
+  boss.set_reduced_motion(true)
+  assert_true(begin_fight(boss))
+  let boss_recorder = @p5.Recorder::new()
+  let boss_sketch = @p5.Sketch::new(
+    boss_recorder as &@p5.Surface,
+    1280.0,
+    720.0,
+  )
+  @paint.draw_frame(boss_sketch, boss)
+  let boss_events = boss_recorder.snapshot()
+  assert_true(
+    boss_events.any(event => event.contains("天师试炼 · 终局战阵")),
+  )
 }
 
 ///|

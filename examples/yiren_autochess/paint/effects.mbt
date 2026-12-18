@@ -95,6 +95,59 @@ fn draw_damage_number(
 }
 
 ///|
+fn draw_qi_dart(
+  sketch : @p5.Sketch,
+  sx : Double,
+  sy : Double,
+  tx : Double,
+  ty : Double,
+  progress : Double,
+  color : @p5.Color,
+) -> Unit {
+  let clamped = progress.max(0.0).min(1.0)
+  let arc = @cmath.sin(clamped * 3.14159) * 18.0
+  let x = sx + (tx - sx) * clamped
+  let y = sy + (ty - sy) * clamped - arc
+  let angle = @cmath.atan2(ty - sy, tx - sx)
+  sketch.push()
+  sketch.translate(x, y)
+  sketch.rotate(angle)
+  sketch.no_stroke()
+  sketch.fill(color.with_alpha(0.92))
+  sketch.ellipse(0.0, 0.0, 13.0, height=3.6)
+  sketch.fill(color.with_alpha(0.34))
+  sketch.ellipse(-10.0, 0.0, 16.0, height=2.2)
+  sketch.pop()
+}
+
+///|
+fn draw_impact_spokes(
+  sketch : @p5.Sketch,
+  x : Double,
+  y : Double,
+  age : Double,
+  color : @p5.Color,
+) -> Unit {
+  let fade = (1.0 - age / 8.0).max(0.0)
+  if fade <= 0.0 {
+    return
+  }
+  sketch.stroke(color.with_alpha(0.72 * fade))
+  sketch.stroke_weight(1.4)
+  for index in 0..<6 {
+    let angle = index.to_double() * 1.0472 + age * 0.18
+    let inner = 8.0 + age * 1.6
+    let outer = inner + 10.0 + age * 2.2
+    sketch.line(
+      x + @cmath.cos(angle) * inner,
+      y + @cmath.sin(angle) * inner * 0.56,
+      x + @cmath.cos(angle) * outer,
+      y + @cmath.sin(angle) * outer * 0.56,
+    )
+  }
+}
+
+///|
 fn draw_death_ink(
   sketch : @p5.Sketch,
   unit : @game.CombatUnit,
@@ -158,6 +211,17 @@ pub fn draw_combat_fx(
           sketch.stroke(rgba(246.0, 238.0, 210.0, 170.0 * fade))
           sketch.stroke_weight(1.6)
           sketch.line(sx, sy + 4.0, tx, ty + 4.0)
+          if !reduced {
+            draw_qi_dart(
+              sketch,
+              sx,
+              sy + 4.0,
+              tx,
+              ty + 4.0,
+              age.to_double() / 7.0,
+              gold,
+            )
+          }
           motes = motes + 2
         }
       @game.Skill =>
@@ -168,6 +232,18 @@ pub fn draw_combat_fx(
           sketch.stroke_weight(2.0)
           sketch.circle(tx, ty + 8.0, 18.0 + age.to_double() * 3.2)
           sketch.circle(tx, ty + 8.0, 30.0 + age.to_double() * 4.4)
+          if !reduced {
+            draw_qi_dart(
+              sketch,
+              sx,
+              sy + 2.0,
+              tx,
+              ty + 8.0,
+              age.to_double() / 8.0,
+              qi,
+            )
+            draw_impact_spokes(sketch, tx, ty + 8.0, age.to_double(), qi)
+          }
           motes = motes + 3
         }
       @game.Damage => {
@@ -185,6 +261,10 @@ pub fn draw_combat_fx(
             },
           )
           floats = floats + 1
+        }
+        if !reduced && age <= 5 && motes < 150 {
+          draw_impact_spokes(sketch, tx, ty + 4.0, age.to_double(), paper)
+          motes = motes + 1
         }
         if !reduced && motes < 144 {
           for i in 0..<3 {

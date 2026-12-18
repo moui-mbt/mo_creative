@@ -1491,10 +1491,12 @@ async function inspectYirenAutochess(page, label) {
   const pageTools = await page.evaluate(() => {
     const toggle = document.querySelector("[data-fullscreen-toggle]");
     const rotate = document.querySelector(".rotate-hint");
+    const score = document.querySelector("script[data-ambient-score]");
     return {
       hasFullscreenToggle: toggle instanceof HTMLButtonElement,
       fullscreenHidden: toggle instanceof HTMLButtonElement ? toggle.hidden : true,
       rotateText: rotate?.textContent?.trim() ?? "",
+      scoreKind: score?.dataset.ambientScore ?? "",
     };
   });
   if (!pageTools.hasFullscreenToggle) {
@@ -1502,6 +1504,9 @@ async function inspectYirenAutochess(page, label) {
   }
   if (!pageTools.rotateText.includes("横屏")) {
     fail(`${label}: page is missing the portrait rotate hint`);
+  }
+  if (pageTools.scoreKind !== "yiren") {
+    fail(`${label}: page is missing the ambient score hook`);
   }
 
   await page.keyboard.press("Enter");
@@ -1511,6 +1516,10 @@ async function inspectYirenAutochess(page, label) {
   }
   if (!Array.isArray(planning.shop) || planning.shop.length < 1) {
     fail(`${label}: round-1 shop is empty`);
+  }
+  const score = await page.evaluate(() => window.__moCreativeScore ?? null);
+  if (score?.kind !== "yiren" || score?.started !== true) {
+    fail(`${label}: procedural score did not start: ${JSON.stringify(score)}`);
   }
 
   const goldBeforeBuy = planning.gold;
@@ -1668,6 +1677,17 @@ async function inspectYirenAutochess(page, label) {
     fail(
       `${label}: chosen item ${chosenItem} is missing from the rail: ${JSON.stringify(round4.itemIds)}`,
     );
+  }
+  if (withScreenshots) {
+    for (const code of ["1", "2", "3", "4", "5"]) {
+      await page.keyboard.press(code);
+      await page.waitForTimeout(40);
+    }
+    await page.keyboard.press("A");
+    await page.waitForTimeout(80);
+    await page.keyboard.press("Space");
+    await waitForScreen(["combat"], 10_000);
+    await page.waitForTimeout(900);
   }
   if (pageErrors.length > 0) {
     fail(`${label}: uncaught page error during play: ${pageErrors.join("; ")}`);

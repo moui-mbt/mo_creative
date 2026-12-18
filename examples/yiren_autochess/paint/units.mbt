@@ -217,6 +217,46 @@ fn draw_status_marks(
 }
 
 ///|
+fn combat_depth_scale(pos : Int32) -> Double {
+  0.86 + @game.pos_row(pos).to_double() * 0.075
+}
+
+///|
+fn draw_combat_ground(
+  sketch : @p5.Sketch,
+  unit : @game.CombatUnit,
+  state : @game.CombatState,
+  x : Double,
+  y : Double,
+  time : Double,
+  reduced : Bool,
+) -> Unit {
+  let scale = combat_depth_scale(unit.pos)
+  sketch.no_stroke()
+  sketch.fill(rgba(0.0, 0.0, 0.0, 118.0))
+  sketch.ellipse(x, y + 16.0, 68.0 * scale, height=19.0 * scale)
+  sketch.no_fill()
+  sketch.stroke(
+    if unit.team == 0 {
+      gold.with_alpha(0.26)
+    } else {
+      cinnabar.with_alpha(0.18)
+    },
+  )
+  sketch.stroke_weight(1.0)
+  sketch.circle(x, y + 15.0, 25.0 * scale)
+  if state.round == 12 && unit.team == 1 {
+    let pulse = if reduced { 1.0 } else { 1.0 + @cmath.sin(time * 2.1) * 0.05 }
+    sketch.stroke(cinnabar.with_alpha(0.42))
+    sketch.stroke_weight(1.6)
+    sketch.circle(x, y + 12.0, 39.0 * scale * pulse)
+    sketch.stroke(gold.with_alpha(0.28))
+    sketch.stroke_weight(1.0)
+    sketch.circle(x, y + 12.0, 51.0 * scale * pulse)
+  }
+}
+
+///|
 pub fn draw_planning_units(
   sketch : @p5.Sketch,
   run : @game.YirenRun,
@@ -418,9 +458,25 @@ pub fn draw_combat_units(
   for unit in state.units {
     let (x, y) = @game.board_center(unit.pos)
     if unit.alive {
+      draw_combat_ground(sketch, unit, state, x, y - 10.0, time, reduced)
+    }
+  }
+  for row in 0..<@game.BOARD_ROWS {
+    for unit in state.units {
+      if !unit.alive || @game.pos_row(unit.pos) != row {
+        continue
+      }
+      let (x, y) = @game.board_center(unit.pos)
       let def = @game.unit_def(unit.unit_id)
       if unit.home_element {
-        draw_home_marker(sketch, x, y - 10.0, 48.0, time, reduced)
+        draw_home_marker(
+          sketch,
+          x,
+          y - 10.0,
+          48.0 * combat_depth_scale(unit.pos),
+          time,
+          reduced,
+        )
       }
       let low = unit.hp / unit.max_hp <= 0.28
       let breathing = if reduced {
@@ -428,6 +484,7 @@ pub fn draw_combat_units(
       } else {
         @cmath.sin(time * 2.2 + unit.uid.to_double())
       }
+      let scale = combat_depth_scale(unit.pos)
       draw_token(
         sketch,
         x,
@@ -440,14 +497,20 @@ pub fn draw_combat_units(
         unit.shield / unit.max_hp,
         unit.energy,
         if unit.team == 0 {
-          52.0
+          52.0 * scale
         } else {
-          48.0
+          48.0 * scale
         },
         false,
         low && !reduced && state.tick / 5 % 2 == 0,
       )
-      draw_status_marks(sketch, unit, state.tick, x, y - 10.0)
+      draw_status_marks(
+        sketch,
+        unit,
+        state.tick,
+        x + (scale - 1.0) * 24.0,
+        y - 10.0 + (scale - 1.0) * 18.0,
+      )
     }
   }
 }

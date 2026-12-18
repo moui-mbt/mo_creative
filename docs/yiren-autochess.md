@@ -26,7 +26,9 @@ clouds, drifting talismans, a cinnabar seal, and six breathing unit silhouettes.
 It also shows local career records. `开始棋局` starts round 1. Planning exposes
 the shop, bench, board, synergy rail, item rail, and actions; bench and board
 units support click-to-place, drag-and-drop, and deterministic auto-deploy.
-`迎战` starts the deterministic battle. Results show the opponent, damage,
+`迎战` starts the deterministic battle in a Canvas2D battle theater with
+depth-scaled actors, a perspective stage, and event-driven projectiles; the
+host also starts an adaptive procedural score on the first gesture. Results show the opponent, damage,
 rewards, streak, combat summary, and that fight's top-three damage leaders;
 rounds 2/5/8/11 add a three-choice augment, while rounds 3/7/11 add a
 three-choice item draft. Round 12 is the boss. Victory and defeat both show a
@@ -272,6 +274,11 @@ paths.
   wall-clock counted. Death releases the cell and fades the token.
 - Result: winner, surviving counts, total damage, MVP, and elapsed ticks feed
   the result screen and state JSON. The boss can be won or lost.
+- Canvas2D battle theater: units are drawn back-to-front by row with depth
+  scaling, longer ground shadows, team rings, and a dedicated boss aura. The
+  combat stage adds a vanishing-point floor, drifting embers, projectile arcs,
+  impact spokes, and a boss-round red wash with a 天师 seal. Reduced motion
+  keeps the static stage but disables moving darts and particles.
 
 ### Time stop and speed
 
@@ -296,7 +303,8 @@ and combat result.
 
 The renderer-neutral `CombatSnapshot` contains a stable unit order, HP, energy,
 statuses, and an event log. Painting reads this snapshot; it does not mutate
-rules. This is the interface reserved for a future `moui_3d` battle theater.
+rules. The Canvas2D battle theater already consumes it, and a future
+`moui_3d`/WebGPU renderer can reuse the same snapshot and event log.
 
 ## AI
 
@@ -338,6 +346,14 @@ emits semantic `SoundEvent` ids and never constructs audio nodes or decodes
 audio; mute gates the cue queue. The host creates or resumes the `AudioContext`
 lazily from a user gesture, and a blocked or unavailable context is silent
 rather than an error.
+
+The host also runs an opt-in procedural score for the Yiren page: a detuned
+low-pass drone, a slow pentatonic pluck pattern, combat percussion, and a
+deeper boss cadence. Intensity follows the published screen/round state and
+fades to silence when the in-game mute flag is set. Every note is synthesized
+at runtime; there is no music file, sample, or network asset. Other showcase
+entries do not set `data-ambient-score` and therefore keep their existing
+silent host behavior apart from their own cues.
 
 Drag state lives in `YirenRun` (`DragState` with source, uid, start position,
 current position, and a move threshold) so hit testing, legality, and rendering
@@ -387,7 +403,7 @@ game itself still renders at its 1280×720 logical size.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, the shop/bench/synergy HUD, the item-draft overlay,
-and the end-panel recap.
+the combat theater and boss stage, and the end-panel recap.
 
 ## IP and asset policy
 
@@ -400,13 +416,15 @@ assets are fetched at runtime.
 
 ## Future work
 
-This MVP deliberately does not connect `moui_3d` or WebGPU. A future battle
-theater can consume the existing `CombatSnapshot` and event log: map stable unit
-ids to 3D actors, replay tick events for animation, keep the same rules package,
-and leave Canvas2D as the fallback. That requires a separate WebGPU build and
-compatibility budget, so it is deferred.
+This slice deliberately does not connect `moui_3d` or WebGPU. The current
+Canvas2D battle theater uses depth scaling, sorted actors, perspective stage
+lines, and event-driven projectiles while keeping the renderer-neutral
+`CombatSnapshot`. A future WebGPU renderer can map stable unit ids to 3D actors,
+replay tick events, and leave Canvas2D as the fallback; that requires a separate
+build and compatibility budget, so it is deferred.
 
 Other follow-ups: expand to 48+ units, 22+ items, and 36+ augments; run
-seed-by-seed balance and human playtests; layer richer hit/skill audio and
-animation over the existing procedural cues; and add a dedicated mobile layout
-and long-press/drag polish without weakening the keyboard path.
+seed-by-seed balance and human playtests; add a dedicated mobile layout and
+long-press/drag polish; and add optional voice/sample-based audio only if the
+IP and asset policy allows it. The keyboard path and procedural fallback must
+stay intact.
