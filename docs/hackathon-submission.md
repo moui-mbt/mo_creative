@@ -90,6 +90,7 @@ node scripts/build-showcase.mjs
 npm run smoke
 npm run perf
 npm run a11y
+npm run links
 ```
 
 CI also runs the per-package native and wasm-gc test matrix documented in
