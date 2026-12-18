@@ -28,7 +28,9 @@ the shop, bench, board, synergy rail, item rail, and actions; bench and board
 units support click-to-place, drag-and-drop, and deterministic auto-deploy.
 `迎战` starts the deterministic battle in a Canvas2D battle theater with
 depth-scaled actors, a perspective stage, and event-driven projectiles; the
-host also starts an adaptive procedural score on the first gesture. Results show the opponent, damage,
+host also starts an adaptive procedural score on the first gesture. On touch
+screens, a screen-aware command deck replaces the desktop hint row with
+full-size controls. Results show the opponent, damage,
 rewards, streak, combat summary, and that fight's top-three damage leaders;
 rounds 2/5/8/11 add a three-choice augment, while rounds 3/7/11 add a
 three-choice item draft. Round 12 is the boss. Victory and defeat both show a
@@ -50,6 +52,25 @@ The run is 12 rounds:
 | 10 | 武侯派 · 王也 | PvP | Time stop/positioning |
 | 11 | 八奇技守卫 · 傀儡 | PvE | Item draft + bonus item + augment |
 | 12 | 天师府 · 张之维 | Boss | Final exam |
+
+## Controls and touch deck
+
+Keyboard: `Enter` starts/continues/restarts; `1–5` buys or picks a draft;
+`R` refreshes, `L` locks the shop, `E` buys XP, `A` auto-deploys, `Space`
+fights, `Q` arms time stop, `F` cycles speed, `X` sells, `Esc` clears or closes
+help, and `H` opens/closes help.
+
+Pointer and touch support click-to-select, click-to-place, and drag deployment
+with an 8 px threshold (so taps remain taps). During time stop, tap one of your
+units and then a legal destination.
+
+Phones and short landscape windows show a `[data-command-deck]` toolbar in
+place of the keyboard hint. Its 42 px buttons are filtered by the published
+screen and dispatch semantic command ids to MoonBit's `runtime_command`; the
+rules, economy, and legality checks stay in the game package. The deck covers
+start/continue/restart, refresh, XP, shop lock, auto-deploy, fight, sell, time
+stop, speed, help, and sound. Entries without `data-command-deck` keep their
+existing page chrome.
 
 ## Economy and flow
 
@@ -331,7 +352,10 @@ The page provides an `h1`, skip link, canvas `aria-label` and description,
 visible keyboard hints, `aria-keyshortcuts`, a DOM help section, a polite
 `#game-live` region, and `prefers-reduced-motion` handling exposed to MoonBit.
 The browser smoke uses the same normal keys as a player: Enter, buy, auto-deploy,
-Space, and `F` twice to 4×, plus a bench-to-board pointer drag.
+Space, and `F` twice to 4×, plus a bench-to-board pointer drag. It also resizes
+to 760×430, verifies that the command deck replaces the hint without
+horizontal page overflow, and clicks the deck's refresh command to prove the
+round-trip into MoonBit.
 
 Measured performance and accessibility results are recorded in the PR evidence
 and in the generated `artifacts/performance-smoke.json` /
@@ -368,7 +392,10 @@ The shared runtime now exposes a small `bindPageTools()` hook for the Yiren
 page: a `data-fullscreen-toggle` button enters or leaves fullscreen and hides
 itself when the Fullscreen API is unavailable, while a portrait rotate hint
 asks phone players to rotate. Landscape short-height CSS trims page chrome; the
-game itself still renders at its 1280×720 logical size.
+game itself still renders at its 1280×720 logical size. The opt-in
+`data-command-deck` toolbar syncs its visible buttons from the published
+`screen` field; the shared runtime only forwards command ids and never mirrors
+shop, economy, or combat rules.
 
 ## Tests
 
@@ -390,6 +417,8 @@ game itself still renders at its 1280×720 logical size.
 - 1280×720 layout rectangles and non-overlap;
 - deterministic auto-deploy under the deploy cap, preferring power/synergies;
 - drag deployment from bench to a legal board cell;
+- screen-aware touch command dispatch for start, economy, shop lock, deploy,
+  fight, sell, time stop, speed, help, and sound;
 - sound-event queueing, mute gating, and the start/buy cues;
 - career records updating once per completed run;
 - per-round history and run-wide damage aggregation, including sorted damage
@@ -424,7 +453,7 @@ replay tick events, and leave Canvas2D as the fallback; that requires a separate
 build and compatibility budget, so it is deferred.
 
 Other follow-ups: expand to 48+ units, 22+ items, and 36+ augments; run
-seed-by-seed balance and human playtests; add a dedicated mobile layout and
-long-press/drag polish; and add optional voice/sample-based audio only if the
-IP and asset policy allows it. The keyboard path and procedural fallback must
-stay intact.
+seed-by-seed balance and human playtests; extend the touch deck with a fully
+reflowed portrait board, long-press unit details, and drag-cancel animation;
+and add optional voice/sample-based audio only if the IP and asset policy
+allows it. The keyboard path and procedural fallback must stay intact.

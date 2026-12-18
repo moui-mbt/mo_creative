@@ -191,6 +191,51 @@ canvas:focus-visible {
   color: var(--qi);
 }
 
+.command-deck {
+  display: none;
+  width: 100%;
+  gap: 6px;
+  padding: 0 1px 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.command-deck::-webkit-scrollbar {
+  display: none;
+}
+
+.command-deck button {
+  flex: 1 0 54px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid rgba(214, 174, 98, 0.42);
+  border-radius: 7px;
+  background: rgba(10, 16, 24, 0.92);
+  color: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.command-deck button:hover,
+.command-deck button:focus-visible {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.command-deck button:active {
+  background: rgba(214, 174, 98, 0.18);
+}
+
+.command-deck button[hidden] {
+  display: none;
+}
+
 .rotate-hint {
   display: none;
   margin: 0;
@@ -227,6 +272,16 @@ canvas:focus-visible {
 
   .attribution {
     display: none;
+  }
+}
+
+@media (pointer: coarse), (max-width: 900px) and (max-height: 560px) {
+  .hint {
+    display: none;
+  }
+
+  .command-deck {
+    display: flex;
   }
 }
 

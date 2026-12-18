@@ -57,6 +57,17 @@ project follows the 0.x compatibility policy in
   screen/round state and fades with the in-game mute flag. No audio files or
   samples are added, and entries without the data attribute keep their prior
   host behavior.
+- The Yiren page adds a screen-aware touch command deck for phones and short
+  landscape windows. Full-size buttons replace the keyboard hint and dispatch
+  start/continue/restart, refresh, XP, shop lock, auto-deploy, fight, sell, time
+  stop, speed, help, and mute commands to MoonBit's `runtime_command`; the deck
+  only filters itself from the published `screen` field.
+- The shared browser runtime gains opt-in `[data-command-deck]` support:
+  `button[data-command]` with optional `data-screens` forwards semantic ids to
+  an exported `runtime_command`, and entries without the toolbar keep their
+  previous behavior. Browser smoke verifies the mobile deck at 760×430, its
+  screen-aware buttons, and a refresh command round-trip without horizontal
+  page overflow.
 - Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
   `publish_state`, `announce`, `prefers_reduced_motion`, `play_sound`,
   `storage_int`, and `set_storage_int`. The shared runtime accepts optional

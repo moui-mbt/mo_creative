@@ -1492,11 +1492,16 @@ async function inspectYirenAutochess(page, label) {
     const toggle = document.querySelector("[data-fullscreen-toggle]");
     const rotate = document.querySelector(".rotate-hint");
     const score = document.querySelector("script[data-ambient-score]");
+    const deck = document.querySelector("[data-command-deck]");
+    const deckState = window.__moCreativeCommandDeck;
     return {
       hasFullscreenToggle: toggle instanceof HTMLButtonElement,
       fullscreenHidden: toggle instanceof HTMLButtonElement ? toggle.hidden : true,
       rotateText: rotate?.textContent?.trim() ?? "",
       scoreKind: score?.dataset.ambientScore ?? "",
+      hasCommandDeck: deck instanceof HTMLElement,
+      commandCount: deck?.querySelectorAll("button[data-command]").length ?? 0,
+      visibleCommands: deckState?.visible ?? [],
     };
   });
   if (!pageTools.hasFullscreenToggle) {
@@ -1507,6 +1512,17 @@ async function inspectYirenAutochess(page, label) {
   }
   if (pageTools.scoreKind !== "yiren") {
     fail(`${label}: page is missing the ambient score hook`);
+  }
+  if (!pageTools.hasCommandDeck || pageTools.commandCount < 10) {
+    fail(`${label}: touch command deck is missing its commands`);
+  }
+  if (
+    !pageTools.visibleCommands.includes("开始") ||
+    !pageTools.visibleCommands.includes("玩法")
+  ) {
+    fail(
+      `${label}: title command deck is not screen-aware: ${JSON.stringify(pageTools.visibleCommands)}`,
+    );
   }
 
   await page.keyboard.press("Enter");
@@ -1522,7 +1538,51 @@ async function inspectYirenAutochess(page, label) {
     fail(`${label}: procedural score did not start: ${JSON.stringify(score)}`);
   }
 
-  const goldBeforeBuy = planning.gold;
+  const desktopViewport = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 760, height: 430 });
+  await page.waitForTimeout(120);
+  const mobileDeck = await page.evaluate(() => {
+    const deck = document.querySelector("[data-command-deck]");
+    const hint = document.querySelector("#game-hint");
+    return {
+      display: deck ? getComputedStyle(deck).display : "missing",
+      hintDisplay: hint ? getComputedStyle(hint).display : "missing",
+      visible: window.__moCreativeCommandDeck?.visible ?? [],
+      documentOverflow:
+        document.documentElement.scrollWidth > window.innerWidth + 1,
+    };
+  });
+  if (mobileDeck.display !== "flex") {
+    fail(`${label}: mobile command deck did not become visible`);
+  }
+  if (mobileDeck.hintDisplay !== "none") {
+    fail(`${label}: desktop hint was not replaced on mobile`);
+  }
+  if (!mobileDeck.visible.includes("迎战")) {
+    fail(
+      `${label}: planning command deck is missing the fight action: ${JSON.stringify(mobileDeck.visible)}`,
+    );
+  }
+  if (mobileDeck.documentOverflow) {
+    fail(`${label}: mobile command deck caused horizontal page overflow`);
+  }
+  const goldBeforeCommand = (await readState()).gold;
+  await page.locator('[data-command="1"]').click();
+  await page.waitForFunction(
+    gold => window.__yirenAutochessState?.gold === gold - 2,
+    goldBeforeCommand,
+    { timeout: 10_000 },
+  );
+  const commandDeckState = await page.evaluate(() => ({
+    last: window.__moCreativeCommandDeck?.last ?? -1,
+    commands: window.__moCreativeCommandDeck?.commands ?? 0,
+  }));
+  if (commandDeckState.last !== 1 || commandDeckState.commands < 1) {
+    fail(`${label}: refresh command did not reach MoonBit: ${JSON.stringify(commandDeckState)}`);
+  }
+  await page.setViewportSize(desktopViewport);
+  await page.waitForTimeout(120);
+  const goldBeforeBuy = (await readState()).gold;
   await page.keyboard.press("1");
   await page.waitForFunction(
     () => {
@@ -1700,6 +1760,8 @@ async function inspectYirenAutochess(page, label) {
     title,
     pageTools,
     planning,
+    mobileDeck,
+    commandDeckState,
     bought,
     deployed,
     locked,

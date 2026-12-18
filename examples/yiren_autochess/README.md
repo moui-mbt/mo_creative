@@ -59,6 +59,13 @@ stop, press `Q`, click one of your units, then click an empty legal cell or
 another non-enemy-occupied cell to move or swap. All hit testing happens in
 MoonBit; JavaScript only forwards raw pointer coordinates.
 
+Phones and short landscape windows replace the keyboard hint with a
+screen-aware command deck. Its 42 px buttons cover start/continue/restart,
+refresh, XP, shop lock, auto-deploy, fight, sell, time stop, speed, help, and
+mute. Each button sends a semantic command id to MoonBit's
+`runtime_command`; the shared runtime only filters buttons by the published
+screen and never mirrors game rules.
+
 The page adds a `data-fullscreen-toggle` button (wired by the shared runtime)
 and a portrait rotate hint. The button hides itself when the Fullscreen API is
 unavailable; landscape short-height CSS trims page chrome around the canvas.
@@ -186,9 +193,9 @@ streaks, merges and refunds, synergy thresholds and snapshot effects,
 home-element bonuses and the expanded item/augment pool, combat determinism
 and finite bounds, statuses/time stop/boss outcomes, AI determinism and
 budgets, flow/restart, layout hit rectangles, deterministic auto-deploy, drag
-deployment, sound/mute events, career records, and the seeded full run,
-including per-round history, sorted damage aggregation, item drafts, and the
-round-11 reward queue.
+deployment, touch command dispatch, sound/mute events, career records, and the
+seeded full run, including per-round history, sorted damage aggregation, item
+drafts, and the round-11 reward queue.
 `paint_test.mbt` checks deterministic 1280×720 frames, reduced-motion
 stability, the planning HUD, the item-draft overlay, the combat theater and
 boss stage, and the end-panel recap.
@@ -207,9 +214,9 @@ hand-supplied asset.
   pentatonic pluck, and combat/boss percussion score synthesized by the host.
   There is no voice, sample asset, music file, or MoonBit audio decoder; the
   in-game mute flag gates both cues and score.
-- Click, keyboard, and drag placement are implemented; there is no dedicated
-  mobile layout, long-press gesture, or drag cancellation animation beyond the
-  responsive canvas.
+- Click, keyboard, drag placement, and a screen-aware touch command deck are
+  implemented. A fully reflowed portrait board, long-press unit details, and a
+  drag-cancellation animation remain follow-up work.
 - This slice contains 40 purchasable units, 18 items, and 30 augments. The
   intended follow-up expands content after balance review.
 - Balance is proven for a focused deterministic roster and a 39-seed terminal

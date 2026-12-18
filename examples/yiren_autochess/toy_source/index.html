@@ -50,6 +50,37 @@
           全屏
         </button>
       </p>
+      <div
+        class="command-deck"
+        data-command-deck
+        role="toolbar"
+        aria-label="触屏快捷操作"
+        aria-controls="game"
+      >
+        <button type="button" data-command="0" data-screens="title" hidden>开始</button>
+        <button type="button" data-command="1" data-screens="planning" hidden>刷新</button>
+        <button type="button" data-command="2" data-screens="planning" hidden>升级</button>
+        <button type="button" data-command="10" data-screens="planning" hidden>锁牌</button>
+        <button type="button" data-command="3" data-screens="planning" hidden>布阵</button>
+        <button type="button" data-command="4" data-screens="planning" hidden>迎战</button>
+        <button type="button" data-command="11" data-screens="planning" hidden>出售</button>
+        <button type="button" data-command="8" data-screens="combat" hidden>时停</button>
+        <button type="button" data-command="6" data-screens="combat" hidden>速度</button>
+        <button type="button" data-command="5" data-screens="result" hidden>继续</button>
+        <button type="button" data-command="9" data-screens="victory gameover" hidden>重开</button>
+        <button
+          type="button"
+          data-command="7"
+          data-screens="title planning combat result augment itemdraft victory gameover help"
+          hidden
+        >玩法</button>
+        <button
+          type="button"
+          data-command="12"
+          data-screens="title planning combat result augment itemdraft victory gameover help"
+          hidden
+        >声音</button>
+      </div>
       <p class="rotate-hint" role="note">横屏游玩，棋盘更清晰；也可点“全屏”。</p>
       <p class="attribution">
         同人原型 · 非商业 · 与权利方无关。角色与世界观来自《一人之下》，版权归原作者与权利方；画面全部由 MoonBit + p5 程序化绘制。

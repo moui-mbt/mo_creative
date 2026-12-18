@@ -16,6 +16,7 @@ import {
 const reportPath = process.env.MO_CREATIVE_ARTIFACTS_DIR
   ? join(resolve(process.env.MO_CREATIVE_ARTIFACTS_DIR), "a11y-smoke.json")
   : join(repoRoot, "artifacts", "a11y-smoke.json");
+let preservedReport = null;
 
 function writeReport(report) {
   mkdirSync(dirname(reportPath), { recursive: true });
@@ -50,6 +51,7 @@ async function inspectStructure(page) {
         return (
           style.display !== "none" &&
           style.visibility !== "hidden" &&
+          element.getClientRects().length > 0 &&
           !element.closest("[hidden]") &&
           element.getAttribute("aria-hidden") !== "true" &&
           !element.hasAttribute("disabled")
@@ -769,6 +771,7 @@ async function main() {
   }
   report.passed = report.failures.length === 0;
   writeReport(report);
+  preservedReport = report;
   console.log(`Accessibility report: ${reportPath}`);
   if (!report.passed) {
     fail(report.failures.join("\n"));
@@ -779,6 +782,10 @@ async function main() {
 }
 
 main().catch(error => {
+  if (preservedReport) {
+    console.error(`accessibility smoke failed: ${error.message}`);
+    process.exit(1);
+  }
   const report = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),

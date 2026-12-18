@@ -274,6 +274,15 @@ DPR 1.5, lifecycle `__yirenLifecycleState`, and game-state
 `__yirenAutochessState`. Toys that omit the new attributes keep their existing
 960×540 / DPR 2 / `"running"` lifecycle behavior.
 
+The runtime also recognizes an optional `[data-command-deck]` toolbar
+containing `button[data-command]` elements. A click forwards the integer
+command to the Toy's optional `runtime_command` export. When a button includes
+`data-screens`, the runtime shows it only while the published game state's
+`screen` matches one of the space-separated values; buttons without the
+attribute stay visible. This is opt-in page chrome: entries without the toolbar
+keep their previous behavior, and the game remains responsible for command
+semantics and legality.
+
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
 drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
 writes the live region, synthesizes optional audio cues, reads/writes namespaced
@@ -467,6 +476,7 @@ Yiren Autochess also has a p5-only presentation package at
 `examples/yiren_autochess/paint/`; it imports `game/` and `p5/` but owns no
 rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`,
 `auto_deploy`, `DragState`/`pointer_release_at`, `SoundEvent`/`sound_id`, and
+`command_action`/`runtime_command` for semantic HUD and touch commands, plus
 the career-record accessors, plus `Element`/`faction_element`/`element_for_pos`
 for 五行本命格, `shop_locked`/`toggle_shop_lock` for shop lock,
 `RoundRecord`/`DamageLine`, `history`, `damage_board`, and

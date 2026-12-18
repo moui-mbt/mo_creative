@@ -118,6 +118,20 @@ pub fn key(code : Int32, modifiers : Int32, down : Int32) -> Int32 {
 }
 
 ///|
+#export_name("runtime_command")
+pub fn command(id : Int32) -> Int32 {
+  let consumed = @game.command_action(run, id)
+  flush_announcement()
+  flush_sounds()
+  if consumed {
+    publish_state(0.0, true)
+    1
+  } else {
+    0
+  }
+}
+
+///|
 #export_name("runtime_pointer_down")
 pub fn pointer_down(x : Double, y : Double) -> Unit {
   ignore(@game.pointer_down(run, x, y))

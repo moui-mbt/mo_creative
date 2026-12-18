@@ -24,6 +24,7 @@ using @game {
   choose_augment,
   choose_item_draft,
   combat_mods,
+  command_action,
   create_combat,
   damage_unit,
   enemy_budget,
@@ -986,6 +987,32 @@ test "dragging a bench unit onto the board deploys it" {
   assert_eq(run.board.length(), 1)
   assert_eq(run.board[0].uid, uid)
   assert_eq(run.board[0].pos, target)
+}
+
+///|
+test "command deck dispatches the same semantic actions as the HUD" {
+  let run = YirenRun::new(seed=23U)
+  assert_true(command_action(run, 0))
+  assert_true(run.screen == @game.Planning)
+  let gold = run.gold()
+  assert_true(command_action(run, 1))
+  assert_true(run.gold() == gold - 2)
+  let gold_after_reroll = run.gold()
+  assert_true(command_action(run, 2))
+  assert_true(run.gold() == gold_after_reroll - 4)
+  assert_true(command_action(run, 10))
+  assert_true(run.shop_locked())
+  assert_true(command_action(run, 10))
+  assert_false(run.shop_locked())
+  assert_true(command_action(run, 7))
+  assert_true(run.screen == @game.Help)
+  assert_true(command_action(run, 7))
+  assert_true(run.screen == @game.Planning)
+  assert_true(command_action(run, 12))
+  assert_true(run.muted())
+  assert_true(command_action(run, 6))
+  assert_true(run.speed() == 2)
+  assert_false(command_action(run, 99))
 }
 
 ///|

@@ -65,6 +65,10 @@ not part of the published `0.1.4` snapshot:
   default to 960×540, DPR 2, and the historical lifecycle/game-state keys.
 - The runtime's optional `data-fullscreen-toggle` binding only acts on pages
   that include the attribute; other entries keep their previous page chrome.
+- The runtime's optional `[data-command-deck]` toolbar dispatches
+  `button[data-command]` clicks to an exported `runtime_command` and filters
+  buttons through `data-screens`; entries without the toolbar keep their
+  previous behavior.
 - The Yiren game state adds `shopLocked`; it is an example-level state key, not
   a change to the shared lifecycle or host API.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default

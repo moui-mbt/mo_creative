@@ -244,6 +244,26 @@ MoonBit capabilities. No dates are promised.
   screenshot flow now buys and deploys a round-4 board and captures the
   mid-combat theater instead of only the planning HUD.
 
+### P4.3: Yiren Autochess touch command deck
+
+- Added a screen-aware `[data-command-deck]` toolbar for phones and short
+  landscape windows. It replaces the desktop hint row with 42 px controls for
+  the actions valid on the current screen, while preserving the existing
+  keyboard path and 1280×720 canvas.
+- Added the additive browser-runtime contract: `button[data-command]` and
+  optional `data-screens` dispatch semantic ids to an exported
+  `runtime_command`, and the deck syncs from the published `screen` field.
+  Entries without the toolbar keep their prior page chrome and behavior.
+- Added `runtime_command` to the Yiren Toy and extended `command_action` with
+  shop lock, sell, and mute alongside start, refresh, XP, deploy, fight,
+  continue, speed, help, time stop, and restart. Rules and legality remain in
+  MoonBit; JavaScript only sends the command id.
+- Extended browser smoke to resize to 760×430, assert that the deck replaces
+  the hint without horizontal overflow, verify screen-specific buttons, and
+  click refresh to prove the command round-trip and gold spend.
+- Added a native game test for command dispatch and updated the player docs,
+  API/compatibility notes, changelog, and showcase control descriptions.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed

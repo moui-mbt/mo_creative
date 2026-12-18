@@ -634,9 +634,17 @@ pub fn command_action(run : YirenRun, command : Int32) -> Bool {
     4 => apply_hit(run, FightButton)
     5 => apply_hit(run, ContinueButton)
     6 => apply_hit(run, SpeedButton)
-    7 => apply_hit(run, HelpButton)
+    7 =>
+      if run.screen == Help {
+        apply_hit(run, CloseHelpButton)
+      } else {
+        apply_hit(run, HelpButton)
+      }
     8 => apply_hit(run, TimeStopButton)
     9 => apply_hit(run, RestartButton)
+    10 => apply_hit(run, LockShopButton)
+    11 => apply_hit(run, SellButton)
+    12 => apply_hit(run, MuteButton)
     _ => false
   }
 }
