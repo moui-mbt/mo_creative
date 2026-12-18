@@ -507,7 +507,7 @@ CI 结构：
 - [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6 与后续候选方向，
   不承诺日期。
 - [黑客松提交说明](docs/hackathon-submission.md)：MoonBit Hackathon 2026
-  九条验收映射、registry 事实、AI 使用说明与提交前检查。
+  当前六条验收映射、registry 事实、AI 使用说明与提交前检查。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
   覆盖范围。
 - [可访问性说明](docs/accessibility.md)：十三个入口的 landmark、键盘路径、
