@@ -2,6 +2,7 @@
   const runSelector = "a[data-run-iframe]";
   const posterSelector = "img[data-poster-src]";
   const closeLabel = "关闭演示";
+  const loadTimeoutMs = 12_000;
   const markPosterLoaded = image => {
     image.classList.add("is-loaded");
     image.closest(".run-poster")?.setAttribute("data-poster-loaded", "");
@@ -63,13 +64,54 @@
 
     event.preventDefault();
     dismissActiveRun();
+    let loadTimer = 0;
+    let retryCount = 0;
     const loading = document.createElement("div");
-    loading.className = "run-loading";
-    loading.setAttribute("role", "status");
-    loading.textContent = "正在载入演示…";
+    const showLoadingStatus = () => {
+      loading.className = "run-loading";
+      loading.setAttribute("role", "status");
+      loading.textContent = "正在载入演示…";
+    };
+    showLoadingStatus();
     const clearLoading = () => {
+      if (loadTimer !== 0) {
+        clearTimeout(loadTimer);
+        loadTimer = 0;
+      }
       loading.remove();
       stage.removeAttribute("aria-busy");
+    };
+    const showLoadError = () => {
+      loadTimer = 0;
+      loading.className = "run-loading is-error";
+      loading.setAttribute("role", "alert");
+      loading.replaceChildren();
+      const message = document.createElement("span");
+      message.textContent = "演示载入超时";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "run-retry";
+      retry.textContent = "重试";
+      retry.setAttribute("aria-label", "重试载入演示");
+      retry.addEventListener("click", () => {
+        showLoadingStatus();
+        stage.setAttribute("aria-busy", "true");
+        retryCount += 1;
+        const retryUrl = new URL(src, window.location.href);
+        retryUrl.searchParams.set("retry", String(retryCount));
+        iframe.src = retryUrl.href;
+        startLoadTimer();
+        iframe.focus({ preventScroll: true });
+      });
+      loading.append(message, retry);
+      stage.removeAttribute("aria-busy");
+      retry.focus({ preventScroll: true });
+    };
+    const startLoadTimer = () => {
+      if (loadTimer !== 0) {
+        clearTimeout(loadTimer);
+      }
+      loadTimer = window.setTimeout(showLoadError, loadTimeoutMs);
     };
     const iframe = document.createElement("iframe");
     iframe.src = src;
@@ -98,6 +140,7 @@
     link.hidden = true;
     stage.setAttribute("aria-busy", "true");
     stage.append(loading, iframe, close);
+    startLoadTimer();
     iframe.tabIndex = 0;
     iframe.focus();
   });

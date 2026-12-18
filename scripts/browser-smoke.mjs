@@ -1875,6 +1875,113 @@ async function inspectResponsiveHome(context, origin) {
   }
 }
 
+async function inspectDemoLoadRecovery(context, origin) {
+  const page = await context.newPage();
+  const urlPattern = /\/sketches\/particle-type\/index\.html(?:\?.*)?$/;
+  const linkSelector =
+    'a[data-run-iframe="./sketches/particle-type/index.html"]';
+  let requests = 0;
+  let pendingRoute = null;
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    await page.goto(`${origin}/`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    await page.waitForSelector(linkSelector);
+    await page.route(urlPattern, route => {
+      requests += 1;
+      if (requests === 1) {
+        pendingRoute = route;
+        return;
+      }
+      return route.continue();
+    });
+    await page.clock.install();
+    await page.evaluate(selector => {
+      document.querySelector(selector)?.click();
+    }, linkSelector);
+    await page.clock.fastForward(13_000);
+    const errorState = await page.evaluate(selector => {
+      const stage = document.querySelector(selector)?.closest("[data-run-stage]");
+      const loading = stage?.querySelector(".run-loading");
+      const retry = loading?.querySelector(".run-retry");
+      const rect = retry?.getBoundingClientRect();
+      return {
+        text: loading?.textContent?.trim() ?? "",
+        role: loading?.getAttribute("role") ?? "",
+        errorClass: loading?.classList.contains("is-error") ?? false,
+        busy: stage?.hasAttribute("aria-busy") ?? null,
+        retryText: retry?.textContent?.trim() ?? "",
+        retryWidth: rect ? Math.round(rect.width) : 0,
+        retryHeight: rect ? Math.round(rect.height) : 0,
+        focusedRetry: document.activeElement === retry,
+      };
+    }, linkSelector);
+    if (
+      !errorState.text.includes("演示载入超时") ||
+      errorState.role !== "alert" ||
+      !errorState.errorClass ||
+      errorState.busy ||
+      errorState.retryText !== "重试" ||
+      errorState.retryWidth < 36 ||
+      errorState.retryHeight < 36 ||
+      !errorState.focusedRetry
+    ) {
+      fail(
+        `showcase index: load timeout state is incomplete: ${JSON.stringify(errorState)}`,
+      );
+    }
+    await page.evaluate(() => {
+      document.querySelector(".run-loading .run-retry")?.click();
+    });
+    let recovered = null;
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      recovered = await page.evaluate(selector => {
+        const stage = document.querySelector(selector)?.closest("[data-run-stage]");
+        const iframe = stage?.querySelector("iframe");
+        return {
+          overlay: Boolean(stage?.querySelector(".run-loading")),
+          busy: stage?.hasAttribute("aria-busy") ?? null,
+          hasCanvas: Boolean(iframe?.contentDocument?.querySelector("canvas")),
+          src: iframe?.getAttribute("src") ?? "",
+        };
+      }, linkSelector);
+      if (recovered.hasCanvas && !recovered.overlay) {
+        break;
+      }
+      await page.waitForTimeout(50);
+    }
+    if (!recovered?.hasCanvas) {
+      fail(
+        `showcase index: retrying a timed-out demo did not load its content: ${JSON.stringify(recovered)}`,
+      );
+    }
+    if (recovered.overlay || recovered.busy) {
+      fail(
+        `showcase index: recovered demo kept its loading state: ${JSON.stringify(recovered)}`,
+      );
+    }
+    if (requests < 2) {
+      fail(
+        `showcase index: retrying a timed-out demo did not re-request it: ${requests} request(s)`,
+      );
+    }
+    if (pageErrors.length > 0) {
+      fail(`showcase index: load recovery page error: ${pageErrors.join("; ")}`);
+    }
+    return { errorState, recovered, requests };
+  } finally {
+    if (pendingRoute) {
+      await pendingRoute.abort().catch(() => {});
+    }
+    await page.unroute(urlPattern).catch(() => {});
+    await page.close();
+  }
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -2362,6 +2469,7 @@ window.toy = {
       );
     }
     await homePage.close();
+    results.home.loadRecovery = await inspectDemoLoadRecovery(context, origin);
 
     const mobilePage = await context.newPage();
     const mobileErrors = [];

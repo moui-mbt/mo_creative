@@ -56,6 +56,11 @@ project follows the 0.x compatibility policy in
   marks the stage `aria-busy` until the iframe loads. Closing a demo also
   clears the loading state; browser smoke observes the transient status,
   verifies its text and role, and checks that load/close clear it.
+- If an inline demo iframe does not load within 12 seconds, the overlay becomes
+  an assertive `演示载入超时` alert with a focusable `重试` control. Retrying
+  re-requests the demo and restores the loading state; browser smoke holds the
+  first request and advances a simulated clock to cover timeout, alert
+  semantics, focus, and recovery.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
