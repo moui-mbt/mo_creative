@@ -100,6 +100,11 @@ project follows the 0.x compatibility policy in
   size: the frame, video, image, typography, and audio sliders reserve 24 px of
   height, and the video loop checkbox is 24×24. Browser smoke checks every
   visible input, select, and button on all fourteen entries.
+- Mobile game hints now use a 12 px minimum size, at least 1.5 line height, and
+  normal wrapping instead of a 10 px no-wrap label. At 390 px the five compact
+  hints fit on one line and the longer Yiren Autochess hint wraps to two lines
+  without horizontal overflow. Browser smoke checks the font size, line height,
+  element scroll width, and document width for all six game entries.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG

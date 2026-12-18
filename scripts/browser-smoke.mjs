@@ -105,6 +105,15 @@ function fail(message) {
   throw new Error(message);
 }
 
+const gameHintEntryIds = new Set([
+  "moon-runner",
+  "star-merge",
+  "meteor-break",
+  "moon-snake",
+  "platformer-lab",
+  "yiren-autochess",
+]);
+
 async function touchSwipe(cdp, { x, y, distance = 280, steps = 12 }) {
   const pointAt = offset => ({
     x: Math.round(x),
@@ -298,6 +307,64 @@ async function inspectControlTargets(page, label) {
     );
   }
   return targets.length;
+}
+
+async function inspectMobileGameHint(page, label) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(150);
+  const hint = await page.evaluate(() => {
+    const element = document.querySelector("#game-hint");
+    if (!(element instanceof HTMLElement)) {
+      return null;
+    }
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    const fontSize = Number.parseFloat(style.fontSize);
+    const lineHeight = Number.parseFloat(style.lineHeight);
+    return {
+      text: element.textContent?.trim() ?? "",
+      fontSize,
+      lineHeight,
+      lines: lineHeight > 0 ? Math.round(rect.height / lineHeight) : 0,
+      width: Math.round(rect.width * 10) / 10,
+      height: Math.round(rect.height * 10) / 10,
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      whiteSpace: style.whiteSpace,
+      viewportWidth: innerWidth,
+      documentScrollWidth: document.documentElement.scrollWidth,
+    };
+  });
+  if (!hint) {
+    fail(`${label}: missing #game-hint`);
+  }
+  if (!hint.text) {
+    fail(`${label}: #game-hint is empty`);
+  }
+  if (!Number.isFinite(hint.fontSize) || !Number.isFinite(hint.lineHeight)) {
+    fail(`${label}: #game-hint needs explicit numeric font and line heights`);
+  }
+  if (hint.fontSize < 12) {
+    fail(
+      `${label}: mobile game hint must be at least 12px, got ${hint.fontSize}px`,
+    );
+  }
+  if (hint.lineHeight / hint.fontSize < 1.4) {
+    fail(
+      `${label}: mobile game hint line height is too tight: ${JSON.stringify(hint)}`,
+    );
+  }
+  if (hint.whiteSpace === "nowrap" || hint.scrollWidth > hint.clientWidth + 1) {
+    fail(
+      `${label}: mobile game hint must wrap without horizontal overflow: ${JSON.stringify(hint)}`,
+    );
+  }
+  if (hint.documentScrollWidth > hint.viewportWidth + 1) {
+    fail(
+      `${label}: mobile game hint introduced horizontal page overflow: ${JSON.stringify(hint)}`,
+    );
+  }
+  return hint;
 }
 
 async function inspectPage(page, url, label, stateKey) {
@@ -3007,6 +3074,12 @@ window.toy = {
           await page.screenshot({
             path: join(screenshotsDir, `${entry.id}.png`),
           });
+        }
+        if (gameHintEntryIds.has(entry.id)) {
+          results[entry.id].mobileHint = await inspectMobileGameHint(
+            page,
+            entry.title,
+          );
         }
       } finally {
         await page.close();

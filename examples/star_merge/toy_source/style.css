@@ -147,10 +147,10 @@ canvas:focus-visible {
   margin: 0;
   max-width: 92vw;
   color: var(--muted);
-  font-size: clamp(10px, 1.55vw, 12px);
+  font-size: clamp(12px, 1.55vw, 13px);
   letter-spacing: 0.02em;
+  line-height: 1.5;
   text-align: center;
-  white-space: nowrap;
 }
 
 @keyframes orbit {
@@ -165,7 +165,7 @@ canvas:focus-visible {
   }
 
   .hint {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 
