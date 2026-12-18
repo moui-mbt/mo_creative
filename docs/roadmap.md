@@ -291,6 +291,10 @@ MoonBit capabilities. No dates are promised.
   hero copy tightens its padding and line spacing. At 320×667 all five nav links
   fit in two rows, retain 44 px targets, avoid horizontal overflow, and leave
   79 px of the guarded hero above the fold. Browser smoke gates those states.
+- All fourteen entries have a 320×667 layout gate. Browser smoke requires no
+  horizontal overflow, a canvas of at least 280×160 with 160 px visible, the
+  24×24 control floor, and readable game hints through the existing 12 px and
+  1.4 line-height checks.
 - The live hero starts behind a scroll-safe activation guard on coarse pointers
   and mobile widths, so swipes scroll the page instead of being captured by the
   demo canvas. Tapping enables interaction and exposes a close control that
