@@ -1509,6 +1509,33 @@ async function inspectYirenAutochess(page, label) {
     fail(`${label}: bought unit did not reach the bench`);
   }
 
+  const canvasBox = await page.locator("#game").boundingBox();
+  if (!canvasBox) {
+    fail(`${label}: canvas has no bounding box for drag coverage`);
+  }
+  const toClient = (x, y) => ({
+    x: canvasBox.x + (x / 1280) * canvasBox.width,
+    y: canvasBox.y + (y / 720) * canvasBox.height,
+  });
+  const dragStart = toClient(59, 559);
+  const dragEnd = toClient(319, 332);
+  await page.mouse.move(dragStart.x, dragStart.y);
+  await page.mouse.down();
+  await page.mouse.move(dragEnd.x, dragEnd.y, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForFunction(
+    () => {
+      const state = window.__yirenAutochessState;
+      return state && state.screen === "planning" && state.board >= 1;
+    },
+    null,
+    { timeout: 10_000 },
+  );
+  const dragged = await readState();
+  if (dragged.bench !== 0) {
+    fail(`${label}: bench-to-board drag left the bench at ${dragged.bench}`);
+  }
+
   await page.keyboard.press("A");
   await page.waitForFunction(
     () => {

@@ -394,7 +394,7 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 | Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
-| Yiren Autochess | 12-round single-player autochess: shop, merge, synergies, items, augments, time stop, boss, restart | Enter start/continue, 1–5 buy, A auto-deploy, Space fight, Q time stop, F speed, X sell, H help |
+| Yiren Autochess | 12-round single-player autochess: shop, merge, synergies, 10 items, 16 augments, time stop, boss, career records, restart | Enter start/continue, 1–5 buy, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
@@ -586,11 +586,12 @@ and deterministic playback. See
 [`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
 floors, and known limits.
 
-Yiren Autochess adds 12 game tests for shop odds and finite pools, economy and
+Yiren Autochess adds 15 game tests for shop odds and finite pools, economy and
 streaks, merge/refund/item transfer, synergy dedupe and combat mods, fixed-tick
 determinism, shields/lifesteal/statuses/time stop, AI budgets and same-seed
 replay, the 12-round flow, 1280×720 layout hit rectangles, deterministic
-auto-deploy, and a seeded boss victory on seed 424242. Its three paint tests
+auto-deploy, drag deployment, procedural sound/mute, career records, and a
+seeded boss victory on seed 2024 with 40 HP remaining. Its three paint tests
 cover deterministic title/planning frames and reduced-motion stability.
 
 CI jobs:
@@ -609,7 +610,8 @@ CI jobs:
   audio visualizer checks the synthetic fallback, 32 FFT bins, the
   user-gesture Web Audio start, intensity/palette controls, and pause state;
   Yiren Autochess checks the title state, Enter start, first-card purchase,
-  auto-deploy, fight, 4× speed, result, and round-2 transition;
+  bench-to-board drag, auto-deploy, fight, 4× speed, result, and round-2
+  transition;
   then the job runs `npm run perf` and `npm run a11y` and uploads all three
   JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;

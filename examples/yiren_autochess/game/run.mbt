@@ -32,6 +32,8 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.time_stop_active = false
   run.time_stop_used = false
   run.time_stop_source = -1
+  run.drag = empty_drag()
+  run.record_saved = false
   run.help_page = 0
   run.log = []
   run.time = 0.0
@@ -52,6 +54,7 @@ pub fn start_game(run : YirenRun) -> Bool {
     return false
   }
   begin_fresh_run(run)
+  run.push_sound(Start)
   true
 }
 
@@ -65,6 +68,7 @@ pub fn YirenRun::restart(self : YirenRun) -> Unit {
   self.seed = self.seed + 1U
   self.next_uid = 1
   begin_fresh_run(self)
+  self.push_sound(Start)
   self.announcement = "新的一局。第 1 回合，对手 \{opponent_def(1).name}。"
   self.announce_dirty = true
 }
@@ -88,6 +92,7 @@ pub fn next_round(run : YirenRun) -> Unit {
   run.time_stop_active = false
   run.time_stop_used = false
   run.time_stop_source = -1
+  run.drag = empty_drag()
   run.tick_accumulator = 0.0
   ignore(refresh_shop(run, true))
   run.enemy_preview = generate_enemy(run.round, run.seed)
@@ -122,6 +127,7 @@ pub fn begin_fight(run : YirenRun) -> Bool {
   run.announcement = "战斗开始，对手 \{opponent.name}。空格继续，Q 使用时停，F 切换速度。"
   run.announce_dirty = true
   run.state_version = run.state_version + 1
+  run.push_sound(Fight)
   true
 }
 
@@ -149,8 +155,15 @@ pub fn step_combat(run : YirenRun) -> Unit {
 
 ///|
 fn apply_combat_augments(run : YirenRun, win : Bool) -> Unit {
-  if win && run.augments.contains(5) {
-    let healed = (MAX_HP - run.hp).min(6)
+  if win {
+    let mut heal = 0
+    for augment in run.augments {
+      let def = augment_def(augment)
+      if def.kind == WinHeal {
+        heal = heal + def.value.to_int()
+      }
+    }
+    let healed = (MAX_HP - run.hp).min(heal)
     run.hp = run.hp + healed
     if healed > 0 {
       run.push_log("卦象·回春：回复 \{healed} 命数")
@@ -233,6 +246,7 @@ pub fn finish_combat(run : YirenRun) -> Unit {
   run.announcement = "\{label}。扣 \{damage} 命数，获得 \{reward} 炁币。"
   run.announce_dirty = true
   run.state_version = run.state_version + 1
+  run.push_sound(if win { Win } else { Lose })
 }
 
 ///|
@@ -302,7 +316,7 @@ pub fn choose_augment(run : YirenRun, choice_index : Int32) -> Bool {
   let def = augment_def(id)
   run.augments.push(id)
   match def.kind {
-    GrantItems => grant_items(run, 2)
+    GrantItems => grant_items(run, def.value.to_int())
     _ => ()
   }
   run.augment_choices = []
@@ -310,6 +324,7 @@ pub fn choose_augment(run : YirenRun, choice_index : Int32) -> Bool {
   run.push_log("卦象 · \{def.name}：\{def.description}")
   run.announcement = "选择卦象 \{def.name}，\{def.description}。"
   run.announce_dirty = true
+  run.push_sound(Augment)
   next_round(run)
   run.state_version = run.state_version + 1
   true
@@ -367,6 +382,7 @@ pub fn cycle_speed(run : YirenRun) -> Unit {
     _ => 1
   }
   run.bump("战斗速度 \{run.speed}×")
+  run.push_sound(Click)
 }
 
 ///|
@@ -386,6 +402,7 @@ pub fn activate_time_stop(run : YirenRun) -> Bool {
   run.bump(
     "奇门时停：点击己方棋子，再点空格或己方棋子换位",
   )
+  run.push_sound(TimeStop)
   true
 }
 
@@ -411,6 +428,7 @@ pub fn time_stop_click(run : YirenRun, pos : Int32) -> Bool {
     }
     run.time_stop_source = pos
     run.bump("已选中己方棋子，再点目标格")
+    run.push_sound(Click)
     return true
   }
   let source = run.time_stop_source
@@ -421,6 +439,7 @@ pub fn time_stop_click(run : YirenRun, pos : Int32) -> Bool {
     run.tick_accumulator = 0.0
     run.bump("奇门时停完成，继续战斗")
     run.state_version = run.state_version + 1
+    run.push_sound(TimeStop)
     true
   } else {
     run.bump("目标格不可用")
@@ -436,6 +455,7 @@ pub fn open_help(run : YirenRun) -> Unit {
   run.help_return = run.screen
   run.screen = Help
   run.bump("玩法说明")
+  run.push_sound(Click)
 }
 
 ///|
@@ -445,6 +465,7 @@ pub fn close_help(run : YirenRun) -> Unit {
   }
   run.screen = run.help_return
   run.bump("关闭玩法说明")
+  run.push_sound(Click)
 }
 
 ///|

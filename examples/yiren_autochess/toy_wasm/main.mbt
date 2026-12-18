@@ -28,6 +28,24 @@ priv struct PublishClock {
 let publish_clock : PublishClock = { version: -1, last_ms: -1000.0, }
 
 ///|
+fn load_records() -> Unit {
+  run.set_records(
+    @canvas.storage_int(0, 0),
+    @canvas.storage_int(1, 0),
+    @canvas.storage_int(2, 0),
+    @canvas.storage_int(3, 0),
+  )
+}
+
+///|
+fn save_records() -> Unit {
+  @canvas.set_storage_int(0, run.best_round())
+  @canvas.set_storage_int(1, run.best_hp())
+  @canvas.set_storage_int(2, run.runs())
+  @canvas.set_storage_int(3, run.wins())
+}
+
+///|
 fn paint_frame() -> Unit {
   surface.begin_frame()
   @paint.draw_frame(sketch, run)
@@ -56,28 +74,43 @@ fn flush_announcement() -> Unit {
 }
 
 ///|
+fn flush_sounds() -> Unit {
+  for event in run.take_sounds() {
+    @canvas.play_sound(@game.sound_id(event))
+  }
+}
+
+///|
 #export_name("_start")
 pub fn start() -> Unit {
   run.set_reduced_motion(@canvas.prefers_reduced_motion())
+  load_records()
   paint_frame()
   publish_state(0.0, true)
   flush_announcement()
+  flush_sounds()
 }
 
 ///|
 #export_name("runtime_tick")
 pub fn tick(now_ms : Double) -> Unit {
   run.advance(now_ms)
+  if run.complete_record() {
+    save_records()
+  }
   paint_frame()
   publish_state(now_ms, false)
   flush_announcement()
+  flush_sounds()
 }
 
 ///|
 #export_name("runtime_key")
 pub fn key(code : Int32, modifiers : Int32, down : Int32) -> Int32 {
   let _ = modifiers
-  if @game.key_action(run, code, down != 0) {
+  let consumed = @game.key_action(run, code, down != 0)
+  flush_sounds()
+  if consumed {
     1
   } else {
     0
@@ -88,6 +121,7 @@ pub fn key(code : Int32, modifiers : Int32, down : Int32) -> Int32 {
 #export_name("runtime_pointer_down")
 pub fn pointer_down(x : Double, y : Double) -> Unit {
   ignore(@game.pointer_down(run, x, y))
+  flush_sounds()
 }
 
 ///|
@@ -99,9 +133,8 @@ pub fn pointer_move(x : Double, y : Double) -> Unit {
 ///|
 #export_name("runtime_pointer_up")
 pub fn pointer_up(x : Double, y : Double) -> Unit {
-  let _ = x
-  let _ = y
-  @game.pointer_release(run)
+  @game.pointer_release_at(run, x, y)
+  flush_sounds()
 }
 
 ///|

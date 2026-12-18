@@ -144,8 +144,16 @@ fn draw_top_bar(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
   button(
     sketch,
     mute_rect,
-    "静",
-    "本轮",
+    if run.muted {
+      "静"
+    } else {
+      "音"
+    },
+    if run.muted {
+      "开声"
+    } else {
+      "静音"
+    },
     run.hover() == @game.MuteButton,
     true,
   )
@@ -446,6 +454,17 @@ fn draw_combat_bar(
 }
 
 ///|
+fn record_line(run : @game.YirenRun) -> String {
+  if run.runs() == 0 {
+    "生涯：暂无记录 · 完成一局后在此留下最佳战绩"
+  } else if run.wins() == 0 {
+    "生涯：最高第 \{run.best_round()} 回合 · 对局 \{run.runs()} · 尚未通关"
+  } else {
+    "生涯：最高第 \{run.best_round()} 回合 · 最佳命数 \{run.best_hp()} · 对局 \{run.runs()} · 通关 \{run.wins()}"
+  }
+}
+
+///|
 pub fn draw_title(
   sketch : @p5.Sketch,
   run : @game.YirenRun,
@@ -483,6 +502,9 @@ pub fn draw_title(
     "以炁为棋，以命为注。十二回合，走到老天师面前。", 72.0,
     372.0,
   )
+  sketch.fill(gold.with_alpha(0.86))
+  sketch.text_size(13.0)
+  sketch.text(record_line(run), 72.0, 452.0, max_width=360.0)
   let hover_start = run.hover() == @game.StartButton
   let hover_help = run.hover() == @game.HelpButton
   button(
@@ -707,6 +729,9 @@ pub fn draw_end_panel(
     640.0,
     270.0,
   )
+  sketch.fill(gold.with_alpha(0.8))
+  sketch.text_size(12.0)
+  sketch.text(record_line(run), 640.0, 294.0)
   sketch.text("本局提示：", 380.0, 320.0)
   let tips : Array[String] = if victory {
     [

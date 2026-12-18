@@ -412,6 +412,133 @@ const compositeModes = [
   "color-burn",
 ];
 
+let audioContext = null;
+let audioMaster = null;
+
+function ensureAudio() {
+  if (audioContext) {
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch(() => {});
+    }
+    return audioContext;
+  }
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor) {
+    return null;
+  }
+  try {
+    audioContext = new AudioCtor();
+    audioMaster = audioContext.createGain();
+    audioMaster.gain.value = 0.32;
+    audioMaster.connect(audioContext.destination);
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch(() => {});
+    }
+  } catch {
+    audioContext = null;
+    audioMaster = null;
+  }
+  return audioContext;
+}
+
+function tone(context, start, frequency, duration, type, volume, endFrequency) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  if (endFrequency) {
+    oscillator.frequency.exponentialRampToValueAtTime(
+      Math.max(30, endFrequency),
+      start + duration,
+    );
+  }
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(audioMaster);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.03);
+}
+
+function noiseBurst(context, start, duration, volume, cutoff) {
+  const length = Math.max(1, Math.floor(context.sampleRate * duration));
+  const buffer = context.createBuffer(1, length, context.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let index = 0; index < length; index += 1) {
+    data[index] = (Math.random() * 2 - 1) * (1 - index / length);
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  const filter = context.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = cutoff;
+  const gain = context.createGain();
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioMaster);
+  source.start(start);
+}
+
+function playCue(kind) {
+  const context = ensureAudio();
+  if (!context || !audioMaster) {
+    return;
+  }
+  const start = context.currentTime + 0.006;
+  switch (kind) {
+    case 0:
+      tone(context, start, 520, 0.045, "triangle", 0.035);
+      break;
+    case 1:
+      tone(context, start, 660, 0.07, "triangle", 0.05);
+      tone(context, start + 0.055, 880, 0.09, "triangle", 0.045);
+      break;
+    case 2:
+      tone(context, start, 523, 0.08, "sine", 0.06);
+      tone(context, start + 0.07, 659, 0.08, "sine", 0.055);
+      tone(context, start + 0.14, 784, 0.14, "sine", 0.05);
+      break;
+    case 3:
+      noiseBurst(context, start, 0.16, 0.10, 900);
+      tone(context, start, 120, 0.20, "sawtooth", 0.07, 70);
+      break;
+    case 4:
+      tone(context, start, 523, 0.10, "sine", 0.06);
+      tone(context, start + 0.09, 659, 0.10, "sine", 0.06);
+      tone(context, start + 0.18, 784, 0.11, "sine", 0.06);
+      tone(context, start + 0.29, 1047, 0.22, "sine", 0.055);
+      break;
+    case 5:
+      tone(context, start, 220, 0.18, "sawtooth", 0.07, 150);
+      tone(context, start + 0.16, 165, 0.28, "sawtooth", 0.06, 110);
+      break;
+    case 6:
+      tone(context, start, 784, 0.09, "sine", 0.055);
+      tone(context, start + 0.08, 988, 0.13, "sine", 0.05);
+      tone(context, start + 0.18, 1175, 0.18, "sine", 0.045);
+      break;
+    case 7:
+      tone(context, start, 880, 0.34, "sine", 0.07, 330);
+      break;
+    case 8:
+      tone(context, start, 392, 0.11, "triangle", 0.055);
+      tone(context, start + 0.1, 523, 0.18, "triangle", 0.05);
+      break;
+    case 9:
+      tone(context, start, 620, 0.06, "triangle", 0.04);
+      tone(context, start + 0.05, 760, 0.08, "triangle", 0.035);
+      break;
+    case 10:
+      tone(context, start, 190, 0.14, "square", 0.045, 130);
+      break;
+    default:
+      break;
+  }
+}
+
 const canvasImports = {
   begin_frame(width, height) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -451,6 +578,33 @@ const canvasImports = {
 
   prefers_reduced_motion() {
     return reduceMotionMedia?.matches ? 1 : 0;
+  },
+
+  play_sound(kind) {
+    playCue(Number(kind) || 0);
+  },
+
+  storage_get(key, fallback) {
+    try {
+      const raw = window.localStorage.getItem(
+        `moCreative:${stateKey}:${Number(key) || 0}`,
+      );
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : fallback;
+    } catch {
+      return fallback;
+    }
+  },
+
+  storage_set(key, value) {
+    try {
+      window.localStorage.setItem(
+        `moCreative:${stateKey}:${Number(key) || 0}`,
+        String(Number(value) || 0),
+      );
+    } catch {
+      // Storage can be disabled by privacy settings; records are optional.
+    }
   },
 
   set_transform(a, b, c, d, tx, ty) {

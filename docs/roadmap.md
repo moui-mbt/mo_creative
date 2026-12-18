@@ -181,14 +181,20 @@ MoonBit capabilities. No dates are promised.
   thirteen URLs, ids, titles, state keys, or default behavior.
 - Implemented a 12-round single-player autochess in pure MoonBit: finite shop
   pools and odds, economy/XP/streak, star merging, five factions and five roles,
-  six items, eight augments, deterministic AI, fixed-tick combat with statuses,
+  ten items, sixteen augments, deterministic AI, fixed-tick combat with statuses,
   one time stop, a boss round, and victory/defeat/restart.
 - Added the renderer-neutral `CombatSnapshot`/event log, a deterministic full-run
-  test (seed 424242, victory with 31 HP), and 1280×720 layout/hit tests.
+  test (seed 2024, victory with 40 HP), and 1280×720 layout/hit tests.
+- Added pointer drag-and-drop deployment and board movement with an 8 px
+  threshold, a semantic sound-event queue with procedural WebAudio cues and
+  mute, and local career records for best round, best winning HP, runs, and
+  wins. Expanded content from the first slice to 24 buyable units, 10 items,
+  and 16 augments.
 - Added additive 1280×720 host capabilities (`new_sized`, `publish_state`,
-  `announce`, `prefers_reduced_motion`, runtime size/state attributes), compact
-  10 Hz state publishing, reduced-motion freezing, and a procedural ink/talisman
-  p5 visual system.
+  `announce`, `prefers_reduced_motion`, `play_sound`, `storage_int`,
+  `set_storage_int`, runtime size/state attributes), compact 10 Hz state
+  publishing, reduced-motion freezing, and a procedural ink/talisman p5 visual
+  system.
 - Integrated the entry into packaging, showcase manifest, browser smoke,
   performance/accessibility harnesses, CI, README/README.mbt, API docs,
   compatibility/changelog, screenshot generation, and
@@ -300,13 +306,14 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Yiren Autochess follow-ups
 
-- Expand content from 18 purchasable units, 6 items, and 8 augments toward 30+
+- Expand content from 24 purchasable units, 10 items, and 16 augments toward 30+
   units, 20+ items, and 20+ augments after the current rules prove stable.
 - Run seed-by-seed balance and human playtests beyond the deterministic focused
   roster; tune economy and encounter pressure without weakening determinism.
-- Add audio cues, richer skill animation, drag/touch polish, and a
-  `moui_3d`/WebGPU battle theater that consumes the existing combat snapshot
-  and event log while keeping Canvas2D as the fallback.
+- Layer richer skill audio and animation over the existing procedural cues, add
+  mobile layout and drag/touch polish, and build a `moui_3d`/WebGPU battle
+  theater that consumes the existing combat snapshot and event log while
+  keeping Canvas2D as the fallback.
 
 ### Remaining host work
 

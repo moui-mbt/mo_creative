@@ -57,9 +57,9 @@ not part of the published `0.1.4` snapshot:
 - `BrowserCanvasSurface::new_sized(width, height)` is additive;
   `BrowserCanvasSurface::new()` still returns 960×540 and `begin_frame` now uses
   the instance size.
-- `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
-  helpers. Toys that do not call them keep the lifecycle-only state and their
-  previous behavior.
+- `publish_state`, `announce`, `prefers_reduced_motion`, `play_sound`,
+  `storage_int`, and `set_storage_int` are additive host helpers. Toys that do
+  not call them keep the lifecycle-only state and their previous behavior.
 - The runtime recognizes optional `data-logical-width`, `data-logical-height`,
   `data-max-dpr`, and `data-game-state-key` attributes. Missing attributes
   default to 960×540, DPR 2, and the historical lifecycle/game-state keys.

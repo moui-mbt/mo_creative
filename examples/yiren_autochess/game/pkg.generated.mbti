@@ -175,6 +175,8 @@ pub fn pointer_move(YirenRun, Double, Double) -> Unit
 
 pub fn pointer_release(YirenRun) -> Unit
 
+pub fn pointer_release_at(YirenRun, Double, Double) -> Unit
+
 pub fn pool_size(Int32) -> Int32
 
 pub fn pos_col(Int32) -> Int32
@@ -212,6 +214,8 @@ pub fn sell_selected(YirenRun) -> Bool
 pub fn shop_odds(Int32) -> Array[Int32]
 
 pub fn shop_rect(Int32) -> Rect
+
+pub fn sound_id(SoundEvent) -> Int32
 
 pub fn start_game(YirenRun) -> Bool
 
@@ -414,6 +418,25 @@ pub(all) struct CombatUnit {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum DragSource {
+  DragNone
+  DragBench
+  DragBoard
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DragState {
+  mut active : Bool
+  mut uid : Int32
+  mut source : DragSource
+  mut start_x : Double
+  mut start_y : Double
+  mut x : Double
+  mut y : Double
+  mut moved : Bool
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Faction {
   Nadutong
   Quanxing
@@ -566,6 +589,21 @@ pub(all) struct ShopSlot {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum SoundEvent {
+  Click
+  Buy
+  Merge
+  Fight
+  Win
+  Lose
+  Augment
+  TimeStop
+  Start
+  Reroll
+  Error
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct SynergyStatus {
   label : String
   faction : Bool
@@ -653,6 +691,13 @@ pub(all) struct YirenRun {
   mut announcement : String
   mut announce_dirty : Bool
   mut reduced_motion : Bool
+  mut drag : DragState
+  mut sounds : Array[SoundEvent]
+  mut best_round : Int32
+  mut best_hp : Int32
+  mut runs : Int32
+  mut wins : Int32
+  mut record_saved : Bool
   mut log : Array[String]
   mut last_round_start_at : Double
 }
@@ -661,11 +706,16 @@ pub fn YirenRun::augment_choices(Self) -> Array[Int32]
 pub fn YirenRun::augments(Self) -> Array[Int32]
 pub fn YirenRun::bench(Self) -> Array[OwnedUnit]
 pub fn YirenRun::bench_unit(Self, Int32) -> OwnedUnit?
+pub fn YirenRun::best_hp(Self) -> Int32
+pub fn YirenRun::best_round(Self) -> Int32
 pub fn YirenRun::board(Self) -> Array[OwnedUnit]
 pub fn YirenRun::board_unit(Self, Int32) -> OwnedUnit?
 pub fn YirenRun::bump(Self, String) -> Unit
 pub fn YirenRun::combat(Self) -> CombatState?
+pub fn YirenRun::complete_record(Self) -> Bool
 pub fn YirenRun::deploy_cap(Self) -> Int32
+pub fn YirenRun::drag(Self) -> DragState
+pub fn YirenRun::drag_active(Self) -> Bool
 pub fn YirenRun::enemy_preview(Self) -> Array[OwnedUnit]
 pub fn YirenRun::gold(Self) -> Int32
 pub fn YirenRun::has_bench_room(Self) -> Bool
@@ -681,20 +731,24 @@ pub fn YirenRun::make_unit(Self, Int32) -> OwnedUnit
 pub fn YirenRun::muted(Self) -> Bool
 pub fn YirenRun::new(seed? : UInt32) -> Self
 pub fn YirenRun::next_uid(Self) -> Int32
+pub fn YirenRun::owned_unit(Self, Int32) -> OwnedUnit?
 pub fn YirenRun::phase(Self) -> Phase
 pub fn YirenRun::phase_name(Self) -> String
 pub fn YirenRun::pressed(Self) -> HitTarget
 pub fn YirenRun::push_log(Self, String) -> Unit
+pub fn YirenRun::push_sound(Self, SoundEvent) -> Unit
 pub fn YirenRun::reduced_motion(Self) -> Bool
 pub fn YirenRun::restart(Self) -> Unit
 pub fn YirenRun::result(Self) -> ResultInfo?
 pub fn YirenRun::round(Self) -> Int32
+pub fn YirenRun::runs(Self) -> Int32
 pub fn YirenRun::screen(Self) -> Screen
 pub fn YirenRun::screen_name(Self) -> String
 pub fn YirenRun::seed(Self) -> UInt32
 pub fn YirenRun::selected_unit(Self) -> OwnedUnit?
 pub fn YirenRun::selection(Self) -> Selection
 pub fn YirenRun::set_muted(Self, Bool) -> Unit
+pub fn YirenRun::set_records(Self, Int32, Int32, Int32, Int32) -> Unit
 pub fn YirenRun::set_reduced_motion(Self, Bool) -> Unit
 pub fn YirenRun::shop(Self) -> Array[ShopSlot]
 pub fn YirenRun::shop_slot(Self, Int32) -> ShopSlot?
@@ -704,9 +758,11 @@ pub fn YirenRun::state_version(Self) -> Int32
 pub fn YirenRun::step_planning(Self, Double) -> Unit
 pub fn YirenRun::streak(Self) -> Int32
 pub fn YirenRun::take_announcement(Self) -> String
+pub fn YirenRun::take_sounds(Self) -> Array[SoundEvent]
 pub fn YirenRun::time_stop_active(Self) -> Bool
 pub fn YirenRun::time_stop_used(Self) -> Bool
 pub fn YirenRun::unit_at(Self, Int32) -> OwnedUnit?
+pub fn YirenRun::wins(Self) -> Int32
 pub fn YirenRun::xp(Self) -> Int32
 
 // Type aliases

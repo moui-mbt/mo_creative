@@ -257,6 +257,41 @@ pub fn draw_planning_units(
   sketch.text_size(12.0)
   sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::Bottom)
   sketch.text(opponent.trait_text, 395.0, 92.0)
+  let drag = run.drag()
+  if drag.active && drag.moved {
+    let target = @game.board_hit(drag.x, drag.y)
+    if target >= 0 {
+      let (tx, ty) = @game.board_center(target)
+      sketch.no_fill()
+      sketch.stroke(cinnabar.with_alpha(0.8))
+      sketch.stroke_weight(3.0)
+      sketch.circle(tx, ty, 44.0)
+      sketch.stroke(gold.with_alpha(0.5))
+      sketch.stroke_weight(1.0)
+      sketch.circle(tx, ty, 50.0)
+    }
+    match run.owned_unit(drag.uid) {
+      Some(unit) => {
+        let def = @game.unit_def(unit.unit_id)
+        draw_token(
+          sketch,
+          drag.x,
+          drag.y,
+          def.glyph,
+          def.faction,
+          def.role,
+          unit.star,
+          1.0,
+          0.0,
+          50.0,
+          56.0,
+          false,
+          true,
+        )
+      }
+      None => ()
+    }
+  }
 }
 
 ///|

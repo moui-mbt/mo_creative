@@ -51,10 +51,12 @@ The zip and size report are written under `artifacts/`.
 | `Esc` | Clear selection or close help |
 | `H` | Open or close help |
 
-Pointer play uses click-to-select and click-to-place. During time stop, press
-`Q`, click one of your units, then click an empty legal cell or another
-non-enemy-occupied cell to move or swap. All hit testing happens in MoonBit;
-JavaScript only forwards raw pointer coordinates.
+Pointer play supports click-to-select and click-to-place plus drag-and-drop
+from bench to board or between board cells. A drag starts after an 8 px
+threshold, so taps and small jitters keep the click path intact. During time
+stop, press `Q`, click one of your units, then click an empty legal cell or
+another non-enemy-occupied cell to move or swap. All hit testing happens in
+MoonBit; JavaScript only forwards raw pointer coordinates.
 
 ## Run structure
 
@@ -90,10 +92,10 @@ run; both end screens offer a new run.
   three-star stats are 3.6×. Excess copied items return to the item rail.
 - **Synergies:** five factions at 2/3/4 and five roles at 2/3. Only distinct
   deployed unit ids count; bench copies and extra stars do not add stacks.
-- **Items:** six 法器, at most 10 in the rail and 3 per unit. Repeated
+- **Items:** ten 法器, at most 10 in the rail and 3 per unit. Repeated
   percentage modifiers add in the same multiplier bucket rather than
   multiplying each other.
-- **Augments:** eight possible 卦象; rounds 2/5/8/11 offer three distinct
+- **Augments:** sixteen possible 卦象; rounds 2/5/8/11 offer three distinct
   choices, and every effect is part of the combat snapshot.
 - **Combat:** fixed 30 ticks per second, 1,350 ticks maximum, deterministic
   targeting/pathing/order, energy at 100, physical/magic mitigation, shields,
@@ -103,7 +105,9 @@ run; both end screens offer a new run.
   player's board, so it cannot counter-pick. Round cost caps and gold budgets
   keep early opponents teachable and the boss fully equipped.
 - **Flow:** a 12-round state machine covering title, planning, combat, result,
-  augment choice, victory, defeat, help, and restart.
+  augment choice, victory, defeat, help, and restart. A completed run updates
+  local career records (best round, best winning HP, runs, wins), shown on the
+  title and end screens.
 
 ## Architecture
 
@@ -122,10 +126,15 @@ and `paint/`. The browser host publishes the compact state object on
 `window.__yirenLifecycleState` remains `loading`/`running`/`failed`.
 
 The game uses the additive 1280×720 host capabilities
-`BrowserCanvasSurface::new_sized`, `publish_state`, `announce`, and
-`prefers_reduced_motion`, plus the runtime `data-logical-width`,
+`BrowserCanvasSurface::new_sized`, `publish_state`, `announce`,
+`prefers_reduced_motion`, `play_sound`, `storage_int`, and
+`set_storage_int`, plus the runtime `data-logical-width`,
 `data-logical-height`, `data-max-dpr`, and `data-game-state-key` attributes.
-Toys that omit these attributes keep the historical 960×540 / DPR 2 behavior.
+Sound cues are synthesized by the browser host as short WebAudio tones and
+noise bursts; MoonBit only emits semantic `SoundEvent` ids. Career records use
+small namespaced integers in `localStorage`, and storage failure degrades to
+zeroed records. Toys that omit the new attributes keep the historical
+960×540 / DPR 2 behavior.
 
 ## Determinism and tests
 
@@ -134,8 +143,8 @@ ordered actions produce the same shops, AI lineups, and combat outcome.
 Combat advances only by fixed ticks; `advance(now_ms)` updates presentation time
 and the tick accumulator, not rules by wall-clock time.
 
-The deterministic full-run test uses a fixed buying plan and seed `424242`; it
-reaches round 12 and defeats 张之维 with 31 HP remaining. Other fixed seeds are
+The deterministic full-run test uses a fixed buying plan and seed `2024`; it
+reaches round 12 and defeats 张之维 with 40 HP remaining. Other fixed seeds are
 not guaranteed to win — that is intended for a roguelike, and the result screen
 shows the decisions that led there.
 
@@ -160,8 +169,9 @@ npm run a11y
 streaks, merges and refunds, synergy thresholds and snapshot effects, combat
 determinism and finite bounds, statuses/time stop/boss outcomes, AI
 determinism and budgets, flow/restart, layout hit rectangles, deterministic
-auto-deploy, and the seeded full run. `paint_test.mbt` checks deterministic
-1280×720 frames, reduced-motion stability, and the planning HUD.
+auto-deploy, drag deployment, sound/mute events, career records, and the
+seeded full run. `paint_test.mbt` checks deterministic 1280×720 frames,
+reduced-motion stability, and the planning HUD.
 
 ## Screenshot
 
@@ -173,15 +183,18 @@ hand-supplied asset.
 
 ## Known gaps
 
-- No audio. The mute control is present only to match the shared HUD and does
-  not imply sound.
-- Click and keyboard placement are complete; continuous drag and full touch
-  gesture adaptation are deferred.
-- This slice contains 18 purchasable units, 6 items, and 8 augments. The
+- Audio is limited to short procedural WebAudio cues synthesized by the host;
+  there is no music, voice, audio asset, or MoonBit audio decoder. The mute
+  control only gates those cues.
+- Click, keyboard, and drag placement are implemented; there is no dedicated
+  mobile layout, long-press gesture, or drag cancellation animation beyond the
+  responsive canvas.
+- This slice contains 24 purchasable units, 10 items, and 16 augments. The
   intended follow-up expands content after balance review.
 - Balance is proven for a focused deterministic roster and seed; broad
   seed-by-seed win-rate tuning and human playtesting remain follow-up work.
-- There is no save/load, account, network play, leaderboard, or commerce.
+- Career records are local-only and store four integers; there is no full
+  save/load, account, network play, leaderboard, or commerce.
 - The renderer is deliberately Canvas2D. `CombatSnapshot` is renderer-neutral
   and leaves a path for a future `moui_3d` battle theater, but WebGPU is out of
   scope for this MVP.

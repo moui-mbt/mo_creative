@@ -57,6 +57,74 @@ pub(all) enum HitTarget {
 
 ///|
 #derive(Eq, Debug)
+pub(all) enum SoundEvent {
+  Click
+  Buy
+  Merge
+  Fight
+  Win
+  Lose
+  Augment
+  TimeStop
+  Start
+  Reroll
+  Error
+}
+
+///|
+pub fn sound_id(event : SoundEvent) -> Int32 {
+  match event {
+    Click => 0
+    Buy => 1
+    Merge => 2
+    Fight => 3
+    Win => 4
+    Lose => 5
+    Augment => 6
+    TimeStop => 7
+    Start => 8
+    Reroll => 9
+    Error => 10
+  }
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum DragSource {
+  DragNone
+  DragBench
+  DragBoard
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct DragState {
+  mut active : Bool
+  mut uid : Int32
+  mut source : DragSource
+  mut start_x : Double
+  mut start_y : Double
+  mut x : Double
+  mut y : Double
+  mut moved : Bool
+}
+
+///|
+fn empty_drag() -> DragState {
+  {
+    active: false,
+    uid: -1,
+    source: DragNone,
+    start_x: 0.0,
+    start_y: 0.0,
+    x: 0.0,
+    y: 0.0,
+    moved: false,
+  }
+}
+
+///|
+#derive(Eq, Debug)
 pub(all) struct OwnedUnit {
   mut uid : Int32
   mut unit_id : Int32
@@ -133,6 +201,13 @@ pub(all) struct YirenRun {
   mut announcement : String
   mut announce_dirty : Bool
   mut reduced_motion : Bool
+  mut drag : DragState
+  mut sounds : Array[SoundEvent]
+  mut best_round : Int32
+  mut best_hp : Int32
+  mut runs : Int32
+  mut wins : Int32
+  mut record_saved : Bool
   mut log : Array[String]
   mut last_round_start_at : Double
 }
@@ -171,7 +246,7 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     time_stop_used: false,
     time_stop_source: -1,
     help_page: 0,
-    muted: true,
+    muted: false,
     time: 0.0,
     last_now_ms: 0.0,
     has_clock: false,
@@ -180,6 +255,13 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     announcement: "异人棋局。按 Enter 或点击开始棋局。",
     announce_dirty: true,
     reduced_motion: false,
+    drag: empty_drag(),
+    sounds: [],
+    best_round: 0,
+    best_hp: 0,
+    runs: 0,
+    wins: 0,
+    record_saved: false,
     log: ["异人棋局 · 一人之下"],
     last_round_start_at: 0.0,
   }
@@ -340,9 +422,99 @@ pub fn YirenRun::set_reduced_motion(self : YirenRun, value : Bool) -> Unit {
 }
 
 ///|
+pub fn YirenRun::drag(self : YirenRun) -> DragState {
+  self.drag
+}
+
+///|
+pub fn YirenRun::drag_active(self : YirenRun) -> Bool {
+  self.drag.active
+}
+
+///|
+pub fn YirenRun::push_sound(self : YirenRun, event : SoundEvent) -> Unit {
+  if self.muted {
+    return
+  }
+  self.sounds.push(event)
+  while self.sounds.length() > 12 {
+    ignore(self.sounds.remove(0))
+  }
+}
+
+///|
+pub fn YirenRun::take_sounds(self : YirenRun) -> Array[SoundEvent] {
+  let events = self.sounds
+  self.sounds = []
+  events
+}
+
+///|
+pub fn YirenRun::best_round(self : YirenRun) -> Int32 {
+  self.best_round
+}
+
+///|
+pub fn YirenRun::best_hp(self : YirenRun) -> Int32 {
+  self.best_hp
+}
+
+///|
+pub fn YirenRun::runs(self : YirenRun) -> Int32 {
+  self.runs
+}
+
+///|
+pub fn YirenRun::wins(self : YirenRun) -> Int32 {
+  self.wins
+}
+
+///|
+pub fn YirenRun::set_records(
+  self : YirenRun,
+  best_round : Int32,
+  best_hp : Int32,
+  runs : Int32,
+  wins : Int32,
+) -> Unit {
+  self.best_round = best_round
+  self.best_hp = best_hp
+  self.runs = runs
+  self.wins = wins
+}
+
+///|
+pub fn YirenRun::complete_record(self : YirenRun) -> Bool {
+  if self.record_saved {
+    return false
+  }
+  if self.screen != GameOver && self.screen != Victory {
+    return false
+  }
+  self.record_saved = true
+  self.runs = self.runs + 1
+  if self.screen == Victory {
+    self.wins = self.wins + 1
+    self.best_round = 12
+    if self.hp > self.best_hp {
+      self.best_hp = self.hp
+    }
+  } else if self.round > self.best_round {
+    self.best_round = self.round
+  }
+  self.state_version = self.state_version + 1
+  true
+}
+
+///|
 pub fn YirenRun::set_muted(self : YirenRun, value : Bool) -> Unit {
   if self.muted != value {
     self.muted = value
+    if value {
+      self.sounds = []
+    } else {
+      self.push_sound(Click)
+    }
     self.bump("静音状态已切换")
   }
 }
@@ -417,6 +589,21 @@ pub fn YirenRun::selected_unit(self : YirenRun) -> OwnedUnit? {
       }
     _ => None
   }
+}
+
+///|
+pub fn YirenRun::owned_unit(self : YirenRun, uid : Int32) -> OwnedUnit? {
+  for unit in self.board {
+    if unit.uid == uid {
+      return Some(unit)
+    }
+  }
+  for unit in self.bench {
+    if unit.uid == uid {
+      return Some(unit)
+    }
+  }
+  None
 }
 
 ///|

@@ -192,6 +192,15 @@ extern "wasm" fn host_announce_text(handle : Int32) = "moon_game_canvas" "announ
 extern "wasm" fn host_prefers_reduced_motion() -> Int32 = "moon_game_canvas" "prefers_reduced_motion"
 
 ///|
+extern "wasm" fn host_play_sound(kind : Int32) = "moon_game_canvas" "play_sound"
+
+///|
+extern "wasm" fn host_storage_get(key : Int32, fallback : Int32) -> Int32 = "moon_game_canvas" "storage_get"
+
+///|
+extern "wasm" fn host_storage_set(key : Int32, value : Int32) = "moon_game_canvas" "storage_set"
+
+///|
 extern "wasm" fn host_fill_text(
   handle : Int32,
   x : Double,
@@ -300,6 +309,25 @@ pub fn announce(text : String) -> Unit {
 /// Returns 1 when the host reports `prefers-reduced-motion: reduce`.
 pub fn prefers_reduced_motion() -> Bool {
   host_prefers_reduced_motion() != 0
+}
+
+///|
+/// Plays a short host-synthesized cue. The host owns Web Audio construction;
+/// game rules only select a semantic event id.
+pub fn play_sound(kind : Int32) -> Unit {
+  host_play_sound(kind)
+}
+
+///|
+/// Reads a small integer from the page's namespaced local storage. The host
+/// owns storage and error recovery; game rules receive only the value.
+pub fn storage_int(key : Int32, fallback : Int32) -> Int32 {
+  host_storage_get(key, fallback)
+}
+
+///|
+pub fn set_storage_int(key : Int32, value : Int32) -> Unit {
+  host_storage_set(key, value)
 }
 
 ///|

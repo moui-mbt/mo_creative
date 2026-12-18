@@ -139,6 +139,7 @@ pub fn resolve_merges(run : YirenRun) -> Bool {
           run.selection = NoneSelected
           run.push_log("\{def.name} 合成为 \{next_star} 星")
           run.state_version = run.state_version + 1
+          run.push_sound(Merge)
           merged_any = true
           merged = true
           break

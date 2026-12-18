@@ -23,11 +23,12 @@ browser smoke, performance/accessibility harnesses, CI, and the README gallery.
 
 The title screen is an attract-mode ink painting: layered mountains, moon,
 clouds, drifting talismans, a cinnabar seal, and six breathing unit silhouettes.
-`开始棋局` starts round 1. Planning exposes the shop, bench, board, synergy rail,
-item rail, and actions. `迎战` starts the deterministic battle. Results show the
-opponent, damage, rewards, streak, and combat summary; rounds 2/5/8/11 add a
-three-choice augment. Round 12 is the boss. Victory and defeat both offer a new
-run immediately.
+It also shows local career records. `开始棋局` starts round 1. Planning exposes
+the shop, bench, board, synergy rail, item rail, and actions; bench and board
+units support click-to-place, drag-and-drop, and deterministic auto-deploy.
+`迎战` starts the deterministic battle. Results show the opponent, damage,
+rewards, streak, and combat summary; rounds 2/5/8/11 add a three-choice augment.
+Round 12 is the boss. Victory and defeat both offer a new run immediately.
 
 The run is 12 rounds:
 
@@ -75,10 +76,13 @@ shop.
 - Timeout/draw: remaining total HP percentage decides; a true draw counts as a
   small player loss for 2 HP and does not extend the streak.
 - Victory: win round 12. Defeat: HP reaches 0 or round 12 is lost.
+- Career records: completing a run stores the best round, best winning HP, run
+  count, and win count in namespaced `localStorage` integers. The title and end
+  screens show them; storage failure leaves zeroed records.
 
 ## Units
 
-There are 18 purchasable units plus the boss-only 张之维. Five factions and five
+There are 24 purchasable units plus the boss-only 张之维. Five factions and five
 roles are represented. Unit data, ability data, stats, and text all live in
 `game/content.mbt`.
 
@@ -102,7 +106,13 @@ roles are represented. Unit data, ability data, stats, and text all live in
 | 15 | 王也 | 4 | 武侯派 | 术士 | 风后奇门：大范围控制 |
 | 16 | 张怀义 | 4 | 天师府 | 术士 | 炁体源流：全场魔法 |
 | 17 | 无根生 | 5 | 全性 | 刺客 | 无名之炁：斩杀/重置 |
-| 18 | 张之维 | — | 天师府 | 术士 | Boss only: 天师度，全场雷法 |
+| 18 | 陈朵 | 5 | 全性 | 术士 | 蛊潮：范围持续魔法 |
+| 19 | 巴伦 | 5 | 全性 | 刺客 | 噬命：处决并回复生命 |
+| 20 | 陆琳 | 5 | 天下会 | 守护 | 逆生三重：团队护盾 |
+| 21 | 王震球 | 5 | 天下会 | 远程 | 毒火：范围定身与伤害 |
+| 22 | 马仙洪 | 5 | 全性 | 守护 | 神机百炼：护盾与法器 |
+| 23 | 陆瑾 | 5 | 天师府 | 守护 | 逆生：团队护盾与减伤 |
+| 24 | 张之维 | — | 天师府 | 术士 | Boss only: 天师度，全场雷法 |
 
 Stars: 1/2/3 use unified 1×, 2×, 3.6× base attributes. Selling refunds
 `cost`, `3*cost`, or `9*cost`. Merging prefers a base already deployed or
@@ -150,6 +160,10 @@ bucket):
 | 疾风履 | +22% attack speed |
 | 回春囊 | Heal 12% max HP after casting |
 | 聚炁珠 | +35 start energy |
+| 破军符 | +30% attack |
+| 玄玉圭 | +35% AP |
+| 金刚罩 | +55 armor |
+| 追风铃 | +35% attack speed |
 
 Item drops occur after rounds 3, 5, 7, 9, and 11; round 11 adds one more.
 Augments are offered after rounds 2, 5, 8, and 11:
@@ -164,6 +178,14 @@ Augments are offered after rounds 2, 5, 8, and 11:
 | 回春 | Heal 6 HP on a combat win |
 | 藏器 | Immediately gain two items |
 | 命数 | Interest cap +2 |
+| 破军 | All units +18% damage |
+| 玄甲 | All units +16% max HP |
+| 聚炁 | All units +40 start energy |
+| 风雷 | All units +18% attack speed |
+| 横财 | +4 gold each round |
+| 回天 | Heal 10 HP on a combat win |
+| 藏宝 | Immediately gain three items |
+| 息壤 | Interest cap +3 |
 
 Augments are not UI-only: their effects are folded into `CombatMods` and the
 serialized snapshot, and the run tests assert both the economy and combat
@@ -192,6 +214,11 @@ Each battle offers one 奇门·时停. `Q` pauses logical combat; click one of y
 units, then click an empty legal cell or another non-enemy-occupied cell to move
 or swap. Time stop does not consume battle time and cannot be used twice. `F`
 cycles 1×/2×/4×; 4× is the accessible and smoke-test fast path.
+
+Planning supports pointer drag-and-drop: dragging a bench unit to a legal board
+cell deploys it, and dragging a board unit to another board cell moves or swaps
+it. A drag only begins after an 8 px movement threshold, so taps still select
+and small jitters do not steal the click path.
 
 ### Determinism
 
@@ -230,19 +257,37 @@ The page provides an `h1`, skip link, canvas `aria-label` and description,
 visible keyboard hints, `aria-keyshortcuts`, a DOM help section, a polite
 `#game-live` region, and `prefers-reduced-motion` handling exposed to MoonBit.
 The browser smoke uses the same normal keys as a player: Enter, buy, auto-deploy,
-Space, and `F` twice to 4×.
+Space, and `F` twice to 4×, plus a bench-to-board pointer drag.
 
 Measured performance and accessibility results are recorded in the PR evidence
 and in the generated `artifacts/performance-smoke.json` /
 `artifacts/a11y-smoke.json` reports. The performance gate was not relaxed for
 this entry.
 
+## Presentation and host integration
+
+The browser host synthesizes short WebAudio cues for clicks, purchases, merges,
+fights, wins, losses, augments, time stop, start, rerolls, and errors. MoonBit
+emits semantic `SoundEvent` ids and never constructs audio nodes or decodes
+audio; mute gates the cue queue. The host creates or resumes the `AudioContext`
+lazily from a user gesture, and a blocked or unavailable context is silent
+rather than an error.
+
+Drag state lives in `YirenRun` (`DragState` with source, uid, start position,
+current position, and a move threshold) so hit testing, legality, and rendering
+all use the same MoonBit rules. `pointer_release_at(run, x, y)` finishes a drag;
+the older `pointer_release(run)` remains as a cancel-compatible entry point.
+
+Career records use `storage_int` / `set_storage_int` host calls, which map to
+small namespaced `localStorage` integers. The host catches storage failures and
+returns fallbacks; records are optional presentation state, never game rules.
+
 ## Tests
 
 `game` tests cover:
 
-- content contracts (18 buyable units, boss, five factions/roles, six items,
-  eight augments, twelve opponents, ability variety);
+- content contracts (24 buyable units, boss, five factions/roles, ten items,
+  sixteen augments, twelve opponents, ability variety);
 - shop odds/pools/refresh/purchase/full bench;
 - interest, streak, XP levels, and round income;
 - merge base selection, item transfer, and star refunds;
@@ -253,8 +298,11 @@ this entry.
 - the 12-round flow, augments, victory, defeat, restart;
 - 1280×720 layout rectangles and non-overlap;
 - deterministic auto-deploy under the deploy cap, preferring power/synergies;
-- a deterministic focused buying plan on seed `424242` reaching victory over
-  张之维 with 31 HP.
+- drag deployment from bench to a legal board cell;
+- sound-event queueing, mute gating, and the start/buy cues;
+- career records updating once per completed run;
+- a deterministic focused buying plan on seed `2024` reaching victory over
+  张之维 with 40 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, and the shop/bench/synergy HUD.
@@ -277,5 +325,6 @@ and leave Canvas2D as the fallback. That requires a separate WebGPU build and
 compatibility budget, so it is deferred.
 
 Other follow-ups: expand to 30+ units, 20+ items, and 20+ augments; run
-seed-by-seed balance and human playtests; add audio cues and richer hit/skill
-animation; and add drag/touch polish without weakening the keyboard path.
+seed-by-seed balance and human playtests; layer richer hit/skill audio and
+animation over the existing procedural cues; and add mobile layout and
+long-press/drag polish without weakening the keyboard path.

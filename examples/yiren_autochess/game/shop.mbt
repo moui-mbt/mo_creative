@@ -93,6 +93,7 @@ pub fn refresh_shop(run : YirenRun, free : Bool) -> Bool {
     run.bump("回合开始，商店免费刷新")
   } else {
     run.bump("花费 2 炁币刷新商店")
+    run.push_sound(Reroll)
   }
   true
 }
@@ -127,6 +128,7 @@ pub fn buy_shop_slot(run : YirenRun, index : Int32) -> Bool {
   run.push_log("买入 \{def.name}")
   ignore(resolve_merges(run))
   run.bump("买入 \{def.name}")
+  run.push_sound(Buy)
   true
 }
 
@@ -184,6 +186,7 @@ pub fn sell_selected(run : YirenRun) -> Bool {
       run.push_log("出售 \{def.name}，返还 \{refund} 炁币")
       run.bump("出售 \{def.name}，返还 \{refund}")
       run.state_version = run.state_version + 1
+      run.push_sound(Buy)
       true
     }
   }

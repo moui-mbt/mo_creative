@@ -249,6 +249,11 @@ historical surface is unchanged, and the following capabilities are additive:
 - `announce(text)` writes text to the host live region (`#game-live`).
 - `prefers_reduced_motion()` returns the host media-query result as a MoonBit
   bool.
+- `play_sound(kind)` asks the host to synthesize a short cue by semantic id;
+  audio construction, caching, and autoplay recovery stay in JavaScript.
+- `storage_int(key, fallback)` and `set_storage_int(key, value)` read and write
+  small namespaced integers in the page's `localStorage`. Invalid, unavailable,
+  or blocked storage falls back instead of failing the game.
 
 ### Browser runtime attributes
 
@@ -271,14 +276,18 @@ DPR 1.5, lifecycle `__yirenLifecycleState`, and game-state
 
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
 drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
-writes the live region, and handles page lifecycle. Game rules and coordinate
-hit testing stay in MoonBit.
+writes the live region, synthesizes optional audio cues, reads/writes namespaced
+local integers, and handles page lifecycle. Game rules, sound selection, record
+semantics, and coordinate hit testing stay in MoonBit.
 
 `examples/browser_canvas` is wasm-gc-only because its surface delegates to
 JavaScript imports. Its focused test checks that `new()` keeps 960×540 and that
 `new_sized` clamps explicit dimensions; the browser smoke exercises
-`publish_state`, `announce`, reduced motion, and the separate lifecycle/game
-state keys end to end.
+`publish_state`, `announce`, reduced motion, the separate lifecycle/game state
+keys, and the Yiren Autochess
+start/buy/bench-to-board-drag/auto-deploy/fight/speed/result path end to end.
+Audio and records have native game-test coverage; browser audio and storage are
+optional host behavior.
 
 ## Host clock
 
@@ -456,8 +465,9 @@ Each game has an independent rules package and a Toy composition root:
 
 Yiren Autochess also has a p5-only presentation package at
 `examples/yiren_autochess/paint/`; it imports `game/` and `p5/` but owns no
-rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`, and
-`auto_deploy` are example-level APIs documented in
+rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`,
+`auto_deploy`, `DragState`/`pointer_release_at`, `SoundEvent`/`sound_id`, and
+the career-record accessors are example-level APIs documented in
 [`yiren-autochess.md`](yiren-autochess.md), not additions to the root package.
 
 The shared Canvas2D surface is `examples/browser_canvas/`, and

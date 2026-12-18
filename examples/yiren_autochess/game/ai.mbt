@@ -121,9 +121,9 @@ pub fn generate_enemy(round : Int32, seed : UInt32) -> Array[OwnedUnit] {
   if boss_round {
     let pos = pick_enemy_position(rng, Mage, used_pos)
     used_pos.push(pos)
-    units.push({ uid, unit_id: 18, star: 2, pos, items: [0, 1, 5], })
-    used_ids.push(18)
-    gold_spent = gold_spent + unit_def(18).cost
+    units.push({ uid, unit_id: boss_def.id, star: 2, pos, items: [0, 1, 5], })
+    used_ids.push(boss_def.id)
+    gold_spent = gold_spent + unit_def(boss_def.id).cost
     uid = uid + 1
   }
   while units.length() < count {
@@ -173,7 +173,7 @@ pub fn generate_enemy(round : Int32, seed : UInt32) -> Array[OwnedUnit] {
     }
     let def = unit_def(unit_id)
     gold_spent = gold_spent + def.cost
-    let star = if def.id == 18 {
+    let star = if def.id == boss_def.id {
       2
     } else if round >= 10 && index % 4 == 0 {
       2

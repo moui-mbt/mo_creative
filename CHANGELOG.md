@@ -10,18 +10,24 @@ project follows the 0.x compatibility policy in
 ### Added
 
 - **P4.1: Yiren Autochess vertical slice.** `examples/yiren_autochess` is the
-  fourteenth showcase entry: a 12-round single-player autochess with 18
+  fourteenth showcase entry: a 12-round single-player autochess with 24
   purchasable units plus 张之维, five factions and five roles, finite shop pools,
-  merging, items, eight augments, deterministic AI, fixed-tick combat, one
+  merging, 10 items, 16 augments, deterministic AI, fixed-tick combat, one
   time stop, a boss round, and victory/defeat/restart. Rules, economy, input
   semantics, combat, and AI live in `examples/yiren_autochess/game`; p5 paint
   lives in `examples/yiren_autochess/paint`; the browser entry is at
   `_site/games/yiren-autochess/index.html`.
+- Yiren Autochess adds pointer drag-and-drop deployment/movement, a semantic
+  `SoundEvent` queue with procedurally synthesized host cues and a working mute
+  toggle, and local career records for best round, best winning HP, runs, and
+  wins. Content grows to 24 buyable units, 10 items, and 16 augments, including
+  multi-augment gold, win-heal, item-grant, and interest-cap stacking.
 - Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
-  `publish_state`, `announce`, and `prefers_reduced_motion`. The shared runtime
-  accepts optional `data-logical-width`, `data-logical-height`, `data-max-dpr`,
-  and `data-game-state-key`; the game-state key is separate from the lifecycle
-  key. Existing Toys keep the 960×540 / DPR 2 defaults.
+  `publish_state`, `announce`, `prefers_reduced_motion`, `play_sound`,
+  `storage_int`, and `set_storage_int`. The shared runtime accepts optional
+  `data-logical-width`, `data-logical-height`, `data-max-dpr`, and
+  `data-game-state-key`; the game-state key is separate from the lifecycle key.
+  Existing Toys keep the 960×540 / DPR 2 defaults and their previous behavior.
 - Showcase, packaging, browser smoke, performance/accessibility harnesses, and
   CI now include the fourteenth entry. `docs/yiren-autochess.md`,
   `examples/yiren_autochess/README.md`, and the `docs/images/yiren-autochess.png`

@@ -103,6 +103,7 @@ pub fn buy_xp(run : YirenRun) -> Bool {
   run.gold = run.gold - 4
   add_xp(run, 4)
   run.bump("花费 4 炁币购买 4 XP")
+  run.push_sound(Buy)
   true
 }
 
@@ -123,7 +124,13 @@ pub fn round_income(run : YirenRun, win : Bool) -> (Int32, Int32, Int32, Int32) 
   let streak_bonus = streak_reward_for(run.streak)
   let victory_bonus = if win { 1 } else { 0 }
   let mods = combat_mods(run.board)
-  let augment_gold = if run.augments.contains(0) { 2 } else { 0 }
+  let mut augment_gold = 0
+  for augment in run.augments {
+    let def = augment_def(augment)
+    if def.kind == GoldBonus {
+      augment_gold = augment_gold + def.value.to_int()
+    }
+  }
   let extra_gold = augment_gold + mods.gold_per_round
   let base = 5 + extra_gold
   (base, interest, streak_bonus, victory_bonus)

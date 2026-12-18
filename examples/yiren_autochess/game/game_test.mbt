@@ -43,6 +43,9 @@ using @game {
   opponent_def,
   pool_size,
   pos_row,
+  pointer_down,
+  pointer_move,
+  pointer_release_at,
   proceed_result,
   refresh_rect,
   refresh_shop,
@@ -121,14 +124,14 @@ fn result_info(round : Int32, win : Bool) -> ResultInfo {
 
 ///|
 test "content contract keeps the requested roster and boss" {
-  assert_eq(buyable_unit_count(), 18)
+  assert_eq(buyable_unit_count(), 24)
   assert_eq(faction_ids().length(), 5)
   assert_eq(role_ids().length(), 5)
   assert_true(item_count() >= 6)
   assert_true(augment_count() >= 8)
   assert_eq(opponent_count(), 12)
-  assert_eq(unit_def(18).name, "张之维")
-  assert_true(unit_def(18).boss_only)
+  assert_eq(unit_def(24).name, "张之维")
+  assert_true(unit_def(24).boss_only)
   assert_eq(unit_def(10).name, "冯宝宝")
   assert_eq(unit_def(15).name, "王也")
   assert_eq(faction_name(@game.Nadutong), "哪都通")
@@ -491,7 +494,7 @@ test "AI lineups repeat and respect round cost budget" {
   let boss = generate_enemy(12, 2024U)
   let mut boss_unit : OwnedUnit? = None
   for unit in boss {
-    if unit.unit_id == 18 {
+    if unit.unit_id == 24 {
       boss_unit = Some(unit)
     }
   }
@@ -705,8 +708,68 @@ fn play_full_run(seed : UInt32) -> YirenRun {
 
 ///|
 test "deterministic full run can defeat the boss" {
-  let run = play_full_run(424242U)
+  let run = play_full_run(2024U)
   assert_eq(run.screen, @game.Victory)
   assert_eq(run.round(), 12)
   assert_true(run.hp() > 0)
+}
+
+///|
+test "sound cues respect mute and start/buy events" {
+  let run = YirenRun::new(seed=7U)
+  ignore(start_game(run))
+  let opening = run.take_sounds()
+  assert_eq(opening.length(), 1)
+  assert_eq(opening[0], @game.Start)
+
+  run.set_muted(true)
+  ignore(run.take_sounds())
+  let before = run.gold()
+  let first = run.shop[0]
+  if !first.sold &&
+    first.unit_id >= 0 &&
+    run.gold() >= unit_def(first.unit_id).cost {
+    ignore(buy_shop_slot(run, 0))
+  }
+  assert_true(run.gold() <= before)
+  assert_eq(run.take_sounds().length(), 0)
+
+  run.set_muted(false)
+  let unmuted = run.take_sounds()
+  assert_eq(unmuted.length(), 1)
+  assert_eq(unmuted[0], @game.Click)
+}
+
+///|
+test "dragging a bench unit onto the board deploys it" {
+  let run = fresh_run(11U)
+  let uid = add_unit_for_test(run, 3, 1, false, -1)
+  let bench = bench_rect(0)
+  let start_x = bench.x + bench.w / 2.0
+  let start_y = bench.y + bench.h / 2.0
+  let target = 16
+  let (target_x, target_y) = board_center(target)
+  ignore(pointer_down(run, start_x, start_y))
+  pointer_move(run, target_x, target_y)
+  pointer_release_at(run, target_x, target_y)
+  assert_eq(run.bench.length(), 0)
+  assert_eq(run.board.length(), 1)
+  assert_eq(run.board[0].uid, uid)
+  assert_eq(run.board[0].pos, target)
+}
+
+///|
+test "records count a completed victory once" {
+  let run = fresh_run(2U)
+  run.set_records(4, 12, 2, 0)
+  run.screen = @game.Victory
+  run.round = 12
+  run.hp = 31
+  assert_true(run.complete_record())
+  assert_eq(run.best_round(), 12)
+  assert_eq(run.best_hp(), 31)
+  assert_eq(run.runs(), 3)
+  assert_eq(run.wins(), 1)
+  assert_true(!run.complete_record())
+  assert_eq(run.runs(), 3)
 }

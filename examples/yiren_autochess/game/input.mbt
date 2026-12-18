@@ -127,6 +127,96 @@ fn find_board_index(run : YirenRun, uid : Int32) -> Int32 {
 }
 
 ///|
+fn find_bench_index(run : YirenRun, uid : Int32) -> Int32 {
+  for index in 0..<run.bench.length() {
+    if run.bench[index].uid == uid {
+      return index
+    }
+  }
+  -1
+}
+
+///|
+fn begin_drag(
+  run : YirenRun,
+  target : HitTarget,
+  x : Double,
+  y : Double,
+) -> Unit {
+  if run.screen != Planning {
+    return
+  }
+  match target {
+    BenchHit(index) =>
+      match run.bench_unit(index) {
+        Some(unit) =>
+          run.drag = {
+            active: true,
+            uid: unit.uid,
+            source: DragBench,
+            start_x: x,
+            start_y: y,
+            x,
+            y,
+            moved: false,
+          }
+        None => ()
+      }
+    BoardHit(pos) =>
+      match run.unit_at(pos) {
+        Some(unit) =>
+          run.drag = {
+            active: true,
+            uid: unit.uid,
+            source: DragBoard,
+            start_x: x,
+            start_y: y,
+            x,
+            y,
+            moved: false,
+          }
+        None => ()
+      }
+    _ => ()
+  }
+}
+
+///|
+fn finish_drag(run : YirenRun, x : Double, y : Double) -> Bool {
+  if !run.drag.active {
+    return false
+  }
+  let drag = run.drag
+  run.drag = empty_drag()
+  if !drag.moved {
+    return false
+  }
+  let pos = board_hit(x, y)
+  if pos < 0 {
+    run.selection = NoneSelected
+    run.state_version = run.state_version + 1
+    return false
+  }
+  let moved = if drag.source == DragBench {
+    let bench_index = find_bench_index(run, drag.uid)
+    if bench_index >= 0 {
+      deploy_from_bench(run, bench_index, pos)
+    } else {
+      false
+    }
+  } else {
+    move_on_board(run, drag.uid, pos)
+  }
+  if moved {
+    run.push_sound(Click)
+  } else {
+    run.selection = NoneSelected
+  }
+  run.state_version = run.state_version + 1
+  moved
+}
+
+///|
 fn deploy_from_bench(run : YirenRun, bench_index : Int32, pos : Int32) -> Bool {
   if bench_index < 0 || bench_index >= run.bench.length() {
     return false
@@ -349,7 +439,17 @@ pub fn apply_hit(run : YirenRun, target : HitTarget) -> Bool {
 ///|
 pub fn pointer_move(run : YirenRun, x : Double, y : Double) -> Unit {
   let target = hit_test(run, x, y)
-  if run.hover != target {
+  if run.drag.active {
+    let dx = x - run.drag.start_x
+    let dy = y - run.drag.start_y
+    run.drag.x = x
+    run.drag.y = y
+    if !run.drag.moved && dx * dx + dy * dy >= 64.0 {
+      run.drag.moved = true
+    }
+    run.hover = target
+    run.state_version = run.state_version + 1
+  } else if run.hover != target {
     run.hover = target
     run.state_version = run.state_version + 1
   }
@@ -357,9 +457,10 @@ pub fn pointer_move(run : YirenRun, x : Double, y : Double) -> Unit {
 
 ///|
 pub fn pointer_cancel(run : YirenRun) -> Unit {
-  if run.hover != Nothing || run.pressed != Nothing {
+  if run.hover != Nothing || run.pressed != Nothing || run.drag.active {
     run.hover = Nothing
     run.pressed = Nothing
+    run.drag = empty_drag()
     run.state_version = run.state_version + 1
   }
 }
@@ -370,6 +471,7 @@ pub fn pointer_down(run : YirenRun, x : Double, y : Double) -> Bool {
   run.hover = target
   run.pressed = target
   let consumed = apply_hit(run, target)
+  begin_drag(run, target, x, y)
   if !consumed {
     run.state_version = run.state_version + 1
   }
@@ -378,6 +480,12 @@ pub fn pointer_down(run : YirenRun, x : Double, y : Double) -> Bool {
 
 ///|
 pub fn pointer_release(run : YirenRun) -> Unit {
+  pointer_release_at(run, -1.0, -1.0)
+}
+
+///|
+pub fn pointer_release_at(run : YirenRun, x : Double, y : Double) -> Unit {
+  ignore(finish_drag(run, x, y))
   if run.pressed != Nothing {
     run.pressed = Nothing
     run.state_version = run.state_version + 1
