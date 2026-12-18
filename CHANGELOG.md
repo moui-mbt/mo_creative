@@ -5,6 +5,36 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project follows the 0.x compatibility policy in
 [`docs/compatibility.md`](docs/compatibility.md).
 
+## [Unreleased]
+
+### Added
+
+- `p5.Image::content_digest()` returns a lazily computed 64-bit fingerprint of
+  the current RGBA pixels. Its low 32 bits match the existing frame, video, and
+  image-playground FNV-1a digests, while hosts can use the full value as an
+  upload-cache key. Pixel writes, `resize`, and in-place filters invalidate the
+  fingerprint; `copy` preserves it.
+
+### Changed
+
+- Refreshed the showcase with a responsive six-column bento gallery, sticky
+  desktop navigation, share-image metadata, and a wrapping mobile navigation
+  that scrolls away instead of covering content. The desktop gallery no longer
+  leaves a half-row gap after the third sketch card, and the layout avoids
+  horizontal overflow across the tested desktop and mobile breakpoints.
+- `npm run smoke:screenshots` now forces every deferred poster to load and
+  decode and waits for the live hero demo before capturing the full-page
+  showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
+  poster assets in addition to PNG.
+- `npm run a11y` now scans the showcase home page at desktop and mobile widths
+  in addition to the thirteen entry pages.
+- The shared Canvas2D host now caches uploaded images by content digest, with
+  an eight-entry / 32 MiB LRU bound, and draws committed entries from dedicated
+  offscreen canvases. An unchanged image now skips the full `to_rgba()` copy and
+  the 28,800 chunk calls previously made for every 640×360 frame. Local Image
+  Playground runs improved from roughly 35 FPS to roughly 40 FPS; the 32-byte
+  image-upload ABI is unchanged.
+
 ## [0.1.4] - 2026-12-18
 
 `0.1.4` was released from `main` on 2026-12-18. The annotated `v0.1.4` tag

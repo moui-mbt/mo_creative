@@ -91,6 +91,11 @@ const mimeTypes = {
   ".wasm": "application/wasm",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".avif": "image/avif",
   ".ico": "image/x-icon",
   ".webm": "video/webm",
 };
@@ -1316,6 +1321,252 @@ async function inspectAudioVisualizer(page, label) {
   };
 }
 
+async function captureShowcaseScreenshot(context, origin) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    const response = await page.goto(`${origin}/`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `showcase screenshot: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector(".sketch-grid");
+    await page.waitForFunction(
+      () => {
+        const frame = document.querySelector(".hero-demo iframe");
+        if (!(frame instanceof HTMLIFrameElement)) {
+          return false;
+        }
+        try {
+          return frame.contentWindow?.__generativeOrbitState === "running";
+        } catch {
+          return false;
+        }
+      },
+      null,
+      { timeout: 20_000 },
+    );
+    const posterState = await page.evaluate(async () => {
+      const images = [...document.querySelectorAll("img[data-poster-src]")];
+      const loaded = await Promise.all(
+        images.map(async image => {
+          image.loading = "eager";
+          if (!image.hasAttribute("src")) {
+            image.src = image.dataset.posterSrc;
+          }
+          let decoded = false;
+          try {
+            await image.decode();
+            decoded = image.complete && image.naturalWidth > 0;
+          } catch {
+            decoded = false;
+          }
+          if (!decoded) {
+            return false;
+          }
+          image.classList.add("is-loaded");
+          image.closest(".run-poster")?.setAttribute("data-poster-loaded", "");
+          return true;
+        }),
+      );
+      return {
+        total: images.length,
+        loaded: loaded.filter(Boolean).length,
+      };
+    });
+    if (posterState.total !== posterState.loaded) {
+      fail(
+        `showcase screenshot: loaded ${posterState.loaded}/${posterState.total} deferred posters`,
+      );
+    }
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+    });
+    await page.waitForTimeout(450);
+    if (pageErrors.length > 0) {
+      fail(`showcase screenshot: page error: ${pageErrors.join("; ")}`);
+    }
+    await page.screenshot({
+      path: join(screenshotsDir, "showcase.png"),
+      fullPage: true,
+    });
+    return posterState;
+  } finally {
+    await page.close();
+  }
+}
+
+async function inspectResponsiveHome(context, origin) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  const layouts = [];
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const response = await page.goto(`${origin}/`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `showcase responsive: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector(".sketch-grid");
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+    });
+    for (const width of [1440, 1280, 1100, 1000, 960, 760, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(
+        () =>
+          new Promise(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      const layout = await page.evaluate(() => {
+        const grid = document.querySelector(".sketch-grid");
+        if (!(grid instanceof HTMLElement)) {
+          return { error: "sketch grid is missing" };
+        }
+        const gridRect = grid.getBoundingClientRect();
+        const cards = [...grid.children].filter(
+          child => child instanceof HTMLElement && child.matches(".sketch-card"),
+        );
+        const rowBounds = [];
+        for (const card of cards) {
+          const rect = card.getBoundingClientRect();
+          let row = rowBounds.find(item => Math.abs(item.top - rect.top) < 2);
+          if (!row) {
+            row = { top: rect.top, left: rect.left, right: rect.right, count: 0 };
+            rowBounds.push(row);
+          }
+          row.left = Math.min(row.left, rect.left);
+          row.right = Math.max(row.right, rect.right);
+          row.count += 1;
+        }
+        const overlaps = cards
+          .map(card => {
+            const stage = card.querySelector(".sketch-stage");
+            const copy = card.querySelector(".sketch-copy");
+            if (!stage || !copy) {
+              return null;
+            }
+            const stageRect = stage.getBoundingClientRect();
+            const copyRect = copy.getBoundingClientRect();
+            const overlapWidth =
+              Math.min(stageRect.right, copyRect.right) -
+              Math.max(stageRect.left, copyRect.left);
+            const overlapHeight =
+              Math.min(stageRect.bottom, copyRect.bottom) -
+              Math.max(stageRect.top, copyRect.top);
+            return overlapWidth > 1 && overlapHeight > 1
+              ? Math.round(overlapWidth * overlapHeight)
+              : 0;
+          })
+          .filter(area => area !== null);
+        const nav = document.querySelector(".site-nav");
+        const navLinks = nav
+          ? [...nav.querySelectorAll("a")].map(link => {
+              const rect = link.getBoundingClientRect();
+              return {
+                href: link.getAttribute("href"),
+                left: rect.left,
+                right: rect.right,
+                width: rect.width,
+              };
+            })
+          : [];
+        return {
+          width: innerWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+          scrollHeight: document.documentElement.scrollHeight,
+          gridWidth: gridRect.width,
+          rows: rowBounds.map(row => ({
+            count: row.count,
+            coverage:
+              Math.round(((row.right - row.left) / gridRect.width) * 1000) /
+              1000,
+          })),
+          cardOverlaps: overlaps,
+          navScrollable: nav ? nav.scrollWidth > nav.clientWidth + 1 : true,
+          navLinksVisible:
+            navLinks.length > 0 &&
+            navLinks.every(
+              link =>
+                link.width > 0 &&
+                link.left >= -0.5 &&
+                link.right <= window.innerWidth + 0.5,
+            ),
+        };
+      });
+      if (layout.error) {
+        fail(`showcase responsive: ${layout.error}`);
+      }
+      if (layout.scrollWidth > width + 1) {
+        fail(
+          `showcase responsive ${width}px: document is ${layout.scrollWidth}px wide`,
+        );
+      }
+      if (layout.rows.some(row => row.coverage < 0.9)) {
+        fail(
+          `showcase responsive ${width}px: gallery row leaves a large horizontal gap: ${JSON.stringify(layout.rows)}`,
+        );
+      }
+      const singleCardRows = layout.rows.filter(row => row.count === 1).length;
+      if (width > 760 && singleCardRows > 2) {
+        fail(
+          `showcase responsive ${width}px: too many cards occupy a row alone: ${JSON.stringify(layout.rows)}`,
+        );
+      }
+      if (width >= 1100 && layout.scrollHeight > 6800) {
+        fail(
+          `showcase responsive ${width}px: compact desktop layout is ${layout.scrollHeight}px tall`,
+        );
+      }
+      if (width === 960 && layout.scrollHeight > 8000) {
+        fail(
+          `showcase responsive ${width}px: tablet layout is ${layout.scrollHeight}px tall`,
+        );
+      }
+      if (layout.cardOverlaps.some(area => area > 0)) {
+        fail(
+          `showcase responsive ${width}px: stage and copy overlap in a sketch card`,
+        );
+      }
+      if (layout.navScrollable) {
+        fail(
+          `showcase responsive ${width}px: top navigation scrolls horizontally`,
+        );
+      }
+      if (!layout.navLinksVisible) {
+        fail(
+          `showcase responsive ${width}px: top navigation links leave the viewport`,
+        );
+      }
+      layouts.push(layout);
+    }
+    if (pageErrors.length > 0) {
+      fail(`showcase responsive: page error: ${pageErrors.join("; ")}`);
+    }
+    return layouts;
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -1390,6 +1641,7 @@ window.toy = {
       "Moon Runner",
       "Host Frame Player",
       "Video Player",
+      "13 RUNNABLE EXAMPLES",
     ]) {
       if (!homeText.toLowerCase().includes(phrase.toLowerCase())) {
         fail(`showcase index is missing expected text: ${phrase}`);
@@ -1448,6 +1700,28 @@ window.toy = {
                 heroRect.bottom <= window.innerHeight,
             }
           : null,
+        share: {
+          ogImage:
+            document
+              .querySelector('meta[property="og:image"]')
+              ?.getAttribute("content") ?? "",
+          ogImageWidth:
+            document
+              .querySelector('meta[property="og:image:width"]')
+              ?.getAttribute("content") ?? "",
+          ogImageHeight:
+            document
+              .querySelector('meta[property="og:image:height"]')
+              ?.getAttribute("content") ?? "",
+          ogImageAlt:
+            document
+              .querySelector('meta[property="og:image:alt"]')
+              ?.getAttribute("content") ?? "",
+          twitterCard:
+            document
+              .querySelector('meta[name="twitter:card"]')
+              ?.getAttribute("content") ?? "",
+        },
       };
     });
     if (homeStructure.iframes > 1) {
@@ -1480,6 +1754,17 @@ window.toy = {
     }
     if (!homeStructure.posterFallbacks) {
       fail("showcase index: poster controls must link to the full-screen route");
+    }
+    if (
+      !homeStructure.share.ogImage.endsWith("/images/generative-orbit.png") ||
+      homeStructure.share.ogImageWidth !== "1280" ||
+      homeStructure.share.ogImageHeight !== "720" ||
+      !homeStructure.share.ogImageAlt ||
+      homeStructure.share.twitterCard !== "summary_large_image"
+    ) {
+      fail(
+        `showcase index: share-image metadata is incomplete: ${JSON.stringify(homeStructure.share)}`,
+      );
     }
     if (homeStructure.cardOverlaps.some(area => area > 0)) {
       fail(
@@ -1579,12 +1864,13 @@ window.toy = {
       runIframe,
       errors: homeErrors,
     };
+    results.home.responsive = await inspectResponsiveHome(context, origin);
     if (withScreenshots) {
       mkdirSync(screenshotsDir, { recursive: true });
-      await homePage.screenshot({
-        path: join(screenshotsDir, "showcase.png"),
-        fullPage: true,
-      });
+      results.home.screenshot = await captureShowcaseScreenshot(
+        context,
+        origin,
+      );
     }
     await homePage.close();
 
@@ -1606,10 +1892,22 @@ window.toy = {
           .querySelector(".hero-demo iframe")
           .getBoundingClientRect();
         const nav = document.querySelector(".site-nav");
+        const headerPosition = getComputedStyle(
+          document.querySelector(".site-header"),
+        ).position;
         const navLinkWidth = href =>
           [...nav.querySelectorAll("a")]
             .find(link => link.getAttribute("href") === href)
             ?.getBoundingClientRect().width ?? 0;
+        const navLinks = [...nav.querySelectorAll("a")].map(link => {
+          const rect = link.getBoundingClientRect();
+          return {
+            href: link.getAttribute("href"),
+            left: rect.left,
+            right: rect.right,
+            width: rect.width,
+          };
+        });
         return {
           viewport: { width: innerWidth, height: innerHeight },
           h1Top: Math.round(h1.top),
@@ -1620,7 +1918,15 @@ window.toy = {
             Math.max(0, Math.min(innerHeight, frame.bottom) - Math.max(0, frame.top)),
           ),
           h1BeforeDemo: h1.top < demo.top,
+          headerSticky: headerPosition === "sticky",
           navScrollable: nav.scrollWidth > nav.clientWidth,
+          navLinkCount: navLinks.length,
+          allNavLinksVisible: navLinks.every(
+            link =>
+              link.width > 0 &&
+              link.left >= -0.5 &&
+              link.right <= window.innerWidth + 0.5,
+          ),
           playLinkVisible: navLinkWidth("#play") > 0,
           gamesLinkVisible: navLinkWidth("#games") > 0,
           posterImagesWithSrc: document.querySelectorAll(
@@ -1634,6 +1940,11 @@ window.toy = {
       if (!mobileHero.h1BeforeDemo) {
         fail("showcase index: mobile hero h1 must come before the demo");
       }
+      if (mobileHero.headerSticky) {
+        fail(
+          "showcase index: the wrapped mobile header must scroll away instead of covering content",
+        );
+      }
       if (mobileHero.visibleFramePx < 180) {
         fail(
           `showcase index: mobile hero demo needs at least 180px above the fold, got ${mobileHero.visibleFramePx}px`,
@@ -1641,6 +1952,14 @@ window.toy = {
       }
       if (!mobileHero.playLinkVisible || !mobileHero.gamesLinkVisible) {
         fail("showcase index: mobile nav must keep #play and #games visible");
+      }
+      if (mobileHero.navScrollable) {
+        fail("showcase index: mobile nav must wrap instead of scrolling horizontally");
+      }
+      if (mobileHero.navLinkCount !== 5 || !mobileHero.allNavLinksVisible) {
+        fail(
+          `showcase index: all five mobile nav links must stay inside the viewport: ${JSON.stringify(mobileHero)}`,
+        );
       }
       if (
         mobileHero.posterImagesWithSrc !== 0 ||

@@ -223,7 +223,9 @@ function copyShowcase() {
 function copyPosterImages() {
   const html = readFileSync(join(showcaseDir, "index.html"), "utf8");
   const names = new Set();
-  for (const match of html.matchAll(/\.\/images\/([A-Za-z0-9._-]+\.png)/g)) {
+  for (const match of html.matchAll(
+    /\.\/images\/([A-Za-z0-9._-]+\.(?:png|jpe?g|webp|gif|avif|svg))/gi,
+  )) {
     names.add(match[1]);
   }
   if (names.size === 0) {

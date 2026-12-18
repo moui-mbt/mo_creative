@@ -1,13 +1,15 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the thirteen
-showcase entries. It is a scoped engineering report, not a claim of complete
-WCAG conformance or equivalent gameplay for every input method.
+This page describes the accessibility work and automated checks for the
+showcase home page and thirteen entries. It is a scoped engineering report, not
+a claim of complete WCAG conformance or equivalent gameplay for every input
+method.
 
 ## Scope
 
 The checks cover the built pages for:
 
+- the showcase home page at desktop and mobile widths;
 - five games: Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer
   Lab;
 - three p5-style creative sketches: Generative Orbit, Particle Type, P5
@@ -25,7 +27,11 @@ tests.
 ## Automated browser gate
 
 `scripts/a11y-smoke.mjs` uses Playwright Chromium and the pinned package
-`@axe-core/playwright@4.14.1`. For every entry it:
+`@axe-core/playwright@4.14.1`. For the home page it runs axe at 1280×720 and
+390×844 and checks landmarks, the single `h1`, skip-link target, five primary
+nav links, nine poster links with accessible names, and the titled hero iframe.
+
+For every entry it:
 
 - runs axe and fails on `serious` or `critical` violations;
 - requires `header`, one `main`, and `footer` landmarks;

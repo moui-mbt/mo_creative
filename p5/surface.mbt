@@ -281,11 +281,7 @@ fn color_text(color : Color) -> String {
 
 ///|
 fn image_text(image : Image) -> String {
-  let bytes = image.to_rgba()
-  let mut hash = 2_166_136_261U
-  for byte in bytes {
-    hash = (hash ^ byte.to_int().reinterpret_as_uint()) * 16_777_619U
-  }
+  let hash = image.content_digest().to_uint()
   let first = if image.width() > 0 && image.height() > 0 {
     try {
       let pixel = image.get_pixel(0, 0)

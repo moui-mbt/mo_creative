@@ -35,6 +35,15 @@ let imageHandles = new Map();
 let nextImageHandle = 1;
 let reusableImage = null;
 const MAX_HOST_IMAGE_BYTES = 64 * 1024 * 1024;
+const MAX_CACHED_IMAGE_COUNT = 8;
+const MAX_CACHED_IMAGE_BYTES = 32 * 1024 * 1024;
+const MAX_FREE_IMAGE_COUNT = 4;
+const MAX_FREE_IMAGE_BYTES = 4 * 1024 * 1024;
+const imageContentCache = new Map();
+const imageFreeList = [];
+let cachedImageBytes = 0;
+let freeImageBytes = 0;
+let imageUseClock = 0;
 const imageScratch = document.createElement("canvas");
 const imageScratchContext = imageScratch.getContext("2d");
 const imageTintScratch = document.createElement("canvas");
@@ -127,6 +136,94 @@ syncMotionControl();
 
 function setState(value) {
   window[stateKey] = value;
+}
+
+function createImageEntry(width, height) {
+  let imageData;
+  try {
+    imageData = new ImageData(width, height);
+  } catch (error) {
+    console.error(
+      `begin_cached_image: ${width}x${height} RGBA allocation failed`,
+      error,
+    );
+    return null;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { alpha: true });
+  if (!context) {
+    return null;
+  }
+  return {
+    width: imageData.width,
+    height: imageData.height,
+    data: imageData.data,
+    imageData,
+    length: imageData.data.length,
+    view: new DataView(imageData.data.buffer),
+    canvas,
+    context,
+    ready: false,
+    key: "",
+    handle: 0,
+    lastUsed: 0,
+  };
+}
+
+function acquireImageEntry(width, height) {
+  for (let index = imageFreeList.length - 1; index >= 0; index -= 1) {
+    const entry = imageFreeList[index];
+    if (entry.width === width && entry.height === height) {
+      imageFreeList.splice(index, 1);
+      freeImageBytes -= entry.length;
+      return entry;
+    }
+  }
+  return createImageEntry(width, height);
+}
+
+function trimFreeImageEntries() {
+  while (
+    imageFreeList.length > MAX_FREE_IMAGE_COUNT ||
+    freeImageBytes > MAX_FREE_IMAGE_BYTES
+  ) {
+    const dropped = imageFreeList.shift();
+    freeImageBytes -= dropped.length;
+    dropped.canvas.width = 0;
+    dropped.canvas.height = 0;
+    dropped.imageData = null;
+    dropped.data = null;
+    dropped.view = null;
+    dropped.context = null;
+  }
+}
+
+function evictImageEntries(keep) {
+  while (
+    imageContentCache.size > MAX_CACHED_IMAGE_COUNT ||
+    cachedImageBytes > MAX_CACHED_IMAGE_BYTES
+  ) {
+    let oldest = null;
+    for (const entry of imageContentCache.values()) {
+      if (entry !== keep && (!oldest || entry.lastUsed < oldest.lastUsed)) {
+        oldest = entry;
+      }
+    }
+    if (!oldest) {
+      return;
+    }
+    imageContentCache.delete(oldest.key);
+    imageHandles.delete(oldest.handle);
+    cachedImageBytes -= oldest.length;
+    oldest.key = "";
+    oldest.handle = 0;
+    oldest.ready = false;
+    imageFreeList.push(oldest);
+    freeImageBytes += oldest.length;
+    trimFreeImageEntries();
+  }
 }
 
 function fail(error) {
@@ -364,7 +461,64 @@ const canvasImports = {
     return handle;
   },
 
-  image_chunk(handle, chunk, w0, w1, w2, w3, w4, w5, w6, w7) {
+  begin_cached_image(width, height, digestHi, digestLo) {
+    const imageWidth = Number(width);
+    const imageHeight = Number(height);
+    if (
+      !Number.isInteger(imageWidth) ||
+      !Number.isInteger(imageHeight) ||
+      imageWidth <= 0 ||
+      imageHeight <= 0
+    ) {
+      return 0;
+    }
+    const byteLength = imageWidth * imageHeight * 4;
+    if (!Number.isSafeInteger(byteLength) || byteLength > MAX_HOST_IMAGE_BYTES) {
+      return 0;
+    }
+    const key =
+      `${imageWidth}x${imageHeight}:` +
+      `${digestHi >>> 0}:${digestLo >>> 0}`;
+    const cached = imageContentCache.get(key);
+    if (cached) {
+      cached.lastUsed = ++imageUseClock;
+      return cached.handle;
+    }
+    const entry = acquireImageEntry(imageWidth, imageHeight);
+    if (!entry) {
+      return 0;
+    }
+    const handle = nextImageHandle++;
+    entry.ready = false;
+    entry.key = key;
+    entry.handle = handle;
+    entry.lastUsed = ++imageUseClock;
+    imageHandles.set(handle, entry);
+    imageContentCache.set(key, entry);
+    cachedImageBytes += entry.length;
+    evictImageEntries(entry);
+    return handle;
+  },
+
+  cached_image_ready(handle) {
+    return imageHandles.get(handle)?.ready ? 1 : 0;
+  },
+
+  commit_cached_image(handle) {
+    const entry = imageHandles.get(handle);
+    if (!entry || !entry.context) {
+      return;
+    }
+    try {
+      entry.context.putImageData(entry.imageData, 0, 0);
+      entry.ready = true;
+    } catch (error) {
+      entry.ready = false;
+      console.error("commit_cached_image: RGBA upload failed", error);
+    }
+  },
+
+  image_chunk(handle, chunk, ...words) {
     const entry = imageHandles.get(handle);
     if (!entry) {
       return;
@@ -374,22 +528,10 @@ const canvasImports = {
       return;
     }
     const view = entry.view;
-    if (base + 32 <= entry.length) {
-      view.setInt32(base, w0 | 0, true);
-      view.setInt32(base + 4, w1 | 0, true);
-      view.setInt32(base + 8, w2 | 0, true);
-      view.setInt32(base + 12, w3 | 0, true);
-      view.setInt32(base + 16, w4 | 0, true);
-      view.setInt32(base + 20, w5 | 0, true);
-      view.setInt32(base + 24, w6 | 0, true);
-      view.setInt32(base + 28, w7 | 0, true);
-    } else {
-      const words = [w0, w1, w2, w3, w4, w5, w6, w7];
-      for (let index = 0; index < words.length; index += 1) {
-        const offset = base + index * 4;
-        if (offset + 4 <= entry.length) {
-          view.setInt32(offset, words[index] | 0, true);
-        }
+    for (let index = 0; index < words.length; index += 1) {
+      const offset = base + index * 4;
+      if (offset + 4 <= entry.length) {
+        view.setInt32(offset, words[index] | 0, true);
       }
     }
   },
@@ -399,22 +541,25 @@ const canvasImports = {
     if (!entry || width <= 0 || height <= 0) {
       return;
     }
-    imageScratch.width = entry.width;
-    imageScratch.height = entry.height;
-    imageScratchContext.putImageData(entry.imageData, 0, 0);
-    let source = imageScratch;
+    let source = entry.ready ? entry.canvas : null;
+    if (!source) {
+      imageScratch.width = entry.width;
+      imageScratch.height = entry.height;
+      imageScratchContext.putImageData(entry.imageData, 0, 0);
+      source = imageScratch;
+    }
     if (Number(hasTint)) {
       imageTintScratch.width = entry.width;
       imageTintScratch.height = entry.height;
       imageTintContext.clearRect(0, 0, entry.width, entry.height);
-      imageTintContext.drawImage(imageScratch, 0, 0);
+      imageTintContext.drawImage(source, 0, 0);
       imageTintContext.globalCompositeOperation = "multiply";
       imageTintContext.globalAlpha = alpha(ta);
       imageTintContext.fillStyle = colorChannels(tr, tg, tb);
       imageTintContext.fillRect(0, 0, entry.width, entry.height);
       imageTintContext.globalCompositeOperation = "destination-in";
       imageTintContext.globalAlpha = 1;
-      imageTintContext.drawImage(imageScratch, 0, 0);
+      imageTintContext.drawImage(source, 0, 0);
       imageTintContext.globalCompositeOperation = "source-over";
       source = imageTintScratch;
     }
@@ -430,6 +575,12 @@ const canvasImports = {
       return;
     }
     imageHandles.delete(handle);
+    if (entry.key) {
+      imageContentCache.delete(entry.key);
+      cachedImageBytes -= entry.length;
+      entry.key = "";
+      entry.ready = false;
+    }
     reusableImage = entry;
   },
 

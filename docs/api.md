@@ -128,13 +128,19 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
 - **Surfaces:** the host `Surface` trait, deterministic `Recorder`, and
   `NullSurface`.
 - **Images:** a CPU-backed RGBA8 `Image` pixel container with `new`,
-  `from_rgba`, `copy`, `width`, `height`, `to_rgba`, `get_pixel`,
-  `set_pixel`, p5-style `get`/`set`, `load_pixels`/`update_pixels`, `resize`,
-  and `tinted`, plus `Rgba`. `from_rgba` validates dimensions and byte length,
+  `from_rgba`, `copy`, `width`, `height`, `to_rgba`, `content_digest`,
+  `get_pixel`, `set_pixel`, p5-style `get`/`set`, `load_pixels`/`update_pixels`,
+  `resize`, and `tinted`, plus `Rgba`. `from_rgba` validates dimensions and byte length,
   copies its input, and raises `ImageError` on invalid input. Legacy
   `get_pixel`/`set_pixel` keep their `ImageError::OutOfBounds` contract;
   tolerant p5 accessors return transparent or ignore out-of-bounds writes.
   `copy` and `to_rgba` return independent data.
+- **Image content digest:** `Image::content_digest` returns a 64-bit fingerprint
+  of the current RGBA bytes. Its low 32 bits match the public frame/video/image
+  playground FNV-1a digests, while hosts can use the full value to cache
+  uploaded images and avoid exporting unchanged pixels every frame. The digest
+  is computed lazily and invalidated by pixel writes, `resize`, and in-place
+  filters; `copy` preserves it.
 - **Offscreen graphics:** `Sketch::create_image`,
   `Sketch::create_graphics`, the `ImageSource` trait, and
   `Sketch::image`. Offscreen graphics record vector operations and replay them

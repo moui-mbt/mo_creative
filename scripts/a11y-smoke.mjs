@@ -553,6 +553,154 @@ async function inspectEntry(context, entry, origin) {
   }
 }
 
+async function inspectHome(context, origin, label, viewport) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  const failedRequests = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => {
+    failedRequests.push(`${request.url()}: ${request.failure()?.errorText ?? "failed"}`);
+  });
+  try {
+    await page.setViewportSize(viewport);
+    const response = await page.goto(`${origin}/`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `showcase home ${label}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("h1");
+    await page.waitForTimeout(200);
+    const structure = await page.evaluate(() => {
+      const text = element =>
+        element?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      const posters = [...document.querySelectorAll(".run-poster")];
+      const navLinks = [...document.querySelectorAll(".site-nav a")];
+      return {
+        lang: document.documentElement.lang,
+        landmarks: {
+          header: document.querySelectorAll("header").length,
+          main: document.querySelectorAll("main").length,
+          footer: document.querySelectorAll("footer").length,
+        },
+        h1: [...document.querySelectorAll("h1")].map(text),
+        skipLink: {
+          text: text(document.querySelector(".skip-link")),
+          target: document.querySelector(".skip-link")?.getAttribute("href") ?? "",
+        },
+        navLinks: navLinks.map(link => ({
+          text: text(link),
+          href: link.getAttribute("href") ?? "",
+        })),
+        posters: posters.map(link => ({
+          href: link.getAttribute("href") ?? "",
+          name:
+            link.getAttribute("aria-label")?.trim() ||
+            link.querySelector("img")?.getAttribute("alt")?.trim() ||
+            "",
+        })),
+        heroTitle:
+          document.querySelector(".hero-demo iframe")?.getAttribute("title") ?? "",
+      };
+    });
+    const axeResults = await new AxeBuilder({ page }).analyze();
+    const serious = axeResults.violations
+      .filter(violation => ["serious", "critical"].includes(violation.impact))
+      .map(violation => ({
+        id: violation.id,
+        impact: violation.impact,
+        help: violation.help,
+        nodes: violation.nodes.map(node => ({
+          target: node.target,
+          summary: node.failureSummary,
+        })),
+      }));
+    const failures = [];
+    if (!structure.lang) {
+      failures.push("html lang is missing");
+    }
+    if (
+      structure.landmarks.header < 1 ||
+      structure.landmarks.main !== 1 ||
+      structure.landmarks.footer < 1
+    ) {
+      failures.push(
+        `expected header/main/footer landmarks, got ${JSON.stringify(structure.landmarks)}`,
+      );
+    }
+    if (structure.h1.length !== 1 || !structure.h1[0]) {
+      failures.push(
+        `expected exactly one non-empty h1, got ${JSON.stringify(structure.h1)}`,
+      );
+    }
+    if (!structure.skipLink.text || !structure.skipLink.target.startsWith("#")) {
+      failures.push("skip link is missing readable text or an in-page target");
+    }
+    if (structure.navLinks.length !== 5) {
+      failures.push(`expected five primary nav links, got ${structure.navLinks.length}`);
+    }
+    for (const link of structure.navLinks) {
+      if (!link.text || !link.href) {
+        failures.push(`nav link is missing text or href: ${JSON.stringify(link)}`);
+      }
+    }
+    if (structure.posters.length !== 9) {
+      failures.push(`expected nine poster links, got ${structure.posters.length}`);
+    }
+    for (const poster of structure.posters) {
+      if (!poster.href || !poster.name) {
+        failures.push(
+          `poster link is missing href or accessible name: ${JSON.stringify(poster)}`,
+        );
+      }
+    }
+    if (!structure.heroTitle) {
+      failures.push("hero iframe has no descriptive title");
+    }
+    for (const violation of serious) {
+      failures.push(
+        `axe ${violation.impact}: ${violation.id} — ${violation.help} ` +
+          `(${violation.nodes.length} node${violation.nodes.length === 1 ? "" : "s"})`,
+      );
+    }
+    if (pageErrors.length > 0) {
+      failures.push(`page errors: ${pageErrors.join("; ")}`);
+    }
+    if (failedRequests.length > 0) {
+      failures.push(`failed requests: ${failedRequests.join("; ")}`);
+    }
+    return {
+      label,
+      viewport,
+      structure,
+      axe: {
+        violationCount: axeResults.violations.length,
+        seriousOrCritical: serious,
+        passes: axeResults.passes.length,
+        incomplete: axeResults.incomplete.length,
+      },
+      pageErrors,
+      failedRequests,
+      failures,
+      passed: failures.length === 0,
+    };
+  } catch (error) {
+    return {
+      label,
+      viewport,
+      pageErrors,
+      failedRequests,
+      failures: [error.message],
+      passed: false,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -585,6 +733,22 @@ async function main() {
     failures: [],
   };
   try {
+    for (const home of [
+      { label: "desktop", viewport: { width: 1280, height: 720 } },
+      { label: "mobile", viewport: { width: 390, height: 844 } },
+    ]) {
+      console.log(`A11y: Showcase home (${home.label})`);
+      const result = await inspectHome(context, origin, home.label, home.viewport);
+      report.entries[`home-${home.label}`] = result;
+      if (!result.passed) {
+        report.failures.push(
+          `Showcase home (${home.label}): ${result.failures.join("; ")}`,
+        );
+        console.error(`  FAIL: ${result.failures.join("; ")}`);
+      } else {
+        console.log(`  axe serious/critical=0, landmarks=ok, links=ok`);
+      }
+    }
     for (const entry of entries) {
       console.log(`A11y: ${entry.title}`);
       const result = await inspectEntry(context, entry, origin);
@@ -609,7 +773,9 @@ async function main() {
   if (!report.passed) {
     fail(report.failures.join("\n"));
   }
-  console.log(`Accessibility smoke passed for ${entries.length} entries.`);
+  console.log(
+    `Accessibility smoke passed for the showcase home and ${entries.length} entries.`,
+  );
 }
 
 main().catch(error => {

@@ -78,7 +78,8 @@ every rAF callback. `image-playground` has no fixed source cadence; its local
 target is normal rAF. Before the 2026-12-13 image-upload host change, headless
 Chromium measured a three-run median of 30.00 FPS while cycling filters; the
 three-run median after the change was 36.55 FPS. Its gate remains the same CI
-floor rather than a fixed 60 FPS target.
+floor rather than a fixed 60 FPS target; the later content-digest cache raised
+local runs to roughly 40 FPS.
 `typography-playground` also runs on normal rAF and remained near 60 FPS while
 cycling text and font parameters in the reference run. `audio-reactive-visualizer`
 runs on normal rAF with the synthetic fallback; enabling Web Audio is a separate
@@ -147,9 +148,29 @@ The after runs were 32.58, 36.81, and 36.55 FPS; all three exceeded the before
 runs (27.48, 30.51, and 30.00 FPS). A later full-gate run measured 32.29 FPS,
 still above every before run but below the three-run after median, so the
 throughput gain has noticeable run-to-run variance. These are local
-measurements, not a cross-device promise. The full RGBA export copy in
-`examples/browser_canvas/host.mbt::draw_image` remains and is still the next
+measurements, not a cross-device promise. At that point the full RGBA export
+copy in `examples/browser_canvas/host.mbt::draw_image` remained the next
 ABI-sensitive optimization target.
+
+### 2026-12-19 image content cache
+
+`p5.Image::content_digest()` now fingerprints the current RGBA buffer, and the
+shared Canvas2D host caches uploaded images by that digest. The cache retains
+at most eight entries or 32 MiB, evicts least-recently-used entries, and commits
+each upload to a dedicated offscreen canvas so `draw_image` can draw it
+directly. Idle staging buffers are capped separately at four entries or 4 MiB
+so large images cannot accumulate outside the active cache. Unchanged images
+therefore skip the full `to_rgba()` copy and the 28,800 `image_chunk` calls
+previously made for every 640×360 frame. Pixel writes, `resize`, and in-place
+filters invalidate the digest; the old 32-byte Toy ABI remains unchanged.
+
+Local runs moved Image Playground from a 35.17 FPS baseline to roughly
+39.4–40 FPS. The latest reference `npm run perf` run measured 39.78 FPS with a
+33.4 ms p95, and Host Frame Player measured 39.35 FPS with the same p95. Host
+Frame Player's remaining cost is JavaScript `generateFrame()` work and the
+first upload of each new frame, not repeated uploads of an unchanged image. A
+temporary 128-byte chunk experiment produced no meaningful gain and was
+removed. These remain local measurements rather than a cross-device guarantee.
 
 ### Running it locally
 
