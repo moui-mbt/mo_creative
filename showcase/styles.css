@@ -1371,7 +1371,8 @@ main {
   .site-nav a,
   .hero-secondary,
   .frame-fullscreen,
-  .frame-note a {
+  .frame-note a,
+  .text-link {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
