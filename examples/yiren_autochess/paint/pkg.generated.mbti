@@ -1,0 +1,112 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/yiren_autochess/paint"
+
+import {
+  "moui-mbt/mo_creative/examples/yiren_autochess/game",
+  "moui-mbt/mo_creative/p5",
+}
+
+// Values
+pub let blood : @p5.Color
+
+pub let cinnabar : @p5.Color
+
+pub let cinnabar_dark : @p5.Color
+
+pub fn clamp01(Double) -> Double
+
+pub fn draw_augment_overlay(@p5.Sketch, @game.YirenRun) -> Unit
+
+pub fn draw_background(@p5.Sketch, Double, Bool, Bool) -> Unit
+
+pub fn draw_bench(@p5.Sketch, @game.YirenRun, Double, Bool) -> Unit
+
+pub fn draw_board(@p5.Sketch, @game.YirenRun, Double, Bool) -> Unit
+
+pub fn draw_board_selection_hints(@p5.Sketch, @game.YirenRun, Double, Bool) -> Unit
+
+pub fn draw_combat_fx(@p5.Sketch, @game.CombatState, Bool) -> Unit
+
+pub fn draw_combat_hud(@p5.Sketch, @game.YirenRun, @game.CombatState) -> Unit
+
+pub fn draw_combat_log(@p5.Sketch, @game.CombatState) -> Unit
+
+pub fn draw_combat_overlay(@p5.Sketch, @game.YirenRun, @game.CombatState) -> Unit
+
+pub fn draw_combat_units(@p5.Sketch, @game.YirenRun, @game.CombatState, Double, Bool) -> Unit
+
+pub fn draw_end_panel(@p5.Sketch, @game.YirenRun, Bool, Double, Bool) -> Unit
+
+pub fn draw_frame(@p5.Sketch, @game.YirenRun) -> Unit
+
+pub fn draw_help(@p5.Sketch, @game.YirenRun) -> Unit
+
+pub fn draw_hud(@p5.Sketch, @game.YirenRun) -> Unit
+
+pub fn draw_planning_units(@p5.Sketch, @game.YirenRun, Double, Bool) -> Unit
+
+pub fn draw_result_banner(@p5.Sketch, @game.YirenRun) -> Unit
+
+pub fn draw_shop(@p5.Sketch, @game.YirenRun) -> Unit
+
+pub fn draw_status_hud(@p5.Sketch, @game.YirenRun) -> Unit
+
+pub fn draw_title(@p5.Sketch, @game.YirenRun, Double, Bool) -> Unit
+
+pub fn element_color(Int32) -> @p5.Color
+
+pub let element_colors : Array[@p5.Color]
+
+pub fn faction_color(@game.Faction) -> @p5.Color
+
+pub let font_serif : String
+
+pub let font_system : String
+
+pub let gold : @p5.Color
+
+pub let gold_soft : @p5.Color
+
+pub let ink_bg : @p5.Color
+
+pub let ink_deep : @p5.Color
+
+pub let ink_panel : @p5.Color
+
+pub let ink_panel_soft : @p5.Color
+
+pub let jade : @p5.Color
+
+pub let muted : @p5.Color
+
+pub fn one_decimal(Double) -> String
+
+pub let paper : @p5.Color
+
+pub let paper_dim : @p5.Color
+
+pub fn pct(Double) -> String
+
+pub let qi : @p5.Color
+
+pub let qi_soft : @p5.Color
+
+pub fn rgb(Double, Double, Double) -> @p5.Color
+
+pub fn rgba(Double, Double, Double, Double) -> @p5.Color
+
+pub fn role_symbol(@game.Role) -> String
+
+pub let shadow : @p5.Color
+
+pub fn shake_offset(@game.CombatState, Bool) -> (Double, Double)
+
+pub fn star_text(Int32) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

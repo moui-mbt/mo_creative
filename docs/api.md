@@ -2,11 +2,12 @@
 
 This is the public entry-point map for Mo Creative. `0.1.2` is the first public
 GitHub release. `0.1.3` is a mooncakes-only audio snapshot with no
-`v0.1.3` tag or GitHub Release. `0.1.4` is the current release for the
-thirteen-entry `main` line: the annotated `v0.1.4` tag, the
+`v0.1.3` tag or GitHub Release. `0.1.4` is the current release; its annotated
+`v0.1.4` tag, the
 [GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4),
 and the [mooncakes](https://mooncakes.io/moui-mbt/mo_creative) version were all
-published on 2026-12-18. See [`install.md`](install.md) for checkout,
+published on 2026-12-18 for a thirteen-entry snapshot. The current `main` line
+adds Yiren Autochess as the fourteenth entry. See [`install.md`](install.md) for checkout,
 workspace, and registry setup.
 
 ## Package map
@@ -32,6 +33,8 @@ workspace, and registry setup.
 | `moui-mbt/mo_creative/examples/typography_playground/sketch` | Host-measured typography parameters, line layout, and display state | [`examples/typography_playground/sketch/pkg.generated.mbti`](../examples/typography_playground/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/audio_reactive/sketch` | Host audio feature state, visualizer, and deterministic drawing | [`examples/audio_reactive/sketch/pkg.generated.mbti`](../examples/audio_reactive/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/p5_playground/sketch` | Four switchable p5-style sketches and their demo state | [`examples/p5_playground/sketch/pkg.generated.mbti`](../examples/p5_playground/sketch/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/yiren_autochess/game` | Yiren Autochess rules, content, economy, combat, AI, flow, snapshot, and layout | [`examples/yiren_autochess/game/pkg.generated.mbti`](../examples/yiren_autochess/game/pkg.generated.mbti) |
+| `moui-mbt/mo_creative/examples/yiren_autochess/paint` | Yiren Autochess p5 ink-and-talisman presentation and deterministic paint tests | [`examples/yiren_autochess/paint/pkg.generated.mbti`](../examples/yiren_autochess/paint/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never
@@ -227,6 +230,56 @@ whitespace/wrapping rules, browser font differences, and shaping limits.
 `p5/` does not depend on the root creative core. It is an in-repository subset,
 not a declaration that every upstream p5 API is implemented.
 
+## Browser Canvas host
+
+`examples/browser_canvas` is the shared Canvas2D host used by every Toy. It is
+an example-level host adapter, not part of the root creative core. The
+historical surface is unchanged, and the following capabilities are additive:
+
+### MoonBit surface
+
+- `BrowserCanvasSurface::new()` remains the default 960×540 surface.
+- `BrowserCanvasSurface::new_sized(width, height)` creates an explicit logical
+  surface. Values are clamped to 320–1920 wide and 240–1920 high; non-finite
+  values fall back to 960×540.
+- `BrowserCanvasSurface::begin_frame()` uses the instance size instead of a
+  hard-coded 960×540.
+- `publish_state(json)` writes a compact JSON object to the browser game-state
+  key. It does not change the lifecycle key.
+- `announce(text)` writes text to the host live region (`#game-live`).
+- `prefers_reduced_motion()` returns the host media-query result as a MoonBit
+  bool.
+
+### Browser runtime attributes
+
+`examples/browser_canvas/runtime.js` reads these optional attributes from its
+own `<script>` tag:
+
+| Attribute | Default | Contract |
+|---|---|---|
+| `data-state-key` | `__moCreativeState` | Lifecycle only: `loading`, `running`, `failed` |
+| `data-game-state-key` | `__moCreativeGameState` | Parsed game-state JSON published by `publish_state` |
+| `data-logical-width` | `960` | Clamped to 320–1920 |
+| `data-logical-height` | `540` | Clamped to 240–1920 |
+| `data-max-dpr` | `2` | Clamped to 1–2 |
+
+`data-run-when-reduced` is also available for pages that must keep a static
+frame painted under reduced motion. Yiren Autochess sets explicit 1280×720,
+DPR 1.5, lifecycle `__yirenLifecycleState`, and game-state
+`__yirenAutochessState`. Toys that omit the new attributes keep their existing
+960×540 / DPR 2 / `"running"` lifecycle behavior.
+
+The host is still presentation-only: it loads wasm, executes Canvas2D imports,
+drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
+writes the live region, and handles page lifecycle. Game rules and coordinate
+hit testing stay in MoonBit.
+
+`examples/browser_canvas` is wasm-gc-only because its surface delegates to
+JavaScript imports. Its focused test checks that `new()` keeps 960×540 and that
+`new_sized` clamps explicit dimensions; the browser smoke exercises
+`publish_state`, `announce`, reduced motion, and the separate lifecycle/game
+state keys end to end.
+
 ## Host clock
 
 Import the generic host clock with an alias such as `@host`:
@@ -399,6 +452,13 @@ Each game has an independent rules package and a Toy composition root:
 | Star Merge | `examples/star_merge/game/` | [`pkg.generated.mbti`](../examples/star_merge/game/pkg.generated.mbti) | `examples/star_merge/toy_wasm/main.mbt` |
 | Meteor Break | `examples/meteor_break/game/` | [`pkg.generated.mbti`](../examples/meteor_break/game/pkg.generated.mbti) | `examples/meteor_break/toy_wasm/main.mbt` |
 | Moon Snake | `examples/moon_snake/game/` | [`pkg.generated.mbti`](../examples/moon_snake/game/pkg.generated.mbti) | `examples/moon_snake/toy_wasm/main.mbt` |
+| Yiren Autochess | `examples/yiren_autochess/game/` | [`pkg.generated.mbti`](../examples/yiren_autochess/game/pkg.generated.mbti) | `examples/yiren_autochess/toy_wasm/main.mbt` |
+
+Yiren Autochess also has a p5-only presentation package at
+`examples/yiren_autochess/paint/`; it imports `game/` and `p5/` but owns no
+rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`, and
+`auto_deploy` are example-level APIs documented in
+[`yiren-autochess.md`](yiren-autochess.md), not additions to the root package.
 
 The shared Canvas2D surface is `examples/browser_canvas/`, and
 `examples/browser_canvas/runtime.js` is the single browser runtime used by every

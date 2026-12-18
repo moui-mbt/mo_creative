@@ -1,0 +1,196 @@
+# Yiren Autochess / 异人棋局 · 一人之下
+
+A single-player, 12-round autochess vertical slice built for the fourteenth
+Mo Creative showcase entry. Buy units, merge stars, collect synergies, equip
+items, choose augments, and fight deterministic auto-battles against PvE,
+named PvP, and boss lineups. One run is intended to take 8–12 minutes.
+
+> **Fan-made prototype.** This is a non-commercial fan work. Character names
+> and world elements come from *The Outcast* / 《一人之下》; copyright belongs
+> to the original author and rights holders. This project is not affiliated
+> with or endorsed by them. It ships no original artwork, audio, fonts, or
+> other assets. Every frame is drawn procedurally by MoonBit + p5.
+
+## Play it
+
+From the repository root:
+
+```sh
+npm ci
+node scripts/package-all-toys.mjs
+node scripts/build-showcase.mjs
+npm run serve
+```
+
+Open `http://127.0.0.1:8080/games/yiren-autochess/index.html`. The page must be
+served over HTTP because `app.wasm` is loaded with `fetch`; opening the file
+with `file://` does not work. The showcase entry is
+`_site/games/yiren-autochess/`, and its stable id is `yiren-autochess`.
+
+To package only this Toy:
+
+```sh
+node examples/yiren_autochess/package-toy.mjs
+```
+
+The zip and size report are written under `artifacts/`.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| `Enter` | Start a run, continue from a result, or restart after victory/defeat |
+| `1`–`5` | Buy the matching shop card |
+| `R` | Refresh the shop for 2 qi coins |
+| `E` | Buy 4 XP for 4 qi coins |
+| `A` | Deterministic auto-deploy from bench and board |
+| `Space` | Start the fight from planning, or continue from a result |
+| `Q` | Arm the once-per-battle time stop |
+| `F` | Cycle combat speed 1× → 2× → 4× |
+| `X` | Sell the selected unit |
+| `Esc` | Clear selection or close help |
+| `H` | Open or close help |
+
+Pointer play uses click-to-select and click-to-place. During time stop, press
+`Q`, click one of your units, then click an empty legal cell or another
+non-enemy-occupied cell to move or swap. All hit testing happens in MoonBit;
+JavaScript only forwards raw pointer coordinates.
+
+## Run structure
+
+| Round | Opponent | Type | Teaching / pressure |
+|---|---|---|---|
+| 1 | 异人暴动 · 傀儡 | PvE | Learn buy, deploy, fight |
+| 2 | 异人暴动 · 傀儡 | PvE | Merge and synergy; first augment |
+| 3 | 全性 · 沈冲 | PvP | First named lineup; item drop |
+| 4 | 天下会 · 风星潼 | PvP | Backline and economy pressure |
+| 5 | 武侯派 · 诸葛青 | PvP | Spell burst; item and augment |
+| 6 | 天师府 · 张灵玉 | PvP | Tanks and shields |
+| 7 | 秘藏守卫 · 傀儡 | PvE | Item drop and recovery round |
+| 8 | 全性 · 夏禾 | PvP | Assassin dives; item and augment |
+| 9 | 天下会 · 风正豪 | PvP | Frontline pressure; item drop |
+| 10 | 武侯派 · 王也 | PvP | Time-stop and positioning test |
+| 11 | 八奇技守卫 · 傀儡 | PvE | Final supplies; two items and augment |
+| 12 | 天师府 · 张之维 | Boss | Final exam; win the round to win the run |
+
+The player starts with 40 HP, 10 gold, and level 3. A win on round 12 is a
+victory regardless of remaining HP. Reaching 0 HP or losing round 12 ends the
+run; both end screens offer a new run.
+
+## Rules implemented in MoonBit
+
+- **Shop and pool:** five cards, odds by level, finite pools of 30/25/20/15/10
+  cards per cost, free refresh at the start of each round, paid refresh for 2
+  gold.
+- **Economy:** 5 base gold, interest `floor(gold / 10)` capped at 5 (augment can
+  raise the cap), +1/+2 streak rewards, +1 win reward, +2 XP per round, and
+  4 gold for 4 XP.
+- **Merging:** three copies of the same id and star merge automatically, with
+  deployed/equipped units preferred as the base. Two-star stats are 2× base;
+  three-star stats are 3.6×. Excess copied items return to the item rail.
+- **Synergies:** five factions at 2/3/4 and five roles at 2/3. Only distinct
+  deployed unit ids count; bench copies and extra stars do not add stacks.
+- **Items:** six 法器, at most 10 in the rail and 3 per unit. Repeated
+  percentage modifiers add in the same multiplier bucket rather than
+  multiplying each other.
+- **Augments:** eight possible 卦象; rounds 2/5/8/11 offer three distinct
+  choices, and every effect is part of the combat snapshot.
+- **Combat:** fixed 30 ticks per second, 1,350 ticks maximum, deterministic
+  targeting/pathing/order, energy at 100, physical/magic mitigation, shields,
+  stun, slow, burn, lifesteal, critical hits, and at least six data-driven
+  ability behaviors.
+- **AI:** lineup generation depends only on seed and round. It never reads the
+  player's board, so it cannot counter-pick. Round cost caps and gold budgets
+  keep early opponents teachable and the boss fully equipped.
+- **Flow:** a 12-round state machine covering title, planning, combat, result,
+  augment choice, victory, defeat, help, and restart.
+
+## Architecture
+
+```text
+game/        Pure MoonBit rules, content, economy, shop, merge, synergy,
+             combat, AI, run flow, snapshot JSON, input/layout semantics
+paint/       p5-only presentation; reads game state and combat snapshots
+toy_wasm/    wasm-gc composition root; exports the runtime ABI
+toy_source/  HTML/CSS/browser entrypoint; no game rules or hit testing
+```
+
+`game/` imports only the root `moui-mbt/mo_creative` package. `paint/` imports
+`p5/` and `game/`. `toy_wasm/` imports the browser canvas host, `p5/`, `game/`,
+and `paint/`. The browser host publishes the compact state object on
+`window.__yirenAutochessState`; the lifecycle key
+`window.__yirenLifecycleState` remains `loading`/`running`/`failed`.
+
+The game uses the additive 1280×720 host capabilities
+`BrowserCanvasSurface::new_sized`, `publish_state`, `announce`, and
+`prefers_reduced_motion`, plus the runtime `data-logical-width`,
+`data-logical-height`, `data-max-dpr`, and `data-game-state-key` attributes.
+Toys that omit these attributes keep the historical 960×540 / DPR 2 behavior.
+
+## Determinism and tests
+
+`YirenRun::new(seed=...)` owns all run randomness. The same seed and the same
+ordered actions produce the same shops, AI lineups, and combat outcome.
+Combat advances only by fixed ticks; `advance(now_ms)` updates presentation time
+and the tick accumulator, not rules by wall-clock time.
+
+The deterministic full-run test uses a fixed buying plan and seed `424242`; it
+reaches round 12 and defeats 张之维 with 31 HP remaining. Other fixed seeds are
+not guaranteed to win — that is intended for a roguelike, and the result screen
+shows the decisions that led there.
+
+Evidence commands:
+
+```sh
+moon fmt --check
+moon check
+moon test examples/yiren_autochess/game --target native
+moon test examples/yiren_autochess/game --target wasm-gc
+moon test examples/yiren_autochess/paint --target native
+moon test examples/yiren_autochess/paint --target wasm-gc
+node scripts/package-all-toys.mjs
+node scripts/build-showcase.mjs
+npm run smoke
+npm run smoke:screenshots
+npm run perf
+npm run a11y
+```
+
+`game_test.mbt` covers content contracts, shop odds and pools, economy and
+streaks, merges and refunds, synergy thresholds and snapshot effects, combat
+determinism and finite bounds, statuses/time stop/boss outcomes, AI
+determinism and budgets, flow/restart, layout hit rectangles, deterministic
+auto-deploy, and the seeded full run. `paint_test.mbt` checks deterministic
+1280×720 frames, reduced-motion stability, and the planning HUD.
+
+## Screenshot
+
+![Yiren Autochess](../../docs/images/yiren-autochess.png)
+
+The image at `docs/images/yiren-autochess.png` is generated by
+`npm run smoke:screenshots` from the built showcase page; it is not a
+hand-supplied asset.
+
+## Known gaps
+
+- No audio. The mute control is present only to match the shared HUD and does
+  not imply sound.
+- Click and keyboard placement are complete; continuous drag and full touch
+  gesture adaptation are deferred.
+- This slice contains 18 purchasable units, 6 items, and 8 augments. The
+  intended follow-up expands content after balance review.
+- Balance is proven for a focused deterministic roster and seed; broad
+  seed-by-seed win-rate tuning and human playtesting remain follow-up work.
+- There is no save/load, account, network play, leaderboard, or commerce.
+- The renderer is deliberately Canvas2D. `CombatSnapshot` is renderer-neutral
+  and leaves a path for a future `moui_3d` battle theater, but WebGPU is out of
+  scope for this MVP.
+
+## IP statement
+
+This is a fan-made, non-commercial prototype. Character names and world
+elements are from *The Outcast* / 《一人之下》 and remain the property of the
+original author and rights holders. This project is not affiliated with,
+sponsored by, or endorsed by the rights holders. No original images, audio,
+fonts, or other licensed assets are included. All visuals are generated at
+runtime by MoonBit + p5.
