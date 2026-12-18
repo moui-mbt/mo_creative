@@ -1,9 +1,11 @@
 # API guide
 
-This is the public entry-point map for Mo Creative. `0.1.2` is the current
-public GitHub release; this branch targets the unreleased `0.1.3` version.
-There is no `v0.1.3` tag, GitHub Release, or mooncakes version yet. See
-[`install.md`](install.md) for checkout and workspace setup.
+This is the public entry-point map for Mo Creative. `0.1.2` is the first public
+GitHub release. `0.1.3` is a mooncakes-only audio snapshot with no
+`v0.1.3` tag or GitHub Release. The repository version is `0.1.4`, prepared for
+the thirteen-entry `main` line; its tag, GitHub Release, and mooncakes
+publication remain owner-approved release actions. See
+[`install.md`](install.md) for checkout, workspace, and registry setup.
 
 ## Package map
 

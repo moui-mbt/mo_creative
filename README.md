@@ -124,11 +124,14 @@ playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完�
 - Node.js 22.12+，用于 showcase、Toy 打包、Playwright smoke/axe 和本地
   静态文件服务器。
 
-> **发布状态：** `0.1.2` 是当前公开版本，发布时使用 annotated tag
-> `v0.1.2` 与 GitHub Release。本分支的目标版本是尚未发布的 `0.1.3`：
-> 还没有 `v0.1.3` tag、GitHub Release 或 mooncakes 版本，因此 `moon add`
-> 仍不是当前可用的安装方式。请从本仓库、tag checkout 或本地 workspace
-> 使用。详见 [`docs/install.md`](docs/install.md)。
+> **发布状态：** 本仓库版本号是 `0.1.4`，对应 `main` 上十三个入口的待发布
+> 版本。`0.1.2` 是首个 GitHub 公开版本，使用 annotated tag `v0.1.2` 与
+> GitHub Release。`0.1.3` 是 2026-12-12 发布到 mooncakes 的早期快照，
+> 以 Audio Reactive Visualizer 作为第十一个入口；它没有 `v0.1.3` tag、
+> GitHub Release、`motion/`、P5 Playground 或 Platformer Lab。`0.1.4` 的
+> tag、GitHub Release 与 mooncakes 发布是 owner 审批后的发布动作；发布前
+> 以 `moon view moui-mbt/mo_creative` 的实际 registry 版本为准。详见
+> [`docs/install.md`](docs/install.md)。
 
 ```sh
 git clone https://github.com/moui-mbt/mo_creative.git
@@ -202,10 +205,11 @@ npm run smoke:screenshots
 
 ## 版本与迁移
 
-`0.1.2` 是当前公开发布版本，直接采用通用 creative core：根包不再是 Moon
-Runner 专用 API。`0.1.3` 是本分支的未发布目标，增加 host audio 示例、通用
-p5 能力迁移与 P5 Playground，以及可复用的平台跳跃运动内核，不改变根包的
-通用边界。`Game`、`Player`、
+`0.1.2` 是首个 GitHub 公开版本，直接采用通用 creative core：根包不再是
+Moon Runner 专用 API。`0.1.3` 是只发布到 mooncakes 的 audio 早期快照。
+本仓库的 `0.1.4` 在此基础上整合 host audio 示例、通用 p5 能力迁移与
+P5 Playground、可复用的平台跳跃运动内核、统一浏览器 runtime 和输入安全
+修复，不改变根包的通用边界，也不删除 `0.1.3` 已公开的符号。`Game`、`Player`、
 `LevelGenerator`、`ScoreState`、
 `GameConfig`、`GamePhase`、`Obstacle`、`Crystal`、`Chunk`、
 `ObstacleKind`、`InputCode`/`InputAction` 均不位于根包。
@@ -332,7 +336,7 @@ Canvas2D Toy 桥，但各自拥有独立的规则包；Platformer Lab 另外复�
 ## 架构与目录
 
 ```text
-moon.mod                      MoonBit module 0.1.3
+moon.mod                      MoonBit module 0.1.4
 *.mbt                         根包：通用数学、几何、Camera、FixedStep、Rng、粒子、输入
 p5/                           p5 风格颜色、数学、路径、surface、Sketch、Recorder
 sketch/                       通用 host 侧 FrameClock
@@ -500,14 +504,16 @@ CI 结构：
   sketch/游戏/Toy，以及 PR 规则。
 - [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
   可用的举报方式。
-- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6 与后续候选方向，
+- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6 与后续候选方向，
   不承诺日期。
+- [黑客松提交说明](docs/hackathon-submission.md)：MoonBit Hackathon 2026
+  九条验收映射、registry 事实、AI 使用说明与提交前检查。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
   覆盖范围。
 - [可访问性说明](docs/accessibility.md)：十三个入口的 landmark、键盘路径、
   reduced-motion 行为与已知限制。
-- [发布手册](docs/release.md)：0.1.2 的 tag、GitHub draft release、
-  mooncakes 暂缓决定和失败处理；正式动作由 owner 执行。
+- [发布手册](docs/release.md)：0.1.4 的 tag、GitHub draft release、
+  mooncakes 发布和失败处理；正式动作由 owner 执行。
 - [API 指南](docs/api.md)、[安装说明](docs/install.md) 和
   [兼容策略](docs/compatibility.md) 提供公开入口与版本规则。
 - Bug 与功能建议请使用 GitHub issue 模板；不要在公开 issue 中粘贴敏感信息。

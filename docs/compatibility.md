@@ -11,10 +11,18 @@ promise that every future idea will be implemented.
   refactor that had been developed on an internal pre-release line: the root
   package changed from a Moon Runner-specific game engine to a generic
   creative core.
-- `main` currently targets the unreleased `0.1.3` line. It adds the Audio
-  Reactive Visualizer as a showcase example and the reusable `motion/`
-  platformer kernel; it does not add an audio decoder or audio pipeline to the
-  root package. The current public baseline remains the annotated `v0.1.2` tag.
+- `0.1.3` is a mooncakes-only snapshot published on 2026-12-12. It added the
+  Audio Reactive Visualizer as its eleventh showcase entry and the old `toy_*`
+  Toy ABI. It has no `v0.1.3` tag or GitHub Release.
+- The repository version is `0.1.4`. It adds the generic p5 image/graphics
+  migration, P5 Playground, the reusable `motion/` platformer kernel,
+  Platformer Lab, the unified `runtime_*` browser host, and hardening fixes.
+  It does not add an audio decoder or audio pipeline to the root package. The
+  root package interface is unchanged from the earlier public lines, and `p5`
+  only adds symbols; no existing public symbol is removed or renamed.
+- The `0.1.4` tag, GitHub Release, and mooncakes publication are separate
+  owner-approved release actions. Check `moon view` for registry availability;
+  the repository version alone is not evidence of publication.
 - Patch releases should not intentionally break the public API, but 0.x
   releases are not a stability guarantee. Fixes that require a breaking
   change should use a new minor version.
@@ -42,11 +50,11 @@ Hosts may supply RGBA frames to `p5.Image` and normalized audio features to an
 example-level Toy ABI; PNG/WebM export and Web Audio analysis are browser-host
 features, not part of the MoonBit package API.
 
-The unreleased fixed-step and particle hardening changes only undefined or
-invalid runtime behavior: non-finite configuration and deltas no longer poison
-the accumulator or particle pool. Function names, signatures, finite-input
-pixel behavior, the Toy ABI, and showcase URLs are unchanged. Hosts do not need
-to migrate.
+The `0.1.4` fixed-step and particle hardening changes only undefined or invalid
+runtime behavior: non-finite configuration and deltas no longer poison the
+accumulator or particle pool. Function names, signatures, finite-input pixel
+behavior, the Toy ABI, and showcase URLs are unchanged. Hosts do not need to
+migrate.
 
 ## Breaking changes
 
@@ -91,5 +99,6 @@ faster removal; that must be called out in the changelog.
 
 Open an issue with the package or import path, the version or commit, a
 minimal reproduction, and the target (`native`, `wasm-gc`, `wasm`, browser, or
-CI tooling). Do not describe a version as released unless a tag and release
-exist.
+CI tooling). Do not describe a version as released unless the relevant channel
+exists: a tag and GitHub Release for GitHub, or a visible registry version on
+mooncakes.
