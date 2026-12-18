@@ -33,8 +33,10 @@ screens, a screen-aware command deck replaces the desktop hint row with
 full-size controls. Results show the opponent, damage,
 rewards, streak, combat summary, and that fight's top-three damage leaders;
 rounds 2/5/8/11 add a three-choice augment, while rounds 3/7/11 add a
-three-choice item draft. Round 12 is the boss. Victory and defeat both show a
-full run recap and offer a new run immediately.
+three-choice item draft. After rounds 1/4/9, a 异人委托 event offers a paid
+job, a cautious alternative, and a true decline before the next round starts.
+Round 12 is the boss. Victory and defeat both show a full run recap and offer
+a new run immediately.
 
 The run is 12 rounds:
 
@@ -53,12 +55,20 @@ The run is 12 rounds:
 | 11 | 八奇技守卫 · 傀儡 | PvE | Item draft + bonus item + augment |
 | 12 | 天师府 · 张之维 | Boss | Final exam |
 
+After the result screen for rounds 1, 4, and 9, the run opens a 异人委托
+screen. The same seed always draws the same event from an event-only RNG, and
+events do not repeat until the six-event pool is exhausted. Each event has
+three choices: a high-tempo job with an HP or gold cost, a lower-risk
+alternative, and `婉拒这单` (decline), which changes nothing. The event resolves
+before any item draft or augment queued for that round.
+
 ## Controls and touch deck
 
 Keyboard: `Enter` starts/continues/restarts; `1–5` buys or picks a draft;
 `R` refreshes, `L` locks the shop, `E` buys XP, `A` auto-deploys, `Space`
 fights, `Q` arms time stop, `F` cycles speed, `X` sells, `Esc` clears or closes
-help, and `H` opens/closes help.
+help, and `H` opens/closes help. On a 异人委托, `1–3` picks a choice and
+`Enter`/`Space` accepts the first (risky) option.
 
 Pointer and touch support click-to-select, click-to-place, and drag deployment
 with an 8 px threshold (so taps remain taps). During time stop, tap one of your
@@ -107,6 +117,27 @@ shop.
 - Career records: completing a run stores the best round, best winning HP, run
   count, and win count in namespaced `localStorage` integers. The title and end
   screens show them; storage failure leaves zeroed records.
+
+## 异人委托 events
+
+Events are data-driven economy decisions, not free rewards. A choice is
+rejected when it would spend more gold than the player has or grant an item
+while the ten-slot item rail is full; the screen stays open and announces why.
+HP costs can end a run, so accepting work is a real risk/reward decision.
+
+| Id | Event | Client | Choices (gold / HP / XP / item) |
+|---:|---|---|---|
+| 0 | 城南急件 | 哪都通 · 临时委托 | 接下急件: +7 / -4; 只收订金: +3; 婉拒这单: none |
+| 1 | 黑市法器 | 全性 · 匿名卖家 | 黑市淘货: -5 / item; 顺走一页: +2 / -3; 婉拒这单: none |
+| 2 | 天师问卜 | 天师府 · 老道士 | 求一道符: -3 / item; 捐香火: -4 / +6 HP; 婉拒这单: none |
+| 3 | 机关试炼 | 武侯派 · 诸葛门人 | 闯阵: 5 XP / -5 HP; 稳扎稳打: 2 XP; 婉拒这单: none |
+| 4 | 天下会调停 | 天下会 · 风家管事 | 出面调停: +5 / +2 HP; 收下谢礼: +8 / -4; 置身事外: none |
+| 5 | 旧书残卷 | 八奇技 · 无名旧书摊 | 买下残卷: -6 / 8 XP; 抄录一页: 4 XP; 婉拒这单: none |
+
+The screen publishes `pendingContract` and a nullable `contractId`; accepting
+a choice clears both before routing to the next queued reward or the next
+round. The event pool is isolated in `YirenRun.event_rng`, so adding events
+does not reshuffle shop rolls, AI lineups, or combat.
 
 ## Run recap
 
@@ -315,12 +346,13 @@ and small jitters do not steal the click path.
 
 ### Determinism
 
-`YirenRun::new(seed)` seeds one `Rng` for the run. Shop refreshes, item drafts,
-random item drops, augment choices, AI lineups, and combat all consume
-deterministic state derived from that seed and the round. Combat is a pure
-fixed-tick simulation; wall-clock time only advances presentation animation.
-The same seed plus the same action sequence produces the same shop, AI lineup,
-and combat result.
+`YirenRun::new(seed)` seeds the main `Rng` for the run and a separate
+`event_rng` for 异人委托. Shop refreshes, item drafts, random item drops,
+augment choices, AI lineups, and combat consume the main stream; contracts use
+only the isolated event stream, so adding or choosing an event cannot reshuffle
+the rest of the run. Combat is a pure fixed-tick simulation; wall-clock time
+only advances presentation animation. The same seed plus the same action
+sequence produces the same shop, contract, AI lineup, and combat result.
 
 The renderer-neutral `CombatSnapshot` contains a stable unit order, HP, energy,
 statuses, and an event log. Painting reads this snapshot; it does not mutate
@@ -425,14 +457,16 @@ shop, economy, or combat rules.
   leaderboards;
 - item-draft choices, inventory insertion, distinct offers, numeric-key parity
   for augments and items, and the round-11 item-then-augment queue;
+- 异人委托 generation, gold/HP/XP/item tradeoffs, declined events, rejection
+  when gold or item capacity is insufficient, and the event-to-next-round flow;
 - a 39-seed focused-bot sweep that reaches a terminal state and preserves a
   baseline win rate;
 - a deterministic focused buying plan on seed `16` reaching victory over
   张之维 with 28 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
-reduced-motion stability, the shop/bench/synergy HUD, the item-draft overlay,
-the combat theater and boss stage, and the end-panel recap.
+reduced-motion stability, the shop/bench/synergy HUD, the item-draft and
+异人委托 overlays, the combat theater and boss stage, and the end-panel recap.
 
 ## IP and asset policy
 
@@ -452,8 +486,8 @@ lines, and event-driven projectiles while keeping the renderer-neutral
 replay tick events, and leave Canvas2D as the fallback; that requires a separate
 build and compatibility budget, so it is deferred.
 
-Other follow-ups: expand to 48+ units, 22+ items, and 36+ augments; run
-seed-by-seed balance and human playtests; extend the touch deck with a fully
-reflowed portrait board, long-press unit details, and drag-cancel animation;
-and add optional voice/sample-based audio only if the IP and asset policy
-allows it. The keyboard path and procedural fallback must stay intact.
+Other follow-ups: expand to 48+ units, 22+ items, 36+ augments, and 12+ 异人委托
+events; run seed-by-seed balance and human playtests; extend the touch deck
+with a fully reflowed portrait board, long-press unit details, and drag-cancel
+animation; and add optional voice/sample-based audio only if the IP and asset
+policy allows it. The keyboard path and procedural fallback must stay intact.

@@ -173,6 +173,11 @@ pub fn item_draft_rect(index : Int32) -> Rect {
 }
 
 ///|
+pub fn contract_rect(index : Int32) -> Rect {
+  augment_rect(index)
+}
+
+///|
 pub fn help_close_rect() -> Rect {
   rect(1080.0, 84.0, 110.0, 36.0)
 }

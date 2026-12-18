@@ -87,6 +87,8 @@ pub fn buyable_unit_count() -> Int32
 
 pub fn choose_augment(YirenRun, Int32) -> Bool
 
+pub fn choose_contract(YirenRun, Int32) -> Bool
+
 pub fn choose_item_draft(YirenRun, Int32) -> Bool
 
 pub fn close_help(YirenRun) -> Unit
@@ -96,6 +98,14 @@ pub fn combat_mods(Array[OwnedUnit]) -> CombatMods
 pub fn command_action(YirenRun, Int32) -> Bool
 
 pub fn continue_rect() -> Rect
+
+pub fn contract_count() -> Int32
+
+pub fn contract_def(Int32) -> ContractDef
+
+pub fn contract_defs() -> Array[ContractDef]
+
+pub fn contract_rect(Int32) -> Rect
 
 pub fn create_combat(YirenRun, Array[OwnedUnit], Array[OwnedUnit], Int32, UInt32) -> CombatState
 
@@ -446,6 +456,24 @@ pub(all) struct CombatUnit {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct ContractChoiceDef {
+  label : String
+  detail : String
+  gold : Int32
+  hp : Int32
+  xp : Int32
+  item : Bool
+}
+
+pub(all) struct ContractDef {
+  id : Int32
+  title : String
+  client : String
+  brief : String
+  choices : Array[ContractChoiceDef]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct DamageLine {
   unit_id : Int32
   name : String
@@ -514,6 +542,7 @@ pub(all) enum HitTarget {
   ItemHit(Int32)
   AugmentHit(Int32)
   ItemDraftHit(Int32)
+  ContractHit(Int32)
 }
 
 #derive(Eq, @debug.Debug)
@@ -633,6 +662,7 @@ pub(all) enum Screen {
   Result
   Augment
   ItemDraft
+  Contract
   GameOver
   Victory
   Help
@@ -745,6 +775,9 @@ pub(all) struct YirenRun {
   mut pending_augment : Bool
   mut item_choices : Array[Int32]
   mut pending_item_draft : Bool
+  mut contract_id : Int32
+  mut pending_contract : Bool
+  mut contracts_seen : Array[Int32]
   mut combat : CombatState?
   mut speed : Int32
   mut time_stop_active : Bool
@@ -784,6 +817,8 @@ pub fn YirenRun::board_unit(Self, Int32) -> OwnedUnit?
 pub fn YirenRun::bump(Self, String) -> Unit
 pub fn YirenRun::combat(Self) -> CombatState?
 pub fn YirenRun::complete_record(Self) -> Bool
+pub fn YirenRun::contract(Self) -> Int32
+pub fn YirenRun::contract_choice_count(Self) -> Int32
 pub fn YirenRun::damage_board(Self) -> Array[DamageLine]
 pub fn YirenRun::deploy_cap(Self) -> Int32
 pub fn YirenRun::drag(Self) -> DragState
@@ -806,6 +841,7 @@ pub fn YirenRun::muted(Self) -> Bool
 pub fn YirenRun::new(seed? : UInt32) -> Self
 pub fn YirenRun::next_uid(Self) -> Int32
 pub fn YirenRun::owned_unit(Self, Int32) -> OwnedUnit?
+pub fn YirenRun::pending_contract(Self) -> Bool
 pub fn YirenRun::phase(Self) -> Phase
 pub fn YirenRun::phase_name(Self) -> String
 pub fn YirenRun::pressed(Self) -> HitTarget

@@ -3,7 +3,8 @@
 A single-player, 12-round autochess vertical slice built for the fourteenth
 Mo Creative showcase entry. Buy units, merge stars, collect synergies, equip
 items, choose augments, and fight deterministic auto-battles against PvE,
-named PvP, and boss lineups. One run is intended to take 8–12 minutes.
+named PvP, and boss lineups. Between-round 异人委托 events add run-defining
+economy tradeoffs. One run is intended to take 8–12 minutes.
 
 > **Fan-made prototype.** This is a non-commercial fan work. Character names
 > and world elements come from *The Outcast* / 《一人之下》; copyright belongs
@@ -39,13 +40,13 @@ The zip and size report are written under `artifacts/`.
 
 | Input | Action |
 |---|---|
-| `Enter` | Start a run, continue from a result, or restart after victory/defeat |
-| `1`–`5` | Buy the matching shop card |
+| `Enter` | Start a run, continue from a result, restart after victory/defeat, or accept the first contract choice |
+| `1`–`5` | Buy the matching shop card; `1`–`3` also pick an augment, item draft, or contract |
 | `R` | Refresh the shop for 2 qi coins |
 | `L` | Lock or unlock the current shop for the next round |
 | `E` | Buy 4 XP for 4 qi coins |
 | `A` | Deterministic auto-deploy from bench and board |
-| `Space` | Start the fight from planning, or continue from a result |
+| `Space` | Start the fight from planning, continue from a result, or accept the first contract choice |
 | `Q` | Arm the once-per-battle time stop |
 | `F` | Cycle combat speed 1× → 2× → 4× |
 | `X` | Sell the selected unit |
@@ -91,6 +92,29 @@ The player starts with 40 HP, 10 gold, and level 3. A win on round 12 is a
 victory regardless of remaining HP. Reaching 0 HP or losing round 12 ends the
 run; both end screens offer a new run.
 
+After the result screen for rounds 1, 4, and 9, the run opens a 异人委托
+screen. Six data-driven events rotate through an event-only RNG, so the same
+seed always presents the same jobs and adding events does not reshuffle shop or
+AI randomness. Every event has three choices: a high-tempo job with an HP or
+gold cost, a safer alternative, and `婉拒这单`, a true decline that changes
+nothing. The event resolves before any item draft or augment queued for that
+round.
+
+| Event | Client | Example tradeoffs |
+|---|---|---|
+| 城南急件 | 哪都通 · 临时委托 | +7 gold / -4 HP; +3 gold; decline |
+| 黑市法器 | 全性 · 匿名卖家 | -5 gold / random item; +2 gold / -3 HP; decline |
+| 天师问卜 | 天师府 · 老道士 | -3 gold / random item; -4 gold / +6 HP; decline |
+| 机关试炼 | 武侯派 · 诸葛门人 | 5 XP / -5 HP; 2 XP; decline |
+| 天下会调停 | 天下会 · 风家管事 | +5 gold / +2 HP; +8 gold / -4 HP; decline |
+| 旧书残卷 | 八奇技 · 无名旧书摊 | -6 gold / 8 XP; 4 XP; decline |
+
+A choice that would spend more gold than the player has, or grant an item
+while the ten-slot rail is full, is rejected with an announcement and the
+screen stays open. HP costs can end the run. Accepted choices log their outcome
+and clear `pendingContract`/`contractId` before the next round or reward
+screen.
+
 ## Rules implemented in MoonBit
 
 - **Shop and pool:** five cards, odds by level, finite pools of 30/25/20/15/10
@@ -114,6 +138,10 @@ run; both end screens offer a new run.
   and round 11 adds one random bonus item after the draft. Repeated percentage
   modifiers add in the same multiplier bucket rather than multiplying each
   other.
+- **异人委托:** after rounds 1/4/9, choose one of two economy/HP/XP/item
+  tradeoffs or decline. Choices are validated against gold and item capacity;
+  an event can reduce HP to zero and end the run. Events use an isolated RNG
+  stream and do not repeat until the six-event pool is exhausted.
 - **Augments:** thirty possible 卦象; rounds 2/5/8/11 offer three distinct
   choices, and every effect is part of the combat snapshot. When round 11 has
   both a draft and an augment, the item draft is resolved first.
@@ -166,10 +194,11 @@ Combat advances only by fixed ticks; `advance(now_ms)` updates presentation time
 and the tick accumulator, not rules by wall-clock time.
 
 The deterministic full-run test uses a fixed buying plan and seed `16`; it
-reaches round 12 and defeats 张之维 with 28 HP remaining. A 39-seed sweep checks
-that every focused-bot run reaches a terminal state and that multiple seeds
-still win. Other fixed seeds are not guaranteed to win — that is intended for a
-roguelike, and the result screen shows the decisions that led there.
+chooses the decline option and reaches round 12, defeating 张之维 with 28 HP
+remaining. A 39-seed sweep checks that every focused-bot run reaches a terminal
+state and that multiple seeds still win. Other fixed seeds are not guaranteed
+to win — that is intended for a roguelike, and the result screen shows the
+decisions that led there.
 
 Evidence commands:
 
@@ -188,17 +217,17 @@ npm run perf
 npm run a11y
 ```
 
-`game_test.mbt` covers content contracts, shop odds and pools, shop locking, economy and
-streaks, merges and refunds, synergy thresholds and snapshot effects,
-home-element bonuses and the expanded item/augment pool, combat determinism
-and finite bounds, statuses/time stop/boss outcomes, AI determinism and
-budgets, flow/restart, layout hit rectangles, deterministic auto-deploy, drag
-deployment, touch command dispatch, sound/mute events, career records, and the
-seeded full run, including per-round history, sorted damage aggregation, item
-drafts, and the round-11 reward queue.
-`paint_test.mbt` checks deterministic 1280×720 frames, reduced-motion
-stability, the planning HUD, the item-draft overlay, the combat theater and
-boss stage, and the end-panel recap.
+`game_test.mbt` covers content contracts, shop odds and pools, shop locking,
+economy and streaks, merges and refunds, synergy thresholds and snapshot
+effects, home-element bonuses and the expanded item/augment pool, combat
+determinism and finite bounds, statuses/time stop/boss outcomes, AI determinism
+and budgets, flow/restart, layout hit rectangles, deterministic auto-deploy,
+drag deployment, touch command dispatch, sound/mute events, career records,
+异人委托 tradeoffs and rejection paths, and the seeded full run, including
+per-round history, sorted damage aggregation, item drafts, and the round-11
+reward queue. `paint_test.mbt` checks deterministic 1280×720 frames,
+reduced-motion stability, the planning HUD, the item-draft and 异人委托
+overlays, the combat theater and boss stage, and the end-panel recap.
 
 ## Screenshot
 
@@ -217,8 +246,8 @@ hand-supplied asset.
 - Click, keyboard, drag placement, and a screen-aware touch command deck are
   implemented. A fully reflowed portrait board, long-press unit details, and a
   drag-cancellation animation remain follow-up work.
-- This slice contains 40 purchasable units, 18 items, and 30 augments. The
-  intended follow-up expands content after balance review.
+- This slice contains 40 purchasable units, 18 items, 30 augments, and six
+  异人委托 events. The intended follow-up expands content after balance review.
 - Balance is proven for a focused deterministic roster and a 39-seed terminal
   sweep; broad seed-by-seed win-rate tuning and human playtesting remain
   follow-up work.

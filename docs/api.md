@@ -283,6 +283,10 @@ attribute stay visible. This is opt-in page chrome: entries without the toolbar
 keep their previous behavior, and the game remains responsible for command
 semantics and legality.
 
+Yiren Autochess also publishes the additive example-level `contract` screen
+value plus `pendingContract` and nullable `contractId` while a 异人委托 is open.
+These keys describe that game's state only; they are not part of the host ABI.
+
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
 drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
 writes the live region, synthesizes optional audio cues, reads/writes namespaced

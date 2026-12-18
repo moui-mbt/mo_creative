@@ -35,6 +35,8 @@ pub fn draw_combat_overlay(@p5.Sketch, @game.YirenRun, @game.CombatState) -> Uni
 
 pub fn draw_combat_units(@p5.Sketch, @game.YirenRun, @game.CombatState, Double, Bool) -> Unit
 
+pub fn draw_contract_overlay(@p5.Sketch, @game.YirenRun) -> Unit
+
 pub fn draw_end_panel(@p5.Sketch, @game.YirenRun, Bool, Double, Bool) -> Unit
 
 pub fn draw_frame(@p5.Sketch, @game.YirenRun) -> Unit

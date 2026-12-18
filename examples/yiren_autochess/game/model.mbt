@@ -7,6 +7,7 @@ pub(all) enum Screen {
   Result
   Augment
   ItemDraft
+  Contract
   GameOver
   Victory
   Help
@@ -56,6 +57,7 @@ pub(all) enum HitTarget {
   ItemHit(Int32)
   AugmentHit(Int32)
   ItemDraftHit(Int32)
+  ContractHit(Int32)
 }
 
 ///|
@@ -190,6 +192,7 @@ pub(all) struct ResultInfo {
 pub(all) struct YirenRun {
   mut seed : UInt32
   mut rng : @engine.Rng
+  mut event_rng : @engine.Rng
   mut screen : Screen
   mut help_return : Screen
   mut round : Int32
@@ -216,6 +219,9 @@ pub(all) struct YirenRun {
   mut pending_augment : Bool
   mut item_choices : Array[Int32]
   mut pending_item_draft : Bool
+  mut contract_id : Int32
+  mut pending_contract : Bool
+  mut contracts_seen : Array[Int32]
   mut combat : CombatState?
   mut speed : Int32
   mut time_stop_active : Bool
@@ -249,6 +255,7 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
   let run : YirenRun = {
     seed,
     rng: @engine.Rng::new(seed),
+    event_rng: @engine.Rng::new(seed ^ 0x9E3779B9U),
     screen: Title,
     help_return: Title,
     round: 1,
@@ -275,6 +282,9 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     pending_augment: false,
     item_choices: [],
     pending_item_draft: false,
+    contract_id: -1,
+    pending_contract: false,
+    contracts_seen: [],
     combat: None,
     speed: 1,
     time_stop_active: false,
@@ -407,6 +417,25 @@ pub fn YirenRun::augment_choices(self : YirenRun) -> Array[Int32] {
 ///|
 pub fn YirenRun::item_choices(self : YirenRun) -> Array[Int32] {
   self.item_choices.copy()
+}
+
+///|
+pub fn YirenRun::contract(self : YirenRun) -> Int32 {
+  self.contract_id
+}
+
+///|
+pub fn YirenRun::pending_contract(self : YirenRun) -> Bool {
+  self.pending_contract
+}
+
+///|
+pub fn YirenRun::contract_choice_count(self : YirenRun) -> Int32 {
+  if self.contract_id < 0 {
+    0
+  } else {
+    contract_def(self.contract_id).choices.length()
+  }
 }
 
 ///|
@@ -729,6 +758,7 @@ pub fn YirenRun::screen_name(self : YirenRun) -> String {
     Result => "result"
     Augment => "augment"
     ItemDraft => "itemdraft"
+    Contract => "contract"
     GameOver => "gameover"
     Victory => "victory"
     Help => "help"

@@ -30,6 +30,9 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.pending_augment = false
   run.item_choices = []
   run.pending_item_draft = false
+  run.contract_id = -1
+  run.pending_contract = false
+  run.contracts_seen = []
   run.combat = None
   run.speed = 1
   run.time_stop_active = false
@@ -46,6 +49,7 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.has_clock = false
   run.tick_accumulator = 0.0
   run.rng = @engine.Rng::new(run.seed)
+  run.event_rng = @engine.Rng::new(run.seed ^ 0x9E3779B9U)
   run.state_version = run.state_version + 1
   ignore(refresh_shop(run, true))
   run.push_log("第 1 回合 · \{opponent_def(1).name}")
@@ -95,6 +99,8 @@ pub fn next_round(run : YirenRun) -> Unit {
   run.pending_augment = false
   run.item_choices = []
   run.pending_item_draft = false
+  run.contract_id = -1
+  run.pending_contract = false
   run.selection = NoneSelected
   run.time_stop_active = false
   run.time_stop_used = false
@@ -320,6 +326,7 @@ pub fn finish_combat(run : YirenRun) -> Unit {
     run.round == 8 ||
     run.round == 11
   run.pending_item_draft = run.round == 3 || run.round == 7 || run.round == 11
+  run.pending_contract = run.round == 1 || run.round == 4 || run.round == 9
   run.item_choices = []
   let label = if win { "胜利" } else if draw { "平局" } else { "失败" }
   run.push_log("\{label}：扣 \{damage} 命数，获得 \{reward} 炁币")
@@ -357,6 +364,47 @@ fn generate_item_choices(run : YirenRun) -> Unit {
     choices.push(pool.remove(index))
   }
   run.item_choices = choices
+}
+
+///|
+fn generate_contract(run : YirenRun) -> Unit {
+  let pool : Array[Int32] = []
+  for index in 0..<contract_count() {
+    if !run.contracts_seen.contains(index) {
+      pool.push(index)
+    }
+  }
+  if pool.length() == 0 {
+    for index in 0..<contract_count() {
+      pool.push(index)
+    }
+  }
+  let id = pool[run.event_rng.int_range(0, pool.length())]
+  run.contracts_seen.push(id)
+  run.contract_id = id
+}
+
+///|
+fn after_contract(run : YirenRun) -> Unit {
+  if run.hp <= 0 {
+    run.screen = GameOver
+    run.phase = Prepare
+    run.bump("命数耗尽")
+  } else if run.pending_item_draft {
+    generate_item_choices(run)
+    run.screen = ItemDraft
+    run.phase = Prepare
+    run.selection = NoneSelected
+    run.bump("法器三选一：选择一件收入法器栏")
+  } else if run.pending_augment {
+    generate_augment_choices(run)
+    run.screen = Augment
+    run.phase = Prepare
+    run.selection = NoneSelected
+    run.bump("卦象三选一：选择这一路的走向")
+  } else {
+    next_round(run)
+  }
 }
 
 ///|
@@ -399,6 +447,14 @@ pub fn proceed_result(run : YirenRun) -> Bool {
     run.bump("命数耗尽")
     return true
   }
+  if run.pending_contract {
+    generate_contract(run)
+    run.screen = Contract
+    run.phase = Prepare
+    run.selection = NoneSelected
+    run.bump("异人委托：\{contract_def(run.contract_id).title}")
+    return true
+  }
   if run.pending_item_draft {
     generate_item_choices(run)
     run.screen = ItemDraft
@@ -416,6 +472,50 @@ pub fn proceed_result(run : YirenRun) -> Bool {
     return true
   }
   next_round(run)
+  true
+}
+
+///|
+pub fn choose_contract(run : YirenRun, choice_index : Int32) -> Bool {
+  if run.screen != Contract || run.contract_id < 0 {
+    return false
+  }
+  let def = contract_def(run.contract_id)
+  if choice_index < 0 || choice_index >= def.choices.length() {
+    return false
+  }
+  let choice = def.choices[choice_index]
+  if choice.gold < 0 && run.gold + choice.gold < 0 {
+    run.bump("炁币不足，接不下这份委托")
+    return false
+  }
+  if choice.item && run.items.length() >= MAX_ITEMS {
+    run.bump("法器栏已满，无法收下这件法器")
+    return false
+  }
+  run.gold = run.gold + choice.gold
+  run.hp = (run.hp + choice.hp).max(0).min(MAX_HP)
+  if choice.xp > 0 {
+    add_xp(run, choice.xp)
+  }
+  if choice.item {
+    match grant_item(run) {
+      None => ()
+      Some(id) => run.push_log("委托所得法器 · \{item_def(id).name}")
+    }
+  }
+  let mut outcome = choice.detail
+  if run.hp <= 0 {
+    outcome = "命数耗尽"
+  }
+  run.push_log("异人委托 · \{def.title}：\{choice.label}（\{outcome}）")
+  run.announcement = "接受委托 \{def.title}：\{choice.label}。\{outcome}。"
+  run.announce_dirty = true
+  run.contract_id = -1
+  run.pending_contract = false
+  run.push_sound(Augment)
+  after_contract(run)
+  run.state_version = run.state_version + 1
   true
 }
 

@@ -264,6 +264,21 @@ MoonBit capabilities. No dates are promised.
 - Added a native game test for command dispatch and updated the player docs,
   API/compatibility notes, changelog, and showcase control descriptions.
 
+### P4.4: Yiren Autochess commission events
+
+- Added six deterministic 异人委托 events after rounds 1/4/9. Each event has a
+  high-tempo job, a safer alternative, and a true decline; effects cover gold,
+  HP, XP, and random items.
+- Added an isolated `event_rng` so contract draws cannot reshuffle shop, item,
+  augment, AI, or combat randomness. Events do not repeat until the pool is
+  exhausted.
+- Added the `contract` screen, `ContractHit` hit testing, `pendingContract` and
+  nullable `contractId` state, and a planning-scene overlay with affordability
+  and item-capacity states.
+- Added native/wasm tests for accepted tradeoffs, declined events, and
+  insufficient-gold/item-capacity rejection, plus a paint test and a browser
+  smoke assertion for the round-1 result → contract → round-2 flow.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed
@@ -372,6 +387,8 @@ These items are candidates, not commitments. Their order is indicative.
 
 - Expand content from 40 purchasable units, 18 items, and 30 augments toward
   48+ units, 22+ items, and 36+ augments after the current rules prove stable.
+- Expand the six 异人委托 events toward 12+ and add event chains or client
+  relationships after the first event set proves readable in playtests.
 - Run seed-by-seed balance and human playtests beyond the deterministic focused
   roster; tune economy and encounter pressure without weakening determinism.
 - Add a dedicated mobile layout and long-press/drag polish, and consider

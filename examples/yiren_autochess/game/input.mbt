@@ -118,6 +118,14 @@ pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
       }
       any_top_hit(run, x, y)
     }
+    Contract => {
+      for index in 0..<run.contract_choice_count() {
+        if contract_rect(index).contains(x, y) {
+          return ContractHit(index)
+        }
+      }
+      any_top_hit(run, x, y)
+    }
     GameOver | Victory =>
       if restart_rect().contains(x, y) {
         RestartButton
@@ -446,6 +454,7 @@ pub fn apply_hit(run : YirenRun, target : HitTarget) -> Bool {
     ItemHit(index) => click_item(run, index)
     AugmentHit(index) => choose_augment(run, index)
     ItemDraftHit(index) => choose_item_draft(run, index)
+    ContractHit(index) => choose_contract(run, index)
   }
 }
 
@@ -526,6 +535,8 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
         ignore(choose_augment(run, 0))
       } else if run.screen == ItemDraft {
         ignore(choose_item_draft(run, 0))
+      } else if run.screen == Contract {
+        ignore(choose_contract(run, 0))
       } else if run.screen == Planning {
         ignore(begin_fight(run))
       } else if run.screen == Help {
@@ -555,6 +566,8 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
         ignore(choose_augment(run, 0))
       } else if run.screen == ItemDraft {
         ignore(choose_item_draft(run, 0))
+      } else if run.screen == Contract {
+        ignore(choose_contract(run, 0))
       } else if run.screen == Title {
         ignore(start_game(run))
       } else if run.screen == GameOver || run.screen == Victory {
@@ -569,6 +582,8 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
         ignore(choose_augment(run, code - 49))
       } else if run.screen == ItemDraft {
         ignore(choose_item_draft(run, code - 49))
+      } else if run.screen == Contract {
+        ignore(choose_contract(run, code - 49))
       }
       true
     }

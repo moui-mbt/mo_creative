@@ -76,6 +76,24 @@ test "item draft paints three choosable talismans" {
 }
 
 ///|
+test "contract overlay paints the client, brief, and three choices" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.screen = @game.Contract
+  run.contract_id = 0
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("异人委托")))
+  assert_true(events.any(event => event.contains("城南急件")))
+  assert_true(events.any(event => event.contains("哪都通 · 临时委托")))
+  assert_true(events.any(event => event.contains("接下急件")))
+  assert_true(events.any(event => event.contains("只收订金")))
+  assert_true(events.any(event => event.contains("点击接受这份委托")))
+}
+
+///|
 test "combat theater paints depth and the boss stage" {
   let run = YirenRun::new(seed=13U)
   ignore(start_game(run))

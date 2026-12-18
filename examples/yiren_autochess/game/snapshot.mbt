@@ -148,6 +148,8 @@ pub fn state_json(run : YirenRun) -> String {
     "\"itemChoices\":" + json_int_array(run.item_choices),
     "\"augments\":" + json_int_array(run.augments),
     "\"augmentChoices\":" + json_int_array(run.augment_choices),
+    "\"pendingContract\":" + json_bool(run.pending_contract),
+    "\"contractId\":" + json_nullable_int(run.contract_id),
     "\"synergies\":" + json_synergies(run),
     "\"combat\":" + json_combat(run),
     "\"result\":" + json_result(run),

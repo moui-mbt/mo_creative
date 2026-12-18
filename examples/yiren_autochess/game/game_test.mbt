@@ -22,9 +22,12 @@ using @game {
   buy_xp_rect,
   buyable_unit_count,
   choose_augment,
+  choose_contract,
   choose_item_draft,
   combat_mods,
   command_action,
+  contract_count,
+  contract_def,
   create_combat,
   damage_unit,
   enemy_budget,
@@ -664,6 +667,55 @@ test "item draft offers distinct items and preserves the round-11 augment" {
 }
 
 ///|
+test "contract events trade resources and advance the run" {
+  let run = fresh_run(25U)
+  run.round = 1
+  run.screen = @game.Result
+  run.result = Some(result_info(1, true))
+  run.pending_contract = true
+  assert_true(proceed_result(run))
+  assert_true(run.screen == @game.Contract)
+  let id = run.contract()
+  assert_true(id >= 0 && id < contract_count())
+  assert_eq(run.contract_choice_count(), 3)
+  let def = contract_def(id)
+  let choice = def.choices[1]
+  let gold = run.gold()
+  let hp = run.hp()
+  assert_true(choose_contract(run, 1))
+  assert_eq(run.gold(), gold + choice.gold)
+  assert_eq(run.hp(), hp + choice.hp)
+  assert_true(run.screen == @game.Planning)
+  assert_eq(run.round(), 2)
+  assert_true(!run.pending_contract())
+  assert_eq(run.contract(), -1)
+}
+
+///|
+test "contract choices reject missing gold and grant items" {
+  let poor = fresh_run(26U)
+  poor.screen = @game.Contract
+  poor.contract_id = 1
+  poor.pending_contract = true
+  poor.gold = 0
+  assert_false(choose_contract(poor, 0))
+  assert_true(poor.screen == @game.Contract)
+  assert_eq(poor.gold(), 0)
+  assert_true(choose_contract(poor, 2))
+  assert_true(poor.screen == @game.Planning)
+
+  let shopper = fresh_run(27U)
+  shopper.screen = @game.Contract
+  shopper.contract_id = 1
+  shopper.pending_contract = true
+  shopper.gold = 10
+  assert_true(choose_contract(shopper, 0))
+  assert_eq(shopper.gold(), 5)
+  assert_eq(shopper.items().length(), 1)
+  assert_true(shopper.screen == @game.Planning)
+}
+
+///|
 test "numeric keys choose augments and items" {
   let augment = fresh_run(23U)
   augment.screen = @game.Augment
@@ -880,6 +932,9 @@ fn play_full_run(seed : UInt32) -> YirenRun {
     }
     if run.screen == @game.Result {
       ignore(proceed_result(run))
+    }
+    if run.screen == @game.Contract {
+      ignore(choose_contract(run, 2))
     }
     if run.screen == @game.ItemDraft {
       let choices = run.item_choices()

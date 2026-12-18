@@ -1297,6 +1297,111 @@ pub fn draw_item_draft_overlay(
 }
 
 ///|
+pub fn draw_contract_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
+  let def = @game.contract_def(run.contract())
+  sketch.no_stroke()
+  sketch.fill(rgba(3.0, 6.0, 9.0, 205.0))
+  sketch.rect(0.0, 0.0, 1280.0, 720.0)
+  sketch.fill(cinnabar)
+  sketch.text_style(@p5.TextStyle::Bold)
+  sketch.text_size(18.0)
+  sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::Top)
+  sketch.text("异人委托", 640.0, 142.0)
+  sketch.fill(paper)
+  sketch.text_size(30.0)
+  sketch.text(def.title, 640.0, 174.0)
+  sketch.fill(gold)
+  sketch.text_size(14.0)
+  sketch.text(def.client, 640.0, 214.0)
+  sketch.fill(paper_dim)
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(13.0)
+  sketch.text(def.brief, 640.0, 238.0, max_width=760.0)
+  for index in 0..<def.choices.length() {
+    let choice = def.choices[index]
+    let rect = @game.contract_rect(index)
+    let hover = run.hover() == @game.ContractHit(index)
+    let affordable = choice.gold >= 0 || run.gold + choice.gold >= 0
+    let has_room = !choice.item || run.item_count() < @game.MAX_ITEMS
+    let enabled = affordable && has_room
+    sketch.no_stroke()
+    sketch.fill(
+      if hover && enabled {
+        rgba(52.0, 46.0, 34.0, 248.0)
+      } else if enabled {
+        rgba(18.0, 24.0, 28.0, 244.0)
+      } else {
+        rgba(14.0, 17.0, 20.0, 236.0)
+      },
+    )
+    sketch.rect(
+      rect.x,
+      rect.y,
+      rect.w,
+      rect.h,
+      tl=10.0,
+      tr=10.0,
+      br=10.0,
+      bl=10.0,
+    )
+    sketch.no_fill()
+    sketch.stroke(
+      if hover && enabled {
+        gold
+      } else if enabled {
+        gold.with_alpha(0.34)
+      } else {
+        paper_dim.with_alpha(0.14)
+      },
+    )
+    sketch.stroke_weight(if hover && enabled { 2.0 } else { 1.0 })
+    sketch.rect(
+      rect.x,
+      rect.y,
+      rect.w,
+      rect.h,
+      tl=10.0,
+      tr=10.0,
+      br=10.0,
+      bl=10.0,
+    )
+    sketch.no_stroke()
+    sketch.fill(if enabled { cinnabar } else { paper_dim.with_alpha(0.35) })
+    sketch.text_style(@p5.TextStyle::Bold)
+    sketch.text_size(16.0)
+    sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
+    sketch.text(
+      "委托选项 \{index + 1}",
+      rect.x + rect.w / 2.0,
+      rect.y + 38.0,
+    )
+    sketch.fill(if enabled { paper } else { paper_dim.with_alpha(0.45) })
+    sketch.text_size(23.0)
+    sketch.text(choice.label, rect.x + rect.w / 2.0, rect.y + 86.0)
+    sketch.fill(if enabled { paper_dim } else { paper_dim.with_alpha(0.4) })
+    sketch.text_style(@p5.TextStyle::Normal)
+    sketch.text_size(13.0)
+    sketch.text(
+      choice.detail,
+      rect.x + rect.w / 2.0,
+      rect.y + 132.0,
+      max_width=rect.w - 34.0,
+    )
+    sketch.fill(if enabled { muted } else { paper_dim.with_alpha(0.35) })
+    sketch.text_size(11.0)
+    sketch.text(
+      if enabled {
+        "点击接受这份委托"
+      } else {
+        "资源不足"
+      },
+      rect.x + rect.w / 2.0,
+      rect.y + rect.h - 22.0,
+    )
+  }
+}
+
+///|
 pub fn draw_combat_log(sketch : @p5.Sketch, state : @game.CombatState) -> Unit {
   sketch.no_stroke()
   sketch.fill(paper_dim.with_alpha(0.8))

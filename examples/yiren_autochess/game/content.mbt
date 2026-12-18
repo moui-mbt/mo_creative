@@ -1611,6 +1611,167 @@ pub fn augment_defs() -> Array[AugmentDef] {
 }
 
 ///|
+/// Between-round 异人委托 events. Every choice is a real economy tradeoff:
+/// accepting work buys tempo with 命数, while cautious choices buy small
+/// resources without risking the run. Effects are applied in MoonBit only.
+#derive(Eq, Debug)
+pub(all) struct ContractChoiceDef {
+  label : String
+  detail : String
+  gold : Int32
+  hp : Int32
+  xp : Int32
+  item : Bool
+}
+
+///|
+pub(all) struct ContractDef {
+  id : Int32
+  title : String
+  client : String
+  brief : String
+  choices : Array[ContractChoiceDef]
+}
+
+///|
+fn contract_choice(
+  label : String,
+  detail : String,
+  gold : Int32,
+  hp : Int32,
+  xp : Int32,
+  item : Bool,
+) -> ContractChoiceDef {
+  { label, detail, gold, hp, xp, item, }
+}
+
+///|
+let contract_table : Array[ContractDef] = [
+  {
+    id: 0,
+    title: "城南急件",
+    client: "哪都通 · 临时委托",
+    brief: "旧仓库的纸人又动了，今晚需要一名临时工守到天亮。",
+    choices: [
+      contract_choice(
+        "接下急件", "获得 7 炁币，失去 4 命数", 7, -4, 0, false,
+      ),
+      contract_choice(
+        "只收订金", "获得 3 炁币，不冒这个险", 3, 0, 0, false,
+      ),
+      contract_choice(
+        "婉拒这单", "不接委托，保持当前资源", 0, 0, 0, false,
+      ),
+    ],
+  },
+  {
+    id: 1,
+    title: "黑市法器",
+    client: "全性 · 匿名卖家",
+    brief: "有人把来路不明的法器摆在馄饨摊后巷，价钱只谈一次。",
+    choices: [
+      contract_choice(
+        "黑市淘货", "失去 5 炁币，获得 1 件随机法器", -5, 0, 0, true,
+      ),
+      contract_choice(
+        "顺走一页", "获得 2 炁币，失去 3 命数", 2, -3, 0, false,
+      ),
+      contract_choice(
+        "婉拒这单", "不碰来路不明的货，保持当前资源", 0, 0, 0,
+        false,
+      ),
+    ],
+  },
+  {
+    id: 2,
+    title: "天师问卜",
+    client: "天师府 · 老道士",
+    brief: "老天师看了你一眼，说你的命格还缺一道镇纸的符。",
+    choices: [
+      contract_choice(
+        "求一道符", "失去 3 炁币，获得 1 件随机法器", -3, 0, 0, true,
+      ),
+      contract_choice(
+        "捐香火", "失去 4 炁币，回复 6 命数", -4, 6, 0, false,
+      ),
+      contract_choice(
+        "婉拒这单", "不求符，保持当前资源", 0, 0, 0, false,
+      ),
+    ],
+  },
+  {
+    id: 3,
+    title: "机关试炼",
+    client: "武侯派 · 诸葛门人",
+    brief: "新扎的机关傀儡还差一个敢走进去的人，赢了算你的本事。",
+    choices: [
+      contract_choice(
+        "闯阵", "获得 5 经验，失去 5 命数", 0, -5, 5, false,
+      ),
+      contract_choice(
+        "稳扎稳打", "获得 2 经验，毫发无伤", 0, 0, 2, false,
+      ),
+      contract_choice(
+        "婉拒这单", "不接试炼，保持当前资源", 0, 0, 0, false,
+      ),
+    ],
+  },
+  {
+    id: 4,
+    title: "天下会调停",
+    client: "天下会 · 风家管事",
+    brief: "风家与王家的旧账堵在茶楼门口，缺一个说得上话的人。",
+    choices: [
+      contract_choice(
+        "出面调停", "获得 5 炁币，回复 2 命数", 5, 2, 0, false,
+      ),
+      contract_choice(
+        "收下谢礼", "获得 8 炁币，失去 4 命数", 8, -4, 0, false,
+      ),
+      contract_choice(
+        "置身事外", "不趟浑水，保持当前资源", 0, 0, 0, false,
+      ),
+    ],
+  },
+  {
+    id: 5,
+    title: "旧书残卷",
+    client: "八奇技 · 无名旧书摊",
+    brief: "风掀开一本旧册，夹页上有一行炁路图，摊主装作没看见。",
+    choices: [
+      contract_choice(
+        "买下残卷", "失去 6 炁币，获得 8 经验", -6, 0, 8, false,
+      ),
+      contract_choice(
+        "抄录一页", "获得 4 经验，不买整本", 0, 0, 4, false,
+      ),
+      contract_choice(
+        "婉拒这单", "不买残卷，保持当前资源", 0, 0, 0, false,
+      ),
+    ],
+  },
+]
+
+///|
+pub fn contract_def(id : Int32) -> ContractDef {
+  if id >= 0 && id < contract_table.length() {
+    contract_table[id]
+  } else {
+    contract_table[0]
+  }
+}
+
+///|
+pub fn contract_count() -> Int32 {
+  contract_table.length()
+}
+
+///|
+pub fn contract_defs() -> Array[ContractDef] {
+  contract_table.copy()
+}
+
+///|
 #derive(Eq, Debug)
 pub(all) enum OpponentKind {
   Pve

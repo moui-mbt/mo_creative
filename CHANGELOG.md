@@ -62,6 +62,13 @@ project follows the 0.x compatibility policy in
   start/continue/restart, refresh, XP, shop lock, auto-deploy, fight, sell, time
   stop, speed, help, and mute commands to MoonBit's `runtime_command`; the deck
   only filters itself from the published `screen` field.
+- Yiren Autochess adds six deterministic 异人委托 events after rounds 1/4/9.
+  Each event offers two real gold/HP/XP/item tradeoffs plus a true decline;
+  choices validate gold and item capacity, can end the run through HP loss, and
+  resolve before queued item drafts or augments. Events use a separate
+  `event_rng` so they do not reshuffle shop, AI, or combat rolls, and are
+  exposed through the additive `contract` screen with `pendingContract` and
+  nullable `contractId` state.
 - The shared browser runtime gains opt-in `[data-command-deck]` support:
   `button[data-command]` with optional `data-screens` forwards semantic ids to
   an exported `runtime_command`, and entries without the toolbar keep their

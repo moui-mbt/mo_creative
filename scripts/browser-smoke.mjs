@@ -1688,9 +1688,22 @@ async function inspectYirenAutochess(page, label) {
   }
 
   await page.keyboard.press("Enter");
+  const contract = await waitForScreen(["contract"], 10_000);
+  if (
+    !Number.isInteger(contract.contractId) ||
+    contract.contractId < 0 ||
+    contract.contractId > 5 ||
+    contract.pendingContract !== true
+  ) {
+    fail(`${label}: round-1 result did not open a contract: ${JSON.stringify(contract)}`);
+  }
+  await page.keyboard.press("1");
   const nextRound = await waitForScreen(["planning"], 10_000);
   if (nextRound.round !== 2) {
-    fail(`${label}: result continue did not advance to round 2: ${JSON.stringify(nextRound)}`);
+    fail(`${label}: contract choice did not advance to round 2: ${JSON.stringify(nextRound)}`);
+  }
+  if (nextRound.pendingContract !== false || nextRound.contractId !== null) {
+    fail(`${label}: contract state did not clear after the choice: ${JSON.stringify(nextRound)}`);
   }
   if (nextRound.shopLocked !== false) {
     fail(`${label}: shop lock did not clear on the next round: ${JSON.stringify(nextRound)}`);
@@ -1768,6 +1781,7 @@ async function inspectYirenAutochess(page, label) {
     combat,
     speedState,
     result,
+    contract,
     nextRound,
     augment,
     round3,

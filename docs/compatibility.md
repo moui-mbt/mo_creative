@@ -71,6 +71,10 @@ not part of the published `0.1.4` snapshot:
   previous behavior.
 - The Yiren game state adds `shopLocked`; it is an example-level state key, not
   a change to the shared lifecycle or host API.
+- The Yiren game state also adds the example-level `pendingContract` and
+  nullable `contractId` fields and the `contract` screen value for the
+  between-round 异人委托 events. These are additive state keys, not host API
+  changes.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.
