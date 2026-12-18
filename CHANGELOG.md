@@ -9,6 +9,13 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Skip links on the showcase home and all fourteen entries now target
+  `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
+  landmark instead of only scrolling. The shared runtime forwards game keys
+  only when focus is on the canvas or page body, preserving native Enter,
+  Space, and arrow behavior on links, buttons, inputs, and selects. The
+  accessibility smoke presses Enter on every skip link and verifies the focus
+  move.
 - **P4.1: Yiren Autochess vertical slice.** `examples/yiren_autochess` is the
   fourteenth showcase entry: a 12-round single-player autochess with 18
   purchasable units plus 张之维, five factions and five roles, finite shop pools,
