@@ -792,6 +792,7 @@ async function main() {
     for (const home of [
       { label: "desktop", viewport: { width: 1280, height: 720 } },
       { label: "mobile", viewport: { width: 390, height: 844 } },
+      { label: "landscape", viewport: { width: 568, height: 320 } },
     ]) {
       console.log(`A11y: Showcase home (${home.label})`);
       const result = await inspectHome(context, origin, home.label, home.viewport);

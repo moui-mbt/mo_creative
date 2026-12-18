@@ -1604,6 +1604,82 @@ main {
   }
 }
 
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 960px) {
+  .site-header {
+    gap: 6px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .site-nav {
+    gap: 0 14px;
+    padding: 0;
+    font-size: 13px;
+  }
+
+  .site-nav a {
+    padding: 8px 2px;
+  }
+
+  .site-header .brand,
+  .site-nav a,
+  .hero-secondary,
+  .frame-fullscreen,
+  .frame-note a,
+  .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    align-items: start;
+    gap: 24px;
+    padding: 16px 0 20px;
+  }
+
+  .hero h1 {
+    margin: 0 0 10px;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    line-height: 1.02;
+  }
+
+  .eyebrow,
+  .spec-list {
+    display: none;
+  }
+
+  .lede {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .hero-actions {
+    gap: 10px 14px;
+    margin-top: 12px;
+  }
+
+  .button {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+
+  .hero-secondary {
+    font-size: 14px;
+  }
+
+  .hero-demo {
+    max-width: none;
+  }
+
+  .hero-demo-caption {
+    padding-top: 10px;
+    font-size: 12px;
+  }
+}
+
 @media (hover: none) {
   .run-poster-action {
     opacity: 1;

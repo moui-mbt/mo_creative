@@ -8,7 +8,7 @@ WCAG conformance or equivalent gameplay for every input method.
 
 The checks cover the built pages for:
 
-- the showcase home page at desktop and mobile widths;
+- the showcase home page at desktop, mobile, and short-landscape widths;
 - six games: Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer
   Lab, and Yiren Autochess;
 - three p5-style creative sketches: Generative Orbit, Particle Type, P5
@@ -26,9 +26,10 @@ tests.
 ## Automated browser gate
 
 `scripts/a11y-smoke.mjs` uses Playwright Chromium and the pinned package
-`@axe-core/playwright@4.14.1`. For the home page it runs axe at 1280×720 and
-390×844 and checks landmarks, the single `h1`, skip-link target, five primary
-nav links, nine poster links with accessible names, and the titled hero iframe.
+`@axe-core/playwright@4.14.1`. For the home page it runs axe at 1280×720,
+390×844, and 568×320 and checks landmarks, the single `h1`, skip-link target,
+five primary nav links, nine poster links with accessible names, and the titled
+hero iframe.
 Browser smoke also requires the header brand, five primary nav links, hero
 secondary action, frame fullscreen/open links, and card `全屏运行`/`源码` links
 to stay at least 44 px high at 390 px.
@@ -50,6 +51,14 @@ not scroll horizontally, the game canvas must stay at least 280×160 with at
 least 160 px visible above the fold, every visible input, select, and button
 must keep the 24×24 target floor, and the six game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
+
+Short landscape viewports at 960 px wide or less and 480 px tall or less use a
+compact two-column hero with a single-row navigation. Browser smoke opens the
+home with a coarse pointer at 568×320 and 844×390, requires the guarded demo to
+stay side by side with the hero copy and keep at least 120 px above the fold,
+and checks that the five nav links remain inside the viewport with 44 px
+targets. The 2026-12-19 run measured 130 px and 198 px of visible demo,
+respectively.
 
 The live hero demo starts behind a scroll-safe activation guard on coarse
 pointers and mobile widths, so swipes scroll the page instead of being captured
