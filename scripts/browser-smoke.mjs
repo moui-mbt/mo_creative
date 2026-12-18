@@ -2175,6 +2175,61 @@ window.toy = {
         `showcase index: close control did not restore the poster control: ${JSON.stringify(restoredPoster)}`,
       );
     }
+    const secondPoster = homePage.locator("a[data-run-iframe]").nth(1);
+    const secondHref = await secondPoster.getAttribute("href");
+    await secondPoster.scrollIntoViewIfNeeded();
+    await secondPoster.click();
+    await homePage.waitForFunction(
+      href => {
+        const frames = [
+          ...document.querySelectorAll("[data-run-stage] iframe"),
+        ];
+        return frames.length === 1 && frames[0].getAttribute("src") === href;
+      },
+      secondHref,
+      { timeout: 10_000 },
+    );
+    await posterRun.scrollIntoViewIfNeeded();
+    await posterRun.click();
+    await homePage.waitForFunction(
+      href => {
+        const frames = [
+          ...document.querySelectorAll("[data-run-stage] iframe"),
+        ];
+        return frames.length === 1 && frames[0].getAttribute("src") === href;
+      },
+      posterHref,
+      { timeout: 10_000 },
+    );
+    const singleRun = await homePage.evaluate(() => {
+      const stages = [...document.querySelectorAll("[data-run-stage]")];
+      const frames = stages.map(stage => stage.querySelectorAll("iframe").length);
+      const closes = stages.map(stage => stage.querySelectorAll(".run-close").length);
+      const links = [...document.querySelectorAll("a[data-run-iframe]")];
+      return {
+        frames,
+        closes,
+        activeStages: frames.filter(count => count === 1).length,
+        linkCount: links.length,
+        visibleLinks: links.filter(link => !link.hidden).length,
+      };
+    });
+    if (
+      singleRun.activeStages !== 1 ||
+      singleRun.frames.reduce((sum, count) => sum + count, 0) !== 1 ||
+      singleRun.closes.reduce((sum, count) => sum + count, 0) !== 1 ||
+      singleRun.visibleLinks !== singleRun.linkCount - 1
+    ) {
+      fail(
+        `showcase index: activating another demo did not dismiss the previous one: ${JSON.stringify(singleRun)}`,
+      );
+    }
+    await homePage.locator("[data-run-stage] .run-close").click();
+    await homePage.waitForFunction(
+      () => !document.querySelector("[data-run-stage] iframe"),
+      null,
+      { timeout: 5_000 },
+    );
     if (homeErrors.length > 0) {
       fail(`showcase index: uncaught page error: ${homeErrors.join("; ")}`);
     }
@@ -2191,6 +2246,7 @@ window.toy = {
       runIframe,
       runClose,
       restoredPoster,
+      singleRun,
       errors: homeErrors,
     };
     results.home.responsive = await inspectResponsiveHome(context, origin);

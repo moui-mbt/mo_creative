@@ -17,6 +17,12 @@
     image.loading = "eager";
     image.src = image.dataset.posterSrc;
   };
+  const dismissActiveRun = () => {
+    const close = document.querySelector("[data-run-stage] .run-close");
+    if (close instanceof HTMLButtonElement) {
+      close.click();
+    }
+  };
   const posters = [...document.querySelectorAll(".run-poster")];
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(
@@ -56,6 +62,7 @@
     }
 
     event.preventDefault();
+    dismissActiveRun();
     const iframe = document.createElement("iframe");
     iframe.src = src;
     iframe.title =

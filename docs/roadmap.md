@@ -244,7 +244,8 @@ MoonBit capabilities. No dates are promised.
   full-page showcase.
 - Added a dismiss control to each activated inline demo; closing it removes the
   iframe, restores the poster link, and returns keyboard focus instead of
-  requiring a page reload.
+  requiring a page reload. Activating another demo dismisses the previous one,
+  so only one iframe runs at a time.
 - Extended the accessibility gate to the showcase home at desktop and mobile
   widths, including poster names, hero title, and axe serious/critical checks.
 

@@ -46,7 +46,8 @@ project follows the 0.x compatibility policy in
 - Inline showcase demos now expose a visible `关闭演示` control. Activating it
   removes the iframe, restores the poster link, and returns keyboard focus;
   `npm run smoke` checks the label, target size, teardown, and focus
-  restoration.
+  restoration. Activating a second demo dismisses the previous iframe so only
+  one high-frame-rate demo runs at a time.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
