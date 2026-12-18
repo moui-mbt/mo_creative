@@ -295,11 +295,12 @@ MoonBit capabilities. No dates are promised.
   horizontal overflow, a canvas of at least 280×160 with 160 px visible, the
   24×24 control floor, and readable game hints through the existing 12 px and
   1.4 line-height checks.
-- On short landscape screens, the home uses a compact two-column hero with a
-  single-row nav and 44 px touch targets. At 568×320 and 844×390 the guarded
-  demo stays side by side with the copy and keeps 130 px / 198 px visible above
-  the fold; browser smoke uses a coarse-pointer context and gates both sizes,
-  and the accessibility smoke scans the home at 568×320.
+- On short landscape screens between 480 and 960 px wide, the home uses a
+  compact two-column hero with a single-row nav and 44 px touch targets. At
+  568×320 and 844×390 the guarded demo stays side by side with the copy and
+  keeps 130 px / 198 px visible above the fold; browser smoke uses a
+  coarse-pointer context and gates both sizes, and the accessibility smoke
+  scans the home at 568×320.
 - The live hero starts behind a scroll-safe activation guard on coarse pointers
   and mobile widths, so swipes scroll the page instead of being captured by the
   demo canvas. Tapping enables interaction and exposes a close control that

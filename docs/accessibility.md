@@ -52,10 +52,10 @@ least 160 px visible above the fold, every visible input, select, and button
 must keep the 24×24 target floor, and the six game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
 
-Short landscape viewports at 960 px wide or less and 480 px tall or less use a
-compact two-column hero with a single-row navigation. Browser smoke opens the
-home with a coarse pointer at 568×320 and 844×390, requires the guarded demo to
-stay side by side with the hero copy and keep at least 120 px above the fold,
+Short landscape viewports between 480 and 960 px wide and at most 480 px tall
+use a compact two-column hero with a single-row navigation. Browser smoke opens
+the home with a coarse pointer at 568×320 and 844×390, requires the guarded demo
+to stay side by side with the hero copy and keep at least 120 px above the fold,
 and checks that the five nav links remain inside the viewport with 44 px
 targets. The 2026-12-19 run measured 130 px and 198 px of visible demo,
 respectively.

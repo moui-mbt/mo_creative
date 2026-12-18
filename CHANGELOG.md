@@ -116,13 +116,14 @@ project follows the 0.x compatibility policy in
   at least 160 px visible above the fold, visible inputs/selects/buttons at the
   24×24 floor, and the six game hints at a 12 px minimum with healthy line
   height and no clipped text.
-- On short landscape screens, the home now switches the hero to a compact
-  two-column layout with a single-row navigation, 44 px touch targets, and the
-  guarded demo aligned to the top of its column. At 568×320 and 844×390 the
-  demo keeps 130 px and 198 px visible above the fold respectively, with no
-  horizontal overflow. Browser smoke opens the home in a coarse-pointer
-  landscape context and gates the layout, touch targets, visible demo area,
-  guard, and `inert` iframe; the accessibility smoke adds a 568×320 home scan.
+- On short landscape screens between 480 and 960 px wide, the home switches the
+  hero to a compact two-column layout with a single-row navigation, 44 px touch
+  targets, and the guarded demo aligned to the top of its column. At 568×320
+  and 844×390 the demo keeps 130 px and 198 px visible above the fold
+  respectively, with no horizontal overflow. Browser smoke opens the home in a
+  coarse-pointer landscape context and gates the layout, touch targets, visible
+  demo area, guard, and `inert` iframe; the accessibility smoke adds a 568×320
+  home scan.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
