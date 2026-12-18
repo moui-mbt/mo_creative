@@ -1,9 +1,11 @@
 # MoonBit Hackathon 2026 submission map
 
-This page maps Mo Creative's public evidence to the nine completion-support
-criteria published for the [MoonBit Hackathon 2026](https://moonbitlang.github.io/Hackathon2026/).
-It is a preparation and review aid, not an official acceptance result. The
-event rules and the Feishu charter remain authoritative.
+This page maps Mo Creative's public evidence to the six acceptance criteria
+currently published for the
+[MoonBit Hackathon 2026](https://moonbitlang.github.io/Hackathon2026/). The
+map was checked against the public event page on 2026-12-18. It is a
+preparation and review aid, not an official acceptance result; the event rules
+and the Feishu charter remain authoritative.
 
 ## Project summary
 
@@ -21,32 +23,36 @@ file export.
 - Compatibility policy: [`compatibility.md`](compatibility.md)
 - Release runbook: [`release.md`](release.md)
 
-## Nine criteria
+## Six acceptance criteria
 
 | # | Criterion | Evidence | Status |
 |---|---|---|---|
-| 1 | MoonBit is the main implementation language | Root core, `p5/`, `sketch/`, `motion/`, examples, and tests are MoonBit. Browser JavaScript is an explicit host layer. | Met |
-| 2 | Public GitHub repository with clear commits | Public repository; incremental PRs and commits; `CHANGELOG.md`; `main` CI run [49835631003](https://github.com/moui-mbt/mo_creative/actions/runs/49835631003). | Met |
-| 3 | Clear source structure that implements the declared functions | [`README.md`](../README.md) architecture, [`api.md`](api.md) package map, generated `.mbti` files, and thirteen working entries. | Met |
-| 4 | README covers goal, installation, usage, examples, and reproducibility | Root README, [`README.mbt.md`](../README.mbt.md), [`install.md`](install.md), [`api.md`](api.md), and the reproducible full gate in [`release.md`](release.md). | Met; registry caveat below |
-| 5 | CI covers check, build, and test | `.github/workflows/ci.yml`: quality/build, workflow YAML lint, browser smoke, Ubuntu/macOS matrix, and Windows check/packaging. `main` is green. | Met |
-| 6 | At least one runnable example or minimal usage sample | Thirteen showcase entries, including eight non-game sketches and five games; Playwright smoke reads the manifest and loads all thirteen. | Met |
-| 7 | Complete tests covering core paths | The 2026-12-17 release check ran 389 native and 389 wasm-gc tests across the root, `p5`, `sketch`, `motion`, and example packages, plus deterministic soak tests, Playwright browser smoke, performance smoke, and axe accessibility smoke. | Met |
-| 8 | Published on mooncakes.io | `moui-mbt/mo_creative@0.1.3` is visible in the registry. The repository is preparing `0.1.4`; its publication is an owner action. | Met for `0.1.3`; `0.1.4` pending |
-| 9 | OSI-approved license and source attribution | Apache-2.0 in [`LICENSE`](../LICENSE); p5 lineage and license are recorded in [`p5/THIRD_PARTY.md`](../p5/THIRD_PARTY.md). | Met |
+| 1 | MoonBit is the main implementation language | Root core, `p5/`, `sketch/`, `motion/`, examples, and tests are MoonBit. The repository has about 21,900 MoonBit lines versus about 3,600 source JavaScript lines in `examples/`, `showcase/`, and `scripts/`; JavaScript implements browser-host duties only. | Met |
+| 2 | Public repository with traceable development | Public repository; the 0.1.4 release-prep commit `95a78e97` has merged PRs #16-#21 covering the December work; `CHANGELOG.md` records the changes; CI run [50208333162](https://github.com/moui-mbt/mo_creative/actions/runs/50208333162) passed all six jobs on that commit and Pages run [50208333120](https://github.com/moui-mbt/mo_creative/actions/runs/50208333120) succeeded. | Met |
+| 3 | Runnable output with README, examples, and tests | [`README.md`](../README.md), [`README.mbt.md`](../README.mbt.md), [`install.md`](install.md), and [`api.md`](api.md) document the build and API. Thirteen showcase entries run from the built manifest; the 2026-12-17 gate recorded 389 native and 389 wasm-gc tests, thirteen Toy packages, 13/13 browser smoke, 13/13 performance smoke, and 13/13 accessibility smoke. | Met |
+| 4 | Existing projects contain meaningful new work from this round | December PRs #16-#21 add fixed-step/particle hardening, image-upload and hot-path performance work, Bilibili input-safety integration, a unified browser runtime, MoonBit input semantics, the lazy-poster showcase, and the 0.1.4 release alignment. The work changes code, tests, packaging, and documentation rather than only metadata. | Met |
+| 5 | Open-source compliance and source attribution | Apache-2.0 is recorded in [`LICENSE`](../LICENSE); p5 lineage and licensing are recorded in [`p5/THIRD_PARTY.md`](../p5/THIRD_PARTY.md); the generic motion source and boundary are documented in [`moengine-motion.md`](moengine-motion.md). | Met |
+| 6 | AI use is explainable | The AI-use statement below records how AI assisted implementation and review while the owner controlled scope, compatibility, and publication. The kit does not call an LLM at runtime; examples are deterministic MoonBit programs. | Met |
 
-## The registry caveat
+## Release and registry status
 
-`0.1.3` satisfies criterion 8 at the literal registry level, but it is an
-earlier Audio Reactive Visualizer snapshot with eleven entries and the old
-`toy_*` Toy ABI. It does not contain `motion/`, Platformer Lab, P5 Playground,
-`docs/p5.md`, the unified `runtime_*` host, or the Typography input-safety fix.
-Reviewers should see the repository's `0.1.4` release on mooncakes so the
-registry matches the documented thirteen-entry project.
+The repository version is `0.1.4`, but `moon.mod` is not a publication claim.
+The annotated tag, GitHub Release, and mooncakes publication are separate
+owner-approved actions. Check the live state rather than inferring it from the
+repository version:
 
-The owner should publish `0.1.4` only after the release PR is green and the
-version checks in [`release.md`](release.md) pass. Do not describe `0.1.4` as
-published before `moon view moui-mbt/mo_creative` reports it.
+```sh
+gh release view v0.1.4 --repo moui-mbt/mo_creative
+moon view moui-mbt/mo_creative
+```
+
+The latest GitHub tag/Release is `v0.1.2`. The latest mooncakes entry is
+`0.1.3`, an early Audio Reactive Visualizer snapshot with eleven entries and
+the old `toy_*` Toy ABI. It does not contain `motion/`, Platformer Lab, P5
+Playground, `docs/p5.md`, the unified `runtime_*` host, or the Typography
+input-safety fix. Reviewers should use the repository for the current
+thirteen-entry line and should only treat `0.1.4` as published after both the
+GitHub release and `moon view` report it.
 
 ## AI use statement
 
@@ -80,14 +86,16 @@ npm run perf
 npm run a11y
 ```
 
-The browser commands write JSON reports under `artifacts/`. CI uploads the
-reports for the smoke, performance, and accessibility jobs. `main` also deploys
-the showcase through `.github/workflows/pages.yml`.
+CI also runs the per-package native and wasm-gc test matrix documented in
+[`release.md`](release.md). The browser commands write JSON reports under
+`artifacts/`; CI uploads the smoke, performance, and accessibility evidence.
+`main` deploys the showcase through `.github/workflows/pages.yml`.
 
 ## Before submitting
 
-- Merge the `0.1.4` release-consistency PR and keep `main` CI/Pages green.
-- Owner publishes `0.1.4` to mooncakes, then verifies a clean `moon add` probe.
+- Keep `main` CI and Pages green and confirm the evidence links still resolve.
+- Treat `0.1.4` as published only after the owner completes the tag, GitHub
+  Release, and mooncakes steps and `moon view` reports the version.
 - Complete the Feishu registration with the public repository and project
   description.
 - Register and sign in to MoonBit365 with the GitHub account used in the Feishu

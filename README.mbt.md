@@ -592,9 +592,9 @@ CI jobs:
   reporting route.
 - [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6 work and later
   candidates, with no dates promised.
-- [Hackathon submission map](docs/hackathon-submission.md): the nine MoonBit
-  Hackathon 2026 criteria, registry facts, AI-use statement, and pre-submit
-  checks.
+- [Hackathon submission map](docs/hackathon-submission.md): the six current
+  MoonBit Hackathon 2026 criteria, registry facts, AI-use statement, and
+  pre-submit checks.
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
