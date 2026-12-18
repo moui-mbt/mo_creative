@@ -39,11 +39,14 @@ by the demo canvas. Activating the guard enables iframe interaction and exposes
 a `结束互动` control that restores the guard. While guarded, the iframe is
 `inert`, so keyboard users cannot focus content hidden under the overlay;
 activation clears `inert` and closing restores it. Browser smoke verifies the
-hit target, inert state, focus transfer, and restoration at 390 px. It also
-dispatches real CDP touch swipes and requires more than 200 px of page scroll
-before activation, near-zero page scroll while the demo intentionally captures
-touch, and restored scrolling after the guard returns; the 2026-12-19 run
-measured 360 / 0 / 355 px.
+hit target, inert state, focus transfer, and restoration at 390 px. The guard
+is re-evaluated when the viewport crosses 760 px or the pointer capability
+changes, so loading at desktop and later resizing to mobile cannot leave a
+trapped iframe or duplicate controls. It dispatches real CDP touch swipes and
+requires more than 200 px of page scroll before activation, near-zero page
+scroll while the demo intentionally captures touch, and restored scrolling
+after the guard returns. The 2026-12-19 run measured 352 / 0 / 354 px, then
+354 px after a 390 → 1280 → 390 px resize round trip.
 
 Activated posters also expose a polite `正在载入演示…` status and mark their
 stage `aria-busy` until the iframe load event or the close control clears it;

@@ -288,10 +288,14 @@ MoonBit capabilities. No dates are promised.
   demo canvas. Tapping enables interaction and exposes a close control that
   restores the guard. The guarded iframe is also `inert` until activation, so
   keyboard focus cannot land on content hidden under the
-  overlay. Browser smoke dispatches real CDP touch swipes at 390 px: swiping
-  over the guarded hero must scroll more than 200 px, an activated demo must
-  keep intentional touch capture, and closing the demo must restore page
-  scrolling.
+  overlay. The guard follows 760 px viewport changes and pointer capability,
+  removes its overlay and inert state on desktop, and re-arms without duplicate
+  controls when the page returns to mobile. Browser smoke dispatches real CDP
+  touch swipes at 390 px: swiping over the guarded hero must scroll more than
+  200 px, an activated demo must keep intentional touch capture, and closing
+  the demo must restore page scrolling. It also performs a 390 → 1280 → 390 px
+  resize round trip, requiring 352 / 0 / 354 px before, during, and after
+  interaction and 354 px after the guard returns on resize.
 - `npm run links` checks every local URL and page anchor across the home page
   and fourteen entries and runs in the browser quality CI job. The same job
   still runs browser, performance, and accessibility smoke and uploads all four
