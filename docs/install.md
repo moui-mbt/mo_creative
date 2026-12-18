@@ -9,7 +9,7 @@ interchangeable:
 |---|---|---|---|
 | `0.1.2` | annotated `v0.1.2` tag and public GitHub Release | not published | First public generic-core release |
 | `0.1.3` | no tag or GitHub Release | published 2026-12-12 | Early Audio Reactive Visualizer snapshot; eleven entries and the old `toy_*` Toy ABI |
-| `0.1.4` | annotated `v0.1.4` tag and public GitHub Release | published 2026-12-18 | Current release: thirteen entries, including `motion/`, P5 Playground, and Platformer Lab |
+| `0.1.4` | annotated `v0.1.4` tag and public GitHub Release | published 2026-12-18 | Published release: thirteen entries, including `motion/`, P5 Playground, and Platformer Lab; current `main` adds Yiren Autochess as the fourteenth |
 
 `0.1.4` is the current release. The annotated `v0.1.4` tag points at the
 release commit, the
@@ -27,6 +27,10 @@ The `0.1.3` registry snapshot does not contain `motion/`, Platformer Lab,
 P5 Playground, `docs/p5.md`, the unified `runtime_*` browser host, or the
 Typography Playground input-safety fix. Do not use it as the API baseline for
 the current repository.
+
+Current `main` stages fourteen showcase entries: the thirteen published in
+`0.1.4` plus Yiren Autochess. The published `0.1.4` GitHub Release keeps its
+thirteen Toy zips; use the repository build for the fourteenth entry.
 
 ## Option 1: work in the repository
 
