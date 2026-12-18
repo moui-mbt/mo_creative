@@ -5,6 +5,35 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project follows the 0.x compatibility policy in
 [`docs/compatibility.md`](docs/compatibility.md).
 
+## [Unreleased]
+
+### Added
+
+- **P4.1: Yiren Autochess vertical slice.** `examples/yiren_autochess` is the
+  fourteenth showcase entry: a 12-round single-player autochess with 18
+  purchasable units plus 张之维, five factions and five roles, finite shop pools,
+  merging, items, eight augments, deterministic AI, fixed-tick combat, one
+  time stop, a boss round, and victory/defeat/restart. Rules, economy, input
+  semantics, combat, and AI live in `examples/yiren_autochess/game`; p5 paint
+  lives in `examples/yiren_autochess/paint`; the browser entry is at
+  `_site/games/yiren-autochess/index.html`.
+- Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
+  `publish_state`, `announce`, and `prefers_reduced_motion`. The shared runtime
+  accepts optional `data-logical-width`, `data-logical-height`, `data-max-dpr`,
+  and `data-game-state-key`; the game-state key is separate from the lifecycle
+  key. Existing Toys keep the 960×540 / DPR 2 defaults.
+- Showcase, packaging, browser smoke, performance/accessibility harnesses, and
+  CI now include the fourteenth entry. `docs/yiren-autochess.md`,
+  `examples/yiren_autochess/README.md`, and the `docs/images/yiren-autochess.png`
+  screenshot document the MVP and its fan-work/IP boundary.
+
+### Changed
+
+- The Yiren Autochess page publishes compact state at most 10 Hz on state
+  version changes, exposes reduced motion to MoonBit, and freezes the
+  presentation clock under reduced motion. Existing showcase URLs, ids,
+  titles, and lifecycle behavior remain unchanged.
+
 ## [0.1.4] - 2026-12-18
 
 `0.1.4` was released from `main` on 2026-12-18. The annotated `v0.1.4` tag

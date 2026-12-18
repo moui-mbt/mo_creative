@@ -1,0 +1,507 @@
+///|
+fn any_top_hit(_run : YirenRun, x : Double, y : Double) -> HitTarget {
+  if top_speed_rect().contains(x, y) {
+    SpeedButton
+  } else if top_help_rect().contains(x, y) {
+    HelpButton
+  } else if top_mute_rect().contains(x, y) {
+    MuteButton
+  } else {
+    Nothing
+  }
+}
+
+///|
+pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
+  match run.screen {
+    Title => {
+      let top = any_top_hit(run, x, y)
+      if top != Nothing {
+        top
+      } else if title_start_rect().contains(x, y) {
+        StartButton
+      } else if title_help_rect().contains(x, y) {
+        HelpButton
+      } else {
+        Nothing
+      }
+    }
+    Help =>
+      if help_close_rect().contains(x, y) {
+        CloseHelpButton
+      } else if help_prev_rect().contains(x, y) {
+        HelpPrevButton
+      } else if help_next_rect().contains(x, y) {
+        HelpNextButton
+      } else {
+        Nothing
+      }
+    Planning => {
+      let top = any_top_hit(run, x, y)
+      if top != Nothing {
+        return top
+      }
+      if refresh_rect().contains(x, y) {
+        return RefreshButton
+      }
+      if buy_xp_rect().contains(x, y) {
+        return BuyXpButton
+      }
+      if auto_deploy_rect().contains(x, y) {
+        return AutoDeployButton
+      }
+      if fight_rect().contains(x, y) {
+        return FightButton
+      }
+      if sell_rect().contains(x, y) {
+        return SellButton
+      }
+      for index in 0..<SHOP_SIZE {
+        if shop_rect(index).contains(x, y) {
+          return ShopHit(index)
+        }
+      }
+      for index in 0..<BENCH_SIZE {
+        if bench_rect(index).contains(x, y) {
+          return BenchHit(index)
+        }
+      }
+      for index in 0..<MAX_ITEMS {
+        if index < run.items.length() && item_rect(index).contains(x, y) {
+          return ItemHit(index)
+        }
+      }
+      let board = board_hit(x, y)
+      if board >= 0 {
+        return BoardHit(board)
+      }
+      Nothing
+    }
+    Combat => {
+      let top = any_top_hit(run, x, y)
+      if top != Nothing {
+        return top
+      }
+      if run.time_stop_active || !run.time_stop_used {
+        if time_stop_rect().contains(x, y) {
+          return TimeStopButton
+        }
+      }
+      let board = board_hit(x, y)
+      if board >= 0 {
+        return BoardHit(board)
+      }
+      Nothing
+    }
+    Result =>
+      if continue_rect().contains(x, y) {
+        ContinueButton
+      } else {
+        any_top_hit(run, x, y)
+      }
+    Augment => {
+      for index in 0..<run.augment_choices.length() {
+        if augment_rect(index).contains(x, y) {
+          return AugmentHit(index)
+        }
+      }
+      any_top_hit(run, x, y)
+    }
+    GameOver | Victory =>
+      if restart_rect().contains(x, y) {
+        RestartButton
+      } else {
+        any_top_hit(run, x, y)
+      }
+  }
+}
+
+///|
+fn find_board_index(run : YirenRun, uid : Int32) -> Int32 {
+  for index in 0..<run.board.length() {
+    if run.board[index].uid == uid {
+      return index
+    }
+  }
+  -1
+}
+
+///|
+fn deploy_from_bench(run : YirenRun, bench_index : Int32, pos : Int32) -> Bool {
+  if bench_index < 0 || bench_index >= run.bench.length() {
+    return false
+  }
+  if pos_row(pos) < 2 {
+    run.bump("己方棋子只能布置在下方两行")
+    return false
+  }
+  let unit = run.bench[bench_index]
+  let occupant_uid = match run.unit_at(pos) {
+    None => -1
+    Some(occupant) => occupant.uid
+  }
+  if occupant_uid >= 0 {
+    // A click-to-place swap: the selected bench unit takes the cell and the
+    // displaced board unit returns to the now-free bench slot.
+    let occupant_index = find_board_index(run, occupant_uid)
+    if occupant_index < 0 {
+      return false
+    }
+    let occupant = run.board[occupant_index]
+    run.bench[bench_index] = {
+      uid: occupant.uid,
+      unit_id: occupant.unit_id,
+      star: occupant.star,
+      pos: -1,
+      items: occupant.items.copy(),
+    }
+    run.board[occupant_index] = {
+      uid: unit.uid,
+      unit_id: unit.unit_id,
+      star: unit.star,
+      pos,
+      items: unit.items.copy(),
+    }
+  } else {
+    if run.board.length() >= run.deploy_cap() {
+      run.bump("上阵已满，先下阵或升级")
+      return false
+    }
+    ignore(run.bench.remove(bench_index))
+    run.board.push({
+      uid: unit.uid,
+      unit_id: unit.unit_id,
+      star: unit.star,
+      pos,
+      items: unit.items.copy(),
+    })
+  }
+  run.selection = NoneSelected
+  run.state_version = run.state_version + 1
+  true
+}
+
+///|
+fn move_on_board(run : YirenRun, uid : Int32, pos : Int32) -> Bool {
+  let index = find_board_index(run, uid)
+  if index < 0 {
+    return false
+  }
+  if pos_row(pos) < 2 {
+    run.bump("己方棋子只能布置在下方两行")
+    return false
+  }
+  let occupant_uid = match run.unit_at(pos) {
+    None => -1
+    Some(occupant) => occupant.uid
+  }
+  if occupant_uid >= 0 && occupant_uid != uid {
+    let occupant_index = find_board_index(run, occupant_uid)
+    if occupant_index < 0 {
+      return false
+    }
+    let swap = run.board[index].pos
+    run.board[index].pos = run.board[occupant_index].pos
+    run.board[occupant_index].pos = swap
+  } else {
+    run.board[index].pos = pos
+  }
+  run.selection = NoneSelected
+  run.state_version = run.state_version + 1
+  true
+}
+
+///|
+fn click_board(run : YirenRun, pos : Int32) -> Bool {
+  if run.screen == Combat {
+    if run.time_stop_active {
+      return time_stop_click(run, pos)
+    }
+    return false
+  }
+  if run.screen != Planning {
+    return false
+  }
+  let occupant_uid = match run.unit_at(pos) {
+    None => -1
+    Some(unit) => unit.uid
+  }
+  match run.selection {
+    ItemSelected(item_index) =>
+      if occupant_uid >= 0 {
+        equip_item(run, item_index, occupant_uid)
+      } else {
+        run.bump("点击己方棋子装备法器")
+        false
+      }
+    BenchSelected(bench_index) => deploy_from_bench(run, bench_index, pos)
+    BoardSelected(board_index) =>
+      if board_index >= 0 && board_index < run.board.length() {
+        move_on_board(run, run.board[board_index].uid, pos)
+      } else {
+        false
+      }
+    _ =>
+      if occupant_uid >= 0 {
+        let index = find_board_index(run, occupant_uid)
+        if index >= 0 {
+          run.selection = BoardSelected(index)
+          run.state_version = run.state_version + 1
+          true
+        } else {
+          false
+        }
+      } else {
+        clear_selection(run)
+        run.state_version = run.state_version + 1
+        false
+      }
+  }
+}
+
+///|
+fn click_bench(run : YirenRun, index : Int32) -> Bool {
+  if run.screen != Planning || index < 0 || index >= run.bench.length() {
+    return false
+  }
+  match run.selection {
+    ItemSelected(item_index) => {
+      let uid = run.bench[index].uid
+      equip_item(run, item_index, uid)
+    }
+    _ => {
+      run.selection = BenchSelected(index)
+      run.state_version = run.state_version + 1
+      true
+    }
+  }
+}
+
+///|
+fn click_item(run : YirenRun, index : Int32) -> Bool {
+  if run.screen != Planning || index < 0 || index >= run.items.length() {
+    return false
+  }
+  match run.selection {
+    ItemSelected(selected) =>
+      if selected == index {
+        run.selection = NoneSelected
+      } else {
+        run.selection = ItemSelected(index)
+      }
+    _ => run.selection = ItemSelected(index)
+  }
+  run.state_version = run.state_version + 1
+  true
+}
+
+///|
+pub fn apply_hit(run : YirenRun, target : HitTarget) -> Bool {
+  match target {
+    Nothing => false
+    StartButton => start_game(run)
+    HelpButton => {
+      open_help(run)
+      true
+    }
+    CloseHelpButton => {
+      close_help(run)
+      true
+    }
+    HelpPrevButton => {
+      help_page(run, -1)
+      true
+    }
+    HelpNextButton => {
+      help_page(run, 1)
+      true
+    }
+    RefreshButton => reroll_shop(run)
+    BuyXpButton => buy_xp(run)
+    AutoDeployButton => {
+      ignore(auto_deploy(run))
+      true
+    }
+    FightButton => begin_fight(run)
+    ContinueButton => proceed_result(run)
+    RestartButton => {
+      run.restart()
+      true
+    }
+    SpeedButton => {
+      cycle_speed(run)
+      true
+    }
+    MuteButton => {
+      toggle_mute(run)
+      true
+    }
+    SellButton => sell_selected(run)
+    TimeStopButton => activate_time_stop(run)
+    ShopHit(index) => buy_shop_slot(run, index)
+    BenchHit(index) => click_bench(run, index)
+    BoardHit(pos) => click_board(run, pos)
+    ItemHit(index) => click_item(run, index)
+    AugmentHit(index) => choose_augment(run, index)
+  }
+}
+
+///|
+pub fn pointer_move(run : YirenRun, x : Double, y : Double) -> Unit {
+  let target = hit_test(run, x, y)
+  if run.hover != target {
+    run.hover = target
+    run.state_version = run.state_version + 1
+  }
+}
+
+///|
+pub fn pointer_cancel(run : YirenRun) -> Unit {
+  if run.hover != Nothing || run.pressed != Nothing {
+    run.hover = Nothing
+    run.pressed = Nothing
+    run.state_version = run.state_version + 1
+  }
+}
+
+///|
+pub fn pointer_down(run : YirenRun, x : Double, y : Double) -> Bool {
+  let target = hit_test(run, x, y)
+  run.hover = target
+  run.pressed = target
+  let consumed = apply_hit(run, target)
+  if !consumed {
+    run.state_version = run.state_version + 1
+  }
+  consumed
+}
+
+///|
+pub fn pointer_release(run : YirenRun) -> Unit {
+  if run.pressed != Nothing {
+    run.pressed = Nothing
+    run.state_version = run.state_version + 1
+  }
+}
+
+///|
+pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
+  if !down {
+    return code == 13 ||
+      code == 27 ||
+      code == 32 ||
+      (code >= 49 && code <= 53) ||
+      [65, 69, 70, 72, 81, 82, 88].contains(code)
+  }
+  match code {
+    13 => {
+      if run.screen == Title {
+        ignore(start_game(run))
+      } else if run.screen == Result {
+        ignore(proceed_result(run))
+      } else if run.screen == GameOver || run.screen == Victory {
+        run.restart()
+      } else if run.screen == Augment {
+        ignore(choose_augment(run, 0))
+      } else if run.screen == Planning {
+        ignore(begin_fight(run))
+      } else if run.screen == Help {
+        close_help(run)
+      }
+      true
+    }
+    27 => {
+      if run.screen == Help {
+        close_help(run)
+      } else if run.time_stop_active {
+        run.time_stop_active = false
+        run.time_stop_source = -1
+        run.bump("取消时停")
+      } else {
+        clear_selection(run)
+        run.state_version = run.state_version + 1
+      }
+      true
+    }
+    32 => {
+      if run.screen == Planning {
+        ignore(begin_fight(run))
+      } else if run.screen == Result {
+        ignore(proceed_result(run))
+      } else if run.screen == Augment {
+        ignore(choose_augment(run, 0))
+      } else if run.screen == Title {
+        ignore(start_game(run))
+      } else if run.screen == GameOver || run.screen == Victory {
+        run.restart()
+      }
+      true
+    }
+    49 | 50 | 51 | 52 | 53 => {
+      if run.screen == Planning {
+        ignore(buy_shop_slot(run, code - 49))
+      }
+      true
+    }
+    82 => {
+      if run.screen == Planning {
+        ignore(reroll_shop(run))
+      }
+      true
+    }
+    69 => {
+      if run.screen == Planning {
+        ignore(buy_xp(run))
+      }
+      true
+    }
+    65 => {
+      if run.screen == Planning {
+        ignore(auto_deploy(run))
+      }
+      true
+    }
+    81 => {
+      if run.screen == Combat {
+        ignore(activate_time_stop(run))
+      }
+      true
+    }
+    70 => {
+      cycle_speed(run)
+      true
+    }
+    88 => {
+      if run.screen == Planning {
+        ignore(sell_selected(run))
+      }
+      true
+    }
+    72 => {
+      if run.screen == Help {
+        close_help(run)
+      } else {
+        open_help(run)
+      }
+      true
+    }
+    _ => false
+  }
+}
+
+///|
+pub fn command_action(run : YirenRun, command : Int32) -> Bool {
+  match command {
+    0 => apply_hit(run, StartButton)
+    1 => apply_hit(run, RefreshButton)
+    2 => apply_hit(run, BuyXpButton)
+    3 => apply_hit(run, AutoDeployButton)
+    4 => apply_hit(run, FightButton)
+    5 => apply_hit(run, ContinueButton)
+    6 => apply_hit(run, SpeedButton)
+    7 => apply_hit(run, HelpButton)
+    8 => apply_hit(run, TimeStopButton)
+    9 => apply_hit(run, RestartButton)
+    _ => false
+  }
+}

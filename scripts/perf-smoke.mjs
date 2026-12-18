@@ -18,7 +18,11 @@ const reportPath = process.env.MO_CREATIVE_ARTIFACTS_DIR
 const WARMUP_FRAMES = 45;
 const MEASURE_FRAMES = 120;
 const SOAK_FRAMES = 600;
-const LONG_RUN_IDS = new Set(["frame-player", "particle-type"]);
+const LONG_RUN_IDS = new Set([
+  "frame-player",
+  "particle-type",
+  "yiren-autochess",
+]);
 const INTERACTION_IDS = new Set(["image-playground", "typography-playground"]);
 const THRESHOLDS = {
   avgFpsMin: 20,

@@ -78,6 +78,14 @@ const games = [
     report: "platformer-lab-toy-package.json",
     tags: ["motion kernel", "coyote time", "wasm-gc", "Canvas2D"],
   },
+  {
+    id: "yiren-autochess",
+    title: "Yiren Autochess",
+    example: "yiren_autochess",
+    packageScript: "examples/yiren_autochess/package-toy.mjs",
+    report: "yiren-autochess-toy-package.json",
+    tags: ["自走棋", "12 回合", "羁绊", "wasm-gc", "Canvas2D", "MoonBit"],
+  },
 ];
 const sketches = [
   {

@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the thirteen
+This page describes the accessibility work and automated checks for the fourteen
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -8,8 +8,8 @@ WCAG conformance or equivalent gameplay for every input method.
 
 The checks cover the built pages for:
 
-- five games: Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer
-  Lab;
+- six games: Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer
+  Lab, and Yiren Autochess;
 - three p5-style creative sketches: Generative Orbit, Particle Type, P5
   Playground;
 - the host frame demo: Host Frame Player;
@@ -72,7 +72,7 @@ npm run a11y
 
 ## Shared page structure
 
-All thirteen pages now provide:
+All fourteen pages now provide:
 
 - a skip link to `#main-content`;
 - a `header`, one `main#main-content`, and a `footer` (the visible heading and
@@ -131,9 +131,11 @@ rules remove decorative transitions and load-spinner animation.
   lays out its default text once, and the audio visualizer paints its initial
   silent/synthetic frame without starting an `AudioContext`, so their
   reduced-motion canvas is not blank.
-- The five games do not start their rAF game loop when reduced motion is active.
-  The game controls remain bound, but there is currently no in-page resume
-  control for those five games. After changing the operating-system preference,
+- Five of the six games do not start their rAF game loop when reduced motion is
+  active. Yiren Autochess keeps a paint loop but freezes all time-based
+  presentation (shake, clouds, particles, and title motion), so its canvas is
+  static across reads. The game controls remain bound, but there is currently
+  no in-page resume control. After changing the operating-system preference,
   reload the page to start a normal-motion session.
 
 The automated check verifies the reported state, the disabled loading animation,
@@ -172,7 +174,7 @@ complete audit of every in-canvas status cue or game mechanic.
   cues, screen-reader announcements, alternative gameplay modes, and complete
   input equivalence are out of scope.
 - Reduced-motion support pauses animation but does not provide a reduced-motion
-  gameplay mode for the five games.
+  gameplay mode for the games.
 - The browser gate runs only Chromium in CI. Safari/Firefox behavior, mobile
   screen readers, switch control, and OS-level accessibility settings beyond
   reduced motion have not been exhaustively tested.

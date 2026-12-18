@@ -1,6 +1,3 @@
-const LOGICAL_WIDTH = 960;
-const LOGICAL_HEIGHT = 540;
-const MAX_DPR = 2;
 const SYSTEM_FONT_STACK =
   'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
 const MONOSPACE_FONT_STACK =
@@ -8,12 +5,27 @@ const MONOSPACE_FONT_STACK =
 const SERIF_FONT_STACK =
   'Georgia, "Times New Roman", "Songti SC", "SimSun", serif';
 
-const config = document.querySelector("script[data-state-key]")?.dataset ?? {};
+const config =
+  document.querySelector("script[data-state-key], script[data-game-state-key]")
+    ?.dataset ?? {};
 const stateKey = config.stateKey || "__moCreativeState";
+const gameStateKey = config.gameStateKey || "__moCreativeGameState";
 const title = config.title || "Mo Creative sketch";
+function boundedNumber(value, fallback, minimum, maximum) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  return Math.max(minimum, Math.min(maximum, parsed));
+}
+const LOGICAL_WIDTH = boundedNumber(config.logicalWidth, 960, 320, 1920);
+const LOGICAL_HEIGHT = boundedNumber(config.logicalHeight, 540, 240, 1920);
+const MAX_DPR = boundedNumber(config.maxDpr, 2, 1, 2);
+const runWhenReduced = config.runWhenReduced === "true";
 const canvas = document.querySelector("#game");
 const loading = document.querySelector("#loading");
 const failure = document.querySelector("#failure");
+const liveRegion = document.querySelector("#game-live");
 const ctx = canvas.getContext("2d", {
   alpha: false,
   desynchronized: true,
@@ -87,14 +99,20 @@ function stopFrameLoop() {
 }
 
 function startFrameLoop() {
-  if (frameLoopStarted || frameLoopStopped || pageHidden || motionPaused || !instance) {
+  if (
+    frameLoopStarted ||
+    frameLoopStopped ||
+    pageHidden ||
+    (!runWhenReduced && motionPaused) ||
+    !instance
+  ) {
     return;
   }
   frameLoopStarted = true;
   lastFrameMs = -1;
   const frame = now => {
     rafId = 0;
-    if (frameLoopStopped || pageHidden || motionPaused || !instance) {
+    if (frameLoopStopped || pageHidden || (!runWhenReduced && motionPaused) || !instance) {
       frameLoopStarted = false;
       return;
     }
@@ -114,7 +132,7 @@ function setMotionPaused(paused) {
   motionPaused = paused;
   publishMotionState();
   syncMotionControl();
-  if (motionPaused) {
+  if (motionPaused && !runWhenReduced) {
     stopFrameLoop();
   } else {
     startFrameLoop();
@@ -284,6 +302,33 @@ const canvasImports = {
   },
 
   end_frame() {},
+
+  publish_text(handle) {
+    const value = textHandles.get(handle);
+    textHandles.delete(handle);
+    if (value === undefined) {
+      return;
+    }
+    try {
+      window[gameStateKey] = JSON.parse(value);
+    } catch (error) {
+      console.error("publish_state: invalid JSON", error);
+      window[gameStateKey] = value;
+    }
+  },
+
+  announce_text(handle) {
+    const value = textHandles.get(handle);
+    textHandles.delete(handle);
+    if (!liveRegion || value === undefined) {
+      return;
+    }
+    liveRegion.textContent = value;
+  },
+
+  prefers_reduced_motion() {
+    return reduceMotionMedia?.matches ? 1 : 0;
+  },
 
   set_transform(a, b, c, d, tx, ty) {
     ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, tx * dpr, ty * dpr);
@@ -802,7 +847,7 @@ function bindLifecycle() {
       if (pageHidden) {
         stopFrameLoop();
         instance?.exports.runtime_blur?.();
-      } else if (!motionPaused) {
+      } else if (!motionPaused || runWhenReduced) {
         startFrameLoop();
       }
     },
@@ -830,7 +875,7 @@ function bindLifecycle() {
       }
       frameLoopStopped = false;
       pageHidden = Boolean(document.hidden);
-      if (!motionPaused) {
+      if (!motionPaused || runWhenReduced) {
         startFrameLoop();
       }
       setState("running");
@@ -880,7 +925,7 @@ async function boot() {
     setState("running");
   }
   syncMotionControl();
-  if (!motionPaused && !pageHidden && !frameLoopStopped) {
+  if ((!motionPaused || runWhenReduced) && !pageHidden && !frameLoopStopped) {
     startFrameLoop();
   }
 }

@@ -175,6 +175,15 @@ extern "wasm" fn host_measure_text(
 extern "wasm" fn host_end_text(handle : Int32) = "moon_game_canvas" "end_text"
 
 ///|
+extern "wasm" fn host_publish_text(handle : Int32) = "moon_game_canvas" "publish_text"
+
+///|
+extern "wasm" fn host_announce_text(handle : Int32) = "moon_game_canvas" "announce_text"
+
+///|
+extern "wasm" fn host_prefers_reduced_motion() -> Int32 = "moon_game_canvas" "prefers_reduced_motion"
+
+///|
 extern "wasm" fn host_fill_text(
   handle : Int32,
   x : Double,
@@ -207,24 +216,82 @@ extern "wasm" fn host_set_smoothing(enabled : Int32) = "moon_game_canvas" "set_s
 ///|
 #derive(Eq, Debug)
 pub(all) struct BrowserCanvasSurface {
-  marker : Bool
+  width : Double
+  height : Double
 }
 
 ///|
 pub fn BrowserCanvasSurface::new() -> BrowserCanvasSurface {
-  { marker: true, }
+  { width: 960.0, height: 540.0, }
+}
+
+///|
+/// Creates a surface with an explicit logical size. This is an additive host
+/// capability; `new()` keeps the historical 960x540 default.
+pub fn BrowserCanvasSurface::new_sized(
+  width : Double,
+  height : Double,
+) -> BrowserCanvasSurface {
+  let safe_width = if width.is_nan() || width.is_inf() {
+    960.0
+  } else {
+    width.max(320.0).min(1920.0)
+  }
+  let safe_height = if height.is_nan() || height.is_inf() {
+    540.0
+  } else {
+    height.max(240.0).min(1920.0)
+  }
+  { width: safe_width, height: safe_height, }
+}
+
+///|
+pub fn BrowserCanvasSurface::width(self : BrowserCanvasSurface) -> Double {
+  self.width
+}
+
+///|
+pub fn BrowserCanvasSurface::height(self : BrowserCanvasSurface) -> Double {
+  self.height
 }
 
 ///|
 pub fn BrowserCanvasSurface::begin_frame(self : BrowserCanvasSurface) -> Unit {
-  let _ = self
-  host_begin_frame(960.0, 540.0)
+  host_begin_frame(self.width, self.height)
 }
 
 ///|
 pub fn BrowserCanvasSurface::end_frame(self : BrowserCanvasSurface) -> Unit {
   let _ = self
   host_end_frame()
+}
+
+///|
+fn upload_text(text : String) -> Int32 {
+  let handle = host_begin_text()
+  for character in text {
+    host_text_append(handle, character.to_int())
+  }
+  handle
+}
+
+///|
+/// Publishes a compact JSON state object through the host state key. This is
+/// additive: Toys that never call it keep the historical `"running"` state.
+pub fn publish_state(json : String) -> Unit {
+  host_publish_text(upload_text(json))
+}
+
+///|
+/// Sends a short message to the host live region.
+pub fn announce(text : String) -> Unit {
+  host_announce_text(upload_text(text))
+}
+
+///|
+/// Returns 1 when the host reports `prefers-reduced-motion: reduce`.
+pub fn prefers_reduced_motion() -> Bool {
+  host_prefers_reduced_motion() != 0
 }
 
 ///|

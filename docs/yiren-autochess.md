@@ -1,0 +1,281 @@
+# Yiren Autochess / 异人棋局 · 一人之下
+
+`examples/yiren_autochess` is the fourteenth Mo Creative showcase entry: a
+playable, single-player autochess vertical slice built with a pure MoonBit
+rules package and a p5 Canvas2D presentation layer. It is a fan-made,
+non-commercial prototype, not an official *The Outcast* / 《一人之下》 product.
+
+## Showcase entry
+
+- Example: `examples/yiren_autochess`
+- Toy id / slug: `yiren-autochess`
+- Built path: `_site/games/yiren-autochess/index.html`
+- Page title: `异人棋局 · 一人之下 | Mo Creative`
+- Logical resolution: 1280×720
+- State keys: lifecycle `__yirenLifecycleState`, game state
+  `__yirenAutochessState`
+
+The existing thirteen entries keep their URLs, ids, titles, state keys, and
+default behavior. The new entry is added to packaging, the showcase manifest,
+browser smoke, performance/accessibility harnesses, CI, and the README gallery.
+
+## Player path
+
+The title screen is an attract-mode ink painting: layered mountains, moon,
+clouds, drifting talismans, a cinnabar seal, and six breathing unit silhouettes.
+`开始棋局` starts round 1. Planning exposes the shop, bench, board, synergy rail,
+item rail, and actions. `迎战` starts the deterministic battle. Results show the
+opponent, damage, rewards, streak, and combat summary; rounds 2/5/8/11 add a
+three-choice augment. Round 12 is the boss. Victory and defeat both offer a new
+run immediately.
+
+The run is 12 rounds:
+
+| Round | Opponent | Type | Intent |
+|---|---|---|---|
+| 1 | 异人暴动 · 傀儡 | PvE | Buy, deploy, fight |
+| 2 | 异人暴动 · 傀儡 | PvE | Merge/synergy; augment |
+| 3 | 全性 · 沈冲 | PvP | Named lineup; item |
+| 4 | 天下会 · 风星潼 | PvP | Backline/economy |
+| 5 | 武侯派 · 诸葛青 | PvP | Spell burst; item + augment |
+| 6 | 天师府 · 张灵玉 | PvP | Tanks/shields |
+| 7 | 秘藏守卫 · 傀儡 | PvE | Item and recovery |
+| 8 | 全性 · 夏禾 | PvP | Assassin dive; item + augment |
+| 9 | 天下会 · 风正豪 | PvP | Frontline; item |
+| 10 | 武侯派 · 王也 | PvP | Time stop/positioning |
+| 11 | 八奇技守卫 · 傀儡 | PvE | Two items + augment |
+| 12 | 天师府 · 张之维 | Boss | Final exam |
+
+## Economy and flow
+
+- Start: 40 HP, 10 gold, level 3, 0 XP.
+- Levels 3–7; XP to next level: 2, 6, 12, 20. Deploy cap equals level.
+- Shop: five cards; free refresh at round start; manual refresh costs 2 gold;
+  4 XP costs 4 gold.
+- Shop odds (percent by cost 1–5):
+
+| Level | 1-cost | 2-cost | 3-cost | 4-cost | 5-cost |
+|---|---:|---:|---:|---:|---:|
+| 3 | 55 | 30 | 15 | 0 | 0 |
+| 4 | 45 | 30 | 20 | 5 | 0 |
+| 5 | 35 | 30 | 24 | 11 | 0 |
+| 6 | 25 | 28 | 30 | 17 | 0 |
+| 7 | 18 | 22 | 30 | 24 | 6 |
+
+Each cost has a finite single-player pool of 30/25/20/15/10 cards. Pools are
+returned on refresh, exhausted costs disappear, and the boss never enters the
+shop.
+
+- Income: `5 + interest + streak + win bonus + augment/synergy gold`.
+- Interest: `floor(gold / 10)`, normally capped at 5; the 命数 augment raises
+  the cap by 2.
+- Streak: two consecutive wins/losses give +1, three or more give +2.
+- Every round: +2 XP. Combat damage: PvE is lower, PvP/Boss higher; a loss deals
+  `max(2, base_damage + surviving_enemies)` and is capped at 14.
+- Timeout/draw: remaining total HP percentage decides; a true draw counts as a
+  small player loss for 2 HP and does not extend the streak.
+- Victory: win round 12. Defeat: HP reaches 0 or round 12 is lost.
+
+## Units
+
+There are 18 purchasable units plus the boss-only 张之维. Five factions and five
+roles are represented. Unit data, ability data, stats, and text all live in
+`game/content.mbt`.
+
+| Id | Unit | Cost | Faction | Role | Ability |
+|---:|---|---:|---|---|---|
+| 0 | 徐三 | 1 | 哪都通 | 守护 | 念力护盾：自身与邻格护盾 |
+| 1 | 徐四 | 1 | 哪都通 | 远程 | 枪火连射：直线物理 |
+| 2 | 苑陶 | 1 | 全性 | 术士 | 机关火：小范围魔法 |
+| 3 | 邓有福 | 1 | 天下会 | 守护 | 护身炁：自身护盾 |
+| 4 | 邓有才 | 1 | 天下会 | 近战 | 蛮冲：单体物理突进 |
+| 5 | 诸葛白 | 1 | 武侯派 | 术士 | 白火：小范围魔法 |
+| 6 | 沈冲 | 2 | 全性 | 远程 | 飞刀：最低 HP 目标 |
+| 7 | 卢爷 | 2 | 天师府 | 守护 | 金光壁：团队减伤 |
+| 8 | 风星潼 | 2 | 天下会 | 远程 | 通灵：召唤/额外伤害 |
+| 9 | 张楚岚 | 2 | 哪都通 | 近战 | 迅雷：突进 + 连锁雷 |
+| 10 | 冯宝宝 | 3 | 哪都通 | 刺客 | 无相斩：突进处决 |
+| 11 | 夏禾 | 3 | 全性 | 刺客 | 刮骨刀：吸血/削攻 |
+| 12 | 张灵玉 | 3 | 天师府 | 术士 | 水脏雷：范围减速 |
+| 13 | 诸葛青 | 3 | 武侯派 | 远程 | 炎爆：范围魔法 |
+| 14 | 风正豪 | 3 | 天下会 | 近战 | 拘灵：范围物理/护盾 |
+| 15 | 王也 | 4 | 武侯派 | 术士 | 风后奇门：大范围控制 |
+| 16 | 张怀义 | 4 | 天师府 | 术士 | 炁体源流：全场魔法 |
+| 17 | 无根生 | 5 | 全性 | 刺客 | 无名之炁：斩杀/重置 |
+| 18 | 张之维 | — | 天师府 | 术士 | Boss only: 天师度，全场雷法 |
+
+Stars: 1/2/3 use unified 1×, 2×, 3.6× base attributes. Selling refunds
+`cost`, `3*cost`, or `9*cost`. Merging prefers a base already deployed or
+equipped, carries its items, and returns extra items to the rail. The bench
+holds nine units; the item rail holds ten; each unit holds three items.
+
+## Synergies
+
+Only distinct deployed unit ids count. A star-up and a bench copy do not add a
+faction/role stack.
+
+Factions (thresholds 2/3/4; 武侯派 only has three members):
+
+| Faction | 2 | 3 | 4 |
+|---|---|---|---|
+| 哪都通 | 10% max-HP shield | 20% shield + 20 start energy | 25% shield + 20 energy + 1 gold per round |
+| 全性 | +15% attack speed, 10% lifesteal | +30% speed, 20% lifesteal | +40% speed, 25% lifesteal, +20% damage to targets below 35% HP |
+| 天师府 | +25 armor / +25 MR | +50 / +50 | +50 / +50 and +15% ability damage |
+| 武侯派 | +20 start energy, +15% AP | +40 energy, +30% AP | — |
+| 天下会 | 8% damage reduction | 16% reduction | 16% reduction + 20% max-HP shield at 50% HP |
+
+Roles (thresholds 2/3):
+
+| Role | 2 | 3 |
+|---|---|---|
+| 近战 | +15 armor, +10% HP | +30 armor, +20% HP |
+| 远程 | +15% AD | +30% AD, +10% attack speed |
+| 术士 | +15% AP | +30% AP, +20 start energy |
+| 刺客 | +15% crit | +30% crit, +30% crit damage |
+| 守护 | +10% HP, 10% shield | +20% HP, 20% shield |
+
+The right rail shows the active tier, the next threshold, and a short effect
+summary. The same computed modifiers are applied in the combat snapshot.
+
+## Items and augments
+
+Items (maximum three per unit; repeated percentage items add in one multiplier
+bucket):
+
+| Item | Effect |
+|---|---|
+| 雷纹符 | +18% attack |
+| 八卦盘 | +22% AP |
+| 护心镜 | +35 armor |
+| 疾风履 | +22% attack speed |
+| 回春囊 | Heal 12% max HP after casting |
+| 聚炁珠 | +35 start energy |
+
+Item drops occur after rounds 3, 5, 7, 9, and 11; round 11 adds one more.
+Augments are offered after rounds 2, 5, 8, and 11:
+
+| Augment | Effect |
+|---|---|
+| 聚财 | +2 gold each round |
+| 淬体 | All units +10% max HP |
+| 通炁 | All units +25 start energy |
+| 杀伐 | All units +12% damage |
+| 疾行 | All units +12% attack speed |
+| 回春 | Heal 6 HP on a combat win |
+| 藏器 | Immediately gain two items |
+| 命数 | Interest cap +2 |
+
+Augments are not UI-only: their effects are folded into `CombatMods` and the
+serialized snapshot, and the run tests assert both the economy and combat
+paths.
+
+## Combat
+
+- Fixed logical rate: 30 ticks/second; maximum 1,350 ticks (45 seconds).
+- Units act in stable `(initiative, team, id)` order. Attack range chooses the
+  nearest legal target; otherwise deterministic BFS/greedy movement advances one
+  cell, and units cannot overlap.
+- Energy: +10 on a basic attack, +5 when damaged, reset on cast; 100 casts the
+  data-driven ability. Abilities cover single-target, area, dash, shield,
+  heal/team buff, beam, control, execute, storm, and team ward categories.
+- Damage: physical uses `100 / (100 + armor)`, magic uses the same formula with
+  MR, critical hits use 1.5× base (modifiable by synergies), and all damage and
+  healing are clamped to finite values. No NaN/Infinity is permitted.
+- Statuses: stun, slow, shield, burn, and lifesteal are tick-counted, not
+  wall-clock counted. Death releases the cell and fades the token.
+- Result: winner, surviving counts, total damage, MVP, and elapsed ticks feed
+  the result screen and state JSON. The boss can be won or lost.
+
+### Time stop and speed
+
+Each battle offers one 奇门·时停. `Q` pauses logical combat; click one of your
+units, then click an empty legal cell or another non-enemy-occupied cell to move
+or swap. Time stop does not consume battle time and cannot be used twice. `F`
+cycles 1×/2×/4×; 4× is the accessible and smoke-test fast path.
+
+### Determinism
+
+`YirenRun::new(seed)` seeds one `Rng` for the run. Shop refreshes, item drops,
+augment choices, AI lineups, and combat all consume deterministic state derived
+from that seed and the round. Combat is a pure fixed-tick simulation; wall-clock
+time only advances presentation animation. The same seed plus the same action
+sequence produces the same shop, AI lineup, and combat result.
+
+The renderer-neutral `CombatSnapshot` contains a stable unit order, HP, energy,
+statuses, and an event log. Painting reads this snapshot; it does not mutate
+rules. This is the interface reserved for a future `moui_3d` battle theater.
+
+## AI
+
+Four named PvP opponents have faction preferences and flavor text; PvE rounds
+use themed lineups; round 12 is a boss lineup. Generators use only the round,
+seed, and their own faction preference. They never inspect the player's board,
+so they cannot counter-pick.
+
+Round cost caps are 1 for round 1, 2 for rounds 2–4, 3 for 5–7, 4 for 8–11, and
+5 for round 12. Gold budgets and unit counts rise by round. The boss has a
+complete seven-unit lineup, a two-star 张之维, at least three items, and strong
+天师府 identities. Re-running the same seed/round returns the same lineup.
+
+## Performance and accessibility
+
+Target: 60 fps in a normal desktop browser at 1280×720. The simulation uses
+fixed logical ticks, the state publisher is coalesced to at most 10 Hz and only
+when the state version changes, and paint avoids full-screen blur/filter and
+per-frame JSON construction. Particles are capped at 160 and damage numbers at
+40. Reduced motion freezes shake and most ambient motion; the title frame is
+byte-for-byte stable across clock advances.
+
+The page provides an `h1`, skip link, canvas `aria-label` and description,
+visible keyboard hints, `aria-keyshortcuts`, a DOM help section, a polite
+`#game-live` region, and `prefers-reduced-motion` handling exposed to MoonBit.
+The browser smoke uses the same normal keys as a player: Enter, buy, auto-deploy,
+Space, and `F` twice to 4×.
+
+Measured performance and accessibility results are recorded in the PR evidence
+and in the generated `artifacts/performance-smoke.json` /
+`artifacts/a11y-smoke.json` reports. The performance gate was not relaxed for
+this entry.
+
+## Tests
+
+`game` tests cover:
+
+- content contracts (18 buyable units, boss, five factions/roles, six items,
+  eight augments, twelve opponents, ability variety);
+- shop odds/pools/refresh/purchase/full bench;
+- interest, streak, XP levels, and round income;
+- merge base selection, item transfer, and star refunds;
+- synergy dedupe, thresholds, and combat modifiers;
+- fixed-tick determinism, finite state, shields, lifesteal, stun, slow, burn,
+  time stop, and boss outcomes;
+- AI same-seed repeatability, unit count, cost caps, budgets, and boss gear;
+- the 12-round flow, augments, victory, defeat, restart;
+- 1280×720 layout rectangles and non-overlap;
+- deterministic auto-deploy under the deploy cap, preferring power/synergies;
+- a deterministic focused buying plan on seed `424242` reaching victory over
+  张之维 with 31 HP.
+
+`paint` tests cover deterministic 1280×720 title/planning frames,
+reduced-motion stability, and the shop/bench/synergy HUD.
+
+## IP and asset policy
+
+This is a non-commercial fan work. Character names and world elements are from
+*The Outcast* / 《一人之下》 and remain the property of the original author and
+rights holders. The project is not affiliated with, sponsored by, or endorsed
+by them. The repository contains no original images, audio, fonts, or other
+licensed assets; all visuals are procedurally drawn by MoonBit + p5. No network
+assets are fetched at runtime.
+
+## Future work
+
+This MVP deliberately does not connect `moui_3d` or WebGPU. A future battle
+theater can consume the existing `CombatSnapshot` and event log: map stable unit
+ids to 3D actors, replay tick events for animation, keep the same rules package,
+and leave Canvas2D as the fallback. That requires a separate WebGPU build and
+compatibility budget, so it is deferred.
+
+Other follow-ups: expand to 30+ units, 20+ items, and 20+ augments; run
+seed-by-seed balance and human playtests; add audio cues and richer hit/skill
+animation; and add drag/touch polish without weakening the keyboard path.

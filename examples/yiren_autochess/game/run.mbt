@@ -1,0 +1,462 @@
+///|
+fn clear_selection(run : YirenRun) -> Unit {
+  run.selection = NoneSelected
+}
+
+///|
+fn begin_fresh_run(run : YirenRun) -> Unit {
+  run.screen = Planning
+  run.help_return = Planning
+  run.round = 1
+  run.phase = Prepare
+  run.hp = MAX_HP
+  run.gold = 10
+  run.level = 3
+  run.xp = 0
+  run.streak = 0
+  run.bench = []
+  run.board = []
+  run.enemy_preview = generate_enemy(1, run.seed)
+  run.items = []
+  run.augments = []
+  run.shop = []
+  run.pool = [30, 25, 20, 15, 10]
+  run.selection = NoneSelected
+  run.hover = Nothing
+  run.pressed = Nothing
+  run.result = None
+  run.augment_choices = []
+  run.pending_augment = false
+  run.combat = None
+  run.speed = 1
+  run.time_stop_active = false
+  run.time_stop_used = false
+  run.time_stop_source = -1
+  run.help_page = 0
+  run.log = []
+  run.time = 0.0
+  run.last_now_ms = 0.0
+  run.has_clock = false
+  run.tick_accumulator = 0.0
+  run.rng = @engine.Rng::new(run.seed)
+  run.state_version = run.state_version + 1
+  ignore(refresh_shop(run, true))
+  run.push_log("第 1 回合 · \{opponent_def(1).name}")
+  run.announcement = "第 1 回合，对手 \{opponent_def(1).name}。购买棋子后迎战。"
+  run.announce_dirty = true
+}
+
+///|
+pub fn start_game(run : YirenRun) -> Bool {
+  if run.screen != Title {
+    return false
+  }
+  begin_fresh_run(run)
+  true
+}
+
+///|
+pub fn YirenRun::start(self : YirenRun) -> Bool {
+  start_game(self)
+}
+
+///|
+pub fn YirenRun::restart(self : YirenRun) -> Unit {
+  self.seed = self.seed + 1U
+  self.next_uid = 1
+  begin_fresh_run(self)
+  self.announcement = "新的一局。第 1 回合，对手 \{opponent_def(1).name}。"
+  self.announce_dirty = true
+}
+
+///|
+pub fn next_round(run : YirenRun) -> Unit {
+  if run.round >= 12 {
+    run.screen = Victory
+    run.phase = Prepare
+    run.bump("十二回合全部通过")
+    return
+  }
+  run.round = run.round + 1
+  run.screen = Planning
+  run.phase = Prepare
+  run.result = None
+  run.combat = None
+  run.augment_choices = []
+  run.pending_augment = false
+  run.selection = NoneSelected
+  run.time_stop_active = false
+  run.time_stop_used = false
+  run.time_stop_source = -1
+  run.tick_accumulator = 0.0
+  ignore(refresh_shop(run, true))
+  run.enemy_preview = generate_enemy(run.round, run.seed)
+  run.push_log("第 \{run.round} 回合 · \{opponent_def(run.round).name}")
+  run.announcement = "第 \{run.round} 回合，对手 \{opponent_def(run.round).name}。"
+  run.announce_dirty = true
+  run.state_version = run.state_version + 1
+}
+
+///|
+pub fn begin_fight(run : YirenRun) -> Bool {
+  if run.screen != Planning || run.phase != Prepare {
+    return false
+  }
+  if run.board.length() == 0 {
+    run.bump("至少上阵一个棋子，或按 A 一键布阵")
+    return false
+  }
+  let enemy = generate_enemy(run.round, run.seed)
+  let seed = run.seed ^ (run.round.to_int().reinterpret_as_uint() * 104729U)
+  let combat = create_combat(run, run.board.copy(), enemy, run.round, seed)
+  run.combat = Some(combat)
+  run.screen = Combat
+  run.phase = Fight
+  run.selection = NoneSelected
+  run.time_stop_active = false
+  run.time_stop_used = false
+  run.time_stop_source = -1
+  run.tick_accumulator = 0.0
+  let opponent = opponent_def(run.round)
+  run.push_log("迎战 \{opponent.name} · \{opponent.trait_text}")
+  run.announcement = "战斗开始，对手 \{opponent.name}。空格继续，Q 使用时停，F 切换速度。"
+  run.announce_dirty = true
+  run.state_version = run.state_version + 1
+  true
+}
+
+///|
+pub fn step_combat(run : YirenRun) -> Unit {
+  if run.screen != Combat {
+    return
+  }
+  match run.combat {
+    None => ()
+    Some(state) => {
+      if state.done {
+        finish_combat(run)
+        return
+      }
+      step_combat_state(state)
+      if state.done {
+        finish_combat(run)
+      } else {
+        run.state_version = run.state_version + 1
+      }
+    }
+  }
+}
+
+///|
+fn apply_combat_augments(run : YirenRun, win : Bool) -> Unit {
+  if win && run.augments.contains(5) {
+    let healed = (MAX_HP - run.hp).min(6)
+    run.hp = run.hp + healed
+    if healed > 0 {
+      run.push_log("卦象·回春：回复 \{healed} 命数")
+    }
+  }
+}
+
+///|
+fn drop_round_items(run : YirenRun) -> Unit {
+  if run.round == 3 ||
+    run.round == 5 ||
+    run.round == 7 ||
+    run.round == 9 ||
+    run.round == 11 {
+    ignore(grant_item(run))
+  }
+  if run.round == 11 {
+    ignore(grant_item(run))
+  }
+}
+
+///|
+pub fn finish_combat(run : YirenRun) -> Unit {
+  if run.screen != Combat {
+    return
+  }
+  let state = match run.combat {
+    None => return
+    Some(state) => state
+  }
+  let opponent = opponent_def(run.round)
+  let snapshot = state.snapshot()
+  let win = state.done && state.winner == 1
+  let draw = state.done && state.winner == 0
+  let enemy_alive = snapshot.enemy_alive
+  let mut damage = if win {
+    0
+  } else if draw {
+    2
+  } else {
+    (opponent.base_damage + enemy_alive).max(2).min(14)
+  }
+  if !state.done {
+    damage = 0
+  }
+  run.hp = (run.hp - damage).max(0)
+  update_streak(run, win, draw)
+  let (base, interest, streak_bonus, win_bonus) = round_income(run, win)
+  let reward = base + interest + streak_bonus + win_bonus
+  run.gold = run.gold + reward
+  add_xp(run, 2)
+  apply_combat_augments(run, win)
+  drop_round_items(run)
+  run.result = Some({
+    round: run.round,
+    win,
+    draw,
+    damage,
+    base_reward: base + win_bonus,
+    interest,
+    streak_reward: streak_bonus,
+    win_reward: win_bonus,
+    player_alive: snapshot.player_alive,
+    enemy_alive,
+    total_damage: snapshot.player_damage,
+    mvp_name: state.mvp_name(),
+    seconds: snapshot.seconds,
+    opponent_name: opponent.name,
+  })
+  run.screen = Result
+  run.phase = Prepare
+  run.time_stop_active = false
+  run.selection = NoneSelected
+  run.pending_augment = run.round == 2 ||
+    run.round == 5 ||
+    run.round == 8 ||
+    run.round == 11
+  let label = if win { "胜利" } else if draw { "平局" } else { "失败" }
+  run.push_log("\{label}：扣 \{damage} 命数，获得 \{reward} 炁币")
+  run.announcement = "\{label}。扣 \{damage} 命数，获得 \{reward} 炁币。"
+  run.announce_dirty = true
+  run.state_version = run.state_version + 1
+}
+
+///|
+fn generate_augment_choices(run : YirenRun) -> Unit {
+  let pool : Array[Int32] = []
+  for index in 0..<augment_count() {
+    if !run.augments.contains(index) {
+      pool.push(index)
+    }
+  }
+  let choices : Array[Int32] = []
+  while choices.length() < 3 && pool.length() > 0 {
+    let index = run.rng.int_range(0, pool.length())
+    choices.push(pool.remove(index))
+  }
+  run.augment_choices = choices
+}
+
+///|
+pub fn proceed_result(run : YirenRun) -> Bool {
+  if run.screen != Result {
+    return false
+  }
+  let result = match run.result {
+    None => return false
+    Some(result) => result
+  }
+  if run.round == 12 {
+    if result.win {
+      run.screen = Victory
+      run.phase = Prepare
+      run.bump("击败张之维，通关异人棋局")
+    } else {
+      run.screen = GameOver
+      run.phase = Prepare
+      run.bump("最终考试失败")
+    }
+    return true
+  }
+  if run.hp <= 0 {
+    run.screen = GameOver
+    run.phase = Prepare
+    run.bump("命数耗尽")
+    return true
+  }
+  if run.pending_augment {
+    generate_augment_choices(run)
+    run.screen = Augment
+    run.phase = Prepare
+    run.selection = NoneSelected
+    run.bump("卦象三选一：选择这一路的走向")
+    return true
+  }
+  next_round(run)
+  true
+}
+
+///|
+pub fn choose_augment(run : YirenRun, choice_index : Int32) -> Bool {
+  if run.screen != Augment {
+    return false
+  }
+  if choice_index < 0 || choice_index >= run.augment_choices.length() {
+    return false
+  }
+  let id = run.augment_choices[choice_index]
+  let def = augment_def(id)
+  run.augments.push(id)
+  match def.kind {
+    GrantItems => grant_items(run, 2)
+    _ => ()
+  }
+  run.augment_choices = []
+  run.pending_augment = false
+  run.push_log("卦象 · \{def.name}：\{def.description}")
+  run.announcement = "选择卦象 \{def.name}，\{def.description}。"
+  run.announce_dirty = true
+  next_round(run)
+  run.state_version = run.state_version + 1
+  true
+}
+
+///|
+pub fn YirenRun::advance(self : YirenRun, now_ms : Double) -> Unit {
+  if now_ms.is_nan() || now_ms.is_inf() {
+    return
+  }
+  if !self.has_clock {
+    self.has_clock = true
+    self.last_now_ms = now_ms
+    return
+  }
+  let delta_ms = (now_ms - self.last_now_ms).max(0.0).min(100.0)
+  self.last_now_ms = now_ms
+  // Reduced motion keeps every presentation clock fixed so repeated frames of
+  // the title and result screens are byte-for-byte stable. Logical combat
+  // ticks below still advance because they are not wall-clock rules.
+  if !self.reduced_motion {
+    self.time = self.time + delta_ms / 1000.0
+  }
+  if self.screen != Combat || self.time_stop_active {
+    return
+  }
+  self.tick_accumulator = self.tick_accumulator +
+    delta_ms *
+    self.speed.to_double() *
+    COMBAT_TICKS_PER_SECOND.to_double() /
+    1000.0
+  let mut guard_count = 0
+  while self.tick_accumulator >= 1.0 &&
+        self.screen == Combat &&
+        guard_count < 120 {
+    self.tick_accumulator = self.tick_accumulator - 1.0
+    step_combat(self)
+    guard_count = guard_count + 1
+  }
+}
+
+///|
+pub fn YirenRun::step_planning(self : YirenRun, delta_ms : Double) -> Unit {
+  if delta_ms.is_nan() || delta_ms.is_inf() {
+    return
+  }
+  self.time = self.time + delta_ms.max(0.0).min(100.0) / 1000.0
+}
+
+///|
+pub fn cycle_speed(run : YirenRun) -> Unit {
+  run.speed = match run.speed {
+    1 => 2
+    2 => 4
+    _ => 1
+  }
+  run.bump("战斗速度 \{run.speed}×")
+}
+
+///|
+pub fn activate_time_stop(run : YirenRun) -> Bool {
+  if run.screen != Combat || run.time_stop_used {
+    run.bump("本场时停已用过")
+    return false
+  }
+  if run.time_stop_active {
+    run.time_stop_active = false
+    run.time_stop_source = -1
+    run.bump("奇门时停取消")
+    return true
+  }
+  run.time_stop_active = true
+  run.time_stop_source = -1
+  run.bump(
+    "奇门时停：点击己方棋子，再点空格或己方棋子换位",
+  )
+  true
+}
+
+///|
+pub fn time_stop_click(run : YirenRun, pos : Int32) -> Bool {
+  if run.screen != Combat || !run.time_stop_active {
+    return false
+  }
+  let state = match run.combat {
+    None => return false
+    Some(state) => state
+  }
+  if run.time_stop_source < 0 {
+    let uid = unit_at_pos(state, pos)
+    if uid < 0 {
+      run.bump("先点击一个己方棋子")
+      return false
+    }
+    let index = unit_index(state, uid)
+    if index < 0 || state.units[index].team != 0 {
+      run.bump("只能选择己方棋子")
+      return false
+    }
+    run.time_stop_source = pos
+    run.bump("已选中己方棋子，再点目标格")
+    return true
+  }
+  let source = run.time_stop_source
+  if time_stop_move(state, source, pos) {
+    run.time_stop_source = -1
+    run.time_stop_active = false
+    run.time_stop_used = true
+    run.tick_accumulator = 0.0
+    run.bump("奇门时停完成，继续战斗")
+    run.state_version = run.state_version + 1
+    true
+  } else {
+    run.bump("目标格不可用")
+    false
+  }
+}
+
+///|
+pub fn open_help(run : YirenRun) -> Unit {
+  if run.screen == Help {
+    return
+  }
+  run.help_return = run.screen
+  run.screen = Help
+  run.bump("玩法说明")
+}
+
+///|
+pub fn close_help(run : YirenRun) -> Unit {
+  if run.screen != Help {
+    return
+  }
+  run.screen = run.help_return
+  run.bump("关闭玩法说明")
+}
+
+///|
+pub fn help_page(run : YirenRun, delta : Int32) -> Unit {
+  if run.screen != Help {
+    return
+  }
+  run.help_page = (run.help_page + delta).max(0).min(3)
+  run.bump("玩法说明第 \{run.help_page + 1} 页")
+}
+
+///|
+pub fn toggle_mute(run : YirenRun) -> Unit {
+  run.set_muted(!run.muted)
+}

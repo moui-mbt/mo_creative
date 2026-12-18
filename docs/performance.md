@@ -1,6 +1,6 @@
 # Performance and soak quality gates
 
-This page documents the repeatable performance checks for the thirteen showcase
+This page documents the repeatable performance checks for the fourteen showcase
 entries and the deterministic native/wasm-gc soak checks for the reusable core.
 The checks are regression gates, not a claim that every device or host reaches a
 particular frame rate.
@@ -19,8 +19,8 @@ For each entry the script:
    them;
 3. records 120 measured frame intervals and reports average FPS, p50, p95, and
    the longest interval;
-4. for `frame-player` and `particle-type`, runs an additional 600 target frames
-   as a short sustained soak;
+4. for `frame-player`, `particle-type`, and `yiren-autochess`, runs an
+   additional 600 target frames as a short sustained soak;
 5. for `image-playground`, cycles Invert, Threshold, Blur, and Grayscale at
    about 120 ms intervals during the measured run, so filter switching and
    redraw are included in the frame statistics;
@@ -54,7 +54,7 @@ shared, and occasionally noisy.
 | Average FPS | ≥ 20 |
 | p95 frame interval | ≤ 100 ms |
 | Longest frame interval | ≤ 500 ms |
-| Sustained JS heap growth (`frame-player`, `particle-type`) | ≤ 24 MiB |
+| Sustained JS heap growth (`frame-player`, `particle-type`, `yiren-autochess`) | ≤ 24 MiB |
 
 The heap figure is the change in the post-GC JavaScript heap between the start
 and end of the 600-frame run. It is not wasm linear memory, native allocation,
@@ -64,7 +64,7 @@ invented data; the CDP heap sample remains the primary source.
 
 ## Local 60 FPS target
 
-The CI floor is not the product target. On a local 60 Hz desktop, the seven
+The CI floor is not the product target. On a local 60 Hz desktop, the
 game/sketch entries should normally run near 60 FPS with p95 interval near one
 display interval. A reasonable local regression target is average FPS near 60
 and p95 below roughly two display intervals (33.3 ms), but this target is not

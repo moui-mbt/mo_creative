@@ -174,6 +174,26 @@ MoonBit capabilities. No dates are promised.
   commit and the generic-motion-only boundary. No MoEngine assets, levels, RPG
   rules, `.pak` cartridges, Python generators, or `vendor/MoUI` were copied.
 
+### P4.1: Yiren Autochess vertical slice
+
+- Added the fourteenth showcase entry, `yiren-autochess`, at
+  `_site/games/yiren-autochess/index.html` without changing the existing
+  thirteen URLs, ids, titles, state keys, or default behavior.
+- Implemented a 12-round single-player autochess in pure MoonBit: finite shop
+  pools and odds, economy/XP/streak, star merging, five factions and five roles,
+  six items, eight augments, deterministic AI, fixed-tick combat with statuses,
+  one time stop, a boss round, and victory/defeat/restart.
+- Added the renderer-neutral `CombatSnapshot`/event log, a deterministic full-run
+  test (seed 424242, victory with 31 HP), and 1280×720 layout/hit tests.
+- Added additive 1280×720 host capabilities (`new_sized`, `publish_state`,
+  `announce`, `prefers_reduced_motion`, runtime size/state attributes), compact
+  10 Hz state publishing, reduced-motion freezing, and a procedural ink/talisman
+  p5 visual system.
+- Integrated the entry into packaging, showcase manifest, browser smoke,
+  performance/accessibility harnesses, CI, README/README.mbt, API docs,
+  compatibility/changelog, screenshot generation, and
+  [`yiren-autochess.md`](yiren-autochess.md).
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed
@@ -245,6 +265,16 @@ MoonBit capabilities. No dates are promised.
 ## Later
 
 These items are candidates, not commitments. Their order is indicative.
+
+### Yiren Autochess follow-ups
+
+- Expand content from 18 purchasable units, 6 items, and 8 augments toward 30+
+  units, 20+ items, and 20+ augments after the current rules prove stable.
+- Run seed-by-seed balance and human playtests beyond the deterministic focused
+  roster; tune economy and encounter pressure without weakening determinism.
+- Add audio cues, richer skill animation, drag/touch polish, and a
+  `moui_3d`/WebGPU battle theater that consumes the existing combat snapshot
+  and event log while keeping Canvas2D as the fallback.
 
 ### Remaining host work
 
