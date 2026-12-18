@@ -63,6 +63,14 @@
 
     event.preventDefault();
     dismissActiveRun();
+    const loading = document.createElement("div");
+    loading.className = "run-loading";
+    loading.setAttribute("role", "status");
+    loading.textContent = "正在载入演示…";
+    const clearLoading = () => {
+      loading.remove();
+      stage.removeAttribute("aria-busy");
+    };
     const iframe = document.createElement("iframe");
     iframe.src = src;
     iframe.title =
@@ -80,13 +88,16 @@
     close.textContent = closeLabel;
     close.setAttribute("aria-label", "关闭演示，返回预览");
     close.addEventListener("click", () => {
+      clearLoading();
       iframe.remove();
       close.remove();
       link.hidden = false;
       link.focus({ preventScroll: true });
     });
+    iframe.addEventListener("load", clearLoading, { once: true });
     link.hidden = true;
-    stage.append(iframe, close);
+    stage.setAttribute("aria-busy", "true");
+    stage.append(loading, iframe, close);
     iframe.tabIndex = 0;
     iframe.focus();
   });
