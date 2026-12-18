@@ -48,6 +48,10 @@ project follows the 0.x compatibility policy in
   `npm run smoke` checks the label, target size, teardown, and focus
   restoration. Activating a second demo dismisses the previous iframe so only
   one high-frame-rate demo runs at a time.
+- The shared Canvas2D host now accepts pointer actions only from the primary
+  button and the active pointer. Right-clicks and secondary touch points no
+  longer trigger game actions or release an in-progress pointer; browser smoke
+  covers a right-click on the Yiren Autochess title action.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
