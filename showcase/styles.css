@@ -623,6 +623,40 @@ main {
   background: #05070c;
 }
 
+.run-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid rgba(189, 239, 255, 0.34);
+  border-radius: 999px;
+  background: rgba(7, 10, 17, 0.84);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.run-close:hover {
+  border-color: var(--accent);
+  background: rgba(15, 23, 35, 0.94);
+}
+
+.run-close:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .run-poster {
   position: absolute;
   inset: 0;
@@ -1260,6 +1294,11 @@ main {
 
   .site-nav a {
     white-space: nowrap;
+  }
+
+  .run-close {
+    min-height: 44px;
+    padding: 10px 16px;
   }
 
   .sketch-card,

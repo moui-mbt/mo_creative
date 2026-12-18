@@ -43,12 +43,16 @@ project follows the 0.x compatibility policy in
   that scrolls away instead of covering content. The desktop gallery no longer
   leaves a half-row gap after the third sketch card, and the layout avoids
   horizontal overflow across the tested desktop and mobile breakpoints.
+- Inline showcase demos now expose a visible `关闭演示` control. Activating it
+  removes the iframe, restores the poster link, and returns keyboard focus;
+  `npm run smoke` checks the label, target size, teardown, and focus
+  restoration.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
   poster assets in addition to PNG.
 - `npm run a11y` now scans the showcase home page at desktop and mobile widths
-  in addition to the thirteen entry pages.
+  in addition to the fourteen entry pages.
 - The shared Canvas2D host now caches uploaded images by content digest, with
   an eight-entry / 32 MiB LRU bound, and draws committed entries from dedicated
   offscreen canvases. An unchanged image now skips the full `to_rgba()` copy and

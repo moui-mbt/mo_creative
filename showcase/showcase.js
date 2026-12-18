@@ -1,6 +1,7 @@
 (() => {
   const runSelector = "a[data-run-iframe]";
   const posterSelector = "img[data-poster-src]";
+  const closeLabel = "关闭演示";
   const markPosterLoaded = image => {
     image.classList.add("is-loaded");
     image.closest(".run-poster")?.setAttribute("data-poster-loaded", "");
@@ -66,8 +67,19 @@
       link.dataset.runReferrerpolicy || "no-referrer";
     iframe.loading = "eager";
     iframe.className = "run-iframe";
-    link.remove();
-    stage.append(iframe);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "run-close";
+    close.textContent = closeLabel;
+    close.setAttribute("aria-label", "关闭演示，返回预览");
+    close.addEventListener("click", () => {
+      iframe.remove();
+      close.remove();
+      link.hidden = false;
+      link.focus({ preventScroll: true });
+    });
+    link.hidden = true;
+    stage.append(iframe, close);
     iframe.tabIndex = 0;
     iframe.focus();
   });
