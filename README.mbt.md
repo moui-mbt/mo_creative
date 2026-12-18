@@ -302,9 +302,10 @@ into `p5.Image`, and draws them through `Sketch::image` /
 controls. PNG snapshots and WebM recording are browser-host features backed by
 `toBlob` / `captureStream` + `MediaRecorder`; there is no MoonBit decoder.
 
-APIs: `Image::from_rgba`, `Image::to_rgba`, `Image::get_pixel`,
-`Image::set_pixel`, `Rgba`, `Sketch::image`, and the shared Canvas2D surface.
-See [`docs/video.md`](docs/video.md) for the frame contract and export support.
+APIs: `Image::from_rgba`, `Image::to_rgba`, `Image::content_digest`,
+`Image::get_pixel`, `Image::set_pixel`, `Rgba`, `Sketch::image`, and the shared
+Canvas2D surface. See [`docs/video.md`](docs/video.md) for the frame contract
+and export support.
 
 ### Video Player
 
@@ -337,7 +338,9 @@ erode, and dilate for the existing `Filter` enum. `Image::filter` and the named
 wrappers return independent copies; `filter_in_place` mutates. Invalid
 parameters raise `ImageError::InvalidFilter` before changing pixels. The page
 adds filter/strength controls, reset, and browser PNG export with accessible
-names and reduced-motion behavior. See [`docs/image.md`](docs/image.md) and
+names and reduced-motion behavior. The shared host caches uploaded images by
+`Image::content_digest()`, so an unchanged filtered frame does not repeat the
+RGBA export or chunk upload. See [`docs/image.md`](docs/image.md) and
 [`examples/image_playground/assets/README.md`](examples/image_playground/assets/README.md).
 
 ### Typography Playground
@@ -426,11 +429,12 @@ They remain examples and do not define the kit's public API.
   Canvas2D `measureText`; `Recorder`/`NullSurface` use a deterministic
   equal-advance fallback that is not real font measurement.
 - **Image**: a CPU-backed RGBA8 container with `Image::new`, `from_rgba`,
-  `copy`, `width`, `height`, `to_rgba`, `get_pixel`, `set_pixel`, and `Rgba`,
-  plus `filter` / `filter_in_place` and named grayscale, invert, threshold, and
-  blur methods. Filters clamp channels, preserve or blur alpha according to the
-  filter, and raise `ImageError::InvalidFilter` on invalid parameters. There is
-  still no image decoder or `loadImage`; the browser host decodes files.
+  `copy`, `width`, `height`, `to_rgba`, `content_digest`, `get_pixel`,
+  `set_pixel`, and `Rgba`, plus `filter` / `filter_in_place` and named
+  grayscale, invert, threshold, and blur methods. Filters clamp channels,
+  preserve or blur alpha according to the filter, and raise
+  `ImageError::InvalidFilter` on invalid parameters. There is still no image
+  decoder or `loadImage`; the browser host decodes files.
 
 ## Creative core
 

@@ -27,15 +27,6 @@ pub fn VideoPlayer::new() -> VideoPlayer {
 }
 
 ///|
-fn frame_digest(bytes : Bytes) -> UInt32 {
-  let mut hash = 2_166_136_261U
-  for byte in bytes {
-    hash = (hash ^ byte.to_int().reinterpret_as_uint()) * 16_777_619U
-  }
-  hash
-}
-
-///|
 /// Replaces the displayed frame with a copied RGBA8 frame and records the
 /// browser media timestamp. Invalid dimensions or lengths raise
 /// `ImageError`; the previous frame and timestamp remain current on failure.
@@ -56,7 +47,7 @@ pub fn VideoPlayer::set_frame(
   } else {
     media_time_ms.max(0.0)
   }
-  self.digest_ = frame_digest(image.to_rgba())
+  self.digest_ = image.content_digest().to_uint()
 }
 
 ///|

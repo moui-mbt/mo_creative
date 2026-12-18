@@ -198,6 +198,7 @@ pub struct Image {
   // private fields
 }
 pub fn Image::blur(Self, Double) -> Self raise ImageError
+pub fn Image::content_digest(Self) -> UInt64
 pub fn Image::copy(Self) -> Self
 pub fn Image::draw_as_image(Self, Sketch, Double, Double, Double, Double, Double, Color?) -> Unit
 pub fn Image::filter(Self, Filter) -> Self raise ImageError

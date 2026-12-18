@@ -26,6 +26,11 @@ project follows the 0.x compatibility policy in
   CI now include the fourteenth entry. `docs/yiren-autochess.md`,
   `examples/yiren_autochess/README.md`, and the `docs/images/yiren-autochess.png`
   screenshot document the MVP and its fan-work/IP boundary.
+- `p5.Image::content_digest()` returns a lazily computed 64-bit fingerprint of
+  the current RGBA pixels. Its low 32 bits match the existing frame, video, and
+  image-playground FNV-1a digests, while hosts can use the full value as an
+  upload-cache key. Pixel writes, `resize`, and in-place filters invalidate the
+  fingerprint; `copy` preserves it.
 
 ### Changed
 
@@ -33,6 +38,34 @@ project follows the 0.x compatibility policy in
   version changes, exposes reduced motion to MoonBit, and freezes the
   presentation clock under reduced motion. Existing showcase URLs, ids,
   titles, and lifecycle behavior remain unchanged.
+- Refreshed the showcase with a responsive six-column bento gallery, sticky
+  desktop navigation, share-image metadata, and a wrapping mobile navigation
+  that scrolls away instead of covering content. The desktop gallery no longer
+  leaves a half-row gap after the third sketch card, and the layout avoids
+  horizontal overflow across the tested desktop and mobile breakpoints.
+- `npm run smoke:screenshots` now forces every deferred poster to load and
+  decode and waits for the live hero demo before capturing the full-page
+  showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
+  poster assets in addition to PNG.
+- `npm run a11y` now scans the showcase home page at desktop and mobile widths
+  in addition to the thirteen entry pages.
+- The shared Canvas2D host now caches uploaded images by content digest, with
+  an eight-entry / 32 MiB LRU bound, and draws committed entries from dedicated
+  offscreen canvases. An unchanged image now skips the full `to_rgba()` copy and
+  the 28,800 chunk calls previously made for every 640×360 frame. Local Image
+  Playground runs improved from roughly 35 FPS to roughly 40 FPS; the 32-byte
+  image-upload ABI is unchanged.
+- The shared Canvas2D host now uses `medium` image smoothing instead of `high`.
+  High-quality resampling made the low-resolution image upscales miss every
+  second vsync in software-rendered Chromium. The local gate moved Host Frame
+  Player from 39.78 FPS / 33.4 ms p95 to 59.90 FPS / 16.7 ms p95 and Image
+  Playground from 40.22 FPS / 33.4 ms p95 to 60.00 FPS / 16.7 ms p95.
+- `npm run smoke` now asserts that a stable Image Playground frame keeps
+  recording cache hits without additional uploads, and that active and idle
+  image-cache buffers stay within their configured bounds after more than eight
+  distinct digests force LRU eviction. It also records the canvas smoothing
+  quality, enforces a 25 ms host-frame generation/upload budget, and exercises
+  runtime frame-size changes.
 
 ## [0.1.4] - 2026-12-18
 

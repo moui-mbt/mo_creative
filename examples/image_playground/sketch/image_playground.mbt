@@ -67,15 +67,6 @@ pub fn ImagePlayground::new() -> ImagePlayground {
 }
 
 ///|
-fn image_digest(bytes : Bytes) -> UInt32 {
-  let mut hash = 2_166_136_261U
-  for byte in bytes {
-    hash = (hash ^ byte.to_int().reinterpret_as_uint()) * 16_777_619U
-  }
-  hash
-}
-
-///|
 fn validate_strength(strength : Double) -> Unit raise @p5.ImageError {
   if strength.is_nan() || strength < 0.0 || strength > 1.0 {
     raise @p5.ImageError::InvalidFilter(
@@ -154,7 +145,7 @@ pub fn ImagePlayground::set_image(
   self.width_ = width
   self.height_ = height
   self.frame_count_ = self.frame_count_ + 1
-  self.digest_ = image_digest(display.to_rgba())
+  self.digest_ = display.content_digest().to_uint()
 }
 
 ///|
@@ -224,7 +215,7 @@ pub fn ImagePlayground::set_selection(
     Some(source) => {
       let display = filtered_image(source, filter, strength)
       self.display_ = Some(display)
-      self.digest_ = image_digest(display.to_rgba())
+      self.digest_ = display.content_digest().to_uint()
     }
     None => ()
   }

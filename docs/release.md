@@ -195,7 +195,10 @@ The smoke test reads the manifest and checks the index, all thirteen entries,
 canvas dimensions, non-blank pixels, page errors, and failed requests. It also
 checks the first-load contract: at most one live iframe initially, five primary
 nav links, nine poster runners, modifier-click behavior, and mobile canvas
-visibility. The frame-card assertion rejects any poster/copy overlap.
+visibility. Responsive checks at 1440, 1280, 1100, 1000, 960, 760, and 390 px
+reject horizontal overflow, half-row gallery gaps, horizontal mobile
+navigation, and poster/copy overlap. The home check also verifies the
+share-image metadata.
 
 Then verify the production Pages deployment:
 

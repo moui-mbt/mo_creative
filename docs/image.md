@@ -116,6 +116,13 @@ let independent = image.to_rgba()
 - invalid filter parameters raise `ImageError::InvalidFilter(message)` before
   any pixel is modified.
 
+`Image::content_digest()` returns a cache-friendly 64-bit fingerprint of the
+current RGBA bytes. Its low 32 bits match the frame, video, and image-playground
+FNV-1a digests; the full value also distinguishes otherwise similar pixel
+streams. The digest is computed lazily and invalidated by pixel writes,
+`resize`, and in-place filters, while `copy` preserves it. Hosts can use it to
+skip `to_rgba()` and upload work when the image content has not changed.
+
 ## Filters
 
 The p5-style entry point is `Image::filter`, which returns an independent
@@ -178,6 +185,10 @@ Filter details:
 2. uploads the 640×360 RGBA buffer through the chunk ABI;
 3. MoonBit stores the source and rebuilds a filtered display image;
 4. draws the display image scaled to the 960×540 canvas.
+
+The shared browser host keys its upload cache by `Image::content_digest()` and
+draws cached entries from offscreen canvases, so repeated frames of the same
+filtered image do not repeat the RGBA export or chunk upload.
 
 The page exposes a filter `<select>`, a strength/parameter range, a reset
 button, and a PNG export button. All are native keyboard-focusable controls
