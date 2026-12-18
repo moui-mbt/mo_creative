@@ -47,6 +47,45 @@
     }
   }
 
+  const heroFrame = document.querySelector(".hero-demo-frame");
+  const heroIframe = heroFrame?.querySelector("iframe");
+  const heroNeedsTap =
+    window.matchMedia?.("(hover: none), (pointer: coarse)").matches ||
+    window.innerWidth < 761;
+  if (heroFrame && heroIframe && heroNeedsTap) {
+    heroFrame.classList.add("is-touch-guarded");
+    const activate = document.createElement("button");
+    activate.type = "button";
+    activate.className = "hero-activate";
+    activate.setAttribute(
+      "aria-label",
+      `点按互动：${heroIframe.title || "Mo Creative 实时演示"}`,
+    );
+    const activateLabel = document.createElement("span");
+    activateLabel.className = "hero-activate-label";
+    activateLabel.textContent = "点按互动";
+    activate.append(activateLabel);
+    const deactivate = document.createElement("button");
+    deactivate.type = "button";
+    deactivate.className = "hero-deactivate";
+    deactivate.textContent = "结束互动";
+    deactivate.setAttribute("aria-label", "结束互动，恢复页面浏览");
+    deactivate.hidden = true;
+    const setHeroInteractive = interactive => {
+      heroFrame.classList.toggle("is-interactive", interactive);
+      activate.hidden = interactive;
+      deactivate.hidden = !interactive;
+      if (interactive) {
+        heroIframe.focus({ preventScroll: true });
+      } else {
+        activate.focus({ preventScroll: true });
+      }
+    };
+    activate.addEventListener("click", () => setHeroInteractive(true));
+    deactivate.addEventListener("click", () => setHeroInteractive(false));
+    heroFrame.append(activate, deactivate);
+  }
+
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0) {
       return;

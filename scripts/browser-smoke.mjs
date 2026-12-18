@@ -2553,6 +2553,30 @@ window.toy = {
             (document.querySelector(selector)?.getBoundingClientRect().height ??
               0) * 10,
           ) / 10;
+        const heroGuard = (() => {
+          const frame = document.querySelector(".hero-demo-frame");
+          const iframe = frame?.querySelector("iframe");
+          const overlay = frame?.querySelector(".hero-activate");
+          const close = frame?.querySelector(".hero-deactivate");
+          const iframeRect = iframe?.getBoundingClientRect();
+          const hit = iframeRect
+            ? document.elementFromPoint(
+                iframeRect.left + iframeRect.width / 2,
+                iframeRect.top + iframeRect.height / 2,
+              )
+            : null;
+          return {
+            guarded: frame?.classList.contains("is-touch-guarded") ?? false,
+            overlayVisible:
+              overlay instanceof HTMLElement &&
+              overlay.getBoundingClientRect().width > 0,
+            closeHidden: close?.hidden ?? null,
+            iframePointerEvents: iframe
+              ? getComputedStyle(iframe).pointerEvents
+              : null,
+            centerHitsOverlay: hit === overlay || overlay?.contains(hit),
+          };
+        })();
         return {
           viewport: { width: innerWidth, height: innerHeight },
           h1Top: Math.round(h1.top),
@@ -2586,6 +2610,7 @@ window.toy = {
               ) * 10,
             ) / 10,
           },
+          heroGuard,
           playLinkVisible: navLinkWidth("#play") > 0,
           gamesLinkVisible: navLinkWidth("#games") > 0,
           posterImagesWithSrc: document.querySelectorAll(
@@ -2623,6 +2648,67 @@ window.toy = {
       if (Object.values(mobileHero.targets).some(height => height < 44)) {
         fail(
           `showcase index: mobile touch targets must be at least 44px high: ${JSON.stringify(mobileHero.targets)}`,
+        );
+      }
+      if (
+        !mobileHero.heroGuard.guarded ||
+        !mobileHero.heroGuard.overlayVisible ||
+        mobileHero.heroGuard.closeHidden !== true ||
+        mobileHero.heroGuard.iframePointerEvents !== "none" ||
+        !mobileHero.heroGuard.centerHitsOverlay
+      ) {
+        fail(
+          `showcase index: mobile hero must start behind a scroll-safe activation guard: ${JSON.stringify(mobileHero.heroGuard)}`,
+        );
+      }
+      await mobilePage.locator(".hero-activate").click();
+      const heroActive = await mobilePage.evaluate(() => {
+        const frame = document.querySelector(".hero-demo-frame");
+        const iframe = frame?.querySelector("iframe");
+        const close = frame?.querySelector(".hero-deactivate");
+        return {
+          interactive: frame?.classList.contains("is-interactive") ?? false,
+          iframePointerEvents: iframe
+            ? getComputedStyle(iframe).pointerEvents
+            : null,
+          closeVisible: close ? !close.hidden : false,
+          iframeFocused: document.activeElement === iframe,
+        };
+      });
+      if (
+        !heroActive.interactive ||
+        heroActive.iframePointerEvents !== "auto" ||
+        !heroActive.closeVisible ||
+        !heroActive.iframeFocused
+      ) {
+        fail(
+          `showcase index: mobile hero activation did not enable interaction: ${JSON.stringify(heroActive)}`,
+        );
+      }
+      await mobilePage.locator(".hero-deactivate").click();
+      const heroRestored = await mobilePage.evaluate(() => {
+        const frame = document.querySelector(".hero-demo-frame");
+        const iframe = frame?.querySelector("iframe");
+        const overlay = frame?.querySelector(".hero-activate");
+        return {
+          interactive: frame?.classList.contains("is-interactive") ?? true,
+          iframePointerEvents: iframe
+            ? getComputedStyle(iframe).pointerEvents
+            : null,
+          overlayVisible:
+            overlay instanceof HTMLElement &&
+            overlay.getBoundingClientRect().width > 0,
+          overlayFocused: document.activeElement === overlay,
+        };
+      });
+      if (
+        heroRestored.interactive ||
+        heroRestored.iframePointerEvents !== "none" ||
+        !heroRestored.overlayVisible ||
+        !heroRestored.overlayFocused
+      ) {
+        fail(
+          `showcase index: mobile hero did not restore the activation guard: ${JSON.stringify(heroRestored)}`,
         );
       }
       if (
