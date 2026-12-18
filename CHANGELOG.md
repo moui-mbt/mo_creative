@@ -65,6 +65,10 @@ project follows the 0.x compatibility policy in
   brand, primary navigation, hero secondary action, and frame fullscreen/open
   links while keeping the frame bars compact. The playable section copy now
   correctly says six games and introduces Moon Runner separately.
+- Interactive controls on the entry pages now meet the 24×24 minimum target
+  size: the frame, video, image, typography, and audio sliders reserve 24 px of
+  height, and the video loop checkbox is 24×24. Browser smoke checks every
+  visible input, select, and button on all fourteen entries.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
