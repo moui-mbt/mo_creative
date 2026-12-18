@@ -33,6 +33,12 @@ Browser smoke also requires the header brand, five primary nav links, hero
 secondary action, frame fullscreen/open links, and card `全屏运行`/`源码` links
 to stay at least 44 px high at 390 px.
 
+The live hero demo starts behind a scroll-safe activation guard on coarse
+pointers and mobile widths, so swipes scroll the page instead of being captured
+by the demo canvas. Activating the guard enables iframe interaction and exposes
+a `结束互动` control that restores the guard; browser smoke verifies the hit
+target, focus transfer, and restoration at 390 px.
+
 Activated posters also expose a polite `正在载入演示…` status and mark their
 stage `aria-busy` until the iframe load event or the close control clears it;
 `npm run smoke` covers that transient state. If the iframe does not load within
