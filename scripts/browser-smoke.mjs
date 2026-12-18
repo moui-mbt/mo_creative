@@ -2120,11 +2120,66 @@ window.toy = {
       () => document.querySelector(".run-poster img[data-poster-src]")?.hasAttribute("src"),
       { timeout: 5_000 },
     );
+    await homePage.evaluate(() => {
+      window.__runLoadingEvidence = null;
+      window.__runLoadingObserver = new MutationObserver(records => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof Element && node.classList.contains("run-loading")) {
+              const stage = node.closest("[data-run-stage]");
+              window.__runLoadingEvidence = {
+                text: node.textContent?.trim() ?? "",
+                role: node.getAttribute("role") ?? "",
+                busy: stage?.getAttribute("aria-busy") ?? "",
+              };
+            }
+          }
+        }
+      });
+      window.__runLoadingObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    });
     await posterRun.click();
     await homePage.waitForFunction(
       () => document.querySelectorAll("[data-run-stage] iframe").length > 0,
       { timeout: 10_000 },
     );
+    await homePage.waitForFunction(
+      () => window.__runLoadingEvidence,
+      null,
+      { timeout: 5_000 },
+    );
+    const loadingEvidence = await homePage.evaluate(
+      () => window.__runLoadingEvidence,
+    );
+    if (
+      loadingEvidence.text !== "正在载入演示…" ||
+      loadingEvidence.role !== "status" ||
+      loadingEvidence.busy !== "true"
+    ) {
+      fail(
+        `showcase index: loading state is missing its text, status role, or aria-busy stage: ${JSON.stringify(loadingEvidence)}`,
+      );
+    }
+    await homePage.waitForFunction(
+      () => !document.querySelector("[data-run-stage] .run-loading"),
+      null,
+      { timeout: 10_000 },
+    );
+    const clearedLoading = await homePage.evaluate(() => {
+      const stage = document.querySelector("[data-run-stage]");
+      return {
+        overlay: Boolean(stage?.querySelector(".run-loading")),
+        busy: stage?.hasAttribute("aria-busy") ?? null,
+      };
+    });
+    if (clearedLoading.overlay || clearedLoading.busy) {
+      fail(
+        `showcase index: loaded demo kept its loading state: ${JSON.stringify(clearedLoading)}`,
+      );
+    }
     const runIframe = await homePage.evaluate(() => {
       const iframe = document.querySelector("[data-run-stage] iframe");
       return iframe
@@ -2203,6 +2258,8 @@ window.toy = {
       return {
         iframes: stage?.querySelectorAll("iframe").length ?? -1,
         closeControls: stage?.querySelectorAll(".run-close").length ?? -1,
+        loadingOverlays: stage?.querySelectorAll(".run-loading").length ?? -1,
+        stageBusy: stage?.hasAttribute("aria-busy") ?? null,
         linkHidden: link?.hidden ?? null,
         linkFocused: document.activeElement === link,
       };
@@ -2210,6 +2267,8 @@ window.toy = {
     if (
       restoredPoster.iframes !== 0 ||
       restoredPoster.closeControls !== 0 ||
+      restoredPoster.loadingOverlays !== 0 ||
+      restoredPoster.stageBusy !== false ||
       restoredPoster.linkHidden !== false ||
       !restoredPoster.linkFocused
     ) {
@@ -2272,6 +2331,7 @@ window.toy = {
       null,
       { timeout: 5_000 },
     );
+    await homePage.evaluate(() => window.__runLoadingObserver?.disconnect());
     if (homeErrors.length > 0) {
       fail(`showcase index: uncaught page error: ${homeErrors.join("; ")}`);
     }
@@ -2287,6 +2347,8 @@ window.toy = {
       hero: homeStructure.hero,
       runIframe,
       runClose,
+      loading: loadingEvidence,
+      clearedLoading,
       restoredPoster,
       singleRun,
       errors: homeErrors,

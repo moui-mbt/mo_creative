@@ -657,6 +657,40 @@ main {
   outline-offset: 3px;
 }
 
+.run-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(125, 220, 255, 0.08), transparent 42%),
+    rgba(5, 7, 12, 0.92);
+  color: var(--muted-strong);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.run-loading::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(125, 220, 255, 0.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: run-loading-spin 800ms linear infinite;
+}
+
+@keyframes run-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .run-poster {
   position: absolute;
   inset: 0;

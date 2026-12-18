@@ -52,6 +52,10 @@ project follows the 0.x compatibility policy in
   button and the active pointer. Right-clicks and secondary touch points no
   longer trigger game actions or release an in-progress pointer; browser smoke
   covers a right-click on the Yiren Autochess title action.
+- Activating a showcase poster now shows a `正在载入演示…` status overlay and
+  marks the stage `aria-busy` until the iframe loads. Closing a demo also
+  clears the loading state; browser smoke observes the transient status,
+  verifies its text and role, and checks that load/close clear it.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
