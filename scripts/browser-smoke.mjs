@@ -450,6 +450,104 @@ async function inspectCompactEntry(page, label, expectHint) {
   return compact;
 }
 
+async function inspectLandscapeHome(browser, origin) {
+  const context = await browser.newContext({
+    viewport: { width: 568, height: 320 },
+    deviceScaleFactor: 1,
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  const results = {};
+  try {
+    for (const viewport of [
+      { width: 568, height: 320 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(`${origin}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      await page.waitForSelector("h1");
+      await page.waitForTimeout(150);
+      const landscape = await page.evaluate(() => {
+        const navLinks = [...document.querySelectorAll(".site-nav a")];
+        const copy = document
+          .querySelector(".hero-copy")
+          .getBoundingClientRect();
+        const header = document.querySelector(".site-header");
+        const frameEl = document.querySelector(".hero-demo-frame");
+        const iframe = frameEl?.querySelector("iframe");
+        const frame = iframe?.getBoundingClientRect();
+        return {
+          viewport: { width: innerWidth, height: innerHeight },
+          scrollWidth: document.documentElement.scrollWidth,
+          headerHeight: header
+            ? Math.round(header.getBoundingClientRect().height)
+            : 0,
+          navLinkCount: navLinks.length,
+          navRows: new Set(
+            navLinks.map(link =>
+              Math.round(link.getBoundingClientRect().top),
+            ),
+          ).size,
+          navTargetMinHeight: Math.min(
+            ...navLinks.map(link => link.getBoundingClientRect().height),
+          ),
+          allNavLinksVisible: navLinks.every(link => {
+            const box = link.getBoundingClientRect();
+            return (
+              box.width > 0 &&
+              box.left >= -0.5 &&
+              box.right <= innerWidth + 0.5
+            );
+          }),
+          sideBySide: copy.right <= (frame?.left ?? Number.POSITIVE_INFINITY),
+          frameTop: frame ? Math.round(frame.top) : null,
+          frameHeightPx: frame ? Math.round(frame.height) : 0,
+          frameVisiblePx: frame
+            ? Math.round(
+                Math.max(
+                  0,
+                  Math.min(innerHeight, frame.bottom) - Math.max(0, frame.top),
+                ),
+              )
+            : 0,
+          guarded: frameEl?.classList.contains("is-touch-guarded") ?? false,
+          iframeInert: iframe?.inert ?? null,
+        };
+      });
+      if (
+        landscape.navLinkCount !== 5 ||
+        landscape.navRows > 1 ||
+        landscape.navTargetMinHeight < 44 ||
+        !landscape.allNavLinksVisible ||
+        landscape.scrollWidth > landscape.viewport.width + 1 ||
+        landscape.headerHeight > 120 ||
+        !landscape.sideBySide ||
+        landscape.frameVisiblePx < 120 ||
+        !landscape.guarded ||
+        landscape.iframeInert !== true
+      ) {
+        fail(
+          `showcase index: short landscape home must keep one nav row, 44px targets, and the guarded demo side by side above the fold: ${JSON.stringify(landscape)}`,
+        );
+      }
+      results[`${viewport.width}x${viewport.height}`] = landscape;
+    }
+  } finally {
+    await page.close();
+    await context.close();
+  }
+  if (pageErrors.length > 0) {
+    fail(`showcase index: landscape page error: ${pageErrors.join("; ")}`);
+  }
+  return results;
+}
+
 async function inspectPage(page, url, label, stateKey) {
   const pageErrors = [];
   const failedRequests = [];
@@ -2718,6 +2816,7 @@ window.toy = {
     }
     await homePage.close();
     results.home.loadRecovery = await inspectDemoLoadRecovery(context, origin);
+    results.home.landscape = await inspectLandscapeHome(browser, origin);
 
     const mobilePage = await context.newPage();
     const mobileErrors = [];
