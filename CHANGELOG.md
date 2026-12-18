@@ -61,6 +61,10 @@ project follows the 0.x compatibility policy in
   re-requests the demo and restores the loading state; browser smoke holds the
   first request and advances a simulated clock to cover timeout, alert
   semantics, focus, and recovery.
+- Mobile showcase controls now keep a 44 px minimum touch target for the header
+  brand, primary navigation, hero secondary action, and frame fullscreen/open
+  links while keeping the frame bars compact. The playable section copy now
+  correctly says six games and introduces Moon Runner separately.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG

@@ -2057,6 +2057,7 @@ window.toy = {
       "Host Frame Player",
       "Video Player",
       "14 RUNNABLE EXAMPLES",
+      "六个游戏",
     ]) {
       if (!homeText.toLowerCase().includes(phrase.toLowerCase())) {
         fail(`showcase index is missing expected text: ${phrase}`);
@@ -2503,8 +2504,14 @@ window.toy = {
             left: rect.left,
             right: rect.right,
             width: rect.width,
+            height: rect.height,
           };
         });
+        const heightOf = selector =>
+          Math.round(
+            (document.querySelector(selector)?.getBoundingClientRect().height ??
+              0) * 10,
+          ) / 10;
         return {
           viewport: { width: innerWidth, height: innerHeight },
           h1Top: Math.round(h1.top),
@@ -2524,6 +2531,13 @@ window.toy = {
               link.left >= -0.5 &&
               link.right <= window.innerWidth + 0.5,
           ),
+          targets: {
+            brand: heightOf(".site-header .brand"),
+            nav: Math.min(...navLinks.map(link => link.height)),
+            heroSecondary: heightOf(".hero-secondary"),
+            frameFullscreen: heightOf(".frame-fullscreen"),
+            frameNote: heightOf(".frame-note a"),
+          },
           playLinkVisible: navLinkWidth("#play") > 0,
           gamesLinkVisible: navLinkWidth("#games") > 0,
           posterImagesWithSrc: document.querySelectorAll(
@@ -2556,6 +2570,11 @@ window.toy = {
       if (mobileHero.navLinkCount !== 5 || !mobileHero.allNavLinksVisible) {
         fail(
           `showcase index: all five mobile nav links must stay inside the viewport: ${JSON.stringify(mobileHero)}`,
+        );
+      }
+      if (Object.values(mobileHero.targets).some(height => height < 44)) {
+        fail(
+          `showcase index: mobile touch targets must be at least 44px high: ${JSON.stringify(mobileHero.targets)}`,
         );
       }
       if (
