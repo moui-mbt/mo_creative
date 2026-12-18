@@ -122,6 +122,20 @@ test "wonder augment overlay paints the rare treatment and free reroll" {
 }
 
 ///|
+test "selected refined artifact paints its name and multiplier" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.items.push(@game.refined_item_id(0))
+  run.selection = @game.ItemSelected(0)
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("雷纹符·精")))
+  assert_true(events.any(event => event.contains("精炼法器")))
+}
+
+///|
 test "contract overlay paints the client, brief, and three choices" {
   let recorder = @p5.Recorder::new()
   let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)

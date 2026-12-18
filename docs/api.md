@@ -487,6 +487,7 @@ the career-record accessors, plus `Element`/`faction_element`/`element_for_pos`
 for 五行本命格, `shop_locked`/`toggle_shop_lock` for shop lock,
 `is_wonder_augment`/`WONDER_AUGMENT_START` for the eight 八奇技 (ids 30–37),
 `refresh_cost`/`has_free_reroll` for 通天箓's free reroll,
+`refined_item_id`/`is_refined_item`/`base_item_id` for artifact refinement,
 `RoundRecord`/`DamageLine`, `history`, `damage_board`, and
 `total_player_damage` for run recaps, are example-level APIs documented in
 [`yiren-autochess.md`](yiren-autochess.md), not additions to the root package.

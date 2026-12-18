@@ -306,6 +306,43 @@ pub fn equip_item(run : YirenRun, item_index : Int32, uid : Int32) -> Bool {
   } else {
     run.bench[target_bench]
   }
+  let base = base_item_id(item_id)
+  let mut duplicate_index = -1
+  if !is_refined_item(item_id) && item_def(base).kind != Emblem {
+    for index in 0..<unit.items.length() {
+      if !is_refined_item(unit.items[index]) &&
+        base_item_id(unit.items[index]) == base {
+        duplicate_index = index
+      }
+    }
+  }
+  if duplicate_index >= 0 {
+    let next_items = unit.items.copy()
+    ignore(next_items.remove(duplicate_index))
+    let refined = refined_item_id(base)
+    next_items.push(refined)
+    let next_unit = {
+      uid: unit.uid,
+      unit_id: unit.unit_id,
+      star: unit.star,
+      pos: unit.pos,
+      items: next_items,
+    }
+    if target_board >= 0 {
+      run.board[target_board] = next_unit
+    } else {
+      run.bench[target_bench] = next_unit
+    }
+    ignore(run.items.remove(item_index))
+    run.selection = NoneSelected
+    run.push_log(
+      "以两件 \{item_def(base).name} 精炼出 \{item_def(refined).name}",
+    )
+    run.bump("法器精炼：\{item_def(refined).name}")
+    run.push_sound(Merge)
+    run.state_version = run.state_version + 1
+    return true
+  }
   if unit.items.length() >= MAX_ITEM_SLOTS {
     run.bump("\{unit_def(unit.unit_id).name} 已有 3 件法器")
     return false

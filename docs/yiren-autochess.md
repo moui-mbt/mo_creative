@@ -305,6 +305,13 @@ bucket):
 | 武侯派·机关令 | Count as 武侯派 for faction synergies |
 | 天下会·风令 | Count as 天下会 for faction synergies |
 
+Two identical stat items equipped on the same unit automatically refine into
+one `·精` artifact: it keeps one item slot and applies 1.5× the base stats.
+Refining also works when the unit already holds three items, and faction
+emblems never refine. Refined ids are encoded as the base id plus 100, so the
+combat, snapshot, and paint paths read them through the same `item_def` lookup.
+The item rail and draft still contain base items only.
+
 After rounds 3, 7, and 11 the player chooses one of three distinct items; the
 chosen item enters the rail, and round 11 adds one random bonus item after the
 draft. Rounds 5 and 9 grant one random item. This keeps six items over a
@@ -508,6 +515,8 @@ shop, economy, or combat rules.
 - the 12-round flow, augments, victory, defeat, restart;
 - rare 八奇技 offers on rounds 5/11, one-wonder-per-screen, no wonder on other
   augment rounds, and every wonder's combat/economy trigger;
+- duplicate-item refinement, its 1.5× combat stats, the three-slot cap path,
+  and the emblem exclusion;
 - 1280×720 layout rectangles and non-overlap;
 - deterministic auto-deploy under the deploy cap, preferring power/synergies;
 - drag deployment from bench to a legal board cell;
@@ -531,8 +540,9 @@ shop, economy, or combat rules.
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, the shop/bench/synergy HUD, the item-draft and
 异人委托 overlays, the rare 八奇技 augment treatment and free-reroll label, the
-scouting overlay with enemy units/items/synergies, the combat theater and boss
-stage, and the end-panel recap.
+refined-artifact label and description, the scouting overlay with enemy
+units/items/synergies, the combat theater and boss stage, and the end-panel
+recap.
 
 ## IP and asset policy
 

@@ -141,6 +141,10 @@ screen.
   same multiplier bucket rather than multiplying each other. An emblem makes
   its wearer count toward that faction for synergies but grants no stats; each
   distinct deployed unit id still counts at most once per faction.
+- **Refinement:** two identical stat items on one unit automatically fuse into
+  a single `·精` artifact with 1.5× stats; refinement works at the three-item
+  cap, consumes both copies, and never applies to faction emblems. Base ids
+  stay in the rail and draft; refined ids are base + 100.
 - **Scouting:** planning has a read-only `scout` overlay opened by the `侦`
   top-bar button, `S`, or the touch deck. It shows the complete enemy
   lineup with stars, factions, roles, home elements, costs, and equipped items,
@@ -240,13 +244,14 @@ determinism and finite bounds, statuses/time stop/boss outcomes, AI determinism
 and budgets, flow/restart, layout hit rectangles, deterministic auto-deploy,
 drag deployment, touch command dispatch, sound/mute events, career records,
 异人委托 tradeoffs and rejection paths, faction emblems and duplicate-id
-  counting, planning-only scouting, and the seeded full run, including
+  counting, duplicate-item refinement and its combat stats, planning-only
+  scouting, and the seeded full run, including
   per-round history, sorted damage aggregation, item drafts, and the round-11
   reward queue. `paint_test.mbt` checks
 deterministic 1280×720 frames,
 reduced-motion stability, the planning HUD, the item-draft and 异人委托
 overlays, the scouting overlay with enemy units/items/synergies, the combat
-theater and boss stage, and the end-panel recap.
+theater and boss stage, the refined-artifact label, and the end-panel recap.
 
 ## Screenshot
 

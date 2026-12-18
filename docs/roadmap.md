@@ -326,6 +326,19 @@ MoonBit capabilities. No dates are promised.
   grow to 29, paint tests to 10, and the fourteen-entry showcase smoke, perf,
   and accessibility gates stay green.
 
+### P4.8: Yiren Autochess artifact refinement
+
+- Two identical stat items equipped on the same unit now fuse into one `·精`
+  artifact with 1.5× stats. Refinement consumes both copies, keeps one item
+  slot, works when the unit already holds three items, and never applies to
+  faction emblems.
+- Refined ids are encoded as the base id plus 100. `item_def` applies the 1.5×
+  value and `·精` name suffix, so combat, snapshots, and paint share one lookup;
+  the item rail and draft still contain base ids only. The HUD now shows the
+  selected item/unit detail instead of always showing the log.
+- Game tests grow to 32 and paint tests to 11 on both targets. The focused
+  deterministic seed-44 run still wins with 26 HP, and boss stats are unchanged.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed

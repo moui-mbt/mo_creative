@@ -50,6 +50,7 @@ using @game {
   interest_cap,
   interest_for,
   is_wonder_augment,
+  is_refined_item,
   item_def,
   item_count,
   item_emblem_faction,
@@ -67,6 +68,7 @@ using @game {
   refresh_rect,
   refresh_cost,
   refresh_shop,
+  refined_item_id,
   reroll_shop,
   resolve_merges,
   role_ids,
@@ -720,6 +722,70 @@ test "merge keeps a strong base, transfers items, and refunds by star" {
   assert_eq(three.bench().length(), 1)
   assert_eq(three.bench[0].star, 3)
   assert_eq(sell_refund(unit_def(1).cost, 3), 9)
+}
+
+///|
+test "two identical stat items refine into one stronger artifact" {
+  let run = fresh_run(21U)
+  let uid = add_unit_for_test(run, 0, 1, true, 20)
+  run.items.push(0)
+  assert_true(equip_item(run, 0, uid))
+  run.items.push(0)
+  assert_true(equip_item(run, 0, uid))
+  assert_eq(run.board[0].items.length(), 1)
+  assert_eq(run.board[0].items[0], refined_item_id(0))
+  assert_true(is_refined_item(run.board[0].items[0]))
+  assert_eq(item_def(run.board[0].items[0]).name, "雷纹符·精")
+  assert_true(item_def(run.board[0].items[0]).value > item_def(0).value)
+  assert_eq(run.items.length(), 0)
+
+  run.items.push(0)
+  assert_true(equip_item(run, 0, uid))
+  assert_eq(run.board[0].items.length(), 2)
+  assert_true(run.board[0].items.contains(0))
+}
+
+///|
+test "refining works at the item cap and never applies to emblems" {
+  let run = fresh_run(22U)
+  let uid = add_unit_for_test(run, 0, 1, true, 20)
+  run.board[0].items = [0, 1, 2]
+  run.items.push(0)
+  assert_true(equip_item(run, 0, uid))
+  assert_eq(run.board[0].items.length(), 3)
+  assert_true(run.board[0].items.contains(refined_item_id(0)))
+  assert_true(!run.board[0].items.contains(0))
+
+  let emblem = fresh_run(23U)
+  let emblem_uid = add_unit_for_test(emblem, 0, 1, true, 20)
+  emblem.board[0].items = [18]
+  emblem.items.push(18)
+  assert_true(equip_item(emblem, 0, emblem_uid))
+  assert_eq(emblem.board[0].items.length(), 2)
+  assert_true(!is_refined_item(emblem.board[0].items[1]))
+}
+
+///|
+test "refined artifacts reach combat stats" {
+  let run = fresh_run(24U)
+  run.level = 7
+  ignore(add_unit_for_test(run, 10, 1, true, 24))
+  ignore(add_unit_for_test(run, 10, 1, true, 26))
+  run.board[0].items = [0]
+  run.board[1].items = [refined_item_id(0)]
+  let state = create_combat(run, run.board.copy(), dummy_enemy([]), 1, 24U)
+  let mut plain = -1
+  let mut refined = -1
+  for index in 0..<state.units.length() {
+    if state.units[index].team == 0 && state.units[index].pos == 24 {
+      plain = index
+    }
+    if state.units[index].team == 0 && state.units[index].pos == 26 {
+      refined = index
+    }
+  }
+  assert_true(plain >= 0 && refined >= 0)
+  assert_true(state.units[refined].ad > state.units[plain].ad)
 }
 
 ///|

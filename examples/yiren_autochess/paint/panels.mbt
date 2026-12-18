@@ -439,11 +439,7 @@ fn draw_action_bar(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
 
 ///|
 pub fn draw_hud(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
-  draw_top_bar(sketch, run)
-  draw_opponent_card(sketch, run)
-  draw_synergy_panel(sketch, run.board())
-  draw_item_panel(sketch, run)
-  draw_log_panel(sketch, run)
+  draw_status_hud(sketch, run)
   draw_action_bar(sketch, run)
 }
 
@@ -685,6 +681,7 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "法器与卦象", "法器栏最多 10 件；点法器再点棋子即可装备，每名棋子最多 3 件。",
       "法器覆盖攻击、法强、护甲、攻速、回春、起始能量、暴击、",
       "暴击伤害、吸血与开局护盾；同类百分比在各自乘区相加。",
+      "两件同名法器装到同一棋子会自动精炼为「·精」，属性 ×1.5 且仍占一个法器位；纹章不参与精炼。",
       "第 3/7/11 回合后法器三选一；第 5/9 回合随机获得法器，",
       "第 11 回合额外再给 1 件。", "第 2/5/8/11 回合后三选一卦象，效果含经济、生命、能量、",
       "伤害、攻速、暴击、吸血、护盾、上阵位与法器掉落。",
@@ -1554,7 +1551,7 @@ pub fn draw_item_draft_overlay(
   sketch.text_style(@p5.TextStyle::Normal)
   sketch.text_size(13.0)
   sketch.text(
-    "选择一件法器收入栏中；法器可叠加，装备给核心棋子。",
+    "选择一件法器收入栏中；同名法器装到同一棋子可精炼，装备给核心棋子。",
     640.0, 220.0,
   )
   for index in 0..<choices.length() {

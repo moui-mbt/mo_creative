@@ -1342,10 +1342,52 @@ let item_table : Array[ItemDef] = [
 
 ///|
 pub fn item_def(id : Int32) -> ItemDef {
-  if id >= 0 && id < item_table.length() {
-    item_table[id]
+  let base = base_item_id(id)
+  if base >= 0 && base < item_table.length() {
+    let def = item_table[base]
+    if is_refined_item(id) && def.kind != Emblem {
+      {
+        id,
+        name: def.name + "·精",
+        glyph: def.glyph,
+        kind: def.kind,
+        value: def.value * REFINED_ITEM_MULTIPLIER,
+        description: "精炼法器：\{def.description} ×1.5",
+      }
+    } else {
+      def
+    }
   } else {
     item_table[0]
+  }
+}
+
+///|
+pub const REFINED_ITEM_OFFSET : Int32 = 100
+
+///|
+pub const REFINED_ITEM_MULTIPLIER : Double = 1.5
+
+///|
+pub fn refined_item_id(id : Int32) -> Int32 {
+  if is_refined_item(id) {
+    id
+  } else {
+    id + REFINED_ITEM_OFFSET
+  }
+}
+
+///|
+pub fn is_refined_item(id : Int32) -> Bool {
+  id >= REFINED_ITEM_OFFSET && id < REFINED_ITEM_OFFSET + item_table.length()
+}
+
+///|
+pub fn base_item_id(id : Int32) -> Int32 {
+  if is_refined_item(id) {
+    id - REFINED_ITEM_OFFSET
+  } else {
+    id
   }
 }
 
@@ -1361,7 +1403,7 @@ pub fn item_defs() -> Array[ItemDef] {
 
 ///|
 pub fn item_emblem_faction(id : Int32) -> Faction? {
-  match id {
+  match base_item_id(id) {
     18 => Some(Nadutong)
     19 => Some(Quanxing)
     20 => Some(Tianshi)

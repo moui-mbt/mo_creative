@@ -45,6 +45,10 @@ pub const MAX_ITEM_SLOTS : Int32 = 3
 
 pub const MAX_LEVEL : Int32 = 7
 
+pub const REFINED_ITEM_MULTIPLIER : Double = 1.5
+
+pub const REFINED_ITEM_OFFSET : Int32 = 100
+
 pub const SHOP_SIZE : Int32 = 5
 
 pub const WONDER_AUGMENT_COUNT : Int32 = 8
@@ -72,6 +76,8 @@ pub fn augment_rect(Int32) -> Rect
 pub fn auto_deploy(YirenRun) -> Int32
 
 pub fn auto_deploy_rect() -> Rect
+
+pub fn base_item_id(Int32) -> Int32
 
 pub fn begin_fight(YirenRun) -> Bool
 
@@ -175,6 +181,8 @@ pub fn interest_cap(YirenRun) -> Int32
 
 pub fn interest_for(Int32, Int32) -> Int32
 
+pub fn is_refined_item(Int32) -> Bool
+
 pub fn is_wonder_augment(Int32) -> Bool
 
 pub fn item_count() -> Int32
@@ -224,6 +232,8 @@ pub fn pos_row(Int32) -> Int32
 pub fn pos_valid(Int32) -> Bool
 
 pub fn proceed_result(YirenRun) -> Bool
+
+pub fn refined_item_id(Int32) -> Int32
 
 pub fn refresh_cost(YirenRun) -> Int32
 

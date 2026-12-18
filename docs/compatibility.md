@@ -82,6 +82,10 @@ not part of the published `0.1.4` snapshot:
   `is_wonder_augment`, `refresh_cost`, and `has_free_reroll` helpers. These are
   not changes to the shared host boundary, versioned library API, or showcase
   state keys.
+- Artifact refinement uses example-level ids base + 100 and the
+  `refined_item_id`/`is_refined_item`/`base_item_id` helpers. The published
+  `itemIds` rail still contains base ids only; no host or state-key contract
+  changes.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.

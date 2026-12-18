@@ -95,6 +95,13 @@ project follows the 0.x compatibility policy in
   and 通天箓's free reroll shows `免费 · R`. Augment content grows from 30 to
   38. The focused deterministic seed-44 run still wins with 26 HP; boss stats
   are unchanged.
+- Yiren Autochess adds 法器精炼: two identical stat items on one unit fuse into
+  one `·精` artifact with 1.5× stats, consuming both copies and keeping one
+  slot. Refinement works at the three-item cap and never applies to faction
+  emblems; refined ids are encoded as base + 100 so the same `item_def` lookup
+  drives combat, snapshots, and paint. The planning HUD now shows selection
+  details instead of always showing the log. The focused deterministic seed-44
+  run still wins with 26 HP and boss stats are unchanged.
 - The shared browser runtime gains opt-in `[data-command-deck]` support:
   `button[data-command]` with optional `data-screens` forwards semantic ids to
   an exported `runtime_command`, and entries without the toolbar keep their
