@@ -59,6 +59,23 @@ test "planning scene paints the shop, bench, and synergy rail" {
 }
 
 ///|
+test "item draft paints three choosable talismans" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.screen = @game.ItemDraft
+  run.item_choices = [0, 1, 2]
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("法器三选一")))
+  assert_true(events.any(event => event.contains("雷纹符")))
+  assert_true(events.any(event => event.contains("八卦盘")))
+  assert_true(events.any(event => event.contains("护心镜")))
+  assert_true(events.any(event => event.contains("点击法器收入栏")))
+}
+
+///|
 test "end panel paints round history and the damage leaderboard" {
   let recorder = @p5.Recorder::new()
   let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)

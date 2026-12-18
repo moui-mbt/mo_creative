@@ -1,9 +1,11 @@
 ///|
 using @game {
   type AbilityKind,
+  type ItemKind,
   type OwnedUnit,
   type Rect,
   type ResultInfo,
+  type Role,
   type YirenRun,
   add_unit_for_test,
   add_xp,
@@ -20,6 +22,7 @@ using @game {
   buy_xp_rect,
   buyable_unit_count,
   choose_augment,
+  choose_item_draft,
   combat_mods,
   create_combat,
   damage_unit,
@@ -43,6 +46,7 @@ using @game {
   item_def,
   item_count,
   item_rect,
+  key_action,
   next_round,
   opponent_count,
   opponent_def,
@@ -622,6 +626,65 @@ test "run flow handles augments, victory, defeat, and restart" {
 }
 
 ///|
+test "item draft offers distinct items and preserves the round-11 augment" {
+  let run = fresh_run(21U)
+  run.round = 3
+  run.screen = @game.Result
+  run.result = Some(result_info(3, true))
+  run.pending_item_draft = true
+  assert_true(proceed_result(run))
+  assert_true(run.screen == @game.ItemDraft)
+  let choices = run.item_choices()
+  assert_eq(choices.length(), 3)
+  assert_true(choices[0] != choices[1])
+  assert_true(choices[0] != choices[2])
+  assert_true(choices[1] != choices[2])
+  let chosen = choices[0]
+  assert_true(choose_item_draft(run, 0))
+  assert_eq(run.items.length(), 1)
+  assert_eq(run.items[0], chosen)
+  assert_eq(run.round(), 4)
+  assert_true(run.screen == @game.Planning)
+
+  let late = fresh_run(22U)
+  late.round = 11
+  late.screen = @game.Result
+  late.result = Some(result_info(11, true))
+  late.pending_item_draft = true
+  late.pending_augment = true
+  assert_true(proceed_result(late))
+  assert_true(late.screen == @game.ItemDraft)
+  assert_true(choose_item_draft(late, 0))
+  assert_true(late.screen == @game.Augment)
+  assert_eq(late.items.length(), 2)
+  assert_true(choose_augment(late, 0))
+  assert_true(late.screen == @game.Planning)
+  assert_eq(late.round(), 12)
+}
+
+///|
+test "numeric keys choose augments and items" {
+  let augment = fresh_run(23U)
+  augment.screen = @game.Augment
+  augment.augment_choices = [0, 1, 2]
+  let chosen_augment = augment.augment_choices[1]
+  assert_true(key_action(augment, 50, true))
+  assert_true(augment.augments.contains(chosen_augment))
+  assert_true(augment.screen == @game.Planning)
+  assert_eq(augment.round(), 2)
+
+  let draft = fresh_run(24U)
+  draft.screen = @game.ItemDraft
+  draft.item_choices = [0, 1, 2]
+  let chosen_item = draft.item_choices[2]
+  assert_true(key_action(draft, 51, true))
+  assert_eq(draft.items.length(), 1)
+  assert_eq(draft.items[0], chosen_item)
+  assert_true(draft.screen == @game.Planning)
+  assert_eq(draft.round(), 2)
+}
+
+///|
 test "layout rectangles stay in 1280x720 and do not overlap" {
   let rects : Array[Rect] = [
     shop_rect(0),
@@ -700,6 +763,56 @@ test "auto deploy is deterministic, capped, and strongest first" {
 }
 
 ///|
+fn item_role_score(kind : ItemKind, role : Role) -> Int32 {
+  match kind {
+    ApPct | EnergyFlat | HealAfterCast =>
+      match role {
+        Mage => 5
+        Ranged => 3
+        Melee => 1
+        Guardian => 0
+        Assassin => 1
+      }
+    AttackPct | SpeedPct | CritChance | CritDamage | Lifesteal =>
+      match role {
+        Ranged => 5
+        Assassin => 5
+        Melee => 4
+        Mage => 1
+        Guardian => 0
+      }
+    ArmorFlat | StartShield =>
+      match role {
+        Guardian => 5
+        Melee => 4
+        Ranged => 0
+        Mage => 0
+        Assassin => 0
+      }
+  }
+}
+
+///|
+fn best_item_target(run : YirenRun, item_id : Int32) -> Int32 {
+  let kind = item_def(item_id).kind
+  let mut best_uid = -1
+  let mut best_score = -100
+  for unit in run.board {
+    if unit.items.length() >= @game.MAX_ITEM_SLOTS {
+      continue
+    }
+    let score = item_role_score(kind, unit_def(unit.unit_id).role) * 10 +
+      unit.star * 3 -
+      unit.items.length()
+    if score > best_score {
+      best_score = score
+      best_uid = unit.uid
+    }
+  }
+  best_uid
+}
+
+///|
 fn play_full_run(seed : UInt32) -> YirenRun {
   let run = fresh_run(seed)
   let focused_roster : Array[Int32] = [3, 4, 8, 14, 6, 12, 15]
@@ -737,15 +850,21 @@ fn play_full_run(seed : UInt32) -> YirenRun {
           }
         }
       }
+      if run.bench.length() == 0 {
+        for index in 0..<run.shop.length() {
+          let slot = run.shop[index]
+          if !slot.sold &&
+            slot.unit_id >= 0 &&
+            run.gold >= unit_def(slot.unit_id).cost {
+            ignore(buy_shop_slot(run, index))
+            break
+          }
+        }
+      }
       ignore(auto_deploy(run))
       let item_index = 0
       while item_index < run.items.length() && run.board.length() > 0 {
-        let mut target_uid = -1
-        for unit in run.board {
-          if target_uid < 0 && unit.items.length() < @game.MAX_ITEM_SLOTS {
-            target_uid = unit.uid
-          }
-        }
+        let target_uid = best_item_target(run, run.items[item_index])
         if target_uid < 0 || !equip_item(run, item_index, target_uid) {
           break
         }
@@ -760,6 +879,25 @@ fn play_full_run(seed : UInt32) -> YirenRun {
     }
     if run.screen == @game.Result {
       ignore(proceed_result(run))
+    }
+    if run.screen == @game.ItemDraft {
+      let choices = run.item_choices()
+      let item_priority = [
+        7, 16, 6, 10, 11, 3, 12, 17, 8, 2, 5, 14, 15, 0, 1, 4, 9, 13,
+      ]
+      let mut choice_index = 0
+      let mut found = false
+      for wanted in item_priority {
+        if !found {
+          for index in 0..<choices.length() {
+            if choices[index] == wanted {
+              choice_index = index
+              found = true
+            }
+          }
+        }
+      }
+      ignore(choose_item_draft(run, choice_index))
     }
     if run.screen == @game.Augment {
       let choices = run.augment_choices()
@@ -787,7 +925,7 @@ test "deterministic full run can defeat the boss" {
   let run = play_full_run(16U)
   assert_eq(run.screen, @game.Victory)
   assert_eq(run.round(), 12)
-  assert_eq(run.hp(), 35)
+  assert_eq(run.hp(), 28)
   let history = run.history()
   assert_eq(history.length(), 12)
   assert_eq(history[11].round, 12)
@@ -864,4 +1002,17 @@ test "records count a completed victory once" {
   assert_eq(run.wins(), 1)
   assert_true(!run.complete_record())
   assert_eq(run.runs(), 3)
+}
+
+///|
+test "seed sweep completes and keeps a baseline win rate" {
+  let mut wins = 0
+  for seed in 1..<40 {
+    let run = play_full_run(seed.reinterpret_as_uint())
+    assert_true(run.screen == @game.Victory || run.screen == @game.GameOver)
+    if run.screen == @game.Victory {
+      wins = wins + 1
+    }
+  }
+  assert_true(wins >= 2)
 }

@@ -110,6 +110,14 @@ pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
       }
       any_top_hit(run, x, y)
     }
+    ItemDraft => {
+      for index in 0..<run.item_choices.length() {
+        if item_draft_rect(index).contains(x, y) {
+          return ItemDraftHit(index)
+        }
+      }
+      any_top_hit(run, x, y)
+    }
     GameOver | Victory =>
       if restart_rect().contains(x, y) {
         RestartButton
@@ -437,6 +445,7 @@ pub fn apply_hit(run : YirenRun, target : HitTarget) -> Bool {
     BoardHit(pos) => click_board(run, pos)
     ItemHit(index) => click_item(run, index)
     AugmentHit(index) => choose_augment(run, index)
+    ItemDraftHit(index) => choose_item_draft(run, index)
   }
 }
 
@@ -515,6 +524,8 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
         run.restart()
       } else if run.screen == Augment {
         ignore(choose_augment(run, 0))
+      } else if run.screen == ItemDraft {
+        ignore(choose_item_draft(run, 0))
       } else if run.screen == Planning {
         ignore(begin_fight(run))
       } else if run.screen == Help {
@@ -542,6 +553,8 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
         ignore(proceed_result(run))
       } else if run.screen == Augment {
         ignore(choose_augment(run, 0))
+      } else if run.screen == ItemDraft {
+        ignore(choose_item_draft(run, 0))
       } else if run.screen == Title {
         ignore(start_game(run))
       } else if run.screen == GameOver || run.screen == Victory {
@@ -552,6 +565,10 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
     49 | 50 | 51 | 52 | 53 => {
       if run.screen == Planning {
         ignore(buy_shop_slot(run, code - 49))
+      } else if run.screen == Augment {
+        ignore(choose_augment(run, code - 49))
+      } else if run.screen == ItemDraft {
+        ignore(choose_item_draft(run, code - 49))
       }
       true
     }

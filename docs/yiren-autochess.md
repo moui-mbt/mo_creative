@@ -28,8 +28,9 @@ the shop, bench, board, synergy rail, item rail, and actions; bench and board
 units support click-to-place, drag-and-drop, and deterministic auto-deploy.
 `迎战` starts the deterministic battle. Results show the opponent, damage,
 rewards, streak, combat summary, and that fight's top-three damage leaders;
-rounds 2/5/8/11 add a three-choice augment. Round 12 is the boss. Victory and
-defeat both show a full run recap and offer a new run immediately.
+rounds 2/5/8/11 add a three-choice augment, while rounds 3/7/11 add a
+three-choice item draft. Round 12 is the boss. Victory and defeat both show a
+full run recap and offer a new run immediately.
 
 The run is 12 rounds:
 
@@ -37,15 +38,15 @@ The run is 12 rounds:
 |---|---|---|---|
 | 1 | 异人暴动 · 傀儡 | PvE | Buy, deploy, fight |
 | 2 | 异人暴动 · 傀儡 | PvE | Merge/synergy; augment |
-| 3 | 全性 · 沈冲 | PvP | Named lineup; item |
+| 3 | 全性 · 沈冲 | PvP | Named lineup; item draft |
 | 4 | 天下会 · 风星潼 | PvP | Backline/economy |
-| 5 | 武侯派 · 诸葛青 | PvP | Spell burst; item + augment |
+| 5 | 武侯派 · 诸葛青 | PvP | Spell burst; random item + augment |
 | 6 | 天师府 · 张灵玉 | PvP | Tanks/shields |
-| 7 | 秘藏守卫 · 傀儡 | PvE | Item and recovery |
-| 8 | 全性 · 夏禾 | PvP | Assassin dive; item + augment |
+| 7 | 秘藏守卫 · 傀儡 | PvE | Item draft and recovery |
+| 8 | 全性 · 夏禾 | PvP | Assassin dive; augment |
 | 9 | 天下会 · 风正豪 | PvP | Frontline; item |
 | 10 | 武侯派 · 王也 | PvP | Time stop/positioning |
-| 11 | 八奇技守卫 · 傀儡 | PvE | Two items + augment |
+| 11 | 八奇技守卫 · 傀儡 | PvE | Item draft + bonus item + augment |
 | 12 | 天师府 · 张之维 | Boss | Final exam |
 
 ## Economy and flow
@@ -211,8 +212,12 @@ bucket):
 | 天雷印 | +28% AP |
 | 风火轮 | +30% attack speed |
 
-Item drops occur after rounds 3, 5, 7, 9, and 11; round 11 adds one more.
-Augments are offered after rounds 2, 5, 8, and 11:
+After rounds 3, 7, and 11 the player chooses one of three distinct items; the
+chosen item enters the rail, and round 11 adds one random bonus item after the
+draft. Rounds 5 and 9 grant one random item. This keeps six items over a
+completed run while giving the player agency over the key drops. Augments are
+offered after rounds 2, 5, 8, and 11; when both queues meet on round 11, the
+item draft is resolved first:
 
 | Augment | Effect |
 |---|---|
@@ -282,11 +287,12 @@ and small jitters do not steal the click path.
 
 ### Determinism
 
-`YirenRun::new(seed)` seeds one `Rng` for the run. Shop refreshes, item drops,
-augment choices, AI lineups, and combat all consume deterministic state derived
-from that seed and the round. Combat is a pure fixed-tick simulation; wall-clock
-time only advances presentation animation. The same seed plus the same action
-sequence produces the same shop, AI lineup, and combat result.
+`YirenRun::new(seed)` seeds one `Rng` for the run. Shop refreshes, item drafts,
+random item drops, augment choices, AI lineups, and combat all consume
+deterministic state derived from that seed and the round. Combat is a pure
+fixed-tick simulation; wall-clock time only advances presentation animation.
+The same seed plus the same action sequence produces the same shop, AI lineup,
+and combat result.
 
 The renderer-neutral `CombatSnapshot` contains a stable unit order, HP, energy,
 statuses, and an event log. Painting reads this snapshot; it does not mutate
@@ -372,11 +378,16 @@ game itself still renders at its 1280×720 logical size.
 - career records updating once per completed run;
 - per-round history and run-wide damage aggregation, including sorted damage
   leaderboards;
+- item-draft choices, inventory insertion, distinct offers, numeric-key parity
+  for augments and items, and the round-11 item-then-augment queue;
+- a 39-seed focused-bot sweep that reaches a terminal state and preserves a
+  baseline win rate;
 - a deterministic focused buying plan on seed `16` reaching victory over
-  张之维 with 35 HP.
+  张之维 with 28 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
-reduced-motion stability, the shop/bench/synergy HUD, and the end-panel recap.
+reduced-motion stability, the shop/bench/synergy HUD, the item-draft overlay,
+and the end-panel recap.
 
 ## IP and asset policy
 

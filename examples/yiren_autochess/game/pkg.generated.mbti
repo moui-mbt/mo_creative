@@ -87,6 +87,8 @@ pub fn buyable_unit_count() -> Int32
 
 pub fn choose_augment(YirenRun, Int32) -> Bool
 
+pub fn choose_item_draft(YirenRun, Int32) -> Bool
+
 pub fn close_help(YirenRun) -> Unit
 
 pub fn combat_mods(Array[OwnedUnit]) -> CombatMods
@@ -160,6 +162,8 @@ pub fn item_count() -> Int32
 pub fn item_def(Int32) -> ItemDef
 
 pub fn item_defs() -> Array[ItemDef]
+
+pub fn item_draft_rect(Int32) -> Rect
 
 pub fn item_rect(Int32) -> Rect
 
@@ -509,6 +513,7 @@ pub(all) enum HitTarget {
   BoardHit(Int32)
   ItemHit(Int32)
   AugmentHit(Int32)
+  ItemDraftHit(Int32)
 }
 
 #derive(Eq, @debug.Debug)
@@ -627,6 +632,7 @@ pub(all) enum Screen {
   Combat
   Result
   Augment
+  ItemDraft
   GameOver
   Victory
   Help
@@ -737,6 +743,8 @@ pub(all) struct YirenRun {
   mut result : ResultInfo?
   mut augment_choices : Array[Int32]
   mut pending_augment : Bool
+  mut item_choices : Array[Int32]
+  mut pending_item_draft : Bool
   mut combat : CombatState?
   mut speed : Int32
   mut time_stop_active : Bool
@@ -788,6 +796,7 @@ pub fn YirenRun::history(Self) -> Array[RoundRecord]
 pub fn YirenRun::hover(Self) -> HitTarget
 pub fn YirenRun::hp(Self) -> Int32
 pub fn YirenRun::is_finished(Self) -> Bool
+pub fn YirenRun::item_choices(Self) -> Array[Int32]
 pub fn YirenRun::item_count(Self) -> Int32
 pub fn YirenRun::items(Self) -> Array[Int32]
 pub fn YirenRun::level(Self) -> Int32

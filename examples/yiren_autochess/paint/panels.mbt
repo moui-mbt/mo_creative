@@ -664,8 +664,8 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "法器与卦象", "法器栏最多 10 件；点法器再点棋子即可装备，每名棋子最多 3 件。",
       "法器覆盖攻击、法强、护甲、攻速、回春、起始能量、暴击、",
       "暴击伤害、吸血与开局护盾；同类百分比在各自乘区相加。",
-      "第 3/5/7/9/11 回合后掉落法器；第 11 回合额外再给 1 件。",
-      "第 2/5/8/11 回合后三选一卦象，效果含经济、生命、能量、",
+      "第 3/7/11 回合后法器三选一；第 5/9 回合随机获得法器，",
+      "第 11 回合额外再给 1 件。", "第 2/5/8/11 回合后三选一卦象，效果含经济、生命、能量、",
       "伤害、攻速、暴击、吸血、护盾、上阵位与法器掉落。",
     ],
     [
@@ -673,7 +673,7 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "普攻 +10 能量，受伤 +5；100 能量施放技能，技能清空能量。",
       "每场战斗一次奇门·时停：Q 后点己方棋子，再点空格或己方棋子换位。",
       "速度 F 切换 1×/2×/4×；4× 只影响动画与逻辑推进节奏。",
-      "快捷键：Enter 开始/继续，1–5 买牌，R 刷新，L 锁牌，E 买 XP，A 一键布阵，",
+      "快捷键：Enter 开始/继续，1–5 买牌，三选一时 1–3 选择，R 刷新，L 锁牌，E 买 XP，A 一键布阵，",
       "Space 迎战/继续，Q 时停，F 速度，X 出售，Esc 取消，H 帮助。",
       "对手不会读取你的棋盘；它按自己的阵营偏好生成阵容。",
     ],
@@ -1206,6 +1206,90 @@ pub fn draw_augment_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
     sketch.text_size(11.0)
     sketch.text(
       "点击此卦象选择",
+      rect.x + rect.w / 2.0,
+      rect.y + rect.h - 22.0,
+    )
+  }
+}
+
+///|
+pub fn draw_item_draft_overlay(
+  sketch : @p5.Sketch,
+  run : @game.YirenRun,
+) -> Unit {
+  let choices = run.item_choices()
+  sketch.no_stroke()
+  sketch.fill(rgba(3.0, 6.0, 9.0, 196.0))
+  sketch.rect(0.0, 0.0, 1280.0, 720.0)
+  sketch.fill(paper)
+  sketch.text_style(@p5.TextStyle::Bold)
+  sketch.text_size(30.0)
+  sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::Top)
+  sketch.text("法器三选一", 640.0, 180.0)
+  sketch.fill(paper_dim)
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(13.0)
+  sketch.text(
+    "选择一件法器收入栏中；法器可叠加，装备给核心棋子。",
+    640.0, 220.0,
+  )
+  for index in 0..<choices.length() {
+    let def = @game.item_def(choices[index])
+    let rect = @game.item_draft_rect(index)
+    let hover = run.hover() == @game.ItemDraftHit(index)
+    sketch.no_stroke()
+    sketch.fill(
+      if hover {
+        rgba(52.0, 46.0, 34.0, 248.0)
+      } else {
+        rgba(18.0, 24.0, 28.0, 244.0)
+      },
+    )
+    sketch.rect(
+      rect.x,
+      rect.y,
+      rect.w,
+      rect.h,
+      tl=10.0,
+      tr=10.0,
+      br=10.0,
+      bl=10.0,
+    )
+    sketch.no_fill()
+    sketch.stroke(if hover { gold } else { gold.with_alpha(0.34) })
+    sketch.stroke_weight(if hover { 2.0 } else { 1.0 })
+    sketch.rect(
+      rect.x,
+      rect.y,
+      rect.w,
+      rect.h,
+      tl=10.0,
+      tr=10.0,
+      br=10.0,
+      bl=10.0,
+    )
+    sketch.no_stroke()
+    sketch.fill(if hover { gold } else { cinnabar })
+    sketch.text_style(@p5.TextStyle::Bold)
+    sketch.text_size(52.0)
+    sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
+    sketch.text(def.glyph, rect.x + rect.w / 2.0, rect.y + 62.0)
+    sketch.fill(paper)
+    sketch.text_size(22.0)
+    sketch.text(def.name, rect.x + rect.w / 2.0, rect.y + 116.0)
+    sketch.fill(paper_dim)
+    sketch.text_style(@p5.TextStyle::Normal)
+    sketch.text_size(13.0)
+    sketch.text(
+      def.description,
+      rect.x + rect.w / 2.0,
+      rect.y + 150.0,
+      max_width=rect.w - 32.0,
+    )
+    sketch.fill(muted)
+    sketch.text_size(11.0)
+    sketch.text(
+      "点击法器收入栏",
       rect.x + rect.w / 2.0,
       rect.y + rect.h - 22.0,
     )

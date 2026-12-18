@@ -145,6 +145,7 @@ pub fn state_json(run : YirenRun) -> String {
     "\"deployCap\":" + run.deploy_cap().to_string(),
     "\"items\":" + run.items.length().to_string(),
     "\"itemIds\":" + json_int_array(run.items),
+    "\"itemChoices\":" + json_int_array(run.item_choices),
     "\"augments\":" + json_int_array(run.augments),
     "\"augmentChoices\":" + json_int_array(run.augment_choices),
     "\"synergies\":" + json_synergies(run),

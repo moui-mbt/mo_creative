@@ -394,7 +394,7 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 | Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
-| Yiren Autochess | 12-round single-player autochess: shop, shop lock, merge, synergies, home elements, 18 items, 30 augments, time stop, boss, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy, L lock, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help |
+| Yiren Autochess | 12-round single-player autochess: shop, shop lock, merge, synergies, home elements, 18 items with rounds 3/7/11 item drafts, 30 augments, time stop, boss, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy or draft, L lock, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
@@ -586,16 +586,18 @@ and deterministic playback. See
 [`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
 floors, and known limits.
 
-Yiren Autochess adds 17 game tests for shop odds and finite pools, shop lock,
-economy and
-streaks, merge/refund/item transfer, synergy dedupe and combat mods, fixed-tick
-determinism, shields/lifesteal/statuses/time stop, AI budgets and same-seed
-replay, home-element bonuses, the 12-round flow, 1280×720 layout hit rectangles, deterministic
-auto-deploy, drag deployment, procedural sound/mute, career records, and a
-seeded boss victory on seed 16 with 35 HP remaining; the full-run test also
-asserts per-round history and sorted run-wide damage aggregation. Its four paint
-tests cover deterministic title/planning frames, reduced-motion stability, the
-planning HUD, and the end-panel recap.
+Yiren Autochess adds 20 game tests for shop odds and finite pools, shop lock,
+economy and streaks, merge/refund/item transfer, synergy dedupe and combat mods,
+fixed-tick determinism, shields/lifesteal/statuses/time stop, AI budgets and
+same-seed replay, home-element bonuses, the 12-round flow, 1280×720 layout hit
+rectangles, deterministic auto-deploy, drag deployment, procedural sound/mute,
+career records, and a
+39-seed terminal sweep, plus item-draft offers, numeric-key selection, and the
+round-11 item/augment queue; the deterministic full run wins on seed 16 with
+28 HP remaining. The full-run test also asserts per-round history and sorted
+run-wide damage aggregation. Its five paint tests cover deterministic
+title/planning frames, reduced-motion stability, the planning HUD, the
+item-draft overlay, and the end-panel recap.
 
 CI jobs:
 
@@ -613,8 +615,8 @@ CI jobs:
   audio visualizer checks the synthetic fallback, 32 FFT bins, the
   user-gesture Web Audio start, intensity/palette controls, and pause state;
   Yiren Autochess checks the title state, Enter start, first-card purchase,
-  bench-to-board drag, auto-deploy, fight, 4× speed, result, and round-2
-  transition;
+  bench-to-board drag, auto-deploy, shop lock, fight, 4× speed, result,
+  round-2 augment, and the round-3 item draft;
   then the job runs `npm run perf` and `npm run a11y` and uploads all three
   JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;

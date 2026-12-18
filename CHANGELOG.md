@@ -39,6 +39,14 @@ project follows the 0.x compatibility policy in
   board. Each result shows the fight's top three damage dealers, and the end
   screen adds a 12-round win/loss strip, total damage, highest single-fight
   damage, and the top four run damage dealers.
+- Yiren Autochess adds a three-choice 法器 draft after rounds 3/7/11, with
+  rounds 5/9 keeping random drops and round 11 adding one random bonus item
+  after the draft. The focused deterministic run still uses seed 16 and now
+  wins with 28 HP; a 39-seed sweep checks terminal states and a baseline win
+  rate. The item draft is exposed as an `itemdraft` screen with `itemChoices`
+  in the published browser state and is covered by native, wasm-gc, paint, and
+  browser-smoke tests. Number keys `1–3` now select augments and item drafts as
+  well as shop cards, matching the on-screen help.
 - Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
   `publish_state`, `announce`, `prefers_reduced_motion`, `play_sound`,
   `storage_int`, and `set_storage_int`. The shared runtime accepts optional

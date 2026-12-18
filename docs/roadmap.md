@@ -184,7 +184,7 @@ MoonBit capabilities. No dates are promised.
   deterministic AI, fixed-tick combat with statuses, one time stop, a boss
   round, and victory/defeat/restart.
 - Added the renderer-neutral `CombatSnapshot`/event log, a deterministic full-run
-  test (seed 16, victory with 35 HP), and 1280×720 layout/hit tests.
+  test (seed 16, currently victory with 28 HP), and 1280×720 layout/hit tests.
 - Added pointer drag-and-drop deployment and board movement with an 8 px
   threshold, a semantic sound-event queue with procedural WebAudio cues and
   mute, and local career records for best round, best winning HP, runs, and
@@ -211,6 +211,12 @@ MoonBit capabilities. No dates are promised.
 - Added per-round `RoundRecord` history, a sorted run-wide damage board, a
   top-three damage panel on each result, and an end-of-run recap with a
   12-round win/loss strip, total damage, and top four damage dealers.
+- Added a three-choice item draft after rounds 3, 7, and 11, keeping random
+  drops on rounds 5 and 9 plus one bonus item on round 11; the round-11 draft
+  resolves before the augment so both rewards stay visible and deterministic.
+- Added a 39-seed terminal-state and baseline win-rate sweep to catch stalled
+  planning states, and extended numeric-key selection to augments so `1–3`
+  works consistently on augment, item draft, and shop screens.
 - Added additive 1280×720 host capabilities (`new_sized`, `publish_state`,
   `announce`, `prefers_reduced_motion`, `play_sound`, `storage_int`,
   `set_storage_int`, runtime size/state attributes), compact 10 Hz state

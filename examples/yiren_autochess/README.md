@@ -69,15 +69,15 @@ unavailable; landscape short-height CSS trims page chrome around the canvas.
 |---|---|---|---|
 | 1 | 异人暴动 · 傀儡 | PvE | Learn buy, deploy, fight |
 | 2 | 异人暴动 · 傀儡 | PvE | Merge and synergy; first augment |
-| 3 | 全性 · 沈冲 | PvP | First named lineup; item drop |
+| 3 | 全性 · 沈冲 | PvP | First named lineup; item draft |
 | 4 | 天下会 · 风星潼 | PvP | Backline and economy pressure |
-| 5 | 武侯派 · 诸葛青 | PvP | Spell burst; item and augment |
+| 5 | 武侯派 · 诸葛青 | PvP | Spell burst; random item and augment |
 | 6 | 天师府 · 张灵玉 | PvP | Tanks and shields |
-| 7 | 秘藏守卫 · 傀儡 | PvE | Item drop and recovery round |
-| 8 | 全性 · 夏禾 | PvP | Assassin dives; item and augment |
-| 9 | 天下会 · 风正豪 | PvP | Frontline pressure; item drop |
+| 7 | 秘藏守卫 · 傀儡 | PvE | Item draft and recovery round |
+| 8 | 全性 · 夏禾 | PvP | Assassin dives; augment |
+| 9 | 天下会 · 风正豪 | PvP | Frontline pressure; random item |
 | 10 | 武侯派 · 王也 | PvP | Time-stop and positioning test |
-| 11 | 八奇技守卫 · 傀儡 | PvE | Final supplies; two items and augment |
+| 11 | 八奇技守卫 · 傀儡 | PvE | Item draft, bonus item, and augment |
 | 12 | 天师府 · 张之维 | Boss | Final exam; win the round to win the run |
 
 The player starts with 40 HP, 10 gold, and level 3. A win on round 12 is a
@@ -102,11 +102,14 @@ run; both end screens offer a new run.
 - **Home elements:** each board cell is one of the five elements (`pos % 5`);
   a unit standing on its faction's element cell gains +10% damage and +10
   starting energy.
-- **Items:** eighteen 法器, at most 10 in the rail and 3 per unit. Repeated
-  percentage modifiers add in the same multiplier bucket rather than
-  multiplying each other.
+- **Items:** eighteen 法器, at most 10 in the rail and 3 per unit. Rounds
+  3/7/11 offer three distinct item choices; rounds 5/9 grant a random item,
+  and round 11 adds one random bonus item after the draft. Repeated percentage
+  modifiers add in the same multiplier bucket rather than multiplying each
+  other.
 - **Augments:** thirty possible 卦象; rounds 2/5/8/11 offer three distinct
-  choices, and every effect is part of the combat snapshot.
+  choices, and every effect is part of the combat snapshot. When round 11 has
+  both a draft and an augment, the item draft is resolved first.
 - **Combat:** fixed 30 ticks per second, 1,350 ticks maximum, deterministic
   targeting/pathing/order, energy at 100, physical/magic mitigation, shields,
   stun, slow, burn, lifesteal, critical hits, and at least six data-driven
@@ -156,9 +159,10 @@ Combat advances only by fixed ticks; `advance(now_ms)` updates presentation time
 and the tick accumulator, not rules by wall-clock time.
 
 The deterministic full-run test uses a fixed buying plan and seed `16`; it
-reaches round 12 and defeats 张之维 with 35 HP remaining. Other fixed seeds are
-not guaranteed to win — that is intended for a roguelike, and the result screen
-shows the decisions that led there.
+reaches round 12 and defeats 张之维 with 28 HP remaining. A 39-seed sweep checks
+that every focused-bot run reaches a terminal state and that multiple seeds
+still win. Other fixed seeds are not guaranteed to win — that is intended for a
+roguelike, and the result screen shows the decisions that led there.
 
 Evidence commands:
 
@@ -205,8 +209,9 @@ hand-supplied asset.
   responsive canvas.
 - This slice contains 40 purchasable units, 18 items, and 30 augments. The
   intended follow-up expands content after balance review.
-- Balance is proven for a focused deterministic roster and seed; broad
-  seed-by-seed win-rate tuning and human playtesting remain follow-up work.
+- Balance is proven for a focused deterministic roster and a 39-seed terminal
+  sweep; broad seed-by-seed win-rate tuning and human playtesting remain
+  follow-up work.
 - Career records are local-only and store four integers; there is no full
   save/load, account, network play, leaderboard, or commerce.
 - The renderer is deliberately Canvas2D. `CombatSnapshot` is renderer-neutral

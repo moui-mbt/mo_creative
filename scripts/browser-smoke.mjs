@@ -1632,6 +1632,43 @@ async function inspectYirenAutochess(page, label) {
       `${label}: locked shop changed after the round: ${shopIds(bought)} -> ${shopIds(nextRound)}`,
     );
   }
+
+  await page.keyboard.press("Space");
+  await waitForScreen(["combat"]);
+  await waitForScreen(["result"], 45_000);
+  await page.keyboard.press("Enter");
+  const augment = await waitForScreen(["augment"], 10_000);
+  if (!Array.isArray(augment.augmentChoices) || augment.augmentChoices.length !== 3) {
+    fail(`${label}: round-2 augment did not offer three choices: ${JSON.stringify(augment)}`);
+  }
+  await page.keyboard.press("1");
+  const round3 = await waitForScreen(["planning"], 10_000);
+  if (round3.round !== 3) {
+    fail(`${label}: augment choice did not advance to round 3: ${JSON.stringify(round3)}`);
+  }
+
+  await page.keyboard.press("Space");
+  await waitForScreen(["combat"]);
+  await waitForScreen(["result"], 45_000);
+  await page.keyboard.press("Enter");
+  const itemDraft = await waitForScreen(["itemdraft"], 10_000);
+  if (!Array.isArray(itemDraft.itemChoices) || itemDraft.itemChoices.length !== 3) {
+    fail(`${label}: item draft did not offer three choices: ${JSON.stringify(itemDraft)}`);
+  }
+  if (new Set(itemDraft.itemChoices).size !== 3) {
+    fail(`${label}: item draft choices were not distinct: ${JSON.stringify(itemDraft.itemChoices)}`);
+  }
+  const chosenItem = itemDraft.itemChoices[0];
+  await page.keyboard.press("1");
+  const round4 = await waitForScreen(["planning"], 10_000);
+  if (round4.round !== 4) {
+    fail(`${label}: item draft choice did not advance to round 4: ${JSON.stringify(round4)}`);
+  }
+  if (!Array.isArray(round4.itemIds) || !round4.itemIds.includes(chosenItem)) {
+    fail(
+      `${label}: chosen item ${chosenItem} is missing from the rail: ${JSON.stringify(round4.itemIds)}`,
+    );
+  }
   if (pageErrors.length > 0) {
     fail(`${label}: uncaught page error during play: ${pageErrors.join("; ")}`);
   }
@@ -1650,6 +1687,10 @@ async function inspectYirenAutochess(page, label) {
     speedState,
     result,
     nextRound,
+    augment,
+    round3,
+    itemDraft,
+    round4,
     pageErrors,
     consoleErrors,
   };

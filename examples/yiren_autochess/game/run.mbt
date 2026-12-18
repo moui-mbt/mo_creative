@@ -28,6 +28,8 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.result = None
   run.augment_choices = []
   run.pending_augment = false
+  run.item_choices = []
+  run.pending_item_draft = false
   run.combat = None
   run.speed = 1
   run.time_stop_active = false
@@ -91,6 +93,8 @@ pub fn next_round(run : YirenRun) -> Unit {
   run.combat = None
   run.augment_choices = []
   run.pending_augment = false
+  run.item_choices = []
+  run.pending_item_draft = false
   run.selection = NoneSelected
   run.time_stop_active = false
   run.time_stop_used = false
@@ -239,14 +243,7 @@ fn record_combat_damage(run : YirenRun, snapshot : CombatSnapshot) -> Unit {
 
 ///|
 fn drop_round_items(run : YirenRun) -> Unit {
-  if run.round == 3 ||
-    run.round == 5 ||
-    run.round == 7 ||
-    run.round == 9 ||
-    run.round == 11 {
-    ignore(grant_item(run))
-  }
-  if run.round == 11 {
+  if run.round == 5 || run.round == 9 {
     ignore(grant_item(run))
   }
 }
@@ -322,6 +319,8 @@ pub fn finish_combat(run : YirenRun) -> Unit {
     run.round == 5 ||
     run.round == 8 ||
     run.round == 11
+  run.pending_item_draft = run.round == 3 || run.round == 7 || run.round == 11
+  run.item_choices = []
   let label = if win { "胜利" } else if draw { "平局" } else { "失败" }
   run.push_log("\{label}：扣 \{damage} 命数，获得 \{reward} 炁币")
   run.announcement = "\{label}。扣 \{damage} 命数，获得 \{reward} 炁币。"
@@ -344,6 +343,33 @@ fn generate_augment_choices(run : YirenRun) -> Unit {
     choices.push(pool.remove(index))
   }
   run.augment_choices = choices
+}
+
+///|
+fn generate_item_choices(run : YirenRun) -> Unit {
+  let pool : Array[Int32] = []
+  for index in 0..<item_count() {
+    pool.push(index)
+  }
+  let choices : Array[Int32] = []
+  while choices.length() < 3 && pool.length() > 0 {
+    let index = run.rng.int_range(0, pool.length())
+    choices.push(pool.remove(index))
+  }
+  run.item_choices = choices
+}
+
+///|
+fn after_item_draft(run : YirenRun) -> Unit {
+  if run.pending_augment {
+    generate_augment_choices(run)
+    run.screen = Augment
+    run.phase = Prepare
+    run.selection = NoneSelected
+    run.bump("卦象三选一：选择这一路的走向")
+  } else {
+    next_round(run)
+  }
 }
 
 ///|
@@ -373,6 +399,14 @@ pub fn proceed_result(run : YirenRun) -> Bool {
     run.bump("命数耗尽")
     return true
   }
+  if run.pending_item_draft {
+    generate_item_choices(run)
+    run.screen = ItemDraft
+    run.phase = Prepare
+    run.selection = NoneSelected
+    run.bump("法器三选一：选择一件收入法器栏")
+    return true
+  }
   if run.pending_augment {
     generate_augment_choices(run)
     run.screen = Augment
@@ -382,6 +416,35 @@ pub fn proceed_result(run : YirenRun) -> Bool {
     return true
   }
   next_round(run)
+  true
+}
+
+///|
+pub fn choose_item_draft(run : YirenRun, choice_index : Int32) -> Bool {
+  if run.screen != ItemDraft {
+    return false
+  }
+  if choice_index < 0 || choice_index >= run.item_choices.length() {
+    return false
+  }
+  let id = run.item_choices[choice_index]
+  let def = item_def(id)
+  if run.items.length() < MAX_ITEMS {
+    run.items.push(id)
+    run.push_log("获得法器 \{def.name}")
+  } else {
+    run.push_log("法器栏已满，\{def.name} 未能收入")
+  }
+  if run.round == 11 {
+    ignore(grant_item(run))
+  }
+  run.item_choices = []
+  run.pending_item_draft = false
+  run.announcement = "选择法器 \{def.name}，\{def.description}。"
+  run.announce_dirty = true
+  run.push_sound(Augment)
+  after_item_draft(run)
+  run.state_version = run.state_version + 1
   true
 }
 

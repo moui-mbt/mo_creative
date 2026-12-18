@@ -6,6 +6,7 @@ pub(all) enum Screen {
   Combat
   Result
   Augment
+  ItemDraft
   GameOver
   Victory
   Help
@@ -54,6 +55,7 @@ pub(all) enum HitTarget {
   BoardHit(Int32)
   ItemHit(Int32)
   AugmentHit(Int32)
+  ItemDraftHit(Int32)
 }
 
 ///|
@@ -212,6 +214,8 @@ pub(all) struct YirenRun {
   mut result : ResultInfo?
   mut augment_choices : Array[Int32]
   mut pending_augment : Bool
+  mut item_choices : Array[Int32]
+  mut pending_item_draft : Bool
   mut combat : CombatState?
   mut speed : Int32
   mut time_stop_active : Bool
@@ -269,6 +273,8 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     result: None,
     augment_choices: [],
     pending_augment: false,
+    item_choices: [],
+    pending_item_draft: false,
     combat: None,
     speed: 1,
     time_stop_active: false,
@@ -396,6 +402,11 @@ pub fn YirenRun::total_player_damage(self : YirenRun) -> Double {
 ///|
 pub fn YirenRun::augment_choices(self : YirenRun) -> Array[Int32] {
   self.augment_choices.copy()
+}
+
+///|
+pub fn YirenRun::item_choices(self : YirenRun) -> Array[Int32] {
+  self.item_choices.copy()
 }
 
 ///|
@@ -717,6 +728,7 @@ pub fn YirenRun::screen_name(self : YirenRun) -> String {
     Combat => "combat"
     Result => "result"
     Augment => "augment"
+    ItemDraft => "itemdraft"
     GameOver => "gameover"
     Victory => "victory"
     Help => "help"

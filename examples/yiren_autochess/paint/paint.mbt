@@ -127,6 +127,10 @@ pub fn draw_frame(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
       draw_planning_scene(sketch, run, false)
       draw_augment_overlay(sketch, run)
     }
+    @game.ItemDraft => {
+      draw_planning_scene(sketch, run, false)
+      draw_item_draft_overlay(sketch, run)
+    }
     @game.Help => {
       draw_background(
         sketch,
