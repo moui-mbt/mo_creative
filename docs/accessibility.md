@@ -33,6 +33,12 @@ Browser smoke also requires the header brand, five primary nav links, hero
 secondary action, frame fullscreen/open links, and card `全屏运行`/`源码` links
 to stay at least 44 px high at 390 px.
 
+At 360 px and below, the home navigation uses a 13 px label with tighter
+spacing, but keeps every link inside the viewport and at least 44 px high.
+Browser smoke also checks a 320×667 viewport: all five links must fit in two
+rows, the page must not scroll horizontally, at least 64 px of the guarded hero
+demo must remain above the fold, and the iframe must stay inert.
+
 The six game entries keep their control hint at a 12 px minimum with at least
 1.5 line height and normal wrapping. At 390 px, five hints fit on one line,
 while the longer Yiren Autochess hint wraps to two lines; browser smoke checks

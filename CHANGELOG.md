@@ -105,6 +105,12 @@ project follows the 0.x compatibility policy in
   hints fit on one line and the longer Yiren Autochess hint wraps to two lines
   without horizontal overflow. Browser smoke checks the font size, line height,
   element scroll width, and document width for all six game entries.
+- At 360 px and below, the home navigation uses a 13 px label with tighter
+  spacing and the hero copy uses compact padding and line spacing. At 320×667
+  the five nav links now fit in two rows instead of three, keep their 44 px
+  targets and full-width visibility, and expose 79 px of the guarded hero demo
+  above the fold instead of none. Browser smoke gates the row count, target
+  height, overflow, visible hero area, and guard state at that viewport.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG

@@ -287,6 +287,10 @@ MoonBit capabilities. No dates are promised.
   normal wrapping at 390 px. Five fit on one line and Yiren Autochess wraps to
   two without horizontal overflow; browser smoke gates font size, line height,
   element scroll width, and document width.
+- At 360 px and below, the home navigation compacts to a 13 px label and the
+  hero copy tightens its padding and line spacing. At 320×667 all five nav links
+  fit in two rows, retain 44 px targets, avoid horizontal overflow, and leave
+  79 px of the guarded hero above the fold. Browser smoke gates those states.
 - The live hero starts behind a scroll-safe activation guard on coarse pointers
   and mobile widths, so swipes scroll the page instead of being captured by the
   demo canvas. Tapping enables interaction and exposes a close control that
