@@ -1579,6 +1579,31 @@ main {
   }
 }
 
+@media (max-width: 360px) {
+  .site-nav {
+    font-size: 13px;
+    gap: 8px 12px;
+  }
+
+  .site-nav a {
+    padding: 8px 2px;
+  }
+
+  .hero {
+    gap: 16px;
+    padding: 16px 0 24px;
+  }
+
+  .lede {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .hero-actions {
+    margin-top: 14px;
+  }
+}
+
 @media (hover: none) {
   .run-poster-action {
     opacity: 1;

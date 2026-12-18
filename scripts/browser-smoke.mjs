@@ -3009,6 +3009,62 @@ window.toy = {
         mobile: mobileResizeGuard,
       };
       await resetScroll();
+      await mobilePage.setViewportSize({ width: 320, height: 667 });
+      await mobilePage.waitForTimeout(100);
+      const compactHero = await mobilePage.evaluate(() => {
+        const navLinks = [...document.querySelectorAll(".site-nav a")];
+        const navRows = new Set(
+          navLinks.map(link =>
+            Math.round(link.getBoundingClientRect().top),
+          ),
+        ).size;
+        const frameEl = document.querySelector(".hero-demo-frame");
+        const iframe = frameEl?.querySelector("iframe");
+        const frame = iframe?.getBoundingClientRect();
+        return {
+          viewport: { width: innerWidth, height: innerHeight },
+          navRows,
+          navLinkCount: navLinks.length,
+          navTargetMinHeight: Math.min(
+            ...navLinks.map(link => link.getBoundingClientRect().height),
+          ),
+          allNavLinksVisible: navLinks.every(link => {
+            const rect = link.getBoundingClientRect();
+            return (
+              rect.width > 0 &&
+              rect.left >= -0.5 &&
+              rect.right <= innerWidth + 0.5
+            );
+          }),
+          frameVisiblePx: frame
+            ? Math.round(
+                Math.max(
+                  0,
+                  Math.min(innerHeight, frame.bottom) - Math.max(0, frame.top),
+                ),
+              )
+            : 0,
+          frameHeightPx: frame ? Math.round(frame.height) : 0,
+          scrollWidth: document.documentElement.scrollWidth,
+          guarded: frameEl?.classList.contains("is-touch-guarded") ?? false,
+          iframeInert: iframe?.inert ?? null,
+        };
+      });
+      if (
+        compactHero.navLinkCount !== 5 ||
+        compactHero.navRows > 2 ||
+        compactHero.navTargetMinHeight < 44 ||
+        !compactHero.allNavLinksVisible ||
+        compactHero.scrollWidth > compactHero.viewport.width + 1 ||
+        compactHero.frameVisiblePx < 64 ||
+        !compactHero.guarded ||
+        compactHero.iframeInert !== true
+      ) {
+        fail(
+          `showcase index: 320x667 home must keep two nav rows and expose the guarded hero above the fold: ${JSON.stringify(compactHero)}`,
+        );
+      }
+      mobileHero.compact = compactHero;
       if (mobileErrors.length > 0) {
         fail(`showcase index: mobile page error: ${mobileErrors.join("; ")}`);
       }
