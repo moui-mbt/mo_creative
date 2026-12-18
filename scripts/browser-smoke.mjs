@@ -367,6 +367,89 @@ async function inspectMobileGameHint(page, label) {
   return hint;
 }
 
+async function inspectCompactEntry(page, label, expectHint) {
+  await page.setViewportSize({ width: 320, height: 667 });
+  await page.waitForTimeout(150);
+  const compact = await page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    const box = canvas?.getBoundingClientRect();
+    const hint = document.querySelector("#game-hint");
+    const hintStyle = hint ? getComputedStyle(hint) : null;
+    return {
+      viewportWidth: innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      canvas: box
+        ? {
+            top: Math.round(box.top),
+            bottom: Math.round(box.bottom),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+            visible: Math.round(
+              Math.max(
+                0,
+                Math.min(innerHeight, box.bottom) - Math.max(0, box.top),
+              ),
+            ),
+          }
+        : null,
+      hint: hint
+        ? {
+            text: hint.textContent?.trim() ?? "",
+            fontSize: Number.parseFloat(hintStyle.fontSize),
+            lineHeight: Number.parseFloat(hintStyle.lineHeight),
+            scrollWidth: hint.scrollWidth,
+            clientWidth: hint.clientWidth,
+          }
+        : null,
+    };
+  });
+  if (compact.scrollWidth > compact.viewportWidth + 1) {
+    fail(
+      `${label}: 320x667 page introduced horizontal overflow: ${JSON.stringify(compact)}`,
+    );
+  }
+  if (!compact.canvas) {
+    fail(`${label}: 320x667 page is missing the #game canvas`);
+  }
+  if (
+    compact.canvas.width < 280 ||
+    compact.canvas.height < 160 ||
+    compact.canvas.visible < 160
+  ) {
+    fail(
+      `${label}: 320x667 canvas must stay at least 280x160 with 160px visible: ${JSON.stringify(compact.canvas)}`,
+    );
+  }
+  if (expectHint) {
+    if (!compact.hint?.text) {
+      fail(`${label}: 320x667 game hint is missing or empty`);
+    }
+    if (
+      !Number.isFinite(compact.hint.fontSize) ||
+      compact.hint.fontSize < 12
+    ) {
+      fail(
+        `${label}: 320x667 game hint must be at least 12px: ${JSON.stringify(compact.hint)}`,
+      );
+    }
+    if (compact.hint.lineHeight / compact.hint.fontSize < 1.4) {
+      fail(
+        `${label}: 320x667 game hint line height is too tight: ${JSON.stringify(compact.hint)}`,
+      );
+    }
+    if (compact.hint.scrollWidth > compact.hint.clientWidth + 1) {
+      fail(
+        `${label}: 320x667 game hint must wrap without horizontal overflow: ${JSON.stringify(compact.hint)}`,
+      );
+    }
+  }
+  compact.controlTargets = await inspectControlTargets(
+    page,
+    `${label} at 320x667`,
+  );
+  return compact;
+}
+
 async function inspectPage(page, url, label, stateKey) {
   const pageErrors = [];
   const failedRequests = [];
@@ -3137,6 +3220,11 @@ window.toy = {
             entry.title,
           );
         }
+        results[entry.id].mobileCompact = await inspectCompactEntry(
+          page,
+          entry.title,
+          gameHintEntryIds.has(entry.id),
+        );
       } finally {
         await page.close();
       }

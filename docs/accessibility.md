@@ -45,6 +45,12 @@ while the longer Yiren Autochess hint wraps to two lines; browser smoke checks
 each hint's font size, line height, scroll width, and the page's horizontal
 width so readability fixes cannot introduce clipped or overflowing text.
 
+Every one of the fourteen entries is also checked at 320×667. The page must
+not scroll horizontally, the game canvas must stay at least 280×160 with at
+least 160 px visible above the fold, every visible input, select, and button
+must keep the 24×24 target floor, and the six game hints must stay at 12 px
+with at least 1.4 line height and no clipped text.
+
 The live hero demo starts behind a scroll-safe activation guard on coarse
 pointers and mobile widths, so swipes scroll the page instead of being captured
 by the demo canvas. Activating the guard enables iframe interaction and exposes

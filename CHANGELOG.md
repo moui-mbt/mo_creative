@@ -111,6 +111,11 @@ project follows the 0.x compatibility policy in
   targets and full-width visibility, and expose 79 px of the guarded hero demo
   above the fold instead of none. Browser smoke gates the row count, target
   height, overflow, visible hero area, and guard state at that viewport.
+- All fourteen entry pages now have an explicit 320×667 layout gate. Browser
+  smoke requires no horizontal page overflow, a canvas of at least 280×160 with
+  at least 160 px visible above the fold, visible inputs/selects/buttons at the
+  24×24 floor, and the six game hints at a 12 px minimum with healthy line
+  height and no clipped text.
 - `npm run smoke:screenshots` now forces every deferred poster to load and
   decode and waits for the live hero demo before capturing the full-page
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
