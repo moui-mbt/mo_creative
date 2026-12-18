@@ -184,7 +184,7 @@ MoonBit capabilities. No dates are promised.
   deterministic AI, fixed-tick combat with statuses, one time stop, a boss
   round, and victory/defeat/restart.
 - Added the renderer-neutral `CombatSnapshot`/event log, a deterministic full-run
-  test (seed 59, victory with 31 HP), and 1280×720 layout/hit tests.
+  test (seed 16, victory with 35 HP), and 1280×720 layout/hit tests.
 - Added pointer drag-and-drop deployment and board movement with an 8 px
   threshold, a semantic sound-event queue with procedural WebAudio cues and
   mute, and local career records for best round, best winning HP, runs, and
@@ -201,6 +201,13 @@ MoonBit capabilities. No dates are promised.
 - Added a shared runtime `bindPageTools()` fullscreen toggle, a portrait rotate
   hint, and landscape short-height chrome trimming to the Yiren page; the
   game still renders at its 1280×720 logical size.
+- Expanded content again to 40 buyable units, 18 items, and 30 augments, with
+  the boss moved to id 40 and each cost band holding eight units. The new loot
+  covers cast healing, start energy, AP, speed, crit, lifesteal, shields,
+  extra deployment, and item grants.
+- Added a one-round shop lock (`L`, 锁牌 button, `shop_locked` state) that keeps
+  the five slots through the next round start and clears automatically; manual
+  refresh still works while locked.
 - Added per-round `RoundRecord` history, a sorted run-wide damage board, a
   top-three damage panel on each result, and an end-of-run recap with a
   12-round win/loss strip, total damage, and top four damage dealers.
@@ -320,8 +327,8 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Yiren Autochess follow-ups
 
-- Expand content from 32 purchasable units, 14 items, and 22 augments toward
-  40+ units, 18+ items, and 30+ augments after the current rules prove stable.
+- Expand content from 40 purchasable units, 18 items, and 30 augments toward
+  48+ units, 22+ items, and 36+ augments after the current rules prove stable.
 - Run seed-by-seed balance and human playtests beyond the deterministic focused
   roster; tune economy and encounter pressure without weakening determinism.
 - Layer richer skill audio and animation over the existing procedural cues, add

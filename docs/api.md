@@ -468,7 +468,8 @@ Yiren Autochess also has a p5-only presentation package at
 rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`,
 `auto_deploy`, `DragState`/`pointer_release_at`, `SoundEvent`/`sound_id`, and
 the career-record accessors, plus `Element`/`faction_element`/`element_for_pos`
-for 五行本命格, `RoundRecord`/`DamageLine`, `history`, `damage_board`, and
+for 五行本命格, `shop_locked`/`toggle_shop_lock` for shop lock,
+`RoundRecord`/`DamageLine`, `history`, `damage_board`, and
 `total_player_damage` for run recaps, are example-level APIs documented in
 [`yiren-autochess.md`](yiren-autochess.md), not additions to the root package.
 

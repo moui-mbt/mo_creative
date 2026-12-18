@@ -47,6 +47,9 @@ pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
       if buy_xp_rect().contains(x, y) {
         return BuyXpButton
       }
+      if shop_lock_rect().contains(x, y) {
+        return LockShopButton
+      }
       if auto_deploy_rect().contains(x, y) {
         return AutoDeployButton
       }
@@ -408,6 +411,7 @@ pub fn apply_hit(run : YirenRun, target : HitTarget) -> Bool {
     }
     RefreshButton => reroll_shop(run)
     BuyXpButton => buy_xp(run)
+    LockShopButton => toggle_shop_lock(run)
     AutoDeployButton => {
       ignore(auto_deploy(run))
       true
@@ -499,7 +503,7 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
       code == 27 ||
       code == 32 ||
       (code >= 49 && code <= 53) ||
-      [65, 69, 70, 72, 81, 82, 88].contains(code)
+      [65, 69, 70, 72, 76, 81, 82, 88].contains(code)
   }
   match code {
     13 => {
@@ -560,6 +564,12 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
     69 => {
       if run.screen == Planning {
         ignore(buy_xp(run))
+      }
+      true
+    }
+    76 => {
+      if run.screen == Planning {
+        ignore(toggle_shop_lock(run))
       }
       true
     }

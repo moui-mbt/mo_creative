@@ -221,6 +221,8 @@ pub fn sell_refund(Int32, Int32) -> Int32
 
 pub fn sell_selected(YirenRun) -> Bool
 
+pub fn shop_lock_rect() -> Rect
+
 pub fn shop_odds(Int32) -> Array[Int32]
 
 pub fn shop_rect(Int32) -> Rect
@@ -252,6 +254,8 @@ pub fn title_help_rect() -> Rect
 pub fn title_start_rect() -> Rect
 
 pub fn toggle_mute(YirenRun) -> Unit
+
+pub fn toggle_shop_lock(YirenRun) -> Bool
 
 pub fn top_help_rect() -> Rect
 
@@ -491,6 +495,7 @@ pub(all) enum HitTarget {
   HelpPrevButton
   RefreshButton
   BuyXpButton
+  LockShopButton
   AutoDeployButton
   FightButton
   ContinueButton
@@ -725,6 +730,7 @@ pub(all) struct YirenRun {
   mut augments : Array[Int32]
   mut shop : Array[ShopSlot]
   mut pool : Array[Int32]
+  mut shop_locked : Bool
   mut selection : Selection
   mut hover : HitTarget
   mut pressed : HitTarget
@@ -810,6 +816,7 @@ pub fn YirenRun::set_muted(Self, Bool) -> Unit
 pub fn YirenRun::set_records(Self, Int32, Int32, Int32, Int32) -> Unit
 pub fn YirenRun::set_reduced_motion(Self, Bool) -> Unit
 pub fn YirenRun::shop(Self) -> Array[ShopSlot]
+pub fn YirenRun::shop_locked(Self) -> Bool
 pub fn YirenRun::shop_slot(Self, Int32) -> ShopSlot?
 pub fn YirenRun::speed(Self) -> Int32
 pub fn YirenRun::start(Self) -> Bool

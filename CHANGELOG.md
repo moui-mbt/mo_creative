@@ -28,6 +28,13 @@ project follows the 0.x compatibility policy in
   includes a stable `element` field, and the page adds a shared-runtime
   fullscreen toggle, a portrait rotate hint, and landscape short-height chrome
   trimming. The deterministic full run now uses seed 59 and wins with 31 HP.
+- Yiren Autochess reaches 40 buyable units, 18 items, and 30 augments; the boss
+  moves to id 40. New one-to-five-cost units fill every cost band to eight
+  members, and the expanded loot adds cast healing, start energy, AP, speed,
+  crit, lifesteal, shield, extra-deploy, and item-grant choices. A shop lock
+  (`L` or the 锁牌 button) keeps the current five slots through the next round
+  start and clears automatically. The deterministic full run now uses seed 16
+  and wins with 35 HP.
 - Yiren Autochess now keeps a per-round history and a run-wide, sorted damage
   board. Each result shows the fight's top three damage dealers, and the end
   screen adds a 12-round win/loss strip, total damage, highest single-fight

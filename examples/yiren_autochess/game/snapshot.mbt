@@ -135,6 +135,7 @@ pub fn state_json(run : YirenRun) -> String {
     "\"phase\":" + json_string(run.phase_name()),
     "\"hp\":" + run.hp.to_string(),
     "\"gold\":" + run.gold.to_string(),
+    "\"shopLocked\":" + json_bool(run.shop_locked),
     "\"level\":" + run.level.to_string(),
     "\"xp\":" + run.xp.to_string(),
     "\"streak\":" + run.streak.to_string(),

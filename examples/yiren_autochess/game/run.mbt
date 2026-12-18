@@ -21,6 +21,7 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.augments = []
   run.shop = []
   run.pool = [30, 25, 20, 15, 10]
+  run.shop_locked = false
   run.selection = NoneSelected
   run.hover = Nothing
   run.pressed = Nothing
@@ -96,7 +97,12 @@ pub fn next_round(run : YirenRun) -> Unit {
   run.time_stop_source = -1
   run.drag = empty_drag()
   run.tick_accumulator = 0.0
-  ignore(refresh_shop(run, true))
+  if run.shop_locked {
+    run.shop_locked = false
+    run.bump("商店锁牌生效，保留上一回合的牌面")
+  } else {
+    ignore(refresh_shop(run, true))
+  }
   run.enemy_preview = generate_enemy(run.round, run.seed)
   run.push_log("第 \{run.round} 回合 · \{opponent_def(run.round).name}")
   run.announcement = "第 \{run.round} 回合，对手 \{opponent_def(run.round).name}。"

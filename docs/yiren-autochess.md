@@ -54,6 +54,9 @@ The run is 12 rounds:
 - Levels 3–7; XP to next level: 2, 6, 12, 20. Deploy cap equals level.
 - Shop: five cards; free refresh at round start; manual refresh costs 2 gold;
   4 XP costs 4 gold.
+- Shop lock: `L`, the 锁牌 button, or `LockShopButton` toggles the lock. The
+  next round start keeps the current five slots (sold slots stay sold), then
+  clears the lock automatically; manual refresh still works while locked.
 - Shop odds (percent by cost 1–5):
 
 | Level | 1-cost | 2-cost | 3-cost | 4-cost | 5-cost |
@@ -95,7 +98,7 @@ does not affect shop, AI, or combat randomness.
 
 ## Units
 
-There are 32 purchasable units plus the boss-only 张之维 (id 32). Five factions
+There are 40 purchasable units plus the boss-only 张之维 (id 40). Five factions
 and five roles are represented. Unit data, ability data, stats, and text all
 live in `game/content.mbt`.
 
@@ -139,7 +142,15 @@ show the unit's element row, and the board draws a gold home-cell ring.
 | 29 | 张予德 | 4 | 哪都通 | 近战 | 炁体：突进处决并回复生命 |
 | 30 | 陈金魁 | 4 | 武侯派 | 远程 | 金魁符：远距离范围术法 |
 | 31 | 关石花 | 4 | 天下会 | 术士 | 出马：全场灵契风暴 |
-| 32 | 张之维 | — | 天师府 | 术士 | Boss only: 天师度，全场雷法 |
+| 32 | 柳妍妍 | 1 | 全性 | 远程 | 傀儡丝：直线物理牵引 |
+| 33 | 赵方旭 | 1 | 哪都通 | 守护 | 董事护身：自身护盾 |
+| 34 | 风莎燕 | 2 | 天下会 | 近战 | 风刃突进：突进物理 |
+| 35 | 徐翔 | 2 | 哪都通 | 远程 | 追缉令：锁定残血物理 |
+| 36 | 涂君房 | 3 | 全性 | 术士 | 尸魔缠身：范围减速 |
+| 37 | 王蔼 | 4 | 天下会 | 守护 | 王家护身：团队护盾 |
+| 38 | 薛幡 | 4 | 全性 | 守护 | 鬼手：护盾并反击 |
+| 39 | 田晋中 | 5 | 天师府 | 守护 | 天师护法：团队护盾与减伤 |
+| 40 | 张之维 | — | 天师府 | 术士 | Boss only: 天师度，全场雷法 |
 
 Stars: 1/2/3 use unified 1×, 2×, 3.6× base attributes. Selling refunds
 `cost`, `3*cost`, or `9*cost`. Merging prefers a base already deployed or
@@ -195,6 +206,10 @@ bucket):
 | 玄铁令 | +40% crit damage |
 | 血饮袋 | +10% lifesteal |
 | 护身符 | +15% max-HP start shield |
+| 回魂灯 | Heal 15% max HP after casting |
+| 灵犀角 | +30 start energy |
+| 天雷印 | +28% AP |
+| 风火轮 | +30% attack speed |
 
 Item drops occur after rounds 3, 5, 7, 9, and 11; round 11 adds one more.
 Augments are offered after rounds 2, 5, 8, and 11:
@@ -223,6 +238,14 @@ Augments are offered after rounds 2, 5, 8, and 11:
 | 饮血 | All units +12% lifesteal |
 | 广纳 | Deploy cap +1 |
 | 开源 | +3 gold each round |
+| 固元 | All units +12% max HP |
+| 锐金 | All units +10% damage |
+| 玄水 | All units +30 start energy |
+| 烈火 | All units +20% attack speed |
+| 厚土 | All units +10% max-HP start shield |
+| 藏锋 | All units +15% crit |
+| 嗜血 | All units +8% lifesteal |
+| 天工 | Immediately gain two items |
 
 Augments are not UI-only: their effects are folded into `CombatMods` and the
 serialized snapshot, and the run tests assert both the economy and combat
@@ -329,9 +352,10 @@ game itself still renders at its 1280×720 logical size.
 
 `game` tests cover:
 
-- content contracts (32 buyable units, boss id 32, five factions/roles,
-  fourteen items, twenty-two augments, twelve opponents, ability variety);
+- content contracts (40 buyable units, boss id 40, five factions/roles,
+  eighteen items, thirty augments, twelve opponents, ability variety);
 - shop odds/pools/refresh/purchase/full bench;
+- shop lock retaining the current slots for exactly one round;
 - interest, streak, XP levels, and round income;
 - merge base selection, item transfer, and star refunds;
 - synergy dedupe, thresholds, and combat modifiers;
@@ -348,8 +372,8 @@ game itself still renders at its 1280×720 logical size.
 - career records updating once per completed run;
 - per-round history and run-wide damage aggregation, including sorted damage
   leaderboards;
-- a deterministic focused buying plan on seed `59` reaching victory over
-  张之维 with 31 HP.
+- a deterministic focused buying plan on seed `16` reaching victory over
+  张之维 with 35 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, the shop/bench/synergy HUD, and the end-panel recap.
@@ -371,7 +395,7 @@ ids to 3D actors, replay tick events for animation, keep the same rules package,
 and leave Canvas2D as the fallback. That requires a separate WebGPU build and
 compatibility budget, so it is deferred.
 
-Other follow-ups: expand to 40+ units, 18+ items, and 30+ augments; run
+Other follow-ups: expand to 48+ units, 22+ items, and 36+ augments; run
 seed-by-seed balance and human playtests; layer richer hit/skill audio and
 animation over the existing procedural cues; and add a dedicated mobile layout
 and long-press/drag polish without weakening the keyboard path.

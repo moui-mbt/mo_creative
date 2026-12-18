@@ -42,6 +42,7 @@ The zip and size report are written under `artifacts/`.
 | `Enter` | Start a run, continue from a result, or restart after victory/defeat |
 | `1`–`5` | Buy the matching shop card |
 | `R` | Refresh the shop for 2 qi coins |
+| `L` | Lock or unlock the current shop for the next round |
 | `E` | Buy 4 XP for 4 qi coins |
 | `A` | Deterministic auto-deploy from bench and board |
 | `Space` | Start the fight from planning, or continue from a result |
@@ -88,6 +89,8 @@ run; both end screens offer a new run.
 - **Shop and pool:** five cards, odds by level, finite pools of 30/25/20/15/10
   cards per cost, free refresh at the start of each round, paid refresh for 2
   gold.
+- **Shop lock:** `L` or the 锁牌 button keeps the current five slots through the
+  next round start and clears the lock automatically; sold slots stay sold.
 - **Economy:** 5 base gold, interest `floor(gold / 10)` capped at 5 (augment can
   raise the cap), +1/+2 streak rewards, +1 win reward, +2 XP per round, and
   4 gold for 4 XP.
@@ -99,10 +102,10 @@ run; both end screens offer a new run.
 - **Home elements:** each board cell is one of the five elements (`pos % 5`);
   a unit standing on its faction's element cell gains +10% damage and +10
   starting energy.
-- **Items:** fourteen 法器, at most 10 in the rail and 3 per unit. Repeated
+- **Items:** eighteen 法器, at most 10 in the rail and 3 per unit. Repeated
   percentage modifiers add in the same multiplier bucket rather than
   multiplying each other.
-- **Augments:** twenty-two possible 卦象; rounds 2/5/8/11 offer three distinct
+- **Augments:** thirty possible 卦象; rounds 2/5/8/11 offer three distinct
   choices, and every effect is part of the combat snapshot.
 - **Combat:** fixed 30 ticks per second, 1,350 ticks maximum, deterministic
   targeting/pathing/order, energy at 100, physical/magic mitigation, shields,
@@ -152,8 +155,8 @@ ordered actions produce the same shops, AI lineups, and combat outcome.
 Combat advances only by fixed ticks; `advance(now_ms)` updates presentation time
 and the tick accumulator, not rules by wall-clock time.
 
-The deterministic full-run test uses a fixed buying plan and seed `59`; it
-reaches round 12 and defeats 张之维 with 31 HP remaining. Other fixed seeds are
+The deterministic full-run test uses a fixed buying plan and seed `16`; it
+reaches round 12 and defeats 张之维 with 35 HP remaining. Other fixed seeds are
 not guaranteed to win — that is intended for a roguelike, and the result screen
 shows the decisions that led there.
 
@@ -174,7 +177,7 @@ npm run perf
 npm run a11y
 ```
 
-`game_test.mbt` covers content contracts, shop odds and pools, economy and
+`game_test.mbt` covers content contracts, shop odds and pools, shop locking, economy and
 streaks, merges and refunds, synergy thresholds and snapshot effects,
 home-element bonuses and the expanded item/augment pool, combat determinism
 and finite bounds, statuses/time stop/boss outcomes, AI determinism and
@@ -200,7 +203,7 @@ hand-supplied asset.
 - Click, keyboard, and drag placement are implemented; there is no dedicated
   mobile layout, long-press gesture, or drag cancellation animation beyond the
   responsive canvas.
-- This slice contains 32 purchasable units, 14 items, and 22 augments. The
+- This slice contains 40 purchasable units, 18 items, and 30 augments. The
   intended follow-up expands content after balance review.
 - Balance is proven for a focused deterministic roster and seed; broad
   seed-by-seed win-rate tuning and human playtesting remain follow-up work.

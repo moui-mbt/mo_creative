@@ -1572,6 +1572,14 @@ async function inspectYirenAutochess(page, label) {
     fail(`${label}: auto deploy violated the board cap: ${JSON.stringify(deployed)}`);
   }
 
+  await page.keyboard.press("L");
+  await page.waitForFunction(
+    () => window.__yirenAutochessState?.shopLocked === true,
+    null,
+    { timeout: 10_000 },
+  );
+  const locked = await readState();
+
   await page.keyboard.press("Space");
   const combat = await waitForScreen(["combat"]);
   if (combat.phase !== "fight") {
@@ -1615,6 +1623,15 @@ async function inspectYirenAutochess(page, label) {
   if (nextRound.round !== 2) {
     fail(`${label}: result continue did not advance to round 2: ${JSON.stringify(nextRound)}`);
   }
+  if (nextRound.shopLocked !== false) {
+    fail(`${label}: shop lock did not clear on the next round: ${JSON.stringify(nextRound)}`);
+  }
+  const shopIds = state => state.shop.map(card => card.id).join(",");
+  if (shopIds(nextRound) !== shopIds(bought)) {
+    fail(
+      `${label}: locked shop changed after the round: ${shopIds(bought)} -> ${shopIds(nextRound)}`,
+    );
+  }
   if (pageErrors.length > 0) {
     fail(`${label}: uncaught page error during play: ${pageErrors.join("; ")}`);
   }
@@ -1628,6 +1645,7 @@ async function inspectYirenAutochess(page, label) {
     planning,
     bought,
     deployed,
+    locked,
     combat,
     speedState,
     result,

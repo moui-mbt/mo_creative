@@ -141,6 +141,22 @@ pub fn reroll_shop(run : YirenRun) -> Bool {
 }
 
 ///|
+pub fn toggle_shop_lock(run : YirenRun) -> Bool {
+  if run.screen != Planning || run.phase != Prepare {
+    return false
+  }
+  run.shop_locked = !run.shop_locked
+  run.bump(
+    if run.shop_locked {
+      "商店已锁定：下一回合保留这五张牌"
+    } else {
+      "已解锁商店"
+    },
+  )
+  true
+}
+
+///|
 pub fn sell_refund(cost : Int32, star : Int32) -> Int32 {
   match star {
     1 => cost

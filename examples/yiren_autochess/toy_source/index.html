@@ -30,7 +30,7 @@
           role="img"
           aria-label="异人棋局 · 一人之下：水墨风格的七列四行六边形自走棋战场"
           aria-describedby="game-description game-hint"
-          aria-keyshortcuts="Enter Space 1 2 3 4 5 R E A Q F X Escape H"
+          aria-keyshortcuts="Enter Space 1 2 3 4 5 R L E A Q F X Escape H"
         ></canvas>
         <div id="loading" class="loading" role="status" aria-live="polite">
           <span class="loading-mark" aria-hidden="true">符</span>
@@ -40,7 +40,7 @@
         <p id="game-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
       </section>
       <p id="game-hint" class="hint">
-        <span>Enter 开始 · 1–5 买牌 · A 一键布阵 · Space 迎战 · Q 时停 · F 速度 · H 玩法</span>
+        <span>Enter 开始 · 1–5 买牌 · L 锁牌 · A 一键布阵 · Space 迎战 · Q 时停 · F 速度 · H 玩法</span>
         <button
           class="hint-action"
           type="button"
@@ -63,6 +63,7 @@
         <h2>玩法说明</h2>
         <p>
           商店每回合免费刷新五张牌；手动刷新 2 炁币，买 4 点 XP 花 4 炁币。
+          按 L 锁牌可在下一回合保留当前五张牌，再按 L 解锁。
           三张同 id 同星自动合成下一星，二星 2× 基础属性，三星 3.6×。
         </p>
         <p>
@@ -81,7 +82,7 @@
         <ul>
           <li>Enter：开始棋局 / 继续 / 重开</li>
           <li>1–5：购买对应商店卡</li>
-          <li>R：刷新商店；E：购买 XP；A：一键布阵</li>
+          <li>R：刷新商店；L：锁牌/解锁；E：购买 XP；A：一键布阵</li>
           <li>Space：迎战 / 继续；Q：奇门时停；F：切换速度</li>
           <li>X：出售选中棋子；Esc：取消选择 / 关闭帮助；H：帮助</li>
         </ul>

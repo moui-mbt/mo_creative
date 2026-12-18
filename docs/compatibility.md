@@ -65,6 +65,8 @@ not part of the published `0.1.4` snapshot:
   default to 960×540, DPR 2, and the historical lifecycle/game-state keys.
 - The runtime's optional `data-fullscreen-toggle` binding only acts on pages
   that include the attribute; other entries keep their previous page chrome.
+- The Yiren game state adds `shopLocked`; it is an example-level state key, not
+  a change to the shared lifecycle or host API.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.

@@ -40,6 +40,7 @@ pub(all) enum HitTarget {
   HelpPrevButton
   RefreshButton
   BuyXpButton
+  LockShopButton
   AutoDeployButton
   FightButton
   ContinueButton
@@ -204,6 +205,7 @@ pub(all) struct YirenRun {
   mut augments : Array[Int32]
   mut shop : Array[ShopSlot]
   mut pool : Array[Int32]
+  mut shop_locked : Bool
   mut selection : Selection
   mut hover : HitTarget
   mut pressed : HitTarget
@@ -260,6 +262,7 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     augments: [],
     shop: [],
     pool: [30, 25, 20, 15, 10],
+    shop_locked: false,
     selection: NoneSelected,
     hover: Nothing,
     pressed: Nothing,
@@ -423,6 +426,11 @@ pub fn YirenRun::enemy_preview(self : YirenRun) -> Array[OwnedUnit] {
 ///|
 pub fn YirenRun::shop(self : YirenRun) -> Array[ShopSlot] {
   self.shop.copy()
+}
+
+///|
+pub fn YirenRun::shop_locked(self : YirenRun) -> Bool {
+  self.shop_locked
 }
 
 ///|

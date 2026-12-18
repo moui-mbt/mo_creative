@@ -133,6 +133,11 @@ pub fn sell_rect() -> Rect {
 }
 
 ///|
+pub fn shop_lock_rect() -> Rect {
+  rect(1020.0, 574.0, 100.0, 32.0)
+}
+
+///|
 pub fn time_stop_rect() -> Rect {
   rect(642.0, 78.0, 112.0, 30.0)
 }

@@ -71,6 +71,7 @@ using @game {
   time_stop_move,
   title_help_rect,
   title_start_rect,
+  toggle_shop_lock,
   top_help_rect,
   top_mute_rect,
   top_speed_rect,
@@ -131,14 +132,16 @@ fn result_info(round : Int32, win : Bool) -> ResultInfo {
 
 ///|
 test "content contract keeps the requested roster and boss" {
-  assert_eq(buyable_unit_count(), 32)
+  assert_eq(buyable_unit_count(), 40)
   assert_eq(faction_ids().length(), 5)
   assert_eq(role_ids().length(), 5)
-  assert_eq(item_count(), 14)
-  assert_eq(augment_count(), 22)
+  assert_eq(item_count(), 18)
+  assert_eq(augment_count(), 30)
   assert_eq(opponent_count(), 12)
-  assert_eq(unit_def(32).name, "张之维")
-  assert_true(unit_def(32).boss_only)
+  assert_eq(unit_def(40).name, "张之维")
+  assert_true(unit_def(40).boss_only)
+  assert_eq(unit_def(32).name, "柳妍妍")
+  assert_eq(unit_def(39).name, "田晋中")
   assert_eq(unit_def(24).name, "诸葛萌")
   assert_eq(unit_def(10).name, "冯宝宝")
   assert_eq(unit_def(15).name, "王也")
@@ -160,14 +163,18 @@ test "content contract keeps the requested roster and boss" {
 test "home element, new items, and augments reach combat" {
   assert_eq(item_def(10).name, "破煞锥")
   assert_eq(item_def(13).name, "护身符")
+  assert_eq(item_def(14).name, "回魂灯")
+  assert_eq(item_def(17).name, "风火轮")
   assert_eq(augment_def(16).name, "金钟")
   assert_eq(augment_def(21).name, "开源")
+  assert_eq(augment_def(22).name, "固元")
+  assert_eq(augment_def(29).name, "天工")
   let run = fresh_run(30U)
   run.level = 7
   ignore(add_unit_for_test(run, 10, 1, true, 25))
   ignore(add_unit_for_test(run, 10, 1, true, 24))
   run.board[0].items = [10, 11, 12, 13]
-  run.augments = [16, 17, 18, 19, 20, 21]
+  run.augments = [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
   assert_eq(run.deploy_cap(), 8)
   let enemy = generate_enemy(1, 30U)
   let state = create_combat(run, run.board.copy(), enemy, 1, 30U)
@@ -250,6 +257,24 @@ test "shop odds, finite pools, refresh, purchase, and full bench" {
   for slot in empty.shop() {
     assert_true(slot.unit_id < 0)
   }
+}
+
+///|
+test "shop lock preserves cards for exactly one round" {
+  let run = fresh_run(41U)
+  let before = run.shop()
+  assert_true(toggle_shop_lock(run))
+  assert_true(run.shop_locked())
+  next_round(run)
+  assert_true(!run.shop_locked())
+  let after = run.shop()
+  assert_eq(after.length(), before.length())
+  for index in 0..<before.length() {
+    assert_eq(after[index].unit_id, before[index].unit_id)
+    assert_eq(after[index].sold, before[index].sold)
+  }
+  next_round(run)
+  assert_true(!run.shop_locked())
 }
 
 ///|
@@ -545,7 +570,7 @@ test "AI lineups repeat and respect round cost budget" {
   let boss = generate_enemy(12, 2024U)
   let mut boss_unit : OwnedUnit? = None
   for unit in boss {
-    if unit.unit_id == 32 {
+    if unit.unit_id == 40 {
       boss_unit = Some(unit)
     }
   }
@@ -759,10 +784,10 @@ fn play_full_run(seed : UInt32) -> YirenRun {
 
 ///|
 test "deterministic full run can defeat the boss" {
-  let run = play_full_run(59U)
+  let run = play_full_run(16U)
   assert_eq(run.screen, @game.Victory)
   assert_eq(run.round(), 12)
-  assert_true(run.hp() > 0)
+  assert_eq(run.hp(), 35)
   let history = run.history()
   assert_eq(history.length(), 12)
   assert_eq(history[11].round, 12)
