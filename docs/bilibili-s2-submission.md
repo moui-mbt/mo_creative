@@ -9,7 +9,7 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
 ## 产品与版本说明
 
 - 产品名：**Mo Creative**
-- 版本：`0.1.2`（首个 GitHub 公开版本）；`0.1.3`（2026-12-12 发布到 mooncakes 的 audio 早期快照，无 tag 或 GitHub Release）；本仓库准备 `0.1.4`，包含十三个入口，tag、GitHub Release 与 mooncakes 发布均待 owner 批准
+- 版本：`0.1.2`（首个 GitHub 公开版本）；`0.1.3`（2026-12-12 发布到 mooncakes 的 audio 早期快照，无 tag 或 GitHub Release）；`0.1.4`（2026-12-18 发布，包含十三个入口；annotated tag `v0.1.4`、GitHub Release 与 mooncakes 版本均已公开）
 - 开源仓库：`https://github.com/moui-mbt/mo_creative`
 - 在线 Showcase：`https://moui-mbt.github.io/mo_creative/`
 - 仓库形态：独立 MoonBit 项目，`wasm-gc` + Canvas2D，无外部运行时依赖
@@ -57,9 +57,10 @@ Platformer Lab 是 `0.1.4` 的可选补充，不替代四游戏材料。
 Showcase/Toy URL 保持不变；P2.1 另增 frame player，P3.1 再增 video player，
 P3.2/P3.3 再增 image playground 与 typography playground，形成第十个入口；
 `0.1.3` 的 mooncakes 快照只增加 P3.4 audio-reactive visualizer，形成
-第十一个入口；本仓库 `0.1.4` 再增 P3.5 P5 Playground 与 P3.6 Platformer
-Lab，形成第十三个入口。`0.1.4` 的 tag、GitHub Release 与 mooncakes 发布
-待 owner 批准，不以本页或仓库版本号宣称已经发布。
+第十一个入口；`0.1.4` 再增 P3.5 P5 Playground 与 P3.6 Platformer
+Lab，形成第十三个入口。`0.1.4` 已于 2026-12-18 发布：annotated tag
+`v0.1.4`、GitHub Release 与 mooncakes 版本均已公开；B站 Toy 上传、预览与
+视频发布仍由 owner 完成，不以本页或仓库版本号代替平台证据。
 
 AI story 只描述**产品由 AI agents 参与开发**。Toy 内没有 LLM、生成式 AI
 API、聊天或假装成模型的功能；Moon Runner 的 attract mode 是本地程序化

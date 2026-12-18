@@ -124,14 +124,15 @@ playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完�
 - Node.js 22.12+，用于 showcase、Toy 打包、Playwright smoke/axe 和本地
   静态文件服务器。
 
-> **发布状态：** 本仓库版本号是 `0.1.4`，对应 `main` 上十三个入口的待发布
-> 版本。`0.1.2` 是首个 GitHub 公开版本，使用 annotated tag `v0.1.2` 与
-> GitHub Release。`0.1.3` 是 2026-12-12 发布到 mooncakes 的早期快照，
-> 以 Audio Reactive Visualizer 作为第十一个入口；它没有 `v0.1.3` tag、
-> GitHub Release、`motion/`、P5 Playground 或 Platformer Lab。`0.1.4` 的
-> tag、GitHub Release 与 mooncakes 发布是 owner 审批后的发布动作；发布前
-> 以 `moon view moui-mbt/mo_creative` 的实际 registry 版本为准。详见
-> [`docs/install.md`](docs/install.md)。
+> **发布状态：** `0.1.4` 是当前版本。仓库版本号是 `0.1.4`，对应 `main` 上
+> 十三个入口；annotated tag `v0.1.4` 指向发布提交，
+> [GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
+> 已公开，[mooncakes](https://mooncakes.io/moui-mbt/mo_creative) 已列出
+> `0.1.4` 且构建成功。`0.1.2` 是首个 GitHub 公开版本，使用 annotated tag
+> `v0.1.2` 与 GitHub Release。`0.1.3` 是 2026-12-12 发布到 mooncakes 的
+> 早期快照，以 Audio Reactive Visualizer 作为第十一个入口；它没有
+> `v0.1.3` tag、GitHub Release、`motion/`、P5 Playground 或 Platformer Lab。
+> 详见 [`docs/install.md`](docs/install.md)。
 
 ```sh
 git clone https://github.com/moui-mbt/mo_creative.git
@@ -207,7 +208,7 @@ npm run smoke:screenshots
 
 `0.1.2` 是首个 GitHub 公开版本，直接采用通用 creative core：根包不再是
 Moon Runner 专用 API。`0.1.3` 是只发布到 mooncakes 的 audio 早期快照。
-本仓库的 `0.1.4` 在此基础上整合 host audio 示例、通用 p5 能力迁移与
+`0.1.4` 在此基础上整合 host audio 示例、通用 p5 能力迁移与
 P5 Playground、可复用的平台跳跃运动内核、统一浏览器 runtime 和输入安全
 修复，不改变根包的通用边界，也不删除 `0.1.3` 已公开的符号。`Game`、`Player`、
 `LevelGenerator`、`ScoreState`、
@@ -512,8 +513,8 @@ CI 结构：
   覆盖范围。
 - [可访问性说明](docs/accessibility.md)：十三个入口的 landmark、键盘路径、
   reduced-motion 行为与已知限制。
-- [发布手册](docs/release.md)：0.1.4 的 tag、GitHub draft release、
-  mooncakes 发布和失败处理；正式动作由 owner 执行。
+- [发布手册](docs/release.md)：0.1.4 的发布记录、验证、失败处理与回滚；
+  发布动作由 owner 执行。
 - [API 指南](docs/api.md)、[安装说明](docs/install.md) 和
   [兼容策略](docs/compatibility.md) 提供公开入口与版本规则。
 - Bug 与功能建议请使用 GitHub issue 模板；不要在公开 issue 中粘贴敏感信息。

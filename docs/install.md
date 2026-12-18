@@ -9,11 +9,15 @@ interchangeable:
 |---|---|---|---|
 | `0.1.2` | annotated `v0.1.2` tag and public GitHub Release | not published | First public generic-core release |
 | `0.1.3` | no tag or GitHub Release | published 2026-12-12 | Early Audio Reactive Visualizer snapshot; eleven entries and the old `toy_*` Toy ABI |
-| `0.1.4` | none yet | none yet | Repository release version for the thirteen-entry `main` line |
+| `0.1.4` | annotated `v0.1.4` tag and public GitHub Release | published 2026-12-18 | Current release: thirteen entries, including `motion/`, P5 Playground, and Platformer Lab |
 
-`0.1.4` is the version prepared by this repository. Its tag, GitHub Release,
-and mooncakes publication are owner-approved release actions; see
-[`release.md`](release.md). Check the registry instead of assuming publication:
+`0.1.4` is the current release. The annotated `v0.1.4` tag points at the
+release commit, the
+[GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
+is public with the thirteen Toy zips and `SHA256SUMS`, and
+[mooncakes](https://mooncakes.io/moui-mbt/mo_creative) lists `0.1.4` with a
+successful build; see [`release.md`](release.md) for the release record. Check
+the registry instead of assuming the version you need is present:
 
 ```sh
 moon view moui-mbt/mo_creative
@@ -80,13 +84,14 @@ git clone https://github.com/moui-mbt/mo_creative.git ../mo_creative
 git -C ../mo_creative rev-parse HEAD
 ```
 
-For a reproducible public baseline, use the `v0.1.2` tag. To test the current
-release candidate, use `main`:
+For a reproducible public baseline, use the `v0.1.2` tag. For the current
+release, use `v0.1.4`; `main` tracks development after the release:
 
 ```sh
 git -C ../mo_creative fetch --tags
 git -C ../mo_creative switch --detach v0.1.2   # public baseline
-# or: git -C ../mo_creative switch main         # 0.1.4 release candidate
+# or: git -C ../mo_creative switch --detach v0.1.4   # current release
+# or: git -C ../mo_creative switch main              # development after 0.1.4
 ```
 
 Create `my-project/moon.work`:
@@ -147,7 +152,13 @@ there is no separate `git = "..."` field to add to `moon.mod`.
 
 ### Current registry snapshot
 
-`0.1.3` is available today, but it is the audio-only snapshot described above:
+`0.1.4` is the current registry version:
+
+```sh
+moon add moui-mbt/mo_creative@0.1.4
+```
+
+The older `0.1.3` entry is the audio-only snapshot described above:
 
 ```sh
 moon add moui-mbt/mo_creative@0.1.3
@@ -155,18 +166,12 @@ moon add moui-mbt/mo_creative@0.1.3
 
 It can be used for the root core, `p5/`, and `sketch/` APIs that existed in that
 snapshot. It cannot provide `motion/`, the P5 Playground, Platformer Lab, or
-the current Toy runtime. Prefer a repository checkout when following the
-current documentation.
+the current Toy runtime. Prefer `0.1.4` when following the current
+documentation.
 
-### Next release
+### Import packages
 
-After the owner publishes `0.1.4` and `moon view` reports it, install it with:
-
-```sh
-moon add moui-mbt/mo_creative@0.1.4
-```
-
-Then import the package paths you need in `moon.pkg`:
+Import the package paths you need in `moon.pkg`:
 
 ```moonbit
 import {
@@ -177,8 +182,9 @@ import {
 }
 ```
 
-If `moon view` does not list `0.1.4`, the publication step has not happened
-yet. Do not treat this document alone as evidence that it exists.
+`moon view moui-mbt/mo_creative` reports `0.1.4` as the latest version, and the
+[GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
+carries the thirteen Toy zips and `SHA256SUMS`.
 
 ## Supported targets
 

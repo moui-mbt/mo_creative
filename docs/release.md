@@ -1,8 +1,10 @@
 # Release runbook: Mo Creative 0.1.4
 
-This runbook is for the repository owner. It prepares and verifies the
-`0.1.4` release; it is not evidence that a tag, GitHub Release, or registry
-version already exists. Release actions are owner-approved and owner-only.
+This runbook documents the owner-only procedure that produced the `0.1.4`
+release and remains the reference for verification, failure handling, and
+rollback. The release is complete: the annotated `v0.1.4` tag, the public
+GitHub Release, and the mooncakes version all exist as recorded below.
+Release actions are owner-approved and owner-only.
 
 ## Current state
 
@@ -12,9 +14,13 @@ version already exists. Release actions are owner-approved and owner-only.
   eleven entries, the Audio Reactive Visualizer, and the pre-unification
   `toy_*` Toy ABI. It has no `v0.1.3` tag or GitHub Release and is superseded
   by `0.1.4`.
-- The repository version is `0.1.4` and packages thirteen Toys. No `v0.1.4`
-  tag, GitHub Release, or mooncakes version exists until the owner performs
-  the steps below.
+- `0.1.4` was released on 2026-12-18. The annotated `v0.1.4` tag points at
+  `0909edb`; the
+  [GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
+  is public with the thirteen Toy zips and `SHA256SUMS`; and
+  [mooncakes](https://mooncakes.io/moui-mbt/mo_creative) lists `0.1.4` as the
+  latest version with a successful build. A clean temporary project verified
+  `moon add moui-mbt/mo_creative@0.1.4` with `moon check`.
 - Bilibili Toy upload, preview, review, and video publication remain separate
   owner actions. A GitHub release says nothing about Bilibili status.
 
@@ -30,6 +36,10 @@ Only the owner may:
 - publish to mooncakes;
 - upload or publish the Bilibili Toy and video.
 
+The `0.1.4` release met the conditions below before tagging. They are recorded
+here for verification and for any future patch release; the repository items
+still hold, and the parenthetical notes record the pre-release state.
+
 Before starting, confirm:
 
 - the release PR is merged into `main`;
@@ -38,8 +48,10 @@ Before starting, confirm:
 - `package.json` and the root entry in `package-lock.json` have version
   `0.1.4`;
 - `CHANGELOG.md` records `0.1.4` and the historical `0.1.3` registry snapshot;
-- `moon view moui-mbt/mo_creative` does not already list `0.1.4`;
-- `git ls-remote --tags origin` does not already list `v0.1.4`;
+- `moon view moui-mbt/mo_creative` does not already list the version being
+  released (it listed only `0.1.3` before `0.1.4`);
+- `git ls-remote --tags origin` does not already list the release tag (it did
+  not list `v0.1.4` before the tag was pushed);
 - the owner account may publish under the `moui-mbt` mooncakes namespace;
 - the release notes and Bilibili submission note are current.
 
@@ -58,9 +70,9 @@ moon whoami
 moon view moui-mbt/mo_creative
 ```
 
-`gh release view` and `moon view` should report that `0.1.4` is absent before
-publication. `moon view` should still show `0.1.3`; that is the earlier audio
-snapshot, not the repository version.
+Before the `0.1.4` release, `gh release view` and `moon view` reported that
+`0.1.4` was absent, and `moon view` listed only `0.1.3`, the earlier audio
+snapshot. Both now report `0.1.4`.
 
 ## Tag and version rules
 
@@ -296,8 +308,8 @@ After publishing:
 ## Publish to mooncakes
 
 mooncakes publication is separate from the GitHub release and is never done by
-the release workflow. `0.1.3` is already visible in the registry; do not
-confuse it with `0.1.4`.
+the release workflow. `0.1.3` is the earlier snapshot; do not confuse it with
+the current `0.1.4` entry.
 
 ### Prerequisites
 
@@ -305,7 +317,8 @@ confuse it with `0.1.4`.
   `moui-mbt/mo_creative`;
 - `moon.mod` contains the correct `name`, `version`, `readme`, `license`,
   `repository`, and description metadata;
-- `0.1.4` is absent from the registry;
+- the version being published is not already in the registry (`0.1.4` is now
+  published and must not be republished);
 - the dry run packages and checks the module successfully.
 
 Check the account and registry state:
@@ -379,10 +392,11 @@ corrections instead.
 
 ### Registry duplicate or failed publication
 
-Registry versions are immutable. If `0.1.4` already exists, do not overwrite
-it. Use a new patch version, update the changelog and migration notes as
-needed, and run the full preflight again. If authentication or ownership fails,
-stop and escalate to the owner; do not publish under a different account.
+Registry versions are immutable. `0.1.4` is already published; do not overwrite
+or republish it. Use a new patch version, update the changelog and migration
+notes as needed, and run the full preflight again. If authentication or
+ownership fails, stop and escalate to the owner; do not publish under a
+different account.
 
 ### Published release is wrong
 
@@ -392,13 +406,13 @@ as withdrawn, while preserving the original tag history.
 
 ## Post-release updates
 
-Only after the owner has completed the release:
+These updates were applied after publication:
 
-- keep the `0.1.4` release date in `CHANGELOG.md` accurate;
-- update release-status wording to distinguish the new registry version from
+- `CHANGELOG.md` records the `0.1.4` release date as 2026-12-18;
+- release-status wording distinguishes the current `0.1.4` registry version from
   the historical `0.1.3` snapshot;
-- add the GitHub release link where appropriate;
-- leave the tag, release, and registry versions immutable.
+- the GitHub Release link is included where appropriate;
+- the tag, release, and registry versions remain immutable.
 
 Bilibili remains separate:
 
@@ -413,17 +427,27 @@ repository's CI or GitHub release evidence.
 
 ## Release checklist
 
-- [ ] Owner approved the release and version.
-- [ ] `main` CI and Pages are green.
-- [ ] `moon.mod`, `package.json`, and `package-lock.json` are `0.1.4`.
-- [ ] `0.1.3` is documented as a mooncakes-only snapshot, not a tag/release.
-- [ ] No conflicting `v0.1.4` tag, GitHub release, or registry version existed.
-- [ ] Full local gate passed, including `moon doc`, browser smoke, perf, and a11y.
-- [ ] Release workflow linted with pinned actionlint.
-- [ ] Annotated tag created and pushed by the owner.
-- [ ] Draft GitHub release created with `--verify-tag`.
-- [ ] Release workflow run and all thirteen assets/checksums verified.
-- [ ] Owner published the GitHub release.
-- [ ] Owner published `0.1.4` to mooncakes after separate approval.
-- [ ] Clean `moon add` probe verified the registry contents.
+Evidence for the completed release: [CI run
+50217361623](https://github.com/moui-mbt/mo_creative/actions/runs/50217361623)
+and [Pages run
+50217361681](https://github.com/moui-mbt/mo_creative/actions/runs/50217361681)
+passed on `0909edb`, the [Release draft assets run
+50217845113](https://github.com/moui-mbt/mo_creative/actions/runs/50217845113)
+succeeded on the same commit, [GitHub
+Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4) is public,
+and `moon view` reports `0.1.4`.
+
+- [x] Owner approved the release and version.
+- [x] `main` CI and Pages are green.
+- [x] `moon.mod`, `package.json`, and `package-lock.json` are `0.1.4`.
+- [x] `0.1.3` is documented as a mooncakes-only snapshot, not a tag/release.
+- [x] No conflicting `v0.1.4` tag, GitHub release, or registry version existed.
+- [x] Full local gate passed, including `moon doc`, browser smoke, perf, and a11y.
+- [x] Release workflow linted with pinned actionlint.
+- [x] Annotated tag created and pushed by the owner.
+- [x] Draft GitHub release created with `--verify-tag`.
+- [x] Release workflow run and all thirteen assets/checksums verified.
+- [x] Owner published the GitHub release.
+- [x] Owner published `0.1.4` to mooncakes after separate approval.
+- [x] Clean `moon add` probe verified the registry contents.
 - [ ] Bilibili Toy upload and video remain explicitly owner decisions.
