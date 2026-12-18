@@ -69,6 +69,12 @@ project follows the 0.x compatibility policy in
   `event_rng` so they do not reshuffle shop, AI, or combat rolls, and are
   exposed through the additive `contract` screen with `pendingContract` and
   nullable `contractId` state.
+- Yiren Autochess adds five faction emblem items (哪都通·工牌, 全性·血符,
+  天师府·法印, 武侯派·机关令, 天下会·风令), bringing the item pool to 23.
+  An emblem makes its wearer count toward that faction for synergies while
+  granting no direct stats; distinct deployed unit ids still count at most once
+  per faction, and role synergies keep the printed role. Emblem glyphs use
+  faction colors in the item rail and draft.
 - The shared browser runtime gains opt-in `[data-command-deck]` support:
   `button[data-command]` with optional `data-screens` forwards semantic ids to
   an exported `runtime_command`, and entries without the toolbar keep their

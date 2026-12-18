@@ -67,14 +67,28 @@ fn unique_unit_ids(units : Array[OwnedUnit]) -> Array[Int32] {
 }
 
 ///|
-pub fn faction_count(units : Array[OwnedUnit], faction : Faction) -> Int32 {
-  let mut count = 0
-  for id in unique_unit_ids(units) {
-    if unit_def(id).faction == faction {
-      count = count + 1
+fn unit_counts_as_faction(unit : OwnedUnit, faction : Faction) -> Bool {
+  let mut result = unit_def(unit.unit_id).faction == faction
+  for item_id in unit.items {
+    if !result {
+      match item_emblem_faction(item_id) {
+        Some(emblem) => result = emblem == faction
+        None => ()
+      }
     }
   }
-  count
+  result
+}
+
+///|
+pub fn faction_count(units : Array[OwnedUnit], faction : Faction) -> Int32 {
+  let counted : Array[Int32] = []
+  for unit in units {
+    if unit_counts_as_faction(unit, faction) && !counted.contains(unit.unit_id) {
+      counted.push(unit.unit_id)
+    }
+  }
+  counted.length()
 }
 
 ///|

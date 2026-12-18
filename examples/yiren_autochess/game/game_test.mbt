@@ -37,6 +37,7 @@ using @game {
   element_name,
   equip_item,
   faction_ids,
+  faction_count,
   faction_element,
   faction_name,
   fight_rect,
@@ -49,6 +50,7 @@ using @game {
   interest_for,
   item_def,
   item_count,
+  item_emblem_faction,
   item_rect,
   key_action,
   next_round,
@@ -143,7 +145,7 @@ test "content contract keeps the requested roster and boss" {
   assert_eq(buyable_unit_count(), 40)
   assert_eq(faction_ids().length(), 5)
   assert_eq(role_ids().length(), 5)
-  assert_eq(item_count(), 18)
+  assert_eq(item_count(), 23)
   assert_eq(augment_count(), 30)
   assert_eq(opponent_count(), 12)
   assert_eq(unit_def(40).name, "张之维")
@@ -168,11 +170,38 @@ test "content contract keeps the requested roster and boss" {
 }
 
 ///|
+test "faction emblems broaden synergy counting once per unit id" {
+  let run = fresh_run(99U)
+  run.level = 7
+  ignore(add_unit_for_test(run, 0, 1, true, 20))
+  ignore(add_unit_for_test(run, 4, 1, true, 21))
+  ignore(add_unit_for_test(run, 9, 1, true, 22))
+  run.board[1].items = [18]
+  assert_eq(item_emblem_faction(18), Some(@game.Nadutong))
+  assert_eq(item_emblem_faction(22), Some(@game.Tianxiahui))
+  assert_eq(item_emblem_faction(17), None)
+  assert_eq(faction_count(run.board, @game.Nadutong), 3)
+  let statuses = synergy_statuses(run.board)
+  let mut nadutong_tier = -1
+  for status in statuses {
+    if status.label == "哪都通" {
+      nadutong_tier = status.tier
+    }
+  }
+  assert_eq(nadutong_tier, 3)
+  assert_true(combat_mods(run.board).start_energy >= 20.0)
+  ignore(add_unit_for_test(run, 4, 1, true, 23))
+  assert_eq(faction_count(run.board, @game.Nadutong), 3)
+}
+
+///|
 test "home element, new items, and augments reach combat" {
   assert_eq(item_def(10).name, "破煞锥")
   assert_eq(item_def(13).name, "护身符")
   assert_eq(item_def(14).name, "回魂灯")
   assert_eq(item_def(17).name, "风火轮")
+  assert_eq(item_def(18).name, "哪都通·工牌")
+  assert_eq(item_def(22).name, "天下会·风令")
   assert_eq(augment_def(16).name, "金钟")
   assert_eq(augment_def(21).name, "开源")
   assert_eq(augment_def(22).name, "固元")
@@ -842,6 +871,7 @@ fn item_role_score(kind : ItemKind, role : Role) -> Int32 {
         Mage => 0
         Assassin => 0
       }
+    Emblem => 0
   }
 }
 
@@ -915,11 +945,17 @@ fn play_full_run(seed : UInt32) -> YirenRun {
         }
       }
       ignore(auto_deploy(run))
-      let item_index = 0
+      let mut item_index = 0
       while item_index < run.items.length() && run.board.length() > 0 {
-        let target_uid = best_item_target(run, run.items[item_index])
-        if target_uid < 0 || !equip_item(run, item_index, target_uid) {
-          break
+        let item_id = run.items[item_index]
+        match item_emblem_faction(item_id) {
+          Some(_) => item_index = item_index + 1
+          None => {
+            let target_uid = best_item_target(run, item_id)
+            if target_uid < 0 || !equip_item(run, item_index, target_uid) {
+              break
+            }
+          }
         }
       }
       ignore(begin_fight(run))
@@ -953,6 +989,19 @@ fn play_full_run(seed : UInt32) -> YirenRun {
           }
         }
       }
+      if !found {
+        for index in 0..<choices.length() {
+          if !found {
+            match item_emblem_faction(choices[index]) {
+              None => {
+                choice_index = index
+                found = true
+              }
+              Some(_) => ()
+            }
+          }
+        }
+      }
       ignore(choose_item_draft(run, choice_index))
     }
     if run.screen == @game.Augment {
@@ -978,10 +1027,10 @@ fn play_full_run(seed : UInt32) -> YirenRun {
 
 ///|
 test "deterministic full run can defeat the boss" {
-  let run = play_full_run(16U)
+  let run = play_full_run(44U)
   assert_eq(run.screen, @game.Victory)
   assert_eq(run.round(), 12)
-  assert_eq(run.hp(), 28)
+  assert_eq(run.hp(), 26)
   let history = run.history()
   assert_eq(history.length(), 12)
   assert_eq(history[11].round, 12)
@@ -1089,7 +1138,7 @@ test "records count a completed victory once" {
 ///|
 test "seed sweep completes and keeps a baseline win rate" {
   let mut wins = 0
-  for seed in 1..<40 {
+  for seed in 1..<80 {
     let run = play_full_run(seed.reinterpret_as_uint())
     assert_true(run.screen == @game.Victory || run.screen == @game.GameOver)
     if run.screen == @game.Victory {

@@ -1069,6 +1069,7 @@ fn item_mods(unit : OwnedUnit) -> ItemMods {
       CritDamage => crit_damage_bonus = crit_damage_bonus + def.value
       Lifesteal => lifesteal = lifesteal + def.value
       StartShield => shield_pct = shield_pct + def.value
+      Emblem => ()
     }
   }
   {

@@ -305,7 +305,12 @@ fn draw_item_panel(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
     if index < items.length() {
       let def = @game.item_def(items[index])
       sketch.no_stroke()
-      sketch.fill(gold)
+      sketch.fill(
+        match @game.item_emblem_faction(items[index]) {
+          Some(faction) => faction_color(faction)
+          None => gold
+        },
+      )
       sketch.text_style(@p5.TextStyle::Bold)
       sketch.text_size(14.0)
       sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
@@ -1269,7 +1274,11 @@ pub fn draw_item_draft_overlay(
       bl=10.0,
     )
     sketch.no_stroke()
-    sketch.fill(if hover { gold } else { cinnabar })
+    let accent = match @game.item_emblem_faction(choices[index]) {
+      Some(faction) => faction_color(faction)
+      None => if hover { gold } else { cinnabar }
+    }
+    sketch.fill(accent)
     sketch.text_style(@p5.TextStyle::Bold)
     sketch.text_size(52.0)
     sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)

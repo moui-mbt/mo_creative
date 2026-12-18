@@ -175,6 +175,8 @@ pub fn item_defs() -> Array[ItemDef]
 
 pub fn item_draft_rect(Int32) -> Rect
 
+pub fn item_emblem_faction(Int32) -> Faction?
+
 pub fn item_rect(Int32) -> Rect
 
 pub fn key_action(YirenRun, Int32, Bool) -> Bool
@@ -567,6 +569,7 @@ pub(all) enum ItemKind {
   CritDamage
   Lifesteal
   StartShield
+  Emblem
 }
 
 #derive(Eq, @debug.Debug)
@@ -749,6 +752,7 @@ pub(all) struct UnitDef {
 pub(all) struct YirenRun {
   mut seed : UInt32
   mut rng : @mo_creative.Rng
+  mut event_rng : @mo_creative.Rng
   mut screen : Screen
   mut help_return : Screen
   mut round : Int32

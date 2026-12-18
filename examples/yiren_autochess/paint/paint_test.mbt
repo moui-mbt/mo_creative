@@ -76,6 +76,22 @@ test "item draft paints three choosable talismans" {
 }
 
 ///|
+test "emblem draft paints faction talismans and their descriptions" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.screen = @game.ItemDraft
+  run.item_choices = [18, 19, 20]
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("哪都通·工牌")))
+  assert_true(events.any(event => event.contains("全性·血符")))
+  assert_true(events.any(event => event.contains("天师府·法印")))
+  assert_true(events.any(event => event.contains("视为 天师府 阵营")))
+}
+
+///|
 test "contract overlay paints the client, brief, and three choices" {
   let recorder = @p5.Recorder::new()
   let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)

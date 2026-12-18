@@ -1138,6 +1138,7 @@ pub(all) enum ItemKind {
   CritDamage
   Lifesteal
   StartShield
+  Emblem
 }
 
 ///|
@@ -1297,6 +1298,46 @@ let item_table : Array[ItemDef] = [
     value: 0.30,
     description: "攻速 +30%",
   },
+  {
+    id: 18,
+    name: "哪都通·工牌",
+    glyph: "通",
+    kind: Emblem,
+    value: 0.0,
+    description: "视为 哪都通 阵营 · 不提供属性",
+  },
+  {
+    id: 19,
+    name: "全性·血符",
+    glyph: "性",
+    kind: Emblem,
+    value: 0.0,
+    description: "视为 全性 阵营 · 不提供属性",
+  },
+  {
+    id: 20,
+    name: "天师府·法印",
+    glyph: "天",
+    kind: Emblem,
+    value: 0.0,
+    description: "视为 天师府 阵营 · 不提供属性",
+  },
+  {
+    id: 21,
+    name: "武侯派·机关令",
+    glyph: "侯",
+    kind: Emblem,
+    value: 0.0,
+    description: "视为 武侯派 阵营 · 不提供属性",
+  },
+  {
+    id: 22,
+    name: "天下会·风令",
+    glyph: "风",
+    kind: Emblem,
+    value: 0.0,
+    description: "视为 天下会 阵营 · 不提供属性",
+  },
 ]
 
 ///|
@@ -1316,6 +1357,18 @@ pub fn item_count() -> Int32 {
 ///|
 pub fn item_defs() -> Array[ItemDef] {
   item_table.copy()
+}
+
+///|
+pub fn item_emblem_faction(id : Int32) -> Faction? {
+  match id {
+    18 => Some(Nadutong)
+    19 => Some(Quanxing)
+    20 => Some(Tianshi)
+    21 => Some(Wuhou)
+    22 => Some(Tianxiahui)
+    _ => None
+  }
 }
 
 ///|

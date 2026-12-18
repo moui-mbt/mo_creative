@@ -279,6 +279,21 @@ MoonBit capabilities. No dates are promised.
   insufficient-gold/item-capacity rejection, plus a paint test and a browser
   smoke assertion for the round-1 result → contract → round-2 flow.
 
+### P4.5: Yiren Autochess faction emblems
+
+- Added five faction emblems to the item pool: 哪都通·工牌, 全性·血符,
+  天师府·法印, 武侯派·机关令, and 天下会·风令. An equipped emblem makes its
+  wearer count toward that faction for synergy thresholds but grants no direct
+  stats.
+- Synergy counting now unions an emblem with the printed faction while still
+  counting each distinct deployed unit id at most once per faction. Role
+  synergies continue to use the printed role.
+- Item content grows from 18 to 23; emblem glyphs use faction colors in the
+  item rail and draft, and paint tests cover emblem offers and descriptions.
+- The focused deterministic run moves to seed 44 with 26 HP, and the terminal
+  sweep expands to 79 seeds; native/wasm game tests and the browser smoke stay
+  green without changing boss stats.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed
@@ -385,8 +400,8 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Yiren Autochess follow-ups
 
-- Expand content from 40 purchasable units, 18 items, and 30 augments toward
-  48+ units, 22+ items, and 36+ augments after the current rules prove stable.
+- Expand content from 40 purchasable units, 23 items, and 30 augments toward
+  48+ units, 26+ items, and 36+ augments after the current rules prove stable.
 - Expand the six 异人委托 events toward 12+ and add event chains or client
   relationships after the first event set proves readable in playtests.
 - Run seed-by-seed balance and human playtests beyond the deterministic focused

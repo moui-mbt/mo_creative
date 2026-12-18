@@ -237,6 +237,14 @@ Roles (thresholds 2/3):
 | 刺客 | +15% crit | +30% crit, +30% crit damage |
 | 守护 | +10% HP, 10% shield | +20% HP, 20% shield |
 
+Faction emblems are items: 哪都通·工牌, 全性·血符, 天师府·法印,
+武侯派·机关令, and 天下会·风令. An equipped emblem makes that unit count
+toward the emblem's faction for synergy thresholds even when its printed
+faction differs. Emblems grant no direct stats. A faction still counts each
+distinct deployed unit id at most once, so two copies of the same unit or two
+emblems of the same faction cannot stack the count. Role synergies continue to
+use the unit's printed role.
+
 The right rail shows the active tier, the next threshold, and a short effect
 summary. The same computed modifiers are applied in the combat snapshot.
 
@@ -265,6 +273,11 @@ bucket):
 | 灵犀角 | +30 start energy |
 | 天雷印 | +28% AP |
 | 风火轮 | +30% attack speed |
+| 哪都通·工牌 | Count as 哪都通 for faction synergies |
+| 全性·血符 | Count as 全性 for faction synergies |
+| 天师府·法印 | Count as 天师府 for faction synergies |
+| 武侯派·机关令 | Count as 武侯派 for faction synergies |
+| 天下会·风令 | Count as 天下会 for faction synergies |
 
 After rounds 3, 7, and 11 the player chooses one of three distinct items; the
 chosen item enters the rail, and round 11 adds one random bonus item after the
@@ -434,12 +447,15 @@ shop, economy, or combat rules.
 `game` tests cover:
 
 - content contracts (40 buyable units, boss id 40, five factions/roles,
-  eighteen items, thirty augments, twelve opponents, ability variety);
+  twenty-three items including five faction emblems, thirty augments, twelve
+  opponents, ability variety);
 - shop odds/pools/refresh/purchase/full bench;
 - shop lock retaining the current slots for exactly one round;
 - interest, streak, XP levels, and round income;
 - merge base selection, item transfer, and star refunds;
 - synergy dedupe, thresholds, and combat modifiers;
+- faction emblems widening synergy counts without double-counting duplicate ids
+  or emblems of the same faction;
 - home-element detection and the +10% damage/+10 energy bonus, plus the new
   crit, crit-damage, lifesteal, shield, extra-deploy, and gold content;
 - fixed-tick determinism, finite state, shields, lifesteal, stun, slow, burn,
@@ -459,10 +475,10 @@ shop, economy, or combat rules.
   for augments and items, and the round-11 item-then-augment queue;
 - 异人委托 generation, gold/HP/XP/item tradeoffs, declined events, rejection
   when gold or item capacity is insufficient, and the event-to-next-round flow;
-- a 39-seed focused-bot sweep that reaches a terminal state and preserves a
+- a 79-seed focused-bot sweep that reaches a terminal state and preserves a
   baseline win rate;
-- a deterministic focused buying plan on seed `16` reaching victory over
-  张之维 with 28 HP.
+- a deterministic focused buying plan on seed `44` reaching victory over
+  张之维 with 26 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, the shop/bench/synergy HUD, the item-draft and
@@ -486,7 +502,7 @@ lines, and event-driven projectiles while keeping the renderer-neutral
 replay tick events, and leave Canvas2D as the fallback; that requires a separate
 build and compatibility budget, so it is deferred.
 
-Other follow-ups: expand to 48+ units, 22+ items, 36+ augments, and 12+ 异人委托
+Other follow-ups: expand to 48+ units, 26+ items, 36+ augments, and 12+ 异人委托
 events; run seed-by-seed balance and human playtests; extend the touch deck
 with a fully reflowed portrait board, long-press unit details, and drag-cancel
 animation; and add optional voice/sample-based audio only if the IP and asset

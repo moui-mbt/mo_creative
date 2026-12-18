@@ -133,11 +133,13 @@ screen.
 - **Home elements:** each board cell is one of the five elements (`pos % 5`);
   a unit standing on its faction's element cell gains +10% damage and +10
   starting energy.
-- **Items:** eighteen 法器, at most 10 in the rail and 3 per unit. Rounds
-  3/7/11 offer three distinct item choices; rounds 5/9 grant a random item,
-  and round 11 adds one random bonus item after the draft. Repeated percentage
-  modifiers add in the same multiplier bucket rather than multiplying each
-  other.
+- **Items:** twenty-three 法器 (eighteen stat items plus five faction
+  emblems), at most 10 in the rail and 3 per unit. Rounds 3/7/11 offer three
+  distinct item choices; rounds 5/9 grant a random item, and round 11 adds one
+  random bonus item after the draft. Repeated percentage modifiers add in the
+  same multiplier bucket rather than multiplying each other. An emblem makes
+  its wearer count toward that faction for synergies but grants no stats; each
+  distinct deployed unit id still counts at most once per faction.
 - **异人委托:** after rounds 1/4/9, choose one of two economy/HP/XP/item
   tradeoffs or decline. Choices are validated against gold and item capacity;
   an event can reduce HP to zero and end the run. Events use an isolated RNG
@@ -193,9 +195,9 @@ ordered actions produce the same shops, AI lineups, and combat outcome.
 Combat advances only by fixed ticks; `advance(now_ms)` updates presentation time
 and the tick accumulator, not rules by wall-clock time.
 
-The deterministic full-run test uses a fixed buying plan and seed `16`; it
-chooses the decline option and reaches round 12, defeating 张之维 with 28 HP
-remaining. A 39-seed sweep checks that every focused-bot run reaches a terminal
+The deterministic full-run test uses a fixed buying plan and seed `44`; it
+chooses the decline option and reaches round 12, defeating 张之维 with 26 HP
+remaining. A 79-seed sweep checks that every focused-bot run reaches a terminal
 state and that multiple seeds still win. Other fixed seeds are not guaranteed
 to win — that is intended for a roguelike, and the result screen shows the
 decisions that led there.
@@ -223,9 +225,10 @@ effects, home-element bonuses and the expanded item/augment pool, combat
 determinism and finite bounds, statuses/time stop/boss outcomes, AI determinism
 and budgets, flow/restart, layout hit rectangles, deterministic auto-deploy,
 drag deployment, touch command dispatch, sound/mute events, career records,
-异人委托 tradeoffs and rejection paths, and the seeded full run, including
-per-round history, sorted damage aggregation, item drafts, and the round-11
-reward queue. `paint_test.mbt` checks deterministic 1280×720 frames,
+异人委托 tradeoffs and rejection paths, faction emblems and duplicate-id
+counting, and the seeded full run, including per-round history, sorted damage
+aggregation, item drafts, and the round-11 reward queue. `paint_test.mbt` checks
+deterministic 1280×720 frames,
 reduced-motion stability, the planning HUD, the item-draft and 异人委托
 overlays, the combat theater and boss stage, and the end-panel recap.
 
@@ -246,9 +249,9 @@ hand-supplied asset.
 - Click, keyboard, drag placement, and a screen-aware touch command deck are
   implemented. A fully reflowed portrait board, long-press unit details, and a
   drag-cancellation animation remain follow-up work.
-- This slice contains 40 purchasable units, 18 items, 30 augments, and six
+- This slice contains 40 purchasable units, 23 items, 30 augments, and six
   异人委托 events. The intended follow-up expands content after balance review.
-- Balance is proven for a focused deterministic roster and a 39-seed terminal
+- Balance is proven for a focused deterministic roster and a 79-seed terminal
   sweep; broad seed-by-seed win-rate tuning and human playtesting remain
   follow-up work.
 - Career records are local-only and store four integers; there is no full
