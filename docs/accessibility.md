@@ -36,8 +36,14 @@ to stay at least 44 px high at 390 px.
 The live hero demo starts behind a scroll-safe activation guard on coarse
 pointers and mobile widths, so swipes scroll the page instead of being captured
 by the demo canvas. Activating the guard enables iframe interaction and exposes
-a `结束互动` control that restores the guard; browser smoke verifies the hit
-target, focus transfer, and restoration at 390 px.
+a `结束互动` control that restores the guard. While guarded, the iframe is
+`inert`, so keyboard users cannot focus content hidden under the overlay;
+activation clears `inert` and closing restores it. Browser smoke verifies the
+hit target, inert state, focus transfer, and restoration at 390 px. It also
+dispatches real CDP touch swipes and requires more than 200 px of page scroll
+before activation, near-zero page scroll while the demo intentionally captures
+touch, and restored scrolling after the guard returns; the 2026-12-19 run
+measured 360 / 0 / 355 px.
 
 Activated posters also expose a polite `正在载入演示…` status and mark their
 stage `aria-busy` until the iframe load event or the close control clears it;
