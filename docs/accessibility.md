@@ -33,6 +33,12 @@ Browser smoke also requires the header brand, five primary nav links, hero
 secondary action, frame fullscreen/open links, and card `全屏运行`/`源码` links
 to stay at least 44 px high at 390 px.
 
+The six game entries keep their control hint at a 12 px minimum with at least
+1.5 line height and normal wrapping. At 390 px, five hints fit on one line,
+while the longer Yiren Autochess hint wraps to two lines; browser smoke checks
+each hint's font size, line height, scroll width, and the page's horizontal
+width so readability fixes cannot introduce clipped or overflowing text.
+
 The live hero demo starts behind a scroll-safe activation guard on coarse
 pointers and mobile widths, so swipes scroll the page instead of being captured
 by the demo canvas. Activating the guard enables iframe interaction and exposes
