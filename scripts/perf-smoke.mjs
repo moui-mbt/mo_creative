@@ -29,6 +29,7 @@ const THRESHOLDS = {
   p95FrameMsMax: 100,
   maxFrameMsMax: 500,
   soakMemoryGrowthBytesMax: 24 * 1024 * 1024,
+  homeInitialBytesMax: 240 * 1024,
 };
 
 function writeReport(report) {
@@ -278,6 +279,114 @@ function validateEntry(entry, result) {
   return failures;
 }
 
+function validateHome(home) {
+  const failures = [];
+  if (home.pageErrors.length > 0) {
+    failures.push(`page errors: ${home.pageErrors.join("; ")}`);
+  }
+  if (home.failedRequests.length > 0) {
+    failures.push(`failed requests: ${home.failedRequests.join("; ")}`);
+  }
+  if (home.nonOkResponses > 0) {
+    failures.push(
+      `initial home payload received ${home.nonOkResponses} non-200 response(s)`,
+    );
+  }
+  if (home.totalBytes > THRESHOLDS.homeInitialBytesMax) {
+    failures.push(
+      `initial home payload is ${home.totalBytes} B, above the ${THRESHOLDS.homeInitialBytesMax} B budget`,
+    );
+  }
+  if (home.posterImages !== 0) {
+    failures.push(
+      `initial home payload loaded ${home.posterImages} deferred poster image(s)`,
+    );
+  }
+  return failures;
+}
+
+async function measureHomePayload(context, origin) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  const failedRequests = [];
+  const resources = [];
+  const pending = [];
+  const seen = new Set();
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => {
+    failedRequests.push(`${request.url()}: ${request.failure()?.errorText ?? "failed"}`);
+  });
+  page.on("response", response => {
+    const url = response.url();
+    if (seen.has(url)) {
+      return;
+    }
+    seen.add(url);
+    pending.push(
+      response
+        .body()
+        .then(body => {
+          resources.push({
+            url,
+            type: response.request().resourceType(),
+            status: response.status(),
+            bytes: body.length,
+          });
+        })
+        .catch(error => {
+          failedRequests.push(`${url}: ${error.message}`);
+        }),
+    );
+  });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const response = await page.goto(`${origin}/`, {
+      waitUntil: "networkidle",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `showcase home payload: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForTimeout(500);
+    await Promise.all(pending);
+    const byType = {};
+    for (const resource of resources) {
+      byType[resource.type] =
+        (byType[resource.type] ?? 0) + resource.bytes;
+    }
+    const totalBytes = resources.reduce(
+      (sum, resource) => sum + resource.bytes,
+      0,
+    );
+    const posterImages = resources.filter(
+      resource =>
+        resource.type === "image" &&
+        new URL(resource.url).pathname.includes("/images/"),
+    ).length;
+    const nonOkResponses = resources.filter(
+      resource => resource.status !== 200 && resource.status !== 206,
+    ).length;
+    const result = {
+      viewport: { width: 390, height: 844 },
+      totalBytes,
+      byType,
+      posterImages,
+      nonOkResponses,
+      requestCount: resources.length,
+      resources,
+      pageErrors,
+      failedRequests,
+    };
+    result.failures = validateHome(result);
+    result.passed = result.failures.length === 0;
+    return result;
+  } finally {
+    await page.close();
+  }
+}
+
 async function measureEntry(context, entry, origin) {
   const page = await context.newPage();
   const pageErrors = [];
@@ -392,9 +501,23 @@ async function main() {
         "CI floor for headless Chromium; not a 60fps target. Memory is JS heap after forced GC, not wasm linear memory.",
     },
     entries: {},
+    home: null,
     failures: [],
   };
   try {
+    console.log("Perf: Home initial payload");
+    report.home = await measureHomePayload(context, origin);
+    if (!report.home.passed) {
+      report.failures.push(
+        `Showcase home: ${report.home.failures.join("; ")}`,
+      );
+      console.error(`  FAIL: ${report.home.failures.join("; ")}`);
+    } else {
+      console.log(
+        `  ${report.home.totalBytes} B decoded across ${report.home.requestCount} requests, ` +
+          `posters=${report.home.posterImages}`,
+      );
+    }
     for (const entry of entries) {
       console.log(`Perf: ${entry.title}`);
       const result = await measureEntry(context, entry, origin);

@@ -12,6 +12,13 @@ particular frame rate.
 entry in headless Chromium with Playwright at 1280×720, device scale factor 1,
 and normal (non-reduced) motion.
 
+Before the entry loop it loads the showcase home at 390×844, waits for
+`networkidle`, and records the decoded body size of every document, stylesheet,
+script, font, and fetch response, including the eager hero iframe. The initial
+payload must stay within 240 KiB and must not request any deferred poster image.
+Decoded sizes are used so the gate does not depend on the static server's
+compression settings; production GitHub Pages transfer is smaller.
+
 For each entry the script:
 
 1. waits for the page's `data-state-key` to become `running`;
@@ -55,12 +62,19 @@ shared, and occasionally noisy.
 | p95 frame interval | ≤ 100 ms |
 | Longest frame interval | ≤ 500 ms |
 | Sustained JS heap growth (`frame-player`, `particle-type`, `yiren-autochess`) | ≤ 24 MiB |
+| Mobile home initial decoded payload | ≤ 240 KiB; zero deferred poster images |
 
 The heap figure is the change in the post-GC JavaScript heap between the start
 and end of the 600-frame run. It is not wasm linear memory, native allocation,
 GPU memory, or device memory. A browser that does not expose
 `performance.memory` is recorded as unavailable rather than being given
 invented data; the CDP heap sample remains the primary source.
+
+The 2026-12-19 home baseline was 156,326 decoded bytes across 8 requests:
+43,122 B of documents, 32,568 B of stylesheets, 36,541 B of scripts, and 44,095
+B of wasm fetched by the Generative Orbit hero. No poster image was requested
+before scroll. The 240 KiB ceiling leaves room for small improvements while
+catching accidental eager images or new runtime dependencies.
 
 ## Local 60 FPS target
 

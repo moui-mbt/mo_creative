@@ -56,6 +56,10 @@ MoonBit capabilities. No dates are promised.
   `main#main-content` instead of only scrolling, and the shared runtime leaves
   Enter/Space/arrow keys to native controls when focus is on a link, button,
   input, or select.
+- The performance smoke now records the mobile showcase home's initial decoded
+  payload, including the eager hero iframe, and fails above 240 KiB or if a
+  deferred poster image is requested. The 2026-12-19 baseline was 156,326 B
+  across 8 requests with zero poster images.
 - Documented the methodology and limits in [`performance.md`](performance.md)
   and [`accessibility.md`](accessibility.md).
 
