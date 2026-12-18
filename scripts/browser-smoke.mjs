@@ -105,6 +105,33 @@ function fail(message) {
   throw new Error(message);
 }
 
+async function touchSwipe(cdp, { x, y, distance = 280, steps = 12 }) {
+  const pointAt = offset => ({
+    x: Math.round(x),
+    y: Math.round(y - offset),
+    id: 1,
+    radiusX: 2,
+    radiusY: 2,
+    force: 1,
+  });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [pointAt(0)],
+  });
+  for (let step = 1; step <= steps; step += 1) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [pointAt((distance * step) / steps)],
+    });
+    await new Promise(resolve => setTimeout(resolve, 16));
+  }
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await new Promise(resolve => setTimeout(resolve, 450));
+}
+
 function startServer() {
   const server = createServer((request, response) => {
     try {
@@ -2574,6 +2601,7 @@ window.toy = {
             iframePointerEvents: iframe
               ? getComputedStyle(iframe).pointerEvents
               : null,
+            iframeTabIndex: iframe?.tabIndex ?? null,
             centerHitsOverlay: hit === overlay || overlay?.contains(hit),
           };
         })();
@@ -2655,12 +2683,47 @@ window.toy = {
         !mobileHero.heroGuard.overlayVisible ||
         mobileHero.heroGuard.closeHidden !== true ||
         mobileHero.heroGuard.iframePointerEvents !== "none" ||
+        mobileHero.heroGuard.iframeTabIndex !== -1 ||
         !mobileHero.heroGuard.centerHitsOverlay
       ) {
         fail(
           `showcase index: mobile hero must start behind a scroll-safe activation guard: ${JSON.stringify(mobileHero.heroGuard)}`,
         );
       }
+      const mobileCdp = await context.newCDPSession(mobilePage);
+      const swipePoint = async () =>
+        mobilePage.evaluate(() => {
+          const frame = document.querySelector(".hero-demo-frame");
+          const rect = frame?.getBoundingClientRect();
+          return rect
+            ? {
+                x: rect.left + rect.width / 2,
+                y: Math.min(rect.bottom, window.innerHeight) - 28,
+              }
+            : null;
+        });
+      const resetScroll = async () => {
+        await mobilePage.evaluate(() => {
+          document.documentElement.style.scrollBehavior = "auto";
+          window.scrollTo(0, 0);
+        });
+        await mobilePage.waitForTimeout(50);
+      };
+      let point = await swipePoint();
+      if (!point) {
+        fail("showcase index: mobile hero frame is missing for the touch test");
+      }
+      await resetScroll();
+      await touchSwipe(mobileCdp, point);
+      const scrollBeforeInteraction = await mobilePage.evaluate(() =>
+        Math.round(window.scrollY),
+      );
+      if (scrollBeforeInteraction < 200) {
+        fail(
+          `showcase index: swiping over the guarded mobile hero must scroll the page, got ${scrollBeforeInteraction}px`,
+        );
+      }
+      await resetScroll();
       await mobilePage.locator(".hero-activate").click();
       const heroActive = await mobilePage.evaluate(() => {
         const frame = document.querySelector(".hero-demo-frame");
@@ -2673,16 +2736,28 @@ window.toy = {
             : null,
           closeVisible: close ? !close.hidden : false,
           iframeFocused: document.activeElement === iframe,
+          iframeTabIndex: iframe?.tabIndex ?? null,
         };
       });
       if (
         !heroActive.interactive ||
         heroActive.iframePointerEvents !== "auto" ||
         !heroActive.closeVisible ||
-        !heroActive.iframeFocused
+        !heroActive.iframeFocused ||
+        heroActive.iframeTabIndex !== 0
       ) {
         fail(
           `showcase index: mobile hero activation did not enable interaction: ${JSON.stringify(heroActive)}`,
+        );
+      }
+      point = await swipePoint();
+      await touchSwipe(mobileCdp, point);
+      const scrollWhileInteractive = await mobilePage.evaluate(() =>
+        Math.round(window.scrollY),
+      );
+      if (scrollWhileInteractive > 20) {
+        fail(
+          `showcase index: the activated mobile hero must keep intentional touch capture, got ${scrollWhileInteractive}px page scroll`,
         );
       }
       await mobilePage.locator(".hero-deactivate").click();
@@ -2699,18 +2774,37 @@ window.toy = {
             overlay instanceof HTMLElement &&
             overlay.getBoundingClientRect().width > 0,
           overlayFocused: document.activeElement === overlay,
+          iframeTabIndex: iframe?.tabIndex ?? null,
         };
       });
       if (
         heroRestored.interactive ||
         heroRestored.iframePointerEvents !== "none" ||
         !heroRestored.overlayVisible ||
-        !heroRestored.overlayFocused
+        !heroRestored.overlayFocused ||
+        heroRestored.iframeTabIndex !== -1
       ) {
         fail(
           `showcase index: mobile hero did not restore the activation guard: ${JSON.stringify(heroRestored)}`,
         );
       }
+      await resetScroll();
+      point = await swipePoint();
+      await touchSwipe(mobileCdp, point);
+      const scrollAfterInteraction = await mobilePage.evaluate(() =>
+        Math.round(window.scrollY),
+      );
+      if (scrollAfterInteraction < 200) {
+        fail(
+          `showcase index: swiping must scroll again after closing the mobile hero, got ${scrollAfterInteraction}px`,
+        );
+      }
+      mobileHero.touchScroll = {
+        beforeInteraction: scrollBeforeInteraction,
+        whileInteractive: scrollWhileInteractive,
+        afterInteraction: scrollAfterInteraction,
+      };
+      await resetScroll();
       if (
         mobileHero.posterImagesWithSrc !== 0 ||
         mobileHero.posterImagesLoaded !== 0

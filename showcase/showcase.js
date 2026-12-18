@@ -75,6 +75,7 @@
       heroFrame.classList.toggle("is-interactive", interactive);
       activate.hidden = interactive;
       deactivate.hidden = !interactive;
+      heroIframe.tabIndex = interactive ? 0 : -1;
       if (interactive) {
         heroIframe.focus({ preventScroll: true });
       } else {
@@ -84,6 +85,7 @@
     activate.addEventListener("click", () => setHeroInteractive(true));
     deactivate.addEventListener("click", () => setHeroInteractive(false));
     heroFrame.append(activate, deactivate);
+    heroIframe.tabIndex = -1;
   }
 
   document.addEventListener("click", event => {
