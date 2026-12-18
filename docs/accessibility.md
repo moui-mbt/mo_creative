@@ -74,6 +74,9 @@ For every entry it:
   intensity range, palette select, and a non-empty live analysis status with
   accessible names.
 
+Browser smoke additionally requires every visible input, select, and button on
+each entry to be at least 24×24.
+
 The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
 performance and browser evidence. Any listed failure exits the command
 non-zero.

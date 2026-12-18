@@ -201,6 +201,7 @@ input[type="range"] {
   min-width: 54px;
   flex: 1;
   width: 90px;
+  min-height: 24px;
   accent-color: var(--cyan);
 }
 

@@ -179,6 +179,7 @@ canvas:focus-visible {
 
 input[type="range"] {
   width: 104px;
+  min-height: 24px;
   accent-color: var(--cyan);
 }
 

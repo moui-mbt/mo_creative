@@ -233,6 +233,46 @@ async function measureCanvas(page) {
   });
 }
 
+async function inspectControlTargets(page, label) {
+  const targets = await page.evaluate(() =>
+    [...document.querySelectorAll("input, select, button")]
+      .map(element => {
+        if (element.disabled) {
+          return null;
+        }
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        if (
+          rect.width <= 0 ||
+          rect.height <= 0 ||
+          style.display === "none" ||
+          style.visibility === "hidden"
+        ) {
+          return null;
+        }
+        return {
+          control:
+            element.id ||
+            element.getAttribute("aria-label") ||
+            element.tagName.toLowerCase(),
+          type: element.getAttribute("type") ?? "",
+          width: Math.round(rect.width * 10) / 10,
+          height: Math.round(rect.height * 10) / 10,
+        };
+      })
+      .filter(Boolean),
+  );
+  const undersized = targets.filter(
+    target => target.width < 24 || target.height < 24,
+  );
+  if (undersized.length > 0) {
+    fail(
+      `${label}: interactive controls must be at least 24x24: ${JSON.stringify(undersized)}`,
+    );
+  }
+  return targets.length;
+}
+
 async function inspectPage(page, url, label, stateKey) {
   const pageErrors = [];
   const failedRequests = [];
@@ -273,6 +313,7 @@ async function inspectPage(page, url, label, stateKey) {
         `consoleErrors=${consoleErrors.join("; ") || "none"}`,
     );
   }
+  const controlTargets = await inspectControlTargets(page, label);
   let metrics;
   const metricsDeadline = Date.now() + 5_000;
   do {
@@ -318,7 +359,7 @@ async function inspectPage(page, url, label, stateKey) {
   if (failedRequests.length > 0) {
     fail(`${label}: failed request: ${failedRequests.join("; ")}`);
   }
-  return metrics;
+  return { ...metrics, controlTargets };
 }
 
 async function inspectRuntimeLifecycle(page, label) {
