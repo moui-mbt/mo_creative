@@ -2601,7 +2601,7 @@ window.toy = {
             iframePointerEvents: iframe
               ? getComputedStyle(iframe).pointerEvents
               : null,
-            iframeTabIndex: iframe?.tabIndex ?? null,
+            iframeInert: iframe?.inert ?? null,
             centerHitsOverlay: hit === overlay || overlay?.contains(hit),
           };
         })();
@@ -2683,7 +2683,7 @@ window.toy = {
         !mobileHero.heroGuard.overlayVisible ||
         mobileHero.heroGuard.closeHidden !== true ||
         mobileHero.heroGuard.iframePointerEvents !== "none" ||
-        mobileHero.heroGuard.iframeTabIndex !== -1 ||
+        mobileHero.heroGuard.iframeInert !== true ||
         !mobileHero.heroGuard.centerHitsOverlay
       ) {
         fail(
@@ -2736,7 +2736,7 @@ window.toy = {
             : null,
           closeVisible: close ? !close.hidden : false,
           iframeFocused: document.activeElement === iframe,
-          iframeTabIndex: iframe?.tabIndex ?? null,
+          iframeInert: iframe?.inert ?? null,
         };
       });
       if (
@@ -2744,7 +2744,7 @@ window.toy = {
         heroActive.iframePointerEvents !== "auto" ||
         !heroActive.closeVisible ||
         !heroActive.iframeFocused ||
-        heroActive.iframeTabIndex !== 0
+        heroActive.iframeInert !== false
       ) {
         fail(
           `showcase index: mobile hero activation did not enable interaction: ${JSON.stringify(heroActive)}`,
@@ -2774,7 +2774,7 @@ window.toy = {
             overlay instanceof HTMLElement &&
             overlay.getBoundingClientRect().width > 0,
           overlayFocused: document.activeElement === overlay,
-          iframeTabIndex: iframe?.tabIndex ?? null,
+          iframeInert: iframe?.inert ?? null,
         };
       });
       if (
@@ -2782,7 +2782,7 @@ window.toy = {
         heroRestored.iframePointerEvents !== "none" ||
         !heroRestored.overlayVisible ||
         !heroRestored.overlayFocused ||
-        heroRestored.iframeTabIndex !== -1
+        heroRestored.iframeInert !== true
       ) {
         fail(
           `showcase index: mobile hero did not restore the activation guard: ${JSON.stringify(heroRestored)}`,

@@ -74,8 +74,8 @@ project follows the 0.x compatibility policy in
   smoke covers guard, activation, focus, and restoration, and dispatches real
   CDP touch swipes that require page scroll before activation, intentional
   capture while the demo is active, and restored scrolling after it closes.
-  The guarded iframe is removed from the tab order until activation so keyboard
-  users cannot focus the covered demo by accident.
+  The guarded iframe is `inert` until activation so keyboard users cannot focus
+  the covered demo by accident.
 - Interactive controls on the entry pages now meet the 24×24 minimum target
   size: the frame, video, image, typography, and audio sliders reserve 24 px of
   height, and the video loop checkbox is 24×24. Browser smoke checks every

@@ -278,8 +278,8 @@ MoonBit capabilities. No dates are promised.
 - The live hero starts behind a scroll-safe activation guard on coarse pointers
   and mobile widths, so swipes scroll the page instead of being captured by the
   demo canvas. Tapping enables interaction and exposes a close control that
-  restores the guard. The guarded iframe also leaves the tab order until
-  activation, so keyboard focus cannot land on content hidden under the
+  restores the guard. The guarded iframe is also `inert` until activation, so
+  keyboard focus cannot land on content hidden under the
   overlay. Browser smoke dispatches real CDP touch swipes at 390 px: swiping
   over the guarded hero must scroll more than 200 px, an activated demo must
   keep intentional touch capture, and closing the demo must restore page
