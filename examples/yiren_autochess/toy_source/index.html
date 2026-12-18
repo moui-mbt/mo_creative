@@ -30,7 +30,7 @@
           role="img"
           aria-label="异人棋局 · 一人之下：水墨风格的七列四行六边形自走棋战场"
           aria-describedby="game-description game-hint"
-          aria-keyshortcuts="Enter Space 1 2 3 4 5 R L E A Q F X Escape H"
+          aria-keyshortcuts="Enter Space 1 2 3 4 5 R L E A S Q F X Escape H"
         ></canvas>
         <div id="loading" class="loading" role="status" aria-live="polite">
           <span class="loading-mark" aria-hidden="true">符</span>
@@ -40,7 +40,7 @@
         <p id="game-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
       </section>
       <p id="game-hint" class="hint">
-        <span>Enter 开始 · 1–5 买牌 · L 锁牌 · A 一键布阵 · Space 迎战 · Q 时停 · F 速度 · H 玩法</span>
+        <span>Enter 开始 · 1–5 买牌 · L 锁牌 · A 一键布阵 · S 侦查 · Space 迎战 · Q 时停 · F 速度 · H 玩法</span>
         <button
           class="hint-action"
           type="button"
@@ -64,20 +64,22 @@
         <button type="button" data-command="3" data-screens="planning" hidden>布阵</button>
         <button type="button" data-command="4" data-screens="planning" hidden>迎战</button>
         <button type="button" data-command="11" data-screens="planning" hidden>出售</button>
+        <button type="button" data-command="13" data-screens="planning" hidden>侦查</button>
         <button type="button" data-command="8" data-screens="combat" hidden>时停</button>
         <button type="button" data-command="6" data-screens="combat" hidden>速度</button>
         <button type="button" data-command="5" data-screens="result" hidden>继续</button>
         <button type="button" data-command="9" data-screens="victory gameover" hidden>重开</button>
+        <button type="button" data-command="13" data-screens="scout" hidden>返回</button>
         <button
           type="button"
           data-command="7"
-          data-screens="title planning combat result augment itemdraft contract victory gameover help"
+          data-screens="title planning combat result augment itemdraft contract scout victory gameover help"
           hidden
         >玩法</button>
         <button
           type="button"
           data-command="12"
-          data-screens="title planning combat result augment itemdraft contract victory gameover help"
+          data-screens="title planning combat result augment itemdraft contract scout victory gameover help"
           hidden
         >声音</button>
       </div>
@@ -110,12 +112,18 @@
           战斗为固定 30 tick/秒；每场一次奇门时停，按 Q 后点己方棋子，再点空格或己方棋子换位。
           按 F 在 1×/2×/4× 间切换速度。
         </p>
+        <p>
+          备战阶段按 S 或点击顶栏“侦”查看敌情侦查：完整敌方阵容、星级、法器、
+          羁绊档位与效果，以及本回合预算和费用上限。对手只按种子与阵营偏好生成，
+          不会读取你的棋盘。
+        </p>
         <h2>快捷键</h2>
         <ul>
           <li>Enter：开始棋局 / 继续 / 重开</li>
           <li>1–5：购买对应商店卡；三选一时按 1–3 选择法器或卦象</li>
           <li>R：刷新商店；L：锁牌/解锁；E：购买 XP；A：一键布阵</li>
           <li>Space：迎战 / 继续；Q：奇门时停；F：切换速度</li>
+          <li>S：打开/关闭敌情侦查；Esc：关闭侦查或帮助</li>
           <li>X：出售选中棋子；Esc：取消选择 / 关闭帮助；H：帮助</li>
         </ul>
       </section>

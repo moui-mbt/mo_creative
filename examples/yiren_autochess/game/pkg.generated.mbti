@@ -93,6 +93,8 @@ pub fn choose_item_draft(YirenRun, Int32) -> Bool
 
 pub fn close_help(YirenRun) -> Unit
 
+pub fn close_scout(YirenRun) -> Unit
+
 pub fn combat_mods(Array[OwnedUnit]) -> CombatMods
 
 pub fn command_action(YirenRun, Int32) -> Bool
@@ -185,6 +187,8 @@ pub fn next_round(YirenRun) -> Unit
 
 pub fn open_help(YirenRun) -> Unit
 
+pub fn open_scout(YirenRun) -> Unit
+
 pub fn opponent_count() -> Int32
 
 pub fn opponent_def(Int32) -> OpponentDef
@@ -231,6 +235,8 @@ pub fn role_name(Role) -> String
 
 pub fn round_income(YirenRun, Bool) -> (Int32, Int32, Int32, Int32)
 
+pub fn scout_close_rect() -> Rect
+
 pub fn sell_rect() -> Rect
 
 pub fn sell_refund(Int32, Int32) -> Int32
@@ -276,6 +282,8 @@ pub fn toggle_shop_lock(YirenRun) -> Bool
 pub fn top_help_rect() -> Rect
 
 pub fn top_mute_rect() -> Rect
+
+pub fn top_scout_rect() -> Rect
 
 pub fn top_speed_rect() -> Rect
 
@@ -527,6 +535,8 @@ pub(all) enum HitTarget {
   CloseHelpButton
   HelpNextButton
   HelpPrevButton
+  ScoutButton
+  ScoutCloseButton
   RefreshButton
   BuyXpButton
   LockShopButton
@@ -666,6 +676,7 @@ pub(all) enum Screen {
   Augment
   ItemDraft
   Contract
+  Scout
   GameOver
   Victory
   Help
@@ -755,6 +766,7 @@ pub(all) struct YirenRun {
   mut event_rng : @mo_creative.Rng
   mut screen : Screen
   mut help_return : Screen
+  mut scout_return : Screen
   mut round : Int32
   mut phase : Phase
   mut hp : Int32

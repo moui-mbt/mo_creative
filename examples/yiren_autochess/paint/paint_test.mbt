@@ -186,3 +186,43 @@ test "end panel paints round history and the damage leaderboard" {
   assert_true(events.any(event => event.contains("总伤害 3152")))
   assert_true(events.any(event => event.contains("胜 2 · 负 0 · 平 0")))
 }
+
+///|
+test "scouting overlay paints enemy units, talismans, and synergies" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.round = 12
+  run.enemy_preview = @game.generate_enemy(12, 11U)
+  run.screen = @game.Scout
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.length() > 300)
+  assert_true(events.any(event => event.contains("敌情侦查")))
+  assert_true(events.any(event => event.contains("天师府 · 张之维")))
+  let units = run.enemy_preview()
+  assert_true(units.length() > 0)
+  let boss = units[0]
+  assert_true(
+    events.any(event => event.contains(@game.unit_def(boss.unit_id).name)),
+  )
+  assert_true(boss.items.length() > 0)
+  assert_true(
+    events.any(event => event.contains(@game.item_def(boss.items[0]).name)),
+  )
+  let statuses = @game.synergy_statuses(units)
+  let mut active_label = ""
+  let mut active_effect = ""
+  for status in statuses {
+    if status.tier > 0 && status.effects.length() > 0 && active_effect == "" {
+      active_label = status.label
+      active_effect = status.effects[0]
+    }
+  }
+  assert_true(active_label.length() > 0)
+  assert_true(active_effect.length() > 0)
+  assert_true(events.any(event => event.contains(active_label)))
+  assert_true(events.any(event => event.contains(active_effect)))
+  assert_true(events.any(event => event.contains("返回")))
+}

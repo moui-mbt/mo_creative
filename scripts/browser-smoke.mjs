@@ -1537,6 +1537,17 @@ async function inspectYirenAutochess(page, label) {
   if (score?.kind !== "yiren" || score?.started !== true) {
     fail(`${label}: procedural score did not start: ${JSON.stringify(score)}`);
   }
+  const shopIdsBeforeScout = planning.shop.map(card => card.id).join(",");
+  await page.keyboard.press("s");
+  const scout = await waitForScreen(["scout"], 10_000);
+  if (scout.round !== 1 || scout.phase !== "prepare") {
+    fail(`${label}: scouting left round-1 planning state: ${JSON.stringify(scout)}`);
+  }
+  await page.keyboard.press("s");
+  const planningAfterScout = await waitForScreen(["planning"], 10_000);
+  if (planningAfterScout.shop.map(card => card.id).join(",") !== shopIdsBeforeScout) {
+    fail(`${label}: scouting reshuffled the shop`);
+  }
 
   const desktopViewport = page.viewportSize() ?? { width: 1280, height: 720 };
   await page.setViewportSize({ width: 760, height: 430 });
@@ -1563,9 +1574,31 @@ async function inspectYirenAutochess(page, label) {
       `${label}: planning command deck is missing the fight action: ${JSON.stringify(mobileDeck.visible)}`,
     );
   }
+  if (!mobileDeck.visible.includes("侦查")) {
+    fail(
+      `${label}: planning command deck is missing the scouting action: ${JSON.stringify(mobileDeck.visible)}`,
+    );
+  }
   if (mobileDeck.documentOverflow) {
     fail(`${label}: mobile command deck caused horizontal page overflow`);
   }
+  await page
+    .locator('button[data-command="13"][data-screens~="planning"]')
+    .click();
+  const mobileScout = await waitForScreen(["scout"], 10_000);
+  if (mobileScout.round !== 1) {
+    fail(`${label}: scouting command did not reach MoonBit: ${JSON.stringify(mobileScout)}`);
+  }
+  const mobileScoutDeck = await page.evaluate(() => ({
+    visible: window.__moCreativeCommandDeck?.visible ?? [],
+  }));
+  if (!mobileScoutDeck.visible.includes("返回")) {
+    fail(
+      `${label}: scout command deck is missing the return action: ${JSON.stringify(mobileScoutDeck.visible)}`,
+    );
+  }
+  await page.keyboard.press("Escape");
+  await waitForScreen(["planning"], 10_000);
   const goldBeforeCommand = (await readState()).gold;
   await page.locator('[data-command="1"]').click();
   await page.waitForFunction(
@@ -1773,7 +1806,11 @@ async function inspectYirenAutochess(page, label) {
     title,
     pageTools,
     planning,
+    scout,
+    planningAfterScout,
     mobileDeck,
+    mobileScout,
+    mobileScoutDeck,
     commandDeckState,
     bought,
     deployed,

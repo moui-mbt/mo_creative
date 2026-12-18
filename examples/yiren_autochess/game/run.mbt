@@ -7,6 +7,7 @@ fn clear_selection(run : YirenRun) -> Unit {
 fn begin_fresh_run(run : YirenRun) -> Unit {
   run.screen = Planning
   run.help_return = Planning
+  run.scout_return = Planning
   run.round = 1
   run.phase = Prepare
   run.hp = MAX_HP
@@ -709,6 +710,27 @@ pub fn close_help(run : YirenRun) -> Unit {
   }
   run.screen = run.help_return
   run.bump("关闭玩法说明")
+  run.push_sound(Click)
+}
+
+///|
+pub fn open_scout(run : YirenRun) -> Unit {
+  if run.screen != Planning {
+    return
+  }
+  run.scout_return = run.screen
+  run.screen = Scout
+  run.bump("敌情侦查：查看对手阵容、法器与羁绊")
+  run.push_sound(Click)
+}
+
+///|
+pub fn close_scout(run : YirenRun) -> Unit {
+  if run.screen != Scout {
+    return
+  }
+  run.screen = run.scout_return
+  run.bump("关闭敌情侦查")
   run.push_sound(Click)
 }
 

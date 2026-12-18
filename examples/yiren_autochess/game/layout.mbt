@@ -98,6 +98,11 @@ pub fn top_speed_rect() -> Rect {
 }
 
 ///|
+pub fn top_scout_rect() -> Rect {
+  rect(1066.0, 14.0, 52.0, 28.0)
+}
+
+///|
 pub fn top_help_rect() -> Rect {
   rect(1188.0, 14.0, 44.0, 28.0)
 }
@@ -190,4 +195,9 @@ pub fn help_prev_rect() -> Rect {
 ///|
 pub fn help_next_rect() -> Rect {
   rect(790.0, 620.0, 130.0, 40.0)
+}
+
+///|
+pub fn scout_close_rect() -> Rect {
+  rect(1070.0, 86.0, 100.0, 34.0)
 }

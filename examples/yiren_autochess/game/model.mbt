@@ -8,6 +8,7 @@ pub(all) enum Screen {
   Augment
   ItemDraft
   Contract
+  Scout
   GameOver
   Victory
   Help
@@ -40,6 +41,8 @@ pub(all) enum HitTarget {
   CloseHelpButton
   HelpNextButton
   HelpPrevButton
+  ScoutButton
+  ScoutCloseButton
   RefreshButton
   BuyXpButton
   LockShopButton
@@ -195,6 +198,7 @@ pub(all) struct YirenRun {
   mut event_rng : @engine.Rng
   mut screen : Screen
   mut help_return : Screen
+  mut scout_return : Screen
   mut round : Int32
   mut phase : Phase
   mut hp : Int32
@@ -258,6 +262,7 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     event_rng: @engine.Rng::new(seed ^ 0x9E3779B9U),
     screen: Title,
     help_return: Title,
+    scout_return: Planning,
     round: 1,
     phase: Prepare,
     hp: 40,
@@ -759,6 +764,7 @@ pub fn YirenRun::screen_name(self : YirenRun) -> String {
     Augment => "augment"
     ItemDraft => "itemdraft"
     Contract => "contract"
+    Scout => "scout"
     GameOver => "gameover"
     Victory => "victory"
     Help => "help"

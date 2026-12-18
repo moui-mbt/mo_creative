@@ -47,10 +47,11 @@ The zip and size report are written under `artifacts/`.
 | `E` | Buy 4 XP for 4 qi coins |
 | `A` | Deterministic auto-deploy from bench and board |
 | `Space` | Start the fight from planning, continue from a result, or accept the first contract choice |
+| `S` | Open or close the planning-only enemy scouting overlay |
 | `Q` | Arm the once-per-battle time stop |
 | `F` | Cycle combat speed 1× → 2× → 4× |
 | `X` | Sell the selected unit |
-| `Esc` | Clear selection or close help |
+| `Esc` | Clear selection, close scouting, or close help |
 | `H` | Open or close help |
 
 Pointer play supports click-to-select and click-to-place plus drag-and-drop
@@ -62,8 +63,8 @@ MoonBit; JavaScript only forwards raw pointer coordinates.
 
 Phones and short landscape windows replace the keyboard hint with a
 screen-aware command deck. Its 42 px buttons cover start/continue/restart,
-refresh, XP, shop lock, auto-deploy, fight, sell, time stop, speed, help, and
-mute. Each button sends a semantic command id to MoonBit's
+refresh, XP, shop lock, auto-deploy, fight, sell, scouting, time stop, speed,
+help, and mute. Each button sends a semantic command id to MoonBit's
 `runtime_command`; the shared runtime only filters buttons by the published
 screen and never mirrors game rules.
 
@@ -140,6 +141,12 @@ screen.
   same multiplier bucket rather than multiplying each other. An emblem makes
   its wearer count toward that faction for synergies but grants no stats; each
   distinct deployed unit id still counts at most once per faction.
+- **Scouting:** planning has a read-only `scout` overlay opened by the `侦`
+  top-bar button, `S`, or the touch deck. It shows the complete enemy
+  lineup with stars, factions, roles, home elements, costs, and equipped items,
+  plus every active/dormant synergy's count, tier, next threshold, and effect.
+  It reads the round-start `enemy_preview`; opening or closing it never spends
+  gold, rerolls the shop, advances the round, or changes AI/combat rolls.
 - **异人委托:** after rounds 1/4/9, choose one of two economy/HP/XP/item
   tradeoffs or decline. Choices are validated against gold and item capacity;
   an event can reduce HP to zero and end the run. Events use an isolated RNG
@@ -154,8 +161,9 @@ screen.
 - **AI:** lineup generation depends only on seed and round. It never reads the
   player's board, so it cannot counter-pick. Round cost caps and gold budgets
   keep early opponents teachable and the boss fully equipped.
-- **Flow:** a 12-round state machine covering title, planning, combat, result,
-  augment choice, victory, defeat, help, and restart. A completed run updates
+- **Flow:** a 12-round state machine covering title, planning, scouting, combat,
+  result, augment choice, victory, defeat, help, and restart. A completed run
+  updates
   local career records (best round, best winning HP, runs, wins), shown on the
   title and end screens. Each result also shows a top-three damage leaderboard;
   the end screen adds a 12-round win/loss strip, total damage, and the run-wide
@@ -226,11 +234,13 @@ determinism and finite bounds, statuses/time stop/boss outcomes, AI determinism
 and budgets, flow/restart, layout hit rectangles, deterministic auto-deploy,
 drag deployment, touch command dispatch, sound/mute events, career records,
 异人委托 tradeoffs and rejection paths, faction emblems and duplicate-id
-counting, and the seeded full run, including per-round history, sorted damage
-aggregation, item drafts, and the round-11 reward queue. `paint_test.mbt` checks
+  counting, planning-only scouting, and the seeded full run, including
+  per-round history, sorted damage aggregation, item drafts, and the round-11
+  reward queue. `paint_test.mbt` checks
 deterministic 1280×720 frames,
 reduced-motion stability, the planning HUD, the item-draft and 异人委托
-overlays, the combat theater and boss stage, and the end-panel recap.
+overlays, the scouting overlay with enemy units/items/synergies, the combat
+theater and boss stage, and the end-panel recap.
 
 ## Screenshot
 

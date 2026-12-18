@@ -75,6 +75,9 @@ not part of the published `0.1.4` snapshot:
   nullable `contractId` fields and the `contract` screen value for the
   between-round 异人委托 events. These are additive state keys, not host API
   changes.
+- The Yiren game state additionally publishes the additive example-level
+  `scout` screen value while the planning-only enemy-scouting overlay is open;
+  it adds no state keys and does not change host behavior.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.

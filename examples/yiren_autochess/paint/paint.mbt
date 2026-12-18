@@ -222,6 +222,10 @@ pub fn draw_frame(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
       draw_planning_scene(sketch, run, false)
       draw_contract_overlay(sketch, run)
     }
+    @game.Scout => {
+      draw_planning_scene(sketch, run, false)
+      draw_scout_overlay(sketch, run)
+    }
     @game.Help => {
       draw_background(
         sketch,

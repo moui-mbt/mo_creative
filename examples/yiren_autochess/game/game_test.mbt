@@ -73,6 +73,7 @@ using @game {
   sell_selected,
   shop_odds,
   shop_rect,
+  scout_close_rect,
   start_game,
   step_combat,
   step_combat_state,
@@ -84,6 +85,7 @@ using @game {
   toggle_shop_lock,
   top_help_rect,
   top_mute_rect,
+  top_scout_rect,
   top_speed_rect,
   unit_def,
   unit_defs,
@@ -779,6 +781,7 @@ test "layout rectangles stay in 1280x720 and do not overlap" {
     auto_deploy_rect(),
     fight_rect(),
     top_speed_rect(),
+    top_scout_rect(),
     top_help_rect(),
     top_mute_rect(),
     title_start_rect(),
@@ -786,6 +789,7 @@ test "layout rectangles stay in 1280x720 and do not overlap" {
     help_close_rect(),
     help_prev_rect(),
     help_next_rect(),
+    scout_close_rect(),
   ]
   for rect in rects {
     assert_true(rect.x >= 0.0 && rect.y >= 0.0)
@@ -1117,6 +1121,54 @@ test "command deck dispatches the same semantic actions as the HUD" {
   assert_true(command_action(run, 6))
   assert_true(run.speed() == 2)
   assert_false(command_action(run, 99))
+}
+
+///|
+test "scouting opens from planning, preserves state, and closes" {
+  let run = fresh_run(31U)
+  let preview = run.enemy_preview()
+  let shop = run.shop()
+  let gold = run.gold()
+  let hp = run.hp()
+  let scout_rect = top_scout_rect()
+  assert_eq(
+    hit_test(run, scout_rect.x + 4.0, scout_rect.y + 4.0),
+    @game.ScoutButton,
+  )
+  assert_true(command_action(run, 13))
+  assert_true(run.screen == @game.Scout)
+  assert_eq(run.screen_name(), "scout")
+  assert_eq(run.enemy_preview().length(), preview.length())
+  assert_eq(run.gold(), gold)
+  assert_eq(run.hp(), hp)
+  let close_rect = scout_close_rect()
+  assert_eq(
+    hit_test(run, close_rect.x + 4.0, close_rect.y + 4.0),
+    @game.ScoutCloseButton,
+  )
+  assert_true(key_action(run, 27, true))
+  assert_true(run.screen == @game.Planning)
+  assert_eq(run.gold(), gold)
+  assert_eq(run.shop()[0].unit_id, shop[0].unit_id)
+  assert_true(key_action(run, 83, true))
+  assert_true(run.screen == @game.Scout)
+  assert_true(key_action(run, 83, true))
+  assert_true(run.screen == @game.Planning)
+}
+
+///|
+test "scouting is planning-only" {
+  let run = fresh_run(32U)
+  ignore(add_unit_for_test(run, 3, 1, true, 16))
+  ignore(begin_fight(run))
+  assert_true(run.screen == @game.Combat)
+  let scout_rect = top_scout_rect()
+  assert_eq(
+    hit_test(run, scout_rect.x + 4.0, scout_rect.y + 4.0),
+    @game.Nothing,
+  )
+  ignore(command_action(run, 13))
+  assert_true(run.screen == @game.Combat)
 }
 
 ///|

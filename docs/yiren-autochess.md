@@ -30,7 +30,9 @@ units support click-to-place, drag-and-drop, and deterministic auto-deploy.
 depth-scaled actors, a perspective stage, and event-driven projectiles; the
 host also starts an adaptive procedural score on the first gesture. On touch
 screens, a screen-aware command deck replaces the desktop hint row with
-full-size controls. Results show the opponent, damage,
+full-size controls. During planning, an enemy-scouting overlay exposes the
+opponent's complete lineup, items, and synergy tiers without changing the run.
+Results show the opponent, damage,
 rewards, streak, combat summary, and that fight's top-three damage leaders;
 rounds 2/5/8/11 add a three-choice augment, while rounds 3/7/11 add a
 three-choice item draft. After rounds 1/4/9, a 异人委托 event offers a paid
@@ -67,7 +69,8 @@ before any item draft or augment queued for that round.
 Keyboard: `Enter` starts/continues/restarts; `1–5` buys or picks a draft;
 `R` refreshes, `L` locks the shop, `E` buys XP, `A` auto-deploys, `Space`
 fights, `Q` arms time stop, `F` cycles speed, `X` sells, `Esc` clears or closes
-help, and `H` opens/closes help. On a 异人委托, `1–3` picks a choice and
+help, and `H` opens/closes help. `S` opens and closes enemy scouting from
+planning; `Esc` also closes it. On a 异人委托, `1–3` picks a choice and
 `Enter`/`Space` accepts the first (risky) option.
 
 Pointer and touch support click-to-select, click-to-place, and drag deployment
@@ -78,9 +81,30 @@ Phones and short landscape windows show a `[data-command-deck]` toolbar in
 place of the keyboard hint. Its 42 px buttons are filtered by the published
 screen and dispatch semantic command ids to MoonBit's `runtime_command`; the
 rules, economy, and legality checks stay in the game package. The deck covers
-start/continue/restart, refresh, XP, shop lock, auto-deploy, fight, sell, time
-stop, speed, help, and sound. Entries without `data-command-deck` keep their
-existing page chrome.
+start/continue/restart, refresh, XP, shop lock, auto-deploy, fight, sell,
+scouting, time stop, speed, help, and sound. Entries without
+`data-command-deck` keep their existing page chrome.
+
+## Enemy scouting
+
+The planning top bar has a `侦` button; `S`, the touch deck's `侦查` command,
+or the top-bar button opens the `scout` screen. The overlay is
+read-only and planning-only: it never advances the round, spends gold, or
+rerolls the shop. It shows:
+
+- opponent name, type, trait, flavor, base damage, gold budget, and per-unit
+  cost cap;
+- every enemy unit's name, star, faction, role, home element, cost, and all
+  three equipped 法器;
+- active and dormant enemy synergies with count, tier, next threshold, and the
+  exact effect text the combat snapshot uses.
+
+Enemy lineups are already generated at round start by `generate_enemy` from
+the seed and the opponent's faction preference. The scout reads that same
+`enemy_preview`; it does not generate a new lineup or inspect the player's
+board. Closing restores planning and publishes the normal state again. The
+published state exposes only the additive example-level `scout` screen value;
+no new state keys or host ABI are required.
 
 ## Economy and flow
 
@@ -465,8 +489,10 @@ shop, economy, or combat rules.
 - 1280×720 layout rectangles and non-overlap;
 - deterministic auto-deploy under the deploy cap, preferring power/synergies;
 - drag deployment from bench to a legal board cell;
+- planning-only enemy scouting, including hit rectangles, keyboard/command
+  parity, state preservation, and the `scout` browser screen value;
 - screen-aware touch command dispatch for start, economy, shop lock, deploy,
-  fight, sell, time stop, speed, help, and sound;
+  fight, sell, scouting, time stop, speed, help, and sound;
 - sound-event queueing, mute gating, and the start/buy cues;
 - career records updating once per completed run;
 - per-round history and run-wide damage aggregation, including sorted damage
@@ -482,7 +508,8 @@ shop, economy, or combat rules.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
 reduced-motion stability, the shop/bench/synergy HUD, the item-draft and
-异人委托 overlays, the combat theater and boss stage, and the end-panel recap.
+异人委托 overlays, the scouting overlay with enemy units/items/synergies, the
+combat theater and boss stage, and the end-panel recap.
 
 ## IP and asset policy
 

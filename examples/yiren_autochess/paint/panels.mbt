@@ -123,6 +123,7 @@ fn draw_top_bar(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
   sketch.fill(gold)
   sketch.text("速度 \{run.speed()}×", 940.0, 28.0)
   let speed_rect = @game.top_speed_rect()
+  let scout_rect = @game.top_scout_rect()
   let help_rect = @game.top_help_rect()
   let mute_rect = @game.top_mute_rect()
   button(
@@ -133,6 +134,16 @@ fn draw_top_bar(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
     run.hover() == @game.SpeedButton,
     true,
   )
+  if run.screen() == @game.Planning {
+    button(
+      sketch,
+      scout_rect,
+      "侦",
+      "敌情",
+      run.hover() == @game.ScoutButton,
+      true,
+    )
+  }
   button(
     sketch,
     help_rect,
@@ -679,8 +690,8 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "每场战斗一次奇门·时停：Q 后点己方棋子，再点空格或己方棋子换位。",
       "速度 F 切换 1×/2×/4×；4× 只影响动画与逻辑推进节奏。",
       "快捷键：Enter 开始/继续，1–5 买牌，三选一时 1–3 选择，R 刷新，L 锁牌，E 买 XP，A 一键布阵，",
-      "Space 迎战/继续，Q 时停，F 速度，X 出售，Esc 取消，H 帮助。",
-      "对手不会读取你的棋盘；它按自己的阵营偏好生成阵容。",
+      "Space 迎战/继续，Q 时停，F 速度，S 侦查，X 出售，Esc 关闭，H 帮助。",
+      "S 侦查可看敌方完整阵容、法器与羁绊；对手不会读取你的棋盘。",
     ],
   ]
   let clamped = page.max(0).min(3)
@@ -739,6 +750,236 @@ pub fn draw_help(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
     "关闭 H",
     "Esc",
     run.hover() == @game.CloseHelpButton,
+    true,
+  )
+}
+
+///|
+fn draw_scout_unit_card(
+  sketch : @p5.Sketch,
+  unit : @game.OwnedUnit,
+  x : Double,
+  y : Double,
+) -> Unit {
+  let def = @game.unit_def(unit.unit_id)
+  let w = 344.0
+  let h = 92.0
+  sketch.no_stroke()
+  sketch.fill(rgba(18.0, 26.0, 32.0, 238.0))
+  sketch.rect(x, y, w, h, tl=8.0, tr=8.0, br=8.0, bl=8.0)
+  sketch.no_fill()
+  sketch.stroke(faction_color(def.faction).with_alpha(0.34))
+  sketch.stroke_weight(1.0)
+  sketch.rect(x, y, w, h, tl=8.0, tr=8.0, br=8.0, bl=8.0)
+  sketch.no_stroke()
+  sketch.fill(faction_color(def.faction).with_alpha(0.16))
+  sketch.rect(x + 12.0, y + 12.0, 48.0, 48.0, tl=8.0, tr=8.0, br=8.0, bl=8.0)
+  sketch.fill(faction_color(def.faction))
+  sketch.text_style(@p5.TextStyle::Bold)
+  sketch.text_size(28.0)
+  sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::VCenter)
+  sketch.text(def.glyph, x + 36.0, y + 36.0)
+  sketch.fill(paper)
+  sketch.text_size(16.0)
+  sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+  sketch.text(def.name, x + 72.0, y + 11.0)
+  sketch.fill(gold)
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(11.0)
+  sketch.text(star_text(unit.star), x + 72.0, y + 33.0)
+  sketch.fill(paper_dim)
+  sketch.text(
+    "\{@game.faction_name(def.faction)} · \{@game.role_name(def.role)} · \{@game.element_name(@game.faction_element(def.faction))}行",
+    x + 120.0,
+    y + 33.0,
+  )
+  let item_parts : Array[String] = []
+  for item_id in unit.items {
+    item_parts.push(@game.item_def(item_id).name)
+  }
+  sketch.fill(if unit.items.length() > 0 { qi } else { paper_dim })
+  sketch.text_size(11.0)
+  sketch.text(
+    if unit.items.length() > 0 {
+      "法器 " + item_parts.join(" · ")
+    } else {
+      "法器 无"
+    },
+    x + 72.0,
+    y + 58.0,
+    max_width=w - 84.0,
+  )
+  sketch.fill(gold)
+  sketch.text_size(12.0)
+  sketch.text_align(@p5.HAlign::Right, vertical=@p5.VAlign::Top)
+  sketch.text("\{def.cost} 费", x + w - 14.0, y + 12.0)
+}
+
+///|
+fn draw_scout_synergy_card(
+  sketch : @p5.Sketch,
+  status : @game.SynergyStatus,
+  x : Double,
+  y : Double,
+) -> Unit {
+  let w = 288.0
+  sketch.no_stroke()
+  sketch.fill(
+    if status.tier > 0 {
+      rgba(28.0, 38.0, 37.0, 220.0)
+    } else {
+      rgba(18.0, 24.0, 28.0, 190.0)
+    },
+  )
+  sketch.rect(x, y, w, 52.0, tl=6.0, tr=6.0, br=6.0, bl=6.0)
+  sketch.no_fill()
+  sketch.stroke(
+    if status.tier > 0 {
+      if status.faction {
+        gold.with_alpha(0.62)
+      } else {
+        qi.with_alpha(0.62)
+      }
+    } else {
+      paper_dim.with_alpha(0.20)
+    },
+  )
+  sketch.stroke_weight(1.0)
+  sketch.rect(x, y, w, 52.0, tl=6.0, tr=6.0, br=6.0, bl=6.0)
+  sketch.no_stroke()
+  sketch.fill(
+    if status.tier > 0 {
+      if status.faction {
+        gold
+      } else {
+        qi
+      }
+    } else {
+      paper_dim
+    },
+  )
+  sketch.text_style(@p5.TextStyle::Bold)
+  sketch.text_size(12.0)
+  sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+  sketch.text(status.label, x + 10.0, y + 7.0)
+  sketch.text_align(@p5.HAlign::Right, vertical=@p5.VAlign::Top)
+  sketch.text("\{status.count} 人", x + w - 10.0, y + 7.0)
+  sketch.fill(paper_dim)
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(10.0)
+  sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+  sketch.text(
+    if status.tier > 0 {
+      if status.next_count > 0 {
+        "已激活 \{status.tier} 档 · 下一档 \{status.next_count} 人"
+      } else {
+        "已激活 \{status.tier} 档 · 满档"
+      }
+    } else {
+      "未激活 · \{status.next_count} 人激活"
+    },
+    x + 10.0,
+    y + 23.0,
+  )
+  if status.effects.length() > 0 {
+    sketch.fill(paper.with_alpha(0.82))
+    sketch.text(status.effects[0], x + 10.0, y + 36.0, max_width=w - 20.0)
+  }
+}
+
+///|
+pub fn draw_scout_overlay(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
+  let units = run.enemy_preview()
+  let opponent = @game.opponent_def(run.round())
+  let mut star_total = 0
+  let mut item_total = 0
+  for unit in units {
+    star_total = star_total + unit.star
+    item_total = item_total + unit.items.length()
+  }
+  sketch.no_stroke()
+  sketch.fill(rgba(3.0, 6.0, 9.0, 210.0))
+  sketch.rect(0.0, 0.0, 1280.0, 720.0)
+  panel_rect(sketch, 100.0, 70.0, 1080.0, 580.0)
+  sketch.fill(cinnabar)
+  sketch.text_style(@p5.TextStyle::Bold)
+  sketch.text_size(25.0)
+  sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+  sketch.text("敌情侦查", 120.0, 86.0)
+  sketch.fill(paper)
+  sketch.text_size(16.0)
+  sketch.text(opponent.name, 120.0, 116.0)
+  sketch.fill(gold)
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(12.0)
+  sketch.text(
+    "第 \{run.round()} / 12 回合 · \{@game.opponent_kind_name(opponent.kind)} · \{opponent.trait_text}",
+    120.0,
+    140.0,
+  )
+  sketch.fill(paper_dim)
+  sketch.text(
+    "阵容 \{units.length()} 人 · 总星级 \{star_total} · 法器 \{item_total} 件",
+    120.0,
+    162.0,
+  )
+  sketch.text(
+    "预算 \{@game.enemy_gold_budget(run.round())} 炁 · 单卡上限 \{@game.enemy_cost_cap(run.round())} 费 · 基础伤害 \{opponent.base_damage}",
+    480.0,
+    162.0,
+  )
+  sketch.fill(muted)
+  sketch.text_size(11.0)
+  sketch.text(opponent.flavor, 120.0, 181.0, max_width=1040.0)
+  for index in 0..<units.length() {
+    let column = index % 2
+    let row = index / 2
+    let x = 120.0 + column.to_double() * 356.0
+    let y = 194.0 + row.to_double() * 100.0
+    draw_scout_unit_card(sketch, units[index], x, y)
+  }
+  sketch.fill(paper)
+  sketch.text_style(@p5.TextStyle::Bold)
+  sketch.text_size(15.0)
+  sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+  sketch.text("敌方羁绊", 856.0, 202.0)
+  sketch.fill(paper_dim)
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(10.0)
+  sketch.text("只统计不同棋子；纹章计入阵营", 856.0, 220.0)
+  let statuses = @game.synergy_statuses(units)
+  let mut shown = 0
+  for status in statuses {
+    if status.count <= 0 || shown >= 6 {
+      continue
+    }
+    draw_scout_synergy_card(
+      sketch,
+      status,
+      840.0,
+      234.0 + shown.to_double() * 58.0,
+    )
+    shown = shown + 1
+  }
+  if shown == 0 {
+    sketch.fill(muted)
+    sketch.text_size(12.0)
+    sketch.text("暂无上阵羁绊", 856.0, 238.0)
+  }
+  sketch.fill(muted)
+  sketch.text_size(11.0)
+  sketch.text(
+    "S 关闭 · 对手只按种子与阵营偏好生成，不读取你的棋盘。",
+    120.0,
+    624.0,
+    max_width=900.0,
+  )
+  button(
+    sketch,
+    @game.scout_close_rect(),
+    "返回",
+    "Esc / S",
+    run.hover() == @game.ScoutCloseButton,
     true,
   )
 }

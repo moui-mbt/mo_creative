@@ -394,7 +394,7 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 | Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
-| Yiren Autochess | 12-round single-player autochess: shop, shop lock, merge, synergies, home elements, 23 items including five faction emblems, rounds 3/7/11 item drafts, 30 augments, six 异人委托 events after rounds 1/4/9, time stop, boss, ink battle theater, procedural score, touch command deck, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy or draft, 1–3 pick a contract, L lock, drag or A deploy, Space fight, Q time stop, F speed, X sell, H help; adaptive touch deck on small screens |
+| Yiren Autochess | 12-round single-player autochess: shop, shop lock, merge, synergies, home elements, planning enemy scouting with full lineups/items/synergies, 23 items including five faction emblems, rounds 3/7/11 item drafts, 30 augments, six 异人委托 events after rounds 1/4/9, time stop, boss, ink battle theater, procedural score, touch command deck, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy or draft, 1–3 pick a contract, L lock, drag or A deploy, S scout, Space fight, Q time stop, F speed, X sell, H help; adaptive touch deck on small screens |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each

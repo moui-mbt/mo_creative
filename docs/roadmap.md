@@ -294,6 +294,20 @@ MoonBit capabilities. No dates are promised.
   sweep expands to 79 seeds; native/wasm game tests and the browser smoke stay
   green without changing boss stats.
 
+### P4.6: Yiren Autochess enemy scouting
+
+- Added a planning-only `scout` overlay that reads the existing round-start
+  `enemy_preview` and shows every enemy unit's name, star, faction, role, home
+  element, cost, and equipped 法器, plus each synergy's count, tier, next
+  threshold, and effect text.
+- Added the `侦` top-bar button, `S` shortcut, `Esc` close path, and
+  `侦查`/`返回` touch-deck commands. Scouting cannot advance the round, spend
+  gold, reroll the shop, or change AI/combat randomness.
+- Extended native/wasm game tests, paint coverage, and browser smoke for the
+  planning → scout → planning round-trip. The published state adds only the
+  additive example-level `scout` screen value; boss stats and all showcase URLs
+  are unchanged.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed

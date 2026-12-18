@@ -75,6 +75,14 @@ project follows the 0.x compatibility policy in
   granting no direct stats; distinct deployed unit ids still count at most once
   per faction, and role synergies keep the printed role. Emblem glyphs use
   faction colors in the item rail and draft.
+- Yiren Autochess adds planning-only enemy scouting through the `scout`
+  screen. The `侦` top-bar button, `S`, and the touch deck's `侦查`
+  command open a read-only overlay with the full enemy lineup, stars, factions,
+  roles, home elements, costs, all equipped 法器, and every enemy synergy's
+  count, tier, next threshold, and effect. Opening or closing scouting never
+  spends gold, rerolls the shop, advances the round, or changes AI/combat RNG;
+  the published state gains only the additive example-level `scout` screen
+  value.
 - The shared browser runtime gains opt-in `[data-command-deck]` support:
   `button[data-command]` with optional `data-screens` forwards semantic ids to
   an exported `runtime_command`, and entries without the toolbar keep their

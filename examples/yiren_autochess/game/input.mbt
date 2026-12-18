@@ -37,6 +37,9 @@ pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
         Nothing
       }
     Planning => {
+      if top_scout_rect().contains(x, y) {
+        return ScoutButton
+      }
       let top = any_top_hit(run, x, y)
       if top != Nothing {
         return top
@@ -126,6 +129,12 @@ pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
       }
       any_top_hit(run, x, y)
     }
+    Scout =>
+      if scout_close_rect().contains(x, y) {
+        ScoutCloseButton
+      } else {
+        Nothing
+      }
     GameOver | Victory =>
       if restart_rect().contains(x, y) {
         RestartButton
@@ -425,6 +434,14 @@ pub fn apply_hit(run : YirenRun, target : HitTarget) -> Bool {
       help_page(run, 1)
       true
     }
+    ScoutButton => {
+      open_scout(run)
+      true
+    }
+    ScoutCloseButton => {
+      close_scout(run)
+      true
+    }
     RefreshButton => reroll_shop(run)
     BuyXpButton => buy_xp(run)
     LockShopButton => toggle_shop_lock(run)
@@ -521,7 +538,7 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
       code == 27 ||
       code == 32 ||
       (code >= 49 && code <= 53) ||
-      [65, 69, 70, 72, 76, 81, 82, 88].contains(code)
+      [65, 69, 70, 72, 76, 81, 82, 83, 88].contains(code)
   }
   match code {
     13 => {
@@ -547,6 +564,8 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
     27 => {
       if run.screen == Help {
         close_help(run)
+      } else if run.screen == Scout {
+        close_scout(run)
       } else if run.time_stop_active {
         run.time_stop_active = false
         run.time_stop_source = -1
@@ -635,6 +654,14 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
       }
       true
     }
+    83 => {
+      if run.screen == Scout {
+        close_scout(run)
+      } else if run.screen == Planning {
+        open_scout(run)
+      }
+      true
+    }
     _ => false
   }
 }
@@ -660,6 +687,12 @@ pub fn command_action(run : YirenRun, command : Int32) -> Bool {
     10 => apply_hit(run, LockShopButton)
     11 => apply_hit(run, SellButton)
     12 => apply_hit(run, MuteButton)
+    13 =>
+      if run.screen == Scout {
+        apply_hit(run, ScoutCloseButton)
+      } else {
+        apply_hit(run, ScoutButton)
+      }
     _ => false
   }
 }

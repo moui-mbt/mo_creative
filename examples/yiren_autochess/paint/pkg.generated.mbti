@@ -51,6 +51,8 @@ pub fn draw_planning_units(@p5.Sketch, @game.YirenRun, Double, Bool) -> Unit
 
 pub fn draw_result_banner(@p5.Sketch, @game.YirenRun) -> Unit
 
+pub fn draw_scout_overlay(@p5.Sketch, @game.YirenRun) -> Unit
+
 pub fn draw_shop(@p5.Sketch, @game.YirenRun) -> Unit
 
 pub fn draw_status_hud(@p5.Sketch, @game.YirenRun) -> Unit
