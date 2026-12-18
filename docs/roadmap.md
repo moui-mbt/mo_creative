@@ -242,6 +242,10 @@ MoonBit capabilities. No dates are promised.
 - Added Open Graph/Twitter share metadata and a screenshot pass that loads and
   decodes all nine deferred posters, waits for the live hero, and captures the
   full-page showcase.
+- Added a dismiss control to each activated inline demo; closing it removes the
+  iframe, restores the poster link, and returns keyboard focus instead of
+  requiring a page reload. Activating another demo dismisses the previous one,
+  so only one iframe runs at a time.
 - Extended the accessibility gate to the showcase home at desktop and mobile
   widths, including poster names, hero title, and axe serious/critical checks.
 

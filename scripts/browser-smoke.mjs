@@ -2114,6 +2114,122 @@ window.toy = {
         "showcase index: activated iframe must receive keyboard focus with tabIndex=0",
       );
     }
+    const runClose = await homePage.evaluate(() => {
+      const button = document.querySelector("[data-run-stage] .run-close");
+      if (!(button instanceof HTMLButtonElement)) {
+        return null;
+      }
+      const rect = button.getBoundingClientRect();
+      return {
+        text: button.textContent?.trim() ?? "",
+        ariaLabel: button.getAttribute("aria-label") ?? "",
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      };
+    });
+    if (!runClose) {
+      fail("showcase index: activated iframe is missing its close control");
+    }
+    if (runClose.text !== "关闭演示" || !runClose.ariaLabel) {
+      fail(
+        `showcase index: close control needs visible and accessible labels: ${JSON.stringify(runClose)}`,
+      );
+    }
+    if (runClose.width < 36 || runClose.height < 36) {
+      fail(
+        `showcase index: close control target is too small: ${runClose.width}x${runClose.height}`,
+      );
+    }
+    await homePage.locator("[data-run-stage] .run-close").click();
+    await homePage.waitForFunction(
+      () => {
+        const stage = document.querySelector("[data-run-stage]");
+        const link = stage?.querySelector("a[data-run-iframe]");
+        return (
+          !stage?.querySelector("iframe") &&
+          link &&
+          !link.hidden &&
+          document.activeElement === link
+        );
+      },
+      null,
+      { timeout: 5_000 },
+    );
+    const restoredPoster = await homePage.evaluate(() => {
+      const stage = document.querySelector("[data-run-stage]");
+      const link = stage?.querySelector("a[data-run-iframe]");
+      return {
+        iframes: stage?.querySelectorAll("iframe").length ?? -1,
+        closeControls: stage?.querySelectorAll(".run-close").length ?? -1,
+        linkHidden: link?.hidden ?? null,
+        linkFocused: document.activeElement === link,
+      };
+    });
+    if (
+      restoredPoster.iframes !== 0 ||
+      restoredPoster.closeControls !== 0 ||
+      restoredPoster.linkHidden !== false ||
+      !restoredPoster.linkFocused
+    ) {
+      fail(
+        `showcase index: close control did not restore the poster control: ${JSON.stringify(restoredPoster)}`,
+      );
+    }
+    const secondPoster = homePage.locator("a[data-run-iframe]").nth(1);
+    const secondHref = await secondPoster.getAttribute("href");
+    await secondPoster.scrollIntoViewIfNeeded();
+    await secondPoster.click();
+    await homePage.waitForFunction(
+      href => {
+        const frames = [
+          ...document.querySelectorAll("[data-run-stage] iframe"),
+        ];
+        return frames.length === 1 && frames[0].getAttribute("src") === href;
+      },
+      secondHref,
+      { timeout: 10_000 },
+    );
+    await posterRun.scrollIntoViewIfNeeded();
+    await posterRun.click();
+    await homePage.waitForFunction(
+      href => {
+        const frames = [
+          ...document.querySelectorAll("[data-run-stage] iframe"),
+        ];
+        return frames.length === 1 && frames[0].getAttribute("src") === href;
+      },
+      posterHref,
+      { timeout: 10_000 },
+    );
+    const singleRun = await homePage.evaluate(() => {
+      const stages = [...document.querySelectorAll("[data-run-stage]")];
+      const frames = stages.map(stage => stage.querySelectorAll("iframe").length);
+      const closes = stages.map(stage => stage.querySelectorAll(".run-close").length);
+      const links = [...document.querySelectorAll("a[data-run-iframe]")];
+      return {
+        frames,
+        closes,
+        activeStages: frames.filter(count => count === 1).length,
+        linkCount: links.length,
+        visibleLinks: links.filter(link => !link.hidden).length,
+      };
+    });
+    if (
+      singleRun.activeStages !== 1 ||
+      singleRun.frames.reduce((sum, count) => sum + count, 0) !== 1 ||
+      singleRun.closes.reduce((sum, count) => sum + count, 0) !== 1 ||
+      singleRun.visibleLinks !== singleRun.linkCount - 1
+    ) {
+      fail(
+        `showcase index: activating another demo did not dismiss the previous one: ${JSON.stringify(singleRun)}`,
+      );
+    }
+    await homePage.locator("[data-run-stage] .run-close").click();
+    await homePage.waitForFunction(
+      () => !document.querySelector("[data-run-stage] iframe"),
+      null,
+      { timeout: 5_000 },
+    );
     if (homeErrors.length > 0) {
       fail(`showcase index: uncaught page error: ${homeErrors.join("; ")}`);
     }
@@ -2128,6 +2244,9 @@ window.toy = {
       posterImagesLoaded: homeStructure.posterImagesLoaded,
       hero: homeStructure.hero,
       runIframe,
+      runClose,
+      restoredPoster,
+      singleRun,
       errors: homeErrors,
     };
     results.home.responsive = await inspectResponsiveHome(context, origin);
