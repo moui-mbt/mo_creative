@@ -1482,6 +1482,48 @@ async function inspectYirenAutochess(page, label) {
     fail(`${label}: title state did not expose round/shop state: ${JSON.stringify(title)}`);
   }
 
+  const canvasBox = await page.locator("#game").boundingBox();
+  if (!canvasBox) {
+    fail(`${label}: game canvas has no layout box`);
+  }
+  await page.mouse.move(
+    canvasBox.x + canvasBox.width * (640 / 1280),
+    canvasBox.y + canvasBox.height * (526 / 720),
+  );
+  await page.mouse.down({ button: "right" });
+  await page.mouse.up({ button: "right" });
+  await page.waitForTimeout(150);
+  const afterRightClick = await readState();
+  if (afterRightClick?.screen !== "title") {
+    fail(
+      `${label}: a non-primary pointer started the game: ${JSON.stringify(afterRightClick)}`,
+    );
+  }
+  const secondaryConsumed = await page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    const rect = canvas.getBoundingClientRect();
+    const event = new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 7919,
+      pointerType: "touch",
+      isPrimary: false,
+      button: 0,
+      buttons: 1,
+      clientX: rect.left + rect.width * (640 / 1280),
+      clientY: rect.top + rect.height * (526 / 720),
+    });
+    canvas.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  await page.waitForTimeout(50);
+  const afterSecondaryTouch = await readState();
+  if (secondaryConsumed || afterSecondaryTouch?.screen !== "title") {
+    fail(
+      `${label}: a secondary touch point started the game: ${JSON.stringify(afterSecondaryTouch)}`,
+    );
+  }
+
   await page.keyboard.press("Enter");
   const planning = await waitForScreen(["planning"]);
   if (planning.round !== 1 || planning.phase !== "prepare") {

@@ -80,6 +80,7 @@ const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)"
 const motionToggle = document.querySelector("[data-motion-toggle]");
 const lifecycleController = new AbortController();
 const consumedKeys = new Set();
+let activePointerId = null;
 let motionPaused = Boolean(reduceMotionMedia?.matches);
 let frameLoopStarted = false;
 let frameLoopStopped = false;
@@ -911,6 +912,12 @@ function bindInput() {
   canvas.addEventListener(
     "pointermove",
     event => {
+      if (
+        (activePointerId !== null && event.pointerId !== activePointerId) ||
+        event.isPrimary === false
+      ) {
+        return;
+      }
       const [x, y] = localPoint(event);
       instance?.exports.runtime_pointer_move?.(x, y);
       notifyInput();
@@ -921,9 +928,19 @@ function bindInput() {
   canvas.addEventListener(
     "pointerdown",
     event => {
+      if (
+        event.isPrimary === false ||
+        event.button !== 0 ||
+        activePointerId !== null
+      ) {
+        return;
+      }
+      activePointerId = event.pointerId;
       canvas.focus({ preventScroll: true });
       event.preventDefault();
-      canvas.setPointerCapture?.(event.pointerId);
+      try {
+        canvas.setPointerCapture?.(event.pointerId);
+      } catch {}
       const [x, y] = localPoint(event);
       instance?.exports.runtime_pointer_down?.(x, y);
       notifyInput();
@@ -934,6 +951,10 @@ function bindInput() {
   window.addEventListener(
     "pointerup",
     event => {
+      if (event.pointerId !== activePointerId) {
+        return;
+      }
+      activePointerId = null;
       const [x, y] = localPoint(event);
       instance?.exports.runtime_pointer_up?.(x, y);
       notifyInput();
@@ -943,7 +964,11 @@ function bindInput() {
 
   window.addEventListener(
     "pointercancel",
-    () => {
+    event => {
+      if (event.pointerId !== activePointerId) {
+        return;
+      }
+      activePointerId = null;
       instance?.exports.runtime_pointer_cancel?.();
       notifyInput();
     },
@@ -953,7 +978,7 @@ function bindInput() {
   canvas.addEventListener(
     "pointerleave",
     event => {
-      if (event.buttons === 0) {
+      if (event.pointerId !== activePointerId && event.buttons === 0) {
         instance?.exports.runtime_pointer_cancel?.();
         notifyInput();
       }
@@ -968,6 +993,7 @@ function bindInput() {
     "blur",
     () => {
       consumedKeys.clear();
+      activePointerId = null;
       instance?.exports.runtime_blur?.();
       notifyInput();
     },
