@@ -134,6 +134,7 @@ npx playwright install chromium
 npm run smoke
 npm run perf
 npm run a11y
+npm run links
 ```
 
 Also verify the manual release workflow statically. The workflow must not be

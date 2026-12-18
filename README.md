@@ -204,6 +204,7 @@ npm run serve
 npx playwright install chromium
 npm run smoke
 npm run smoke:screenshots
+npm run links
 ```
 
 `npm run smoke` 用 Playwright Chromium 检查首页、八个非游戏示例和六款可玩

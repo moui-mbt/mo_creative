@@ -82,6 +82,9 @@ project follows the 0.x compatibility policy in
   poster assets in addition to PNG.
 - `npm run a11y` now scans the showcase home page at desktop and mobile widths
   in addition to the fourteen entry pages.
+- `npm run links` checks every local link and page anchor across the home page
+  and fourteen entries, writes `artifacts/link-smoke.json`, and runs in the
+  browser quality job.
 - The shared Canvas2D host now caches uploaded images by content digest, with
   an eight-entry / 32 MiB LRU bound, and draws committed entries from dedicated
   offscreen canvases. An unchanged image now skips the full `to_rgba()` copy and

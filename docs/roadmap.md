@@ -266,6 +266,24 @@ MoonBit capabilities. No dates are promised.
   locally. A temporary 128-byte chunk experiment produced no meaningful gain
   and was removed; the 32-byte ABI is unchanged.
 
+### P2.7: Showcase interaction and link hardening
+
+- Inline demos expose a dismiss control so only one high-frame-rate iframe runs
+  at a time, show a polite loading status with `aria-busy`, and turn a 12-second
+  load timeout into an alert with a focusable retry action that re-requests the
+  demo and restores focus.
+- Mobile controls keep 44 px touch targets across the header, navigation, hero,
+  frame bars, and card links. Entry-page inputs, selects, and buttons meet the
+  24×24 floor; browser smoke measures both sets at 390 px and on every entry.
+- The live hero starts behind a scroll-safe activation guard on coarse pointers
+  and mobile widths, so swipes scroll the page instead of being captured by the
+  demo canvas. Tapping enables interaction and exposes a close control that
+  restores the guard.
+- `npm run links` checks every local URL and page anchor across the home page
+  and fourteen entries and runs in the browser quality CI job. The same job
+  still runs browser, performance, and accessibility smoke and uploads all four
+  reports.
+
 ## Release
 
 ### P1: Publish 0.1.2

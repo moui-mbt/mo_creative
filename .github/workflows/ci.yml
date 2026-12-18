@@ -201,6 +201,10 @@ jobs:
         if: always()
         run: node scripts/a11y-smoke.mjs
 
+      - name: Run local link smoke
+        if: always()
+        run: node scripts/link-smoke.mjs
+
       - name: Upload browser quality evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -210,6 +214,7 @@ jobs:
             artifacts/browser-smoke.json
             artifacts/perf-smoke.json
             artifacts/a11y-smoke.json
+            artifacts/link-smoke.json
           if-no-files-found: warn
 
   platform-matrix:
