@@ -70,7 +70,12 @@ extern "wasm" fn host_clear_rect(
 ) = "moon_game_canvas" "clear_rect"
 
 ///|
-extern "wasm" fn host_begin_image(width : Int32, height : Int32) -> Int32 = "moon_game_canvas" "begin_image"
+extern "wasm" fn host_begin_cached_image(
+  width : Int32,
+  height : Int32,
+  digest_hi : Int32,
+  digest_lo : Int32,
+) -> Int32 = "moon_game_canvas" "begin_cached_image"
 
 ///|
 extern "wasm" fn host_image_chunk(
@@ -102,7 +107,10 @@ extern "wasm" fn host_draw_image(
 ) = "moon_game_canvas" "draw_image"
 
 ///|
-extern "wasm" fn host_end_image(handle : Int32) = "moon_game_canvas" "end_image"
+extern "wasm" fn host_cached_image_ready(handle : Int32) -> Int32 = "moon_game_canvas" "cached_image_ready"
+
+///|
+extern "wasm" fn host_commit_cached_image(handle : Int32) = "moon_game_canvas" "commit_cached_image"
 
 ///|
 extern "wasm" fn host_begin_path() = "moon_game_canvas" "begin_path"
@@ -461,39 +469,51 @@ pub impl @p5.Surface for BrowserCanvasSurface with fn draw_image(
   if image.width() <= 0 || image.height() <= 0 {
     return
   }
-  let handle = host_begin_image(image.width(), image.height())
-  let bytes = image.to_rgba()
-  let length = bytes.length()
-  let chunks = (length + 31) / 32
-  for chunk in 0..<chunks {
-    let base = chunk * 32
-    if base + 32 <= length {
-      host_image_chunk(
-        handle,
-        chunk,
-        rgba_word(bytes, base),
-        rgba_word(bytes, base + 4),
-        rgba_word(bytes, base + 8),
-        rgba_word(bytes, base + 12),
-        rgba_word(bytes, base + 16),
-        rgba_word(bytes, base + 20),
-        rgba_word(bytes, base + 24),
-        rgba_word(bytes, base + 28),
-      )
-    } else {
-      host_image_chunk(
-        handle,
-        chunk,
-        rgba_word_or_zero(bytes, base, length),
-        rgba_word_or_zero(bytes, base + 4, length),
-        rgba_word_or_zero(bytes, base + 8, length),
-        rgba_word_or_zero(bytes, base + 12, length),
-        rgba_word_or_zero(bytes, base + 16, length),
-        rgba_word_or_zero(bytes, base + 20, length),
-        rgba_word_or_zero(bytes, base + 24, length),
-        rgba_word_or_zero(bytes, base + 28, length),
-      )
+  let digest = image.content_digest()
+  let handle = host_begin_cached_image(
+    image.width(),
+    image.height(),
+    (digest >> 32).to_uint().reinterpret_as_int(),
+    digest.to_uint().reinterpret_as_int(),
+  )
+  if handle == 0 {
+    return
+  }
+  if host_cached_image_ready(handle) == 0 {
+    let bytes = image.to_rgba()
+    let length = bytes.length()
+    let chunks = (length + 31) / 32
+    for chunk in 0..<chunks {
+      let base = chunk * 32
+      if base + 32 <= length {
+        host_image_chunk(
+          handle,
+          chunk,
+          rgba_word(bytes, base),
+          rgba_word(bytes, base + 4),
+          rgba_word(bytes, base + 8),
+          rgba_word(bytes, base + 12),
+          rgba_word(bytes, base + 16),
+          rgba_word(bytes, base + 20),
+          rgba_word(bytes, base + 24),
+          rgba_word(bytes, base + 28),
+        )
+      } else {
+        host_image_chunk(
+          handle,
+          chunk,
+          rgba_word_or_zero(bytes, base, length),
+          rgba_word_or_zero(bytes, base + 4, length),
+          rgba_word_or_zero(bytes, base + 8, length),
+          rgba_word_or_zero(bytes, base + 12, length),
+          rgba_word_or_zero(bytes, base + 16, length),
+          rgba_word_or_zero(bytes, base + 20, length),
+          rgba_word_or_zero(bytes, base + 24, length),
+          rgba_word_or_zero(bytes, base + 28, length),
+        )
+      }
     }
+    host_commit_cached_image(handle)
   }
   let (has_tint, tr, tg, tb, ta) = match tint {
     Some(color) => (1, color.r, color.g, color.b, color.a)
@@ -502,7 +522,6 @@ pub impl @p5.Surface for BrowserCanvasSurface with fn draw_image(
   host_draw_image(
     handle, x, y, width, height, opacity, has_tint, tr, tg, tb, ta,
   )
-  host_end_image(handle)
 }
 
 ///|

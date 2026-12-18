@@ -210,6 +210,34 @@ MoonBit capabilities. No dates are promised.
   primary nav links, nine poster runners, modifier-click behavior, mobile
   visibility, and zero stage/copy overlap.
 
+### P2.5: Responsive showcase gallery and screenshot integrity
+
+- Reworked the showcase into a six-column bento gallery: three sketches share
+  the first desktop row, host demos pair into two-column rows, and the last
+  audio demo keeps a wide stage with a side column.
+- Added responsive gallery checks at 1440, 1280, 1100, 1000, 960, 760, and
+  390 px for horizontal overflow, half-row gaps, stage/copy overlap, and nav
+  visibility. The wrapped mobile header scrolls away instead of covering
+  anchor targets.
+- Added Open Graph/Twitter share metadata and a screenshot pass that loads and
+  decodes all nine deferred posters, waits for the live hero, and captures the
+  full-page showcase.
+- Extended the accessibility gate to the showcase home at desktop and mobile
+  widths, including poster names, hero title, and axe serious/critical checks.
+
+### P2.6: Image upload cache and remaining frame-player cost
+
+- Added `p5.Image::content_digest()`, a lazy 64-bit RGBA fingerprint whose low
+  32 bits match the existing frame/video/image-playground FNV-1a digests. Writes,
+  resize, and in-place filters invalidate it, and `copy` preserves it.
+- The shared Canvas2D host caches up to eight uploaded images or 32 MiB by
+  digest, with LRU eviction and dedicated committed canvases. Unchanged images
+  no longer repeat `to_rgba()` or 28,800 chunk calls per 640×360 frame.
+- Local Image Playground runs improved from roughly 35 FPS to roughly 40 FPS.
+  Host Frame Player remains around 39.6 FPS because JavaScript frame generation
+  and the first upload still dominate. A temporary 128-byte chunk experiment
+  produced no meaningful gain and was removed; the 32-byte ABI is unchanged.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -248,10 +276,11 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Remaining host work
 
-- Design a backward-compatible batched image-upload ABI so `draw_image` can
-  stop exporting a full RGBA copy and making 28,800 chunk calls per 640×360
-  frame. Any new import must keep explicit size/error contracts and update every
-  Canvas2D host and Toy package together.
+- Image Playground now avoids repeat uploads through the content-digest cache,
+  but Host Frame Player still generates and uploads a full 640×360 RGBA frame
+  on every update. Keep the 32-byte ABI unless a batched replacement has a
+  clear measured gain; any new import must keep explicit size/error contracts
+  and update every Canvas2D host and Toy package together.
 - Evaluate a shaping-preserving incremental text layout measurement. The audit
   confirmed superlinear near-full-width word wrapping, but additive width
   caching alone would change kerning/ligature decisions.

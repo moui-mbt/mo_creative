@@ -13,6 +13,8 @@ pub struct Image {
   priv mut width_ : Int32
   priv mut height_ : Int32
   priv mut data_ : FixedArray[Byte]
+  priv mut digest_ : UInt64
+  priv mut digest_valid_ : Bool
 }
 
 ///|
@@ -106,7 +108,13 @@ pub fn Image::new(width : Int32, height : Int32) -> Image {
     abort("Image::new: dimensions exceed the 64 MiB RGBA limit")
   }
   let length = rgba_byte_length(width, height).to_int()
-  { width_: width, height_: height, data_: FixedArray::make(length, b'\x00'), }
+  {
+    width_: width,
+    height_: height,
+    data_: FixedArray::make(length, b'\x00'),
+    digest_: 0UL,
+    digest_valid_: false,
+  }
 }
 
 ///|
@@ -128,7 +136,14 @@ pub fn Image::from_rgba(
   if expected != rgba.length().to_int64() {
     raise InvalidLength(expected, rgba.length())
   }
-  { width_: width, height_: height, data_: rgba.to_fixedarray(), }
+  let data = rgba.to_fixedarray()
+  {
+    width_: width,
+    height_: height,
+    data_: data,
+    digest_: image_digest_64(data),
+    digest_valid_: true,
+  }
 }
 
 ///|
@@ -148,9 +163,45 @@ pub fn Image::to_rgba(self : Image) -> Bytes {
 }
 
 ///|
+/// Returns a 64-bit fingerprint of the current RGBA pixels.
+///
+/// The low 32 bits use the same FNV-1a hash as the frame and video digests, so
+/// `content_digest().to_uint()` matches those public digests. Hosts can use the
+/// full value to cache uploaded images without copying `to_rgba()` every frame.
+/// The fingerprint is invalidated by pixel writes, `resize`, and in-place
+/// filters, and recomputed lazily on the next call.
+pub fn Image::content_digest(self : Image) -> UInt64 {
+  if !self.digest_valid_ {
+    self.digest_ = image_digest_64(self.data_)
+    self.digest_valid_ = true
+  }
+  self.digest_
+}
+
+///|
+fn image_digest_64(data : FixedArray[Byte]) -> UInt64 {
+  let mut low = 2_166_136_261U
+  let mut high = 0x9E37_79B9U
+  let mut index = 0
+  while index < data.length() {
+    let byte = data[index].to_int().reinterpret_as_uint()
+    low = (low ^ byte) * 16_777_619U
+    high = (high ^ (byte + index.reinterpret_as_uint())) * 2_246_822_519U
+    index += 1
+  }
+  (high.to_uint64() << 32) | low.to_uint64()
+}
+
+///|
 /// Returns an independent, deep copy of the image.
 pub fn Image::copy(self : Image) -> Image {
-  { width_: self.width_, height_: self.height_, data_: self.data_.copy(), }
+  {
+    width_: self.width_,
+    height_: self.height_,
+    data_: self.data_.copy(),
+    digest_: self.digest_,
+    digest_valid_: self.digest_valid_,
+  }
 }
 
 ///|
@@ -195,6 +246,7 @@ pub fn Image::set_pixel(
   self.data_[offset + 1] = pixel.g.max(0).min(255).to_byte()
   self.data_[offset + 2] = pixel.b.max(0).min(255).to_byte()
   self.data_[offset + 3] = pixel.a.max(0).min(255).to_byte()
+  self.digest_valid_ = false
 }
 
 ///|
@@ -225,6 +277,7 @@ pub fn Image::set(self : Image, x : Int32, y : Int32, pixel : Rgba) -> Unit {
   self.data_[offset + 1] = pixel.g.max(0).min(255).to_byte()
   self.data_[offset + 2] = pixel.b.max(0).min(255).to_byte()
   self.data_[offset + 3] = pixel.a.max(0).min(255).to_byte()
+  self.digest_valid_ = false
 }
 
 ///|
@@ -255,6 +308,7 @@ pub fn Image::resize(self : Image, width : Int32, height : Int32) -> Unit {
   self.width_ = width
   self.height_ = height
   self.data_ = FixedArray::make(length, b'\x00')
+  self.digest_valid_ = false
 }
 
 ///|
@@ -266,6 +320,7 @@ fn tint_channel(value : Byte, factor : Int32) -> Byte {
 /// Returns an independent copy with RGB and alpha multiplied by `tint`.
 pub fn Image::tinted(self : Image, tint : Rgba) -> Image {
   let output = self.copy()
+  output.digest_valid_ = false
   let factor_r = tint.r.max(0).min(255)
   let factor_g = tint.g.max(0).min(255)
   let factor_b = tint.b.max(0).min(255)
@@ -485,6 +540,7 @@ pub fn Image::filter_in_place(
   self : Image,
   filter : Filter,
 ) -> Unit raise ImageError {
+  self.digest_valid_ = false
   match filter {
     Threshold(level) => {
       if level.is_nan() || level < 0.0 || level > 1.0 {

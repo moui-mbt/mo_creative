@@ -133,7 +133,10 @@ npm run smoke
 
 `npm run smoke:screenshots` also refreshes the committed `docs/images/*.png`
 files. Use it when a visual change should update the
-README gallery; otherwise run `npm run smoke` without screenshots.
+README gallery; otherwise run `npm run smoke` without screenshots. The
+screenshot pass loads and decodes every deferred poster and waits for the live
+hero demo before capturing the full-page showcase, so unloaded placeholders do
+not end up in `docs/images/showcase.png`.
 
 For video changes, `npm run serve` serves the built `_site/` with HTTP byte
 ranges, which are needed for reliable WebM seeking. CI packages the committed

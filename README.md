@@ -271,7 +271,8 @@ audio visualizer 的音频信号与频谱由浏览器 Web Audio
 
 `p5.Image` 现在是有真实 RGBA8 数据的像素容器。host 可以把已解码/已生成的
 帧交给 MoonBit，再由 `Sketch::image` / `Surface.draw_image` 缩放、透明度与
-tint 绘制；`to_rgba` 返回独立副本，`copy` 也是深拷贝。
+tint 绘制；`to_rgba` 返回独立副本，`copy` 也是深拷贝，`content_digest`
+提供可缓存的 64 位像素摘要。
 
 ```moonbit
 let image = @p5.Image::from_rgba(width, height, rgba_bytes)

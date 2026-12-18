@@ -33,6 +33,19 @@ let frameHeight = 135;
 let sourceTimeMs = 0;
 let lastFrameNow = -1;
 let lastUploadMs = 0;
+let framePixels = new Uint32Array(0);
+let frameColumnU = new Float32Array(0);
+let frameRowV = new Float32Array(0);
+const framePerfStats = {
+  samples: 0,
+  generateMs: 0,
+  uploadMs: 0,
+  commitMs: 0,
+  totalMs: 0,
+  averageTotalMs: 0,
+  maxTotalMs: 0,
+};
+window.__framePlayerPerfStats = framePerfStats;
 let exportSupport = null;
 let webmRecorder = null;
 let webmRecording = false;
@@ -49,23 +62,50 @@ function clampByte(value) {
   return value < 0 ? 0 : value > 255 ? 255 : value | 0;
 }
 
-function writePixel(data, offset, r, g, b) {
-  data[offset] = clampByte(r);
-  data[offset + 1] = clampByte(g);
-  data[offset + 2] = clampByte(b);
-  data[offset + 3] = 255;
+function ensureFrameStorage(width, height) {
+  const pixelCount = width * height;
+  if (
+    framePixels.length === pixelCount &&
+    frameColumnU.length === width &&
+    frameRowV.length === height
+  ) {
+    return framePixels;
+  }
+  framePixels = new Uint32Array(pixelCount);
+  frameColumnU = new Float32Array(width);
+  frameRowV = new Float32Array(height);
+  const lastColumn = Math.max(1, width - 1);
+  const lastRow = Math.max(1, height - 1);
+  for (let x = 0; x < width; x += 1) {
+    frameColumnU[x] = x / lastColumn;
+  }
+  for (let y = 0; y < height; y += 1) {
+    frameRowV[y] = y / lastRow;
+  }
+  return framePixels;
+}
+
+// WebAssembly memory is little-endian, so this packs straight RGBA bytes as
+// one upload word: alpha in the high byte, then blue, green, and red.
+function writePixel(pixels, index, r, g, b) {
+  pixels[index] =
+    0xff000000 |
+    (clampByte(b) << 16) |
+    (clampByte(g) << 8) |
+    clampByte(r);
 }
 
 function generateFrame(width, height, timeMs, patternId) {
-  const data = new Uint8Array(width * height * 4);
+  const pixels = ensureFrameStorage(width, height);
   const time = timeMs / 1000;
   const centerX = 0.5 + 0.23 * Math.cos(time * 0.9);
   const centerY = 0.5 + 0.19 * Math.sin(time * 1.15);
   for (let y = 0; y < height; y += 1) {
-    const v = y / Math.max(1, height - 1);
+    const v = frameRowV[y];
+    const row = y * width;
     for (let x = 0; x < width; x += 1) {
-      const u = x / Math.max(1, width - 1);
-      const offset = (y * width + x) * 4;
+      const u = frameColumnU[x];
+      const index = row + x;
       if (patternId === 1) {
         const dx = u - 0.5;
         const dy = v - 0.5;
@@ -75,8 +115,8 @@ function generateFrame(width, height, timeMs, patternId) {
           Math.sin((u + v) * 9.0 + time * 1.1) +
           Math.sin(Math.hypot(dx, dy) * 22.0 - time * 2.2);
         writePixel(
-          data,
-          offset,
+          pixels,
+          index,
           128 + 104 * Math.sin(plasma * 1.2 + time),
           34 + 112 * Math.sin(plasma * 0.8 + 2.1),
           96 + 126 * Math.sin(plasma * 1.05 + 4.2),
@@ -92,8 +132,8 @@ function generateFrame(width, height, timeMs, patternId) {
         const core = Math.exp(-distance * distance * 110.0);
         const sweep = Math.atan2(dy, dx) + time * 1.8;
         writePixel(
-          data,
-          offset,
+          pixels,
+          index,
           18 + 220 * ring + 58 * core + 32 * Math.sin(sweep),
           14 + 150 * ring + 170 * core + 22 * Math.cos(sweep * 1.3),
           50 + 210 * trail + 190 * core,
@@ -104,46 +144,53 @@ function generateFrame(width, height, timeMs, patternId) {
         0.5 + 0.5 * Math.sin((u * 2.2 + v * 1.5 + time * 0.7) * Math.PI * 2);
       const diagonal = 0.5 + 0.5 * Math.sin((u - v) * 7.0 - time * 1.4);
       writePixel(
-        data,
-        offset,
+        pixels,
+        index,
         30 + 168 * wave + 24 * diagonal,
         64 + 118 * (1 - wave) + 46 * diagonal,
         126 + 112 * wave + 42 * (1 - diagonal),
       );
     }
   }
-  return data;
-}
-
-function packWord(data, offset) {
-  return (
-    (data[offset] ?? 0) |
-    ((data[offset + 1] ?? 0) << 8) |
-    ((data[offset + 2] ?? 0) << 16) |
-    ((data[offset + 3] ?? 0) << 24)
-  );
+  return pixels;
 }
 
 function uploadFrame() {
   if (!api?.runtime_frame_begin) {
     return false;
   }
-  const rgba = generateFrame(frameWidth, frameHeight, sourceTimeMs, pattern);
+  const started = performance.now();
+  const pixels = generateFrame(frameWidth, frameHeight, sourceTimeMs, pattern);
+  const generated = performance.now();
   api.runtime_frame_begin(frameWidth, frameHeight);
-  for (let offset = 0; offset < rgba.length; offset += 32) {
+  for (let offset = 0; offset < pixels.length; offset += 8) {
     api.runtime_frame_chunk(
-      offset,
-      packWord(rgba, offset),
-      packWord(rgba, offset + 4),
-      packWord(rgba, offset + 8),
-      packWord(rgba, offset + 12),
-      packWord(rgba, offset + 16),
-      packWord(rgba, offset + 20),
-      packWord(rgba, offset + 24),
-      packWord(rgba, offset + 28),
+      offset * 4,
+      pixels[offset],
+      pixels[offset + 1],
+      pixels[offset + 2],
+      pixels[offset + 3],
+      pixels[offset + 4],
+      pixels[offset + 5],
+      pixels[offset + 6],
+      pixels[offset + 7],
     );
   }
+  const uploaded = performance.now();
   api.runtime_frame_end();
+  const committed = performance.now();
+  framePerfStats.samples += 1;
+  framePerfStats.generateMs = generated - started;
+  framePerfStats.uploadMs = uploaded - generated;
+  framePerfStats.commitMs = committed - uploaded;
+  framePerfStats.totalMs = committed - started;
+  framePerfStats.averageTotalMs +=
+    (framePerfStats.totalMs - framePerfStats.averageTotalMs) /
+    framePerfStats.samples;
+  framePerfStats.maxTotalMs = Math.max(
+    framePerfStats.maxTotalMs,
+    framePerfStats.totalMs,
+  );
   const ok = api.runtime_last_frame_ok?.() === 1;
   window.__framePlayerFrameCount = api.runtime_frame_count?.() ?? 0;
   return ok;

@@ -33,15 +33,6 @@ pub fn FramePlayer::new() -> FramePlayer {
 }
 
 ///|
-fn frame_digest(bytes : Bytes) -> UInt32 {
-  let mut hash = 2_166_136_261U
-  for byte in bytes {
-    hash = (hash ^ byte.to_int().reinterpret_as_uint()) * 16_777_619U
-  }
-  hash
-}
-
-///|
 /// Replaces the current frame with a copied RGBA8 buffer.
 ///
 /// Invalid dimensions or byte length raise `ImageError` from
@@ -57,7 +48,7 @@ pub fn FramePlayer::set_frame(
   self.width_ = width
   self.height_ = height
   self.frame_count_ = self.frame_count_ + 1
-  self.digest_ = frame_digest(image.to_rgba())
+  self.digest_ = image.content_digest().to_uint()
 }
 
 ///|

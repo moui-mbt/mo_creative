@@ -116,6 +116,31 @@ test "image copy is an independent deep copy" {
 }
 
 ///|
+test "image content digest is stable, copy-preserving, and invalidated by edits" {
+  let image = @p5.Image::from_rgba(1, 1, b"\x01\x02\x03\x04")
+  let digest = image.content_digest()
+  assert_eq(digest.to_uint(), 0x5734_A87DU)
+  assert_eq(image.content_digest(), digest)
+  let copy = image.copy()
+  assert_eq(copy.content_digest(), digest)
+  try! image.set_pixel(0, 0, @p5.Rgba::new(9, 8, 7, a=6))
+  assert_true(image.content_digest() != digest)
+  assert_eq(copy.content_digest(), digest)
+}
+
+///|
+test "image content digest invalidates on resize and in-place filters" {
+  let image = @p5.Image::from_rgba(2, 1, b"\xFF\x00\x00\x0A\x00\xFF\x00\x14")
+  let digest = image.content_digest()
+  let gray = image.filter(@p5.Filter::Gray)
+  assert_true(gray.content_digest() != digest)
+  image.filter_in_place(@p5.Filter::Invert)
+  assert_true(image.content_digest() != digest)
+  image.resize(1, 1)
+  assert_true(image.content_digest() != digest)
+}
+
+///|
 test "rgba channels clamp to 0..=255" {
   assert_eq(@p5.Rgba::new(-5, 300, 128, a=-1), @p5.Rgba::new(0, 255, 128, a=0))
   assert_eq(@p5.Rgba::new(1, 2, 3).a, 255)
