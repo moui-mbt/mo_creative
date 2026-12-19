@@ -339,6 +339,22 @@ MoonBit capabilities. No dates are promised.
 - Game tests grow to 32 and paint tests to 11 on both targets. The focused
   deterministic seed-44 run still wins with 26 HP, and boss stats are unchanged.
 
+### P4.9: Yiren Autochess difficulty tiers
+
+- The title screen adds 入门 / 修行 / 绝境 chips and `D` cycling. 入门 starts at
+  45 HP with enemies at 88% combat stats, 修行 keeps the previous 40 HP / 100%,
+  and 绝境 starts at 35 HP / 112%. The modifier applies in `create_combat`, so
+  boss and unit content stay at their authored numbers.
+- The selected tier persists through an additive `localStorage` slot 4, is
+  applied silently at startup, and is published as additive
+  `difficulty`/`difficultyId`/`maxHp` state. Heals and contract HP caps use the
+  per-tier maximum rather than the fixed 40.
+- Victory/defeat adds 返回标题 (`Esc`) beside 再来一局 so players can switch
+  tiers without reloading; returning advances the seed so the next run is not
+  a replay. The focused deterministic seed-44 修行 run still wins with 26 HP.
+- Game tests grow to 37 and paint tests stay at 11 on both targets; the full
+  suite is 253 native / 254 wasm-gc.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed

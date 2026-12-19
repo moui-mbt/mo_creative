@@ -51,7 +51,8 @@ The zip and size report are written under `artifacts/`.
 | `Q` | Arm the once-per-battle time stop |
 | `F` | Cycle combat speed 1× → 2× → 4× |
 | `X` | Sell the selected unit |
-| `Esc` | Clear selection, close scouting, or close help |
+| `D` | Cycle 入门 → 修行 → 绝境 on the title screen (or click a difficulty chip) |
+| `Esc` | Clear selection, close scouting/help, or return to the title from victory/defeat |
 | `H` | Open or close help |
 
 Pointer play supports click-to-select and click-to-place plus drag-and-drop
@@ -71,6 +72,21 @@ screen and never mirrors game rules.
 The page adds a `data-fullscreen-toggle` button (wired by the shared runtime)
 and a portrait rotate hint. The button hides itself when the Fullscreen API is
 unavailable; landscape short-height CSS trims page chrome around the canvas.
+
+## Difficulty
+
+The title screen offers three tiers; the choice persists across reloads and
+applies only at the combat layer, so unit and boss content stay authored:
+
+| Tier | Starting HP | Enemy stat scale | Intent |
+|---|---:|---:|---|
+| 入门 | 45 | 88% | Learn shops, merges, and positioning |
+| 修行 | 40 | 100% | The baseline balance target |
+| 绝境 | 35 | 112% | Tight economy and combat checks |
+
+After victory or defeat the end panel adds 返回标题 (`Esc`), so a run can end
+and the next tier can be chosen without reloading. `Enter`/`Space` still starts
+a fresh run immediately at the same tier.
 
 ## Run structure
 

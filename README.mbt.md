@@ -394,7 +394,7 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 | Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
-| Yiren Autochess | 12-round single-player autochess: shop, shop lock, merge, synergies, home elements, planning enemy scouting with full lineups/items/synergies, 23 items including five faction emblems and duplicate-item refinement, rounds 3/7/11 item drafts, 30 augments plus the eight rare 八奇技 wonders mixed into the round 5/11 choices, six 异人委托 events after rounds 1/4/9, time stop, boss, ink battle theater, procedural score, touch command deck, career records, damage leaderboard, run recap, restart | Enter start/continue, 1–5 buy or draft, 1–3 pick a contract, L lock, drag or A deploy, S scout, Space fight, Q time stop, F speed, X sell, H help; adaptive touch deck on small screens |
+| Yiren Autochess | 12-round single-player autochess with 入门/修行/绝境 difficulty tiers: shop, shop lock, merge, synergies, home elements, planning enemy scouting with full lineups/items/synergies, 23 items including five faction emblems and duplicate-item refinement, rounds 3/7/11 item drafts, 30 augments plus the eight rare 八奇技 wonders mixed into the round 5/11 choices, six 异人委托 events after rounds 1/4/9, time stop, boss, ink battle theater, procedural score, touch command deck, career records, damage leaderboard, run recap, restart | Enter start/continue, D cycle difficulty on the title, 1–5 buy or draft, 1–3 pick a contract, L lock, drag or A deploy, S scout, Space fight, Q time stop, F speed, X sell, Esc back to title from the end panel, H help; adaptive touch deck on small screens |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
@@ -586,7 +586,7 @@ and deterministic playback. See
 [`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
 floors, and known limits.
 
-Yiren Autochess adds 32 game tests for shop odds and finite pools, shop lock,
+Yiren Autochess adds 37 game tests for shop odds and finite pools, shop lock,
 economy and streaks, merge/refund/item transfer, synergy dedupe and combat mods,
 fixed-tick determinism, shields/lifesteal/statuses/time stop, AI budgets and
 same-seed replay, home-element bonuses, the 12-round flow, 1280×720 layout hit
@@ -595,10 +595,12 @@ career records, touch command dispatch, and a 79-seed terminal sweep, plus
 item-draft offers, numeric-key selection, the round-11 item/augment queue, and
 异人委托 tradeoffs, declines, capacity rejection, and faction-emblem synergy
 counting, planning-only scouting, rare 八奇技 offers, and duplicate-item
-refinement; the deterministic full run wins on seed 44 with 26 HP remaining.
+refinement, plus three difficulty tiers, title-only selection and `D` cycling,
+per-tier HP and enemy scaling, persistence, and the end-panel return-to-title
+path; the deterministic full run wins on seed 44 with 26 HP remaining.
 The full-run test also asserts per-round history and sorted run-wide damage
 aggregation. Its eleven paint tests cover deterministic title/planning frames,
-reduced-motion stability, the planning HUD, the item, emblem, and wonder
+the difficulty chips, reduced-motion stability, the planning HUD, the item, emblem, and wonder
 overlays, refined-artifact details, 异人委托 and scouting screens, the combat
 theater and boss stage, and the end-panel recap.
 

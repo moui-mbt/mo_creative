@@ -774,6 +774,9 @@ const canvasImports = {
       const raw = window.localStorage.getItem(
         `moCreative:${stateKey}:${Number(key) || 0}`,
       );
+      if (raw === null) {
+        return fallback;
+      }
       const value = Number(raw);
       return Number.isFinite(value) ? value : fallback;
     } catch {

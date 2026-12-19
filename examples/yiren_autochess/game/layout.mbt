@@ -154,7 +154,12 @@ pub fn continue_rect() -> Rect {
 
 ///|
 pub fn restart_rect() -> Rect {
-  rect(520.0, 500.0, 240.0, 48.0)
+  rect(430.0, 500.0, 220.0, 48.0)
+}
+
+///|
+pub fn back_title_rect() -> Rect {
+  rect(670.0, 500.0, 220.0, 48.0)
 }
 
 ///|
@@ -165,6 +170,11 @@ pub fn title_start_rect() -> Rect {
 ///|
 pub fn title_help_rect() -> Rect {
   rect(500.0, 562.0, 280.0, 42.0)
+}
+
+///|
+pub fn title_difficulty_rect(index : Int32) -> Rect {
+  rect(500.0 + index.to_double() * 96.0, 418.0, 88.0, 42.0)
 }
 
 ///|

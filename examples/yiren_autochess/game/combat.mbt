@@ -1420,7 +1420,8 @@ pub fn create_combat(
       uid = uid + 1
     }
   }
-  let enemy_scale = 1.0 + round.to_double() * 0.012
+  let enemy_scale = (1.0 + round.to_double() * 0.012) *
+    difficulty_enemy_scale(run.difficulty)
   let enemy_augment = empty_augment_mods()
   for owned in enemy_units {
     if owned.pos >= 0 {

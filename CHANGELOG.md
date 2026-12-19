@@ -102,6 +102,14 @@ project follows the 0.x compatibility policy in
   drives combat, snapshots, and paint. The planning HUD now shows selection
   details instead of always showing the log. The focused deterministic seed-44
   run still wins with 26 HP and boss stats are unchanged.
+- Yiren Autochess adds three difficulty tiers selectable on the title screen:
+  入门 (45 HP, enemies at 88%), 修行 (40 HP, 100%, the previous behavior), and
+  绝境 (35 HP, 112%). The selector supports pointer chips and `D`; the choice
+  persists in an additive `localStorage` slot and is published as additive
+  `difficulty`/`difficultyId`/`maxHp` state. Difficulty applies at the combat
+  layer, so boss and unit content stay at their authored numbers. The end panel
+  also gains a 返回标题 button (or `Esc`) so players can switch tiers between
+  runs. The focused seed-44 修行 run still wins with 26 HP.
 - The shared browser runtime gains opt-in `[data-command-deck]` support:
   `button[data-command]` with optional `data-screens` forwards semantic ids to
   an exported `runtime_command`, and entries without the toolbar keep their
@@ -158,6 +166,13 @@ project follows the 0.x compatibility policy in
   distinct digests force LRU eviction. It also records the canvas smoothing
   quality, enforces a 25 ms host-frame generation/upload budget, and exercises
   runtime frame-size changes.
+
+### Fixed
+
+- The shared runtime's `storage_get` now returns the requested fallback when a
+  key is missing instead of coercing `null` to `0`. Existing entries pass a
+  zero fallback and keep their behavior; the nonzero Yiren difficulty default
+  now loads as 修行 on a fresh profile.
 
 ## [0.1.4] - 2026-12-18
 

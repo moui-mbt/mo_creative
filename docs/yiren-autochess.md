@@ -23,7 +23,8 @@ browser smoke, performance/accessibility harnesses, CI, and the README gallery.
 
 The title screen is an attract-mode ink painting: layered mountains, moon,
 clouds, drifting talismans, a cinnabar seal, and six breathing unit silhouettes.
-It also shows local career records. `开始棋局` starts round 1. Planning exposes
+It also shows local career records and three difficulty chips. `开始棋局`
+starts round 1. Planning exposes
 the shop, bench, board, synergy rail, item rail, and actions; bench and board
 units support click-to-place, drag-and-drop, and deterministic auto-deploy.
 `迎战` starts the deterministic battle in a Canvas2D battle theater with
@@ -40,7 +41,7 @@ job, a cautious alternative, and a true decline before the next round starts.
 The round-5 and round-11 augment screens mix one unowned 八奇技 into the three
 choices, making those two rewards the run's main build-defining moments.
 Round 12 is the boss. Victory and defeat both show a full run recap and offer
-a new run immediately.
+a new run immediately, or 返回标题 to change the difficulty.
 
 The run is 12 rounds:
 
@@ -71,9 +72,10 @@ before any item draft or augment queued for that round.
 Keyboard: `Enter` starts/continues/restarts; `1–5` buys or picks a draft;
 `R` refreshes, `L` locks the shop, `E` buys XP, `A` auto-deploys, `Space`
 fights, `Q` arms time stop, `F` cycles speed, `X` sells, `Esc` clears or closes
-help, and `H` opens/closes help. `S` opens and closes enemy scouting from
-planning; `Esc` also closes it. On a 异人委托, `1–3` picks a choice and
-`Enter`/`Space` accepts the first (risky) option.
+help, and `H` opens/closes help. `D` cycles difficulty on the title screen;
+`Esc` returns to the title from victory/defeat. `S` opens and closes enemy
+scouting from planning; `Esc` also closes it. On a 异人委托, `1–3` picks a
+choice and `Enter`/`Space` accepts the first (risky) option.
 
 Pointer and touch support click-to-select, click-to-place, and drag deployment
 with an 8 px threshold (so taps remain taps). During time stop, tap one of your
@@ -110,7 +112,12 @@ no new state keys or host ABI are required.
 
 ## Economy and flow
 
-- Start: 40 HP, 10 gold, level 3, 0 XP.
+- Difficulty: 入门 starts at 45 HP with enemies at 88% of their combat stats;
+  修行 is the baseline 40 HP / 100%; 绝境 starts at 35 HP / 112%. The title
+  chips and `D` select a tier; the choice is stored in an additive
+  `localStorage` integer (slot 4), defaults to 修行, survives restarts, and is
+  also published as additive `difficulty`, `difficultyId`, and `maxHp` state.
+- Start: 10 gold, level 3, 0 XP; HP comes from the selected tier.
 - Levels 3–7; XP to next level: 2, 6, 12, 20. Deploy cap equals level.
 - Shop: five cards; free refresh at round start; manual refresh costs 2 gold;
   4 XP costs 4 gold.
@@ -500,6 +507,9 @@ shop, economy, or combat rules.
 - content contracts (40 buyable units, boss id 40, five factions/roles,
   twenty-three items including five faction emblems, thirty ordinary augments
   plus eight 八奇技, twelve opponents, ability variety);
+- difficulty ids/names/taglines, title-only chip hit testing and `D` cycling,
+  45/40/35 starting HP, restart persistence, per-tier max HP, enemy combat
+  scaling, 返回标题 seed advancement, and the additive published fields;
 - shop odds/pools/refresh/purchase/full bench;
 - shop lock retaining the current slots for exactly one round;
 - interest, streak, XP levels, and round income;
@@ -538,11 +548,12 @@ shop, economy, or combat rules.
   张之维 with 26 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
-reduced-motion stability, the shop/bench/synergy HUD, the item-draft and
+the three difficulty chips and D hint, reduced-motion stability, the
+shop/bench/synergy HUD, the item-draft and
 异人委托 overlays, the rare 八奇技 augment treatment and free-reroll label, the
 refined-artifact label and description, the scouting overlay with enemy
 units/items/synergies, the combat theater and boss stage, and the end-panel
-recap.
+recap with its difficulty line and 返回标题 control.
 
 ## IP and asset policy
 
@@ -563,7 +574,9 @@ replay tick events, and leave Canvas2D as the fallback; that requires a separate
 build and compatibility budget, so it is deferred.
 
 Other follow-ups: expand to 48+ units, 26+ items, 38+ augments, and 12+ 异人委托
-events; run seed-by-seed balance and human playtests; extend the touch deck
+events; run seed-by-seed and per-difficulty balance with human playtests;
+split career records by tier so 入门's larger HP pool does not dominate the
+shared best-HP record; extend the touch deck
 with a fully reflowed portrait board, long-press unit details, and drag-cancel
 animation; and add optional voice/sample-based audio only if the IP and asset
 policy allows it. The keyboard path and procedural fallback must stay intact.

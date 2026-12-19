@@ -1525,10 +1525,79 @@ async function inspectYirenAutochess(page, label) {
     );
   }
 
+  if (
+    title.difficulty !== "修行" ||
+    title.difficultyId !== 1 ||
+    title.maxHp !== 40
+  ) {
+    fail(`${label}: title did not publish the standard difficulty: ${JSON.stringify(title)}`);
+  }
+  const titleCanvas = await page.locator("#game").boundingBox();
+  if (!titleCanvas) {
+    fail(`${label}: canvas has no bounding box for difficulty selection`);
+  }
+  await page.mouse.click(
+    titleCanvas.x + (544 / 1280) * titleCanvas.width,
+    titleCanvas.y + (439 / 720) * titleCanvas.height,
+  );
+  await page.waitForFunction(
+    () => window.__yirenAutochessState?.difficultyId === 0,
+    null,
+    { timeout: 10_000 },
+  );
+  const easyTitle = await readState();
+  if (
+    easyTitle.difficulty !== "入门" ||
+    easyTitle.maxHp !== 45 ||
+    easyTitle.hp !== 45
+  ) {
+    fail(`${label}: difficulty chip did not select 入门: ${JSON.stringify(easyTitle)}`);
+  }
+  await page.keyboard.press("d");
+  await page.waitForFunction(
+    () => window.__yirenAutochessState?.difficultyId === 1,
+    null,
+    { timeout: 10_000 },
+  );
+  const standardTitle = await readState();
+  if (standardTitle.difficulty !== "修行" || standardTitle.maxHp !== 40) {
+    fail(`${label}: D did not cycle back to 修行: ${JSON.stringify(standardTitle)}`);
+  }
+  await page.keyboard.press("d");
+  await page.waitForFunction(
+    () => window.__yirenAutochessState?.difficultyId === 2,
+    null,
+    { timeout: 10_000 },
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const restoredTitle = await waitForScreen(["title"]);
+  if (
+    restoredTitle.difficulty !== "绝境" ||
+    restoredTitle.maxHp !== 35 ||
+    restoredTitle.hp !== 35
+  ) {
+    fail(`${label}: reload did not restore 绝境: ${JSON.stringify(restoredTitle)}`);
+  }
+  await page.keyboard.press("d");
+  await page.waitForFunction(
+    () => window.__yirenAutochessState?.difficultyId === 0,
+    null,
+    { timeout: 10_000 },
+  );
+  await page.keyboard.press("d");
+  await page.waitForFunction(
+    () => window.__yirenAutochessState?.difficultyId === 1,
+    null,
+    { timeout: 10_000 },
+  );
+
   await page.keyboard.press("Enter");
   const planning = await waitForScreen(["planning"]);
   if (planning.round !== 1 || planning.phase !== "prepare") {
     fail(`${label}: Enter did not enter round-1 planning: ${JSON.stringify(planning)}`);
+  }
+  if (planning.hp !== 40 || planning.maxHp !== 40) {
+    fail(`${label}: planning did not use the 修行 starting HP: ${JSON.stringify(planning)}`);
   }
   if (!Array.isArray(planning.shop) || planning.shop.length < 1) {
     fail(`${label}: round-1 shop is empty`);

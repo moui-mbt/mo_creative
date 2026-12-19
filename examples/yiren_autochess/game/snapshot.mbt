@@ -131,6 +131,9 @@ fn json_int_array(values : Array[Int32]) -> String {
 pub fn state_json(run : YirenRun) -> String {
   let fields : Array[String] = [
     "\"screen\":" + json_string(run.screen_name()),
+    "\"difficulty\":" + json_string(difficulty_name(run.difficulty)),
+    "\"difficultyId\":" + difficulty_id(run.difficulty).to_string(),
+    "\"maxHp\":" + run.max_hp().to_string(),
     "\"round\":" + run.round.to_string(),
     "\"phase\":" + json_string(run.phase_name()),
     "\"hp\":" + run.hp.to_string(),

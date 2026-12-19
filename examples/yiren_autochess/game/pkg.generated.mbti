@@ -77,6 +77,10 @@ pub fn auto_deploy(YirenRun) -> Int32
 
 pub fn auto_deploy_rect() -> Rect
 
+pub fn back_title_rect() -> Rect
+
+pub fn back_to_title(YirenRun) -> Bool
+
 pub fn base_item_id(Int32) -> Int32
 
 pub fn begin_fight(YirenRun) -> Bool
@@ -124,6 +128,22 @@ pub fn create_combat(YirenRun, Array[OwnedUnit], Array[OwnedUnit], Int32, UInt32
 pub fn cycle_speed(YirenRun) -> Unit
 
 pub fn damage_unit(CombatState, Int32, Int32, Double, Bool, Bool) -> Double
+
+pub fn difficulty_count() -> Int32
+
+pub fn difficulty_enemy_scale(Difficulty) -> Double
+
+pub fn difficulty_from_id(Int32) -> Difficulty
+
+pub fn difficulty_id(Difficulty) -> Int32
+
+pub fn difficulty_name(Difficulty) -> String
+
+pub fn difficulty_next(Difficulty) -> Difficulty
+
+pub fn difficulty_start_hp(Difficulty) -> Int32
+
+pub fn difficulty_tagline(Difficulty) -> String
 
 pub fn element_for_pos(Int32) -> Element
 
@@ -290,6 +310,8 @@ pub fn time_stop_click(YirenRun, Int32) -> Bool
 pub fn time_stop_move(CombatState, Int32, Int32) -> Bool
 
 pub fn time_stop_rect() -> Rect
+
+pub fn title_difficulty_rect(Int32) -> Rect
 
 pub fn title_help_rect() -> Rect
 
@@ -527,6 +549,13 @@ pub(all) struct DamageLine {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Difficulty {
+  Initiate
+  Adept
+  Nightmare
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum DragSource {
   DragNone
   DragBench
@@ -584,6 +613,8 @@ pub(all) enum HitTarget {
   MuteButton
   SellButton
   TimeStopButton
+  BackTitleButton
+  DifficultyHit(Int32)
   ShopHit(Int32)
   BenchHit(Int32)
   BoardHit(Int32)
@@ -801,6 +832,8 @@ pub(all) struct YirenRun {
   mut rng : @mo_creative.Rng
   mut event_rng : @mo_creative.Rng
   mut screen : Screen
+  mut difficulty : Difficulty
+  mut difficulty_dirty : Bool
   mut help_return : Screen
   mut scout_return : Screen
   mut round : Int32
@@ -859,6 +892,7 @@ pub(all) struct YirenRun {
   mut damage_board : Array[DamageLine]
 }
 pub fn YirenRun::advance(Self, Double) -> Unit
+pub fn YirenRun::apply_difficulty(Self, Difficulty) -> Unit
 pub fn YirenRun::augment_choices(Self) -> Array[Int32]
 pub fn YirenRun::augments(Self) -> Array[Int32]
 pub fn YirenRun::bench(Self) -> Array[OwnedUnit]
@@ -868,12 +902,16 @@ pub fn YirenRun::best_round(Self) -> Int32
 pub fn YirenRun::board(Self) -> Array[OwnedUnit]
 pub fn YirenRun::board_unit(Self, Int32) -> OwnedUnit?
 pub fn YirenRun::bump(Self, String) -> Unit
+pub fn YirenRun::choose_difficulty(Self, Difficulty) -> Bool
 pub fn YirenRun::combat(Self) -> CombatState?
 pub fn YirenRun::complete_record(Self) -> Bool
 pub fn YirenRun::contract(Self) -> Int32
 pub fn YirenRun::contract_choice_count(Self) -> Int32
+pub fn YirenRun::cycle_difficulty(Self) -> Bool
 pub fn YirenRun::damage_board(Self) -> Array[DamageLine]
 pub fn YirenRun::deploy_cap(Self) -> Int32
+pub fn YirenRun::difficulty(Self) -> Difficulty
+pub fn YirenRun::difficulty_dirty(Self) -> Bool
 pub fn YirenRun::drag(Self) -> DragState
 pub fn YirenRun::drag_active(Self) -> Bool
 pub fn YirenRun::enemy_preview(Self) -> Array[OwnedUnit]
@@ -890,6 +928,7 @@ pub fn YirenRun::items(Self) -> Array[Int32]
 pub fn YirenRun::level(Self) -> Int32
 pub fn YirenRun::log(Self) -> Array[String]
 pub fn YirenRun::make_unit(Self, Int32) -> OwnedUnit
+pub fn YirenRun::max_hp(Self) -> Int32
 pub fn YirenRun::muted(Self) -> Bool
 pub fn YirenRun::new(seed? : UInt32) -> Self
 pub fn YirenRun::next_uid(Self) -> Int32
@@ -922,6 +961,7 @@ pub fn YirenRun::state_version(Self) -> Int32
 pub fn YirenRun::step_planning(Self, Double) -> Unit
 pub fn YirenRun::streak(Self) -> Int32
 pub fn YirenRun::take_announcement(Self) -> String
+pub fn YirenRun::take_difficulty_dirty(Self) -> Bool
 pub fn YirenRun::take_sounds(Self) -> Array[SoundEvent]
 pub fn YirenRun::time_stop_active(Self) -> Bool
 pub fn YirenRun::time_stop_used(Self) -> Bool

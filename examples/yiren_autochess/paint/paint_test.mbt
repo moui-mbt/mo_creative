@@ -15,6 +15,10 @@ test "title and planning frames are deterministic at 1280x720" {
   let left = left_recorder.snapshot()
   assert_true(left.length() > 200)
   assert_true(left.any(event => event.contains("异人棋局")))
+  assert_true(left.any(event => event.contains("棋局难度 · D 切换")))
+  assert_true(left.any(event => event.contains("入门")))
+  assert_true(left.any(event => event.contains("修行")))
+  assert_true(left.any(event => event.contains("绝境")))
 
   let right_recorder = @p5.Recorder::new()
   let right_sketch = @p5.Sketch::new(
@@ -229,6 +233,8 @@ test "end panel paints round history and the damage leaderboard" {
   assert_true(events.any(event => event.contains("本局伤害榜")))
   assert_true(events.any(event => event.contains("总伤害 3152")))
   assert_true(events.any(event => event.contains("胜 2 · 负 0 · 平 0")))
+  assert_true(events.any(event => event.contains("难度 修行")))
+  assert_true(events.any(event => event.contains("返回标题")))
 }
 
 ///|

@@ -29,6 +29,7 @@ let publish_clock : PublishClock = { version: -1, last_ms: -1000.0, }
 
 ///|
 fn load_records() -> Unit {
+  run.apply_difficulty(@game.difficulty_from_id(@canvas.storage_int(4, 1)))
   run.set_records(
     @canvas.storage_int(0, 0),
     @canvas.storage_int(1, 0),
@@ -43,6 +44,13 @@ fn save_records() -> Unit {
   @canvas.set_storage_int(1, run.best_hp())
   @canvas.set_storage_int(2, run.runs())
   @canvas.set_storage_int(3, run.wins())
+}
+
+///|
+fn flush_preferences() -> Unit {
+  if run.take_difficulty_dirty() {
+    @canvas.set_storage_int(4, @game.difficulty_id(run.difficulty()))
+  }
 }
 
 ///|
@@ -98,6 +106,7 @@ pub fn tick(now_ms : Double) -> Unit {
   if run.complete_record() {
     save_records()
   }
+  flush_preferences()
   paint_frame()
   publish_state(now_ms, false)
   flush_announcement()

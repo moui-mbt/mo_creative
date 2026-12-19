@@ -86,6 +86,11 @@ not part of the published `0.1.4` snapshot:
   `refined_item_id`/`is_refined_item`/`base_item_id` helpers. The published
   `itemIds` rail still contains base ids only; no host or state-key contract
   changes.
+- Difficulty tiers are an example-level rule: the selected tier is stored in
+  additive `localStorage` slot 4 and published through the additive
+  `difficulty`/`difficultyId`/`maxHp` state keys. The enemy multiplier is
+  applied inside the game's `create_combat`; the host ABI, shared runtime, and
+  existing state keys are unchanged.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.

@@ -9,6 +9,7 @@ using @game {
   type YirenRun,
   add_unit_for_test,
   add_xp,
+  apply_hit,
   augment_def,
   augment_count,
   auto_deploy,
@@ -21,6 +22,8 @@ using @game {
   buy_xp,
   buy_xp_rect,
   buyable_unit_count,
+  back_title_rect,
+  back_to_title,
   choose_augment,
   choose_contract,
   choose_item_draft,
@@ -30,6 +33,13 @@ using @game {
   contract_def,
   create_combat,
   damage_unit,
+  difficulty_count,
+  difficulty_from_id,
+  difficulty_id,
+  difficulty_name,
+  difficulty_next,
+  difficulty_start_hp,
+  difficulty_tagline,
   enemy_budget,
   enemy_cost_cap,
   enemy_gold_budget,
@@ -69,6 +79,7 @@ using @game {
   refresh_cost,
   refresh_shop,
   refined_item_id,
+  restart_rect,
   reroll_shop,
   resolve_merges,
   role_ids,
@@ -80,12 +91,14 @@ using @game {
   shop_rect,
   scout_close_rect,
   start_game,
+  state_json,
   step_combat,
   step_combat_state,
   streak_reward_for,
   synergy_statuses,
   time_stop_move,
   title_help_rect,
+  title_difficulty_rect,
   title_start_rect,
   toggle_shop_lock,
   top_help_rect,
@@ -190,6 +203,105 @@ test "content contract keeps the requested roster and boss" {
     }
   }
   assert_true(abilities.length() >= 6)
+}
+
+///|
+test "difficulty tiers set starting hp and survive restart" {
+  assert_eq(difficulty_count(), 3)
+  assert_eq(difficulty_id(@game.Initiate), 0)
+  assert_eq(difficulty_id(@game.Adept), 1)
+  assert_eq(difficulty_id(@game.Nightmare), 2)
+  assert_eq(difficulty_from_id(0), @game.Initiate)
+  assert_eq(difficulty_from_id(9), @game.Adept)
+  assert_eq(difficulty_name(@game.Initiate), "入门")
+  assert_eq(difficulty_name(@game.Nightmare), "绝境")
+  assert_eq(difficulty_tagline(@game.Nightmare), "命 35 · 敌 112%")
+  assert_eq(difficulty_start_hp(@game.Initiate), 45)
+  assert_eq(difficulty_start_hp(@game.Nightmare), 35)
+  assert_eq(difficulty_next(@game.Initiate), @game.Adept)
+  assert_eq(difficulty_next(@game.Nightmare), @game.Initiate)
+  let run = YirenRun::new(seed=77U)
+  assert_eq(run.difficulty(), @game.Adept)
+  assert_eq(run.max_hp(), 40)
+  assert_true(run.choose_difficulty(@game.Nightmare))
+  assert_eq(run.max_hp(), 35)
+  assert_eq(run.hp(), 35)
+  assert_true(run.take_difficulty_dirty())
+  assert_true(!run.take_difficulty_dirty())
+  ignore(start_game(run))
+  assert_eq(run.hp(), 35)
+  run.restart()
+  assert_eq(run.difficulty(), @game.Nightmare)
+  assert_eq(run.hp(), 35)
+  assert_eq(run.max_hp(), 35)
+}
+
+///|
+test "difficulty selection is title-only and hit-testable" {
+  let run = YirenRun::new(seed=78U)
+  let rect = title_difficulty_rect(0)
+  assert_eq(
+    hit_test(run, rect.x + rect.w / 2.0, rect.y + rect.h / 2.0),
+    @game.DifficultyHit(0),
+  )
+  assert_true(apply_hit(run, @game.DifficultyHit(0)))
+  assert_eq(run.difficulty(), @game.Initiate)
+  assert_true(key_action(run, 68, true))
+  assert_eq(run.difficulty(), @game.Adept)
+  ignore(start_game(run))
+  assert_true(!apply_hit(run, @game.DifficultyHit(2)))
+  assert_eq(run.difficulty(), @game.Adept)
+  assert_true(!run.choose_difficulty(@game.Nightmare))
+  assert_true(!run.cycle_difficulty())
+}
+
+///|
+test "difficulty scales enemy combat stats at the combat layer" {
+  let enemy = dummy_enemy([])
+  let run = YirenRun::new(seed=79U)
+  let standard = create_combat(run, [], enemy, 1, 79U)
+  assert_true(run.choose_difficulty(@game.Initiate))
+  let easy = create_combat(run, [], enemy, 1, 79U)
+  assert_true(run.choose_difficulty(@game.Nightmare))
+  let hard = create_combat(run, [], enemy, 1, 79U)
+  assert_true(easy.units[0].max_hp < standard.units[0].max_hp)
+  assert_true(standard.units[0].max_hp < hard.units[0].max_hp)
+  assert_true(easy.units[0].ad < standard.units[0].ad)
+  assert_true(standard.units[0].ad < hard.units[0].ad)
+  assert_eq(unit_def(40).name, "张之维")
+  assert_true(unit_def(40).boss_only)
+}
+
+///|
+test "back to title keeps the tier and advances the seed" {
+  let run = YirenRun::new(seed=80U)
+  assert_true(run.choose_difficulty(@game.Initiate))
+  ignore(start_game(run))
+  assert_eq(run.hp(), 45)
+  let seed = run.seed
+  assert_true(!back_to_title(run))
+  run.screen = @game.Victory
+  run.hp = 0
+  assert_eq(hit_test(run, 680.0, 510.0), @game.BackTitleButton)
+  assert_eq(hit_test(run, 440.0, 510.0), @game.RestartButton)
+  assert_true(back_to_title(run))
+  assert_eq(run.screen, @game.Title)
+  assert_eq(run.seed, seed + 1U)
+  assert_eq(run.difficulty(), @game.Initiate)
+  assert_eq(run.hp(), 45)
+  ignore(start_game(run))
+  assert_eq(run.hp(), 45)
+  assert_true(!apply_hit(run, @game.BackTitleButton))
+}
+
+///|
+test "difficulty is published in the additive state fields" {
+  let run = YirenRun::new(seed=81U)
+  assert_true(run.choose_difficulty(@game.Nightmare))
+  let json = state_json(run)
+  assert_true(json.contains("\"difficulty\":\"绝境\""))
+  assert_true(json.contains("\"difficultyId\":2"))
+  assert_true(json.contains("\"maxHp\":35"))
 }
 
 ///|
@@ -1169,6 +1281,11 @@ test "layout rectangles stay in 1280x720 and do not overlap" {
     top_mute_rect(),
     title_start_rect(),
     title_help_rect(),
+    title_difficulty_rect(0),
+    title_difficulty_rect(1),
+    title_difficulty_rect(2),
+    back_title_rect(),
+    restart_rect(),
     help_close_rect(),
     help_prev_rect(),
     help_next_rect(),
@@ -1186,6 +1303,13 @@ test "layout rectangles stay in 1280x720 and do not overlap" {
       assert_true(a.x + a.w <= b.x || b.x + b.w <= a.x)
     }
   }
+  for index in 0..<3 {
+    let chip = title_difficulty_rect(index)
+    assert_true(chip.x >= 0.0 && chip.y >= 0.0)
+    assert_true(chip.x + chip.w <= @game.LOGICAL_WIDTH)
+    assert_true(chip.y + chip.h <= title_start_rect().y)
+  }
+  assert_true(restart_rect().x + restart_rect().w <= back_title_rect().x)
   for index in 0..<9 {
     let rect = bench_rect(index)
     assert_true(rect.x + rect.w <= @game.LOGICAL_WIDTH)

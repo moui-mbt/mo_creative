@@ -483,7 +483,11 @@ Yiren Autochess also has a p5-only presentation package at
 rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`,
 `auto_deploy`, `DragState`/`pointer_release_at`, `SoundEvent`/`sound_id`, and
 `command_action`/`runtime_command` for semantic HUD and touch commands, plus
-the career-record accessors, plus `Element`/`faction_element`/`element_for_pos`
+the career-record accessors, plus `Difficulty`/`difficulty_id`/
+`difficulty_from_id`/`difficulty_name`/`difficulty_start_hp`/
+`difficulty_enemy_scale`, `YirenRun::choose_difficulty`/`cycle_difficulty`, and
+`back_to_title` for the three difficulty tiers, plus
+`Element`/`faction_element`/`element_for_pos`
 for 五行本命格, `shop_locked`/`toggle_shop_lock` for shop lock,
 `is_wonder_augment`/`WONDER_AUGMENT_START` for the eight 八奇技 (ids 30–37),
 `refresh_cost`/`has_free_reroll` for 通天箓's free reroll,

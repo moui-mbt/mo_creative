@@ -54,6 +54,8 @@ pub(all) enum HitTarget {
   MuteButton
   SellButton
   TimeStopButton
+  BackTitleButton
+  DifficultyHit(Int32)
   ShopHit(Int32)
   BenchHit(Int32)
   BoardHit(Int32)
@@ -197,6 +199,8 @@ pub(all) struct YirenRun {
   mut rng : @engine.Rng
   mut event_rng : @engine.Rng
   mut screen : Screen
+  mut difficulty : Difficulty
+  mut difficulty_dirty : Bool
   mut help_return : Screen
   mut scout_return : Screen
   mut round : Int32
@@ -262,6 +266,8 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     rng: @engine.Rng::new(seed),
     event_rng: @engine.Rng::new(seed ^ 0x9E3779B9U),
     screen: Title,
+    difficulty: Adept,
+    difficulty_dirty: false,
     help_return: Title,
     scout_return: Planning,
     round: 1,
@@ -330,6 +336,74 @@ pub fn YirenRun::state_version(self : YirenRun) -> Int32 {
 ///|
 pub fn YirenRun::screen(self : YirenRun) -> Screen {
   self.screen
+}
+
+///|
+pub fn YirenRun::difficulty(self : YirenRun) -> Difficulty {
+  self.difficulty
+}
+
+///|
+pub fn YirenRun::max_hp(self : YirenRun) -> Int32 {
+  difficulty_start_hp(self.difficulty)
+}
+
+///|
+pub fn YirenRun::difficulty_dirty(self : YirenRun) -> Bool {
+  self.difficulty_dirty
+}
+
+///|
+pub fn YirenRun::take_difficulty_dirty(self : YirenRun) -> Bool {
+  let dirty = self.difficulty_dirty
+  self.difficulty_dirty = false
+  dirty
+}
+
+///|
+/// Applies a tier without announcing it. Used when loading the persisted
+/// preference at startup.
+pub fn YirenRun::apply_difficulty(
+  self : YirenRun,
+  difficulty : Difficulty,
+) -> Unit {
+  if self.difficulty != difficulty {
+    self.difficulty = difficulty
+    if self.screen == Title {
+      self.hp = difficulty_start_hp(difficulty)
+    }
+    self.state_version = self.state_version + 1
+  }
+}
+
+///|
+pub fn YirenRun::choose_difficulty(
+  self : YirenRun,
+  difficulty : Difficulty,
+) -> Bool {
+  if self.screen != Title {
+    return false
+  }
+  if self.difficulty == difficulty {
+    self.bump("难度保持 \{difficulty_name(difficulty)}")
+    return true
+  }
+  self.difficulty = difficulty
+  self.difficulty_dirty = true
+  self.hp = difficulty_start_hp(difficulty)
+  self.bump(
+    "难度 \{difficulty_name(difficulty)} · \{difficulty_tagline(difficulty)}",
+  )
+  self.push_sound(Click)
+  true
+}
+
+///|
+pub fn YirenRun::cycle_difficulty(self : YirenRun) -> Bool {
+  if self.screen != Title {
+    return false
+  }
+  self.choose_difficulty(difficulty_next(self.difficulty))
 }
 
 ///|

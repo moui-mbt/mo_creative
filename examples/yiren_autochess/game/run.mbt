@@ -10,7 +10,7 @@ fn begin_fresh_run(run : YirenRun) -> Unit {
   run.scout_return = Planning
   run.round = 1
   run.phase = Prepare
-  run.hp = MAX_HP
+  run.hp = run.max_hp()
   run.gold = 10
   run.level = 3
   run.xp = 0
@@ -82,6 +82,27 @@ pub fn YirenRun::restart(self : YirenRun) -> Unit {
   self.push_sound(Start)
   self.announcement = "新的一局。第 1 回合，对手 \{opponent_def(1).name}。"
   self.announce_dirty = true
+}
+
+///|
+pub fn back_to_title(run : YirenRun) -> Bool {
+  if run.screen != GameOver && run.screen != Victory {
+    return false
+  }
+  run.seed = run.seed + 1U
+  run.next_uid = 1
+  run.screen = Title
+  run.phase = Prepare
+  run.hp = run.max_hp()
+  run.result = None
+  run.combat = None
+  run.selection = NoneSelected
+  run.drag = empty_drag()
+  run.state_version = run.state_version + 1
+  run.bump(
+    "返回标题。当前难度 \{difficulty_name(run.difficulty)}，按 Enter 开始新局。",
+  )
+  true
 }
 
 ///|
@@ -184,7 +205,7 @@ fn apply_combat_augments(run : YirenRun, win : Bool) -> Unit {
         heal = heal + def.value.to_int()
       }
     }
-    let healed = (MAX_HP - run.hp).min(heal)
+    let healed = (run.max_hp() - run.hp).min(heal)
     run.hp = run.hp + healed
     if healed > 0 {
       run.push_log("卦象·回春：回复 \{healed} 命数")
@@ -526,7 +547,7 @@ pub fn choose_contract(run : YirenRun, choice_index : Int32) -> Bool {
     return false
   }
   run.gold = run.gold + choice.gold
-  run.hp = (run.hp + choice.hp).max(0).min(MAX_HP)
+  run.hp = (run.hp + choice.hp).max(0).min(run.max_hp())
   if choice.xp > 0 {
     add_xp(run, choice.xp)
   }

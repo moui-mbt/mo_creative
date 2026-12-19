@@ -61,6 +61,61 @@ fn button(
 }
 
 ///|
+fn difficulty_chip(
+  sketch : @p5.Sketch,
+  rect : @game.Rect,
+  difficulty : @game.Difficulty,
+  selected : Bool,
+  hovered : Bool,
+) -> Unit {
+  sketch.no_stroke()
+  sketch.fill(
+    if selected {
+      gold.with_alpha(0.18)
+    } else if hovered {
+      rgba(54.0, 70.0, 66.0, 220.0)
+    } else {
+      rgba(24.0, 34.0, 38.0, 200.0)
+    },
+  )
+  sketch.rect(rect.x, rect.y, rect.w, rect.h, tl=7.0, tr=7.0, br=7.0, bl=7.0)
+  sketch.no_fill()
+  sketch.stroke(
+    if selected {
+      gold.with_alpha(0.86)
+    } else {
+      gold.with_alpha(if hovered { 0.56 } else { 0.24 })
+    },
+  )
+  sketch.stroke_weight(if selected { 1.6 } else { 1.0 })
+  sketch.rect(rect.x, rect.y, rect.w, rect.h, tl=7.0, tr=7.0, br=7.0, bl=7.0)
+  sketch.no_stroke()
+  sketch.fill(if selected { gold } else { paper })
+  sketch.text_style(
+    if selected {
+      @p5.TextStyle::Bold
+    } else {
+      @p5.TextStyle::Normal
+    },
+  )
+  sketch.text_size(13.0)
+  sketch.text_align(@p5.HAlign::HCenter, vertical=@p5.VAlign::Top)
+  sketch.text(
+    @game.difficulty_name(difficulty),
+    rect.x + rect.w / 2.0,
+    rect.y + 7.0,
+  )
+  sketch.fill(if selected { gold.with_alpha(0.78) } else { muted })
+  sketch.text_style(@p5.TextStyle::Normal)
+  sketch.text_size(9.0)
+  sketch.text(
+    @game.difficulty_tagline(difficulty),
+    rect.x + rect.w / 2.0,
+    rect.y + 24.0,
+  )
+}
+
+///|
 fn draw_top_bar(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
   sketch.no_stroke()
   sketch.fill(rgba(6.0, 10.0, 14.0, 236.0))
@@ -565,6 +620,19 @@ pub fn draw_title(
   sketch.fill(gold.with_alpha(0.86))
   sketch.text_size(13.0)
   sketch.text(record_line(run), 72.0, 452.0, max_width=360.0)
+  sketch.fill(muted)
+  sketch.text_size(11.0)
+  sketch.text("棋局难度 · D 切换", 500.0, 390.0)
+  for index in 0..<@game.difficulty_count() {
+    let difficulty = @game.difficulty_from_id(index)
+    difficulty_chip(
+      sketch,
+      @game.title_difficulty_rect(index),
+      difficulty,
+      run.difficulty() == difficulty,
+      run.hover() == @game.DifficultyHit(index),
+    )
+  }
   let hover_start = run.hover() == @game.StartButton
   let hover_help = run.hover() == @game.HelpButton
   button(
@@ -695,6 +763,7 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "快捷键：Enter 开始/继续，1–5 买牌，三选一时 1–3 选择，R 刷新，L 锁牌，E 买 XP，A 一键布阵，",
       "Space 迎战/继续，Q 时停，F 速度，S 侦查，X 出售，Esc 关闭，H 帮助。",
       "S 侦查可看敌方完整阵容、法器与羁绊；对手不会读取你的棋盘。",
+      "标题页 D 或点击难度块切换 入门/修行/绝境；结算页 Esc 返回标题。",
     ],
   ]
   let clamped = page.max(0).min(3)
@@ -1020,7 +1089,7 @@ pub fn draw_end_panel(
   sketch.text_style(@p5.TextStyle::Normal)
   sketch.text_size(14.0)
   sketch.text(
-    "剩余命数 \{run.hp()} · 炁币 \{run.gold()} · 等级 \{run.level()}",
+    "难度 \{@game.difficulty_name(run.difficulty())} · 剩余命数 \{run.hp()} · 炁币 \{run.gold()} · 等级 \{run.level()}",
     640.0,
     270.0,
   )
@@ -1145,6 +1214,14 @@ pub fn draw_end_panel(
     "再来一局",
     "Enter / Space",
     run.hover() == @game.RestartButton,
+    true,
+  )
+  button(
+    sketch,
+    @game.back_title_rect(),
+    "返回标题",
+    "Esc 换难度",
+    run.hover() == @game.BackTitleButton,
     true,
   )
   sketch.fill(paper_dim.with_alpha(0.7))

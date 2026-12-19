@@ -23,7 +23,13 @@ pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
       } else if title_help_rect().contains(x, y) {
         HelpButton
       } else {
-        Nothing
+        let mut hit = Nothing
+        for index in 0..<difficulty_count() {
+          if title_difficulty_rect(index).contains(x, y) {
+            hit = DifficultyHit(index)
+          }
+        }
+        hit
       }
     }
     Help =>
@@ -138,6 +144,8 @@ pub fn hit_test(run : YirenRun, x : Double, y : Double) -> HitTarget {
     GameOver | Victory =>
       if restart_rect().contains(x, y) {
         RestartButton
+      } else if back_title_rect().contains(x, y) {
+        BackTitleButton
       } else {
         any_top_hit(run, x, y)
       }
@@ -465,6 +473,8 @@ pub fn apply_hit(run : YirenRun, target : HitTarget) -> Bool {
     }
     SellButton => sell_selected(run)
     TimeStopButton => activate_time_stop(run)
+    BackTitleButton => back_to_title(run)
+    DifficultyHit(index) => run.choose_difficulty(difficulty_from_id(index))
     ShopHit(index) => buy_shop_slot(run, index)
     BenchHit(index) => click_bench(run, index)
     BoardHit(pos) => click_board(run, pos)
@@ -538,7 +548,7 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
       code == 27 ||
       code == 32 ||
       (code >= 49 && code <= 53) ||
-      [65, 69, 70, 72, 76, 81, 82, 83, 88].contains(code)
+      [65, 68, 69, 70, 72, 76, 81, 82, 83, 88].contains(code)
   }
   match code {
     13 => {
@@ -566,6 +576,8 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
         close_help(run)
       } else if run.screen == Scout {
         close_scout(run)
+      } else if run.screen == GameOver || run.screen == Victory {
+        ignore(back_to_title(run))
       } else if run.time_stop_active {
         run.time_stop_active = false
         run.time_stop_source = -1
@@ -651,6 +663,12 @@ pub fn key_action(run : YirenRun, code : Int32, down : Bool) -> Bool {
         close_help(run)
       } else {
         open_help(run)
+      }
+      true
+    }
+    68 => {
+      if run.screen == Title {
+        ignore(run.cycle_difficulty())
       }
       true
     }
