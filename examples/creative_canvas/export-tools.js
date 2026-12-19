@@ -193,16 +193,19 @@ export function createWebmRecorder(canvas, options = {}) {
       }
       if (recordingError) {
         chunks = [];
+        teardownRecorder();
         settleStop(recordingError);
         return;
       }
       const blob = new Blob(chunks, { type: support.mimeType });
       chunks = [];
       if (blob.size === 0) {
+        teardownRecorder();
         settleStop(new Error("MediaRecorder produced an empty WebM file"));
         return;
       }
       downloadBlob(blob, filename);
+      teardownRecorder();
       settleStop(null, { bytes: blob.size, mimeType: support.mimeType });
     };
     recorder.addEventListener("dataavailable", dataListener);

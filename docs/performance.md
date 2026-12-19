@@ -271,9 +271,11 @@ The frame-player smoke scenario also imports `export-tools.js` and injects a
 fake `MediaRecorder` to exercise recorder transitions without depending on the
 CI browser encoder. It verifies `fps` clamping (`Infinity`→30, `999`→120,
 `0`→1), chunk reset between recordings, stop bytes and download filenames,
-idle and pending-stop rejection, recorder-error and throwing-`stop()` recovery
-with no partial download, terminal idempotent disposal during active and
-pending recordings, and explicit unsupported reasons.
+one capture track stopped per normal or empty-output stop, fresh
+`captureStream`/`MediaRecorder` creation on restart, idle and pending-stop
+rejection, recorder-error and throwing-`stop()` recovery with no partial
+download, terminal idempotent disposal during active and pending recordings,
+and explicit unsupported reasons.
 
 The shared runtime probe uses `window.__moCreativeRuntime.imports` and the
 additive `window.__moCreativeRuntime.localPoint` mapping. It verifies that

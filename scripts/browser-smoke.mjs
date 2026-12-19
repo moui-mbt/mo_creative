@@ -837,12 +837,7 @@ async function inspectExportTools(page, label) {
 
     const makeCanvas = () => {
       const rates = [];
-      const track = {
-        stops: 0,
-        stop() {
-          this.stops += 1;
-        },
-      };
+      const tracks = [];
       return {
         canvas: {
           toBlob(callback) {
@@ -850,11 +845,21 @@ async function inspectExportTools(page, label) {
           },
           captureStream(fps) {
             rates.push(fps);
+            const track = {
+              stops: 0,
+              stop() {
+                this.stops += 1;
+              },
+            };
+            tracks.push(track);
             return { getTracks: () => [track] };
           },
         },
         rates,
-        track,
+        tracks,
+        get track() {
+          return tracks[0];
+        },
       };
     };
     const outcome = async promise => {
@@ -882,11 +887,19 @@ async function inspectExportTools(page, label) {
       fakeA.emitData([4, 5]);
       fakeA.emitStop();
       const resultA = await pendingA;
+      const firstCaptureCalls = canvasA.rates.length;
+      const firstTrackStops = canvasA.tracks.map(track => track.stops);
+      const firstStream = fakeA.stream;
       recorderA.start();
-      fakeA.emitData([9]);
+      const fakeA2 = FakeMediaRecorder.instances.at(-1);
+      const secondFreshStream =
+        fakeA2 !== fakeA && fakeA2.stream !== firstStream;
+      fakeA2.emitData([9]);
       const pendingB = recorderA.stop();
-      fakeA.emitStop();
+      fakeA2.emitStop();
       const resultB = await pendingB;
+      const secondCaptureCalls = canvasA.rates.length;
+      const secondTrackStops = canvasA.tracks.map(track => track.stops);
       const idleStop = await outcome(recorderA.stop());
 
       const canvasB = makeCanvas();
@@ -970,6 +983,32 @@ async function inspectExportTools(page, label) {
       const retryResult = await retryPending;
       const downloadsAfterRetry = downloads.length;
 
+      const canvasEmpty = makeCanvas();
+      const recorderEmpty = createWebmRecorder(canvasEmpty.canvas, {
+        filename: "probe-empty.webm",
+      });
+      recorderEmpty.start();
+      const fakeEmpty = FakeMediaRecorder.instances.at(-1);
+      const downloadsBeforeEmpty = downloads.length;
+      const pendingEmpty = recorderEmpty.stop();
+      fakeEmpty.emitStop();
+      const emptyOutcome = await outcome(pendingEmpty);
+      const emptyCaptureCalls = canvasEmpty.rates.length;
+      const emptyTrackStops = canvasEmpty.tracks.map(track => track.stops);
+      const stopAfterEmpty = await outcome(recorderEmpty.stop());
+      const downloadsAfterEmpty = downloads.length;
+      recorderEmpty.start();
+      const fakeEmptyRetry = FakeMediaRecorder.instances.at(-1);
+      const emptyRetryFresh = fakeEmptyRetry !== fakeEmpty;
+      fakeEmptyRetry.emitData([1, 2]);
+      const emptyRetryPending = recorderEmpty.stop();
+      fakeEmptyRetry.emitStop();
+      const emptyRetryResult = await emptyRetryPending;
+      const emptyRetryCaptureCalls = canvasEmpty.rates.length;
+      const emptyRetryTrackStops = canvasEmpty.tracks.map(
+        track => track.stops,
+      );
+
       FakeMediaRecorder.supportedType = "";
       const canvasH = makeCanvas();
       const unsupported = createWebmRecorder(canvasH.canvas, {
@@ -989,8 +1028,27 @@ async function inspectExportTools(page, label) {
         fpsZero: canvasC.rates[0],
         firstResult: resultA,
         secondResult: resultB,
+        normalStop: {
+          firstCaptureCalls,
+          firstTrackStops,
+          secondFreshStream,
+          secondCaptureCalls,
+          secondTrackStops,
+        },
         downloadFiles: downloads,
         idleStop,
+        emptyStop: {
+          outcome: emptyOutcome,
+          downloadsBefore: downloadsBeforeEmpty,
+          downloadsAfter: downloadsAfterEmpty,
+          captureCallsAfterStop: emptyCaptureCalls,
+          trackStops: emptyTrackStops,
+          stopOutcome: stopAfterEmpty,
+          retryFreshStream: emptyRetryFresh,
+          retryCaptureCalls: emptyRetryCaptureCalls,
+          retryTrackStops: emptyRetryTrackStops,
+          retryResult: emptyRetryResult,
+        },
         dispose: {
           stateBeforeEvents: fakeDStateAfterDispose,
           stopCallsBeforeEvents: fakeDStopCallsAfterDispose,
@@ -1068,10 +1126,25 @@ async function inspectExportTools(page, label) {
     );
   }
   if (
-    probe.downloadFiles.length !== 3 ||
+    probe.normalStop.firstCaptureCalls !== 1 ||
+    probe.normalStop.firstTrackStops.length !== 1 ||
+    probe.normalStop.firstTrackStops[0] !== 1 ||
+    !probe.normalStop.secondFreshStream ||
+    probe.normalStop.secondCaptureCalls !== 2 ||
+    probe.normalStop.secondTrackStops.length !== 2 ||
+    probe.normalStop.secondTrackStops.some(stops => stops !== 1)
+  ) {
+    fail(
+      `${label}: WebM stop/restart did not tear down and recreate capture streams: ` +
+        JSON.stringify(probe.normalStop),
+    );
+  }
+  if (
+    probe.downloadFiles.length !== 4 ||
     probe.downloadFiles[0] !== "probe-a.webm" ||
     probe.downloadFiles[1] !== "probe-a.webm" ||
-    probe.downloadFiles[2] !== "probe-stop-throw.webm"
+    probe.downloadFiles[2] !== "probe-stop-throw.webm" ||
+    probe.downloadFiles[3] !== "probe-empty.webm"
   ) {
     fail(
       `${label}: recorder downloaded unexpected files: ` +
@@ -1080,6 +1153,27 @@ async function inspectExportTools(page, label) {
   }
   if (probe.idleStop.ok || !probe.idleStop.message.includes("No WebM recording is active")) {
     fail(`${label}: stopping an idle recorder did not reject: ${JSON.stringify(probe.idleStop)}`);
+  }
+  if (
+    probe.emptyStop.outcome.ok ||
+    probe.emptyStop.outcome.message !== "MediaRecorder produced an empty WebM file" ||
+    probe.emptyStop.downloadsBefore !== probe.emptyStop.downloadsAfter ||
+    probe.emptyStop.captureCallsAfterStop !== 1 ||
+    probe.emptyStop.trackStops.length !== 1 ||
+    probe.emptyStop.trackStops[0] !== 1 ||
+    probe.emptyStop.stopOutcome.ok ||
+    !probe.emptyStop.stopOutcome.message.includes("No WebM recording is active") ||
+    !probe.emptyStop.retryFreshStream ||
+    probe.emptyStop.retryCaptureCalls !== 2 ||
+    probe.emptyStop.retryTrackStops.length !== 2 ||
+    probe.emptyStop.retryTrackStops.some(stops => stops !== 1) ||
+    !probe.emptyStop.retryResult ||
+    probe.emptyStop.retryResult.bytes !== 2
+  ) {
+    fail(
+      `${label}: empty WebM output did not tear down capture streams cleanly: ` +
+        JSON.stringify(probe.emptyStop),
+    );
   }
   if (
     probe.dispose.stateBeforeEvents !== "inactive" ||
