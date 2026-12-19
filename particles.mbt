@@ -33,8 +33,32 @@ pub fn ParticleSystem::new(seed : UInt32) -> ParticleSystem {
 }
 
 ///|
+/// Returns the internal pooled particle array for migration and hot-path
+/// rendering. Mutating it can bypass pool invariants; use `particles_copy()`
+/// when the caller needs an isolated snapshot.
 pub fn ParticleSystem::particles(self : ParticleSystem) -> Array[Particle] {
   self.particles
+}
+
+///|
+/// Returns a deep snapshot of the live particles. Both the returned array and
+/// each particle can be mutated without affecting the internal pool, and later
+/// pool updates do not change the snapshot.
+pub fn ParticleSystem::particles_copy(self : ParticleSystem) -> Array[Particle] {
+  let snapshot : Array[Particle] = Array(capacity=self.particles.length())
+  for particle in self.particles {
+    snapshot.push({
+      x: particle.x,
+      y: particle.y,
+      vx: particle.vx,
+      vy: particle.vy,
+      life: particle.life,
+      max_life: particle.max_life,
+      size: particle.size,
+      kind: particle.kind,
+    })
+  }
+  snapshot
 }
 
 ///|

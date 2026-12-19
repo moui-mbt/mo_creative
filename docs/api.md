@@ -79,7 +79,10 @@ The root public surface is grouped as follows. The exact signatures are in
 - `ParticleSystem` and `ParticleKind::{Dust, Spark, Glow, Debris}`. `NaN`
   updates are ignored, `+Infinity` clears the pool, and non-finite emit
   coordinates, speed, size, or lifetime fall back to finite defaults. Particle
-  update compaction drops non-finite pooled records.
+  update compaction drops non-finite pooled records. `particles()` returns the
+  internal pooled array for migration and hot-path reading; `particles_copy()`
+  returns a deep snapshot whose array and particle fields can be mutated
+  without affecting the pool.
 
 ### Portable input
 
