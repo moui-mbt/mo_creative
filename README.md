@@ -96,7 +96,8 @@ playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完�
 
 截图由 `npm run smoke:screenshots` 从构建后的 `_site/` 自动生成，写入
 `docs/images/`，不是手工放置的封面图。Gallery 使用 WebP 优先、PNG 回退；
-刷新截图后运行 `npm run images:webp` 同步 WebP siblings。
+刷新截图后运行 `npm run images:webp` 同步 WebP siblings 与 showcase 的
+640w/960w 响应式海报变体。
 
 ## 分层
 

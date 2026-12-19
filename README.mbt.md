@@ -88,7 +88,7 @@ The screenshots are generated from the built `_site/` by
 `npm run smoke:screenshots`; they are not hand-supplied marketing images. This
 Mooncakes README keeps plain PNG Markdown, while the GitHub README uses WebP
 first; run `npm run images:webp` after refreshing the screenshots to update the
-GitHub assets.
+GitHub assets and the responsive 640w/960w showcase poster variants.
 
 ## Layers
 
