@@ -24,6 +24,12 @@ signal sources:
   with the browser's `AudioContext.decodeAudioData`, and plays a looping
   `AudioBufferSourceNode` through the same `AnalyserNode`.
 
+Fixture loading uses the shared browser helper `loadAudioBuffer` from
+`examples/creative_canvas/asset-loader.js`, which applies an audio budget of
+2 MiB and reports stable error codes for invalid URLs or limits, HTTP and
+network failures, oversized or empty responses, missing `decodeAudioData`, and
+decode failures. See [`assets.md`](assets.md) for the helper contract.
+
 The graph routes both sources into one `masterGain -> analyser -> destination`
 chain. The synth voices connect through a `synthBus` gain and the fixture
 through a `fixtureGain` gain, so switching sources crossfades rather than
@@ -45,7 +51,10 @@ successful decode is cached: later source switches and mute/unmute reuse the
 `AudioBufferSourceNode`. Muting stops the fixture source and ramps `masterGain`
 to zero so no hidden loop keeps running. A source switch clears the previous
 enable error; a failed fixture decode is cleared when the user switches away
-and back to `fixture` or retries enable.
+and back to `fixture` or retries enable. Fixture failures publish a stable
+`fixtureErrorCode` (`http-error`, `decode-failed`, `too-large`, `empty`,
+`fetch-failed`, `aborted`, or `invalid-limit`) alongside the human-readable
+`fixtureError`.
 
 There is no downloaded music, sound effect, or external media file. The only
 audio asset is the repository's self-generated fixture:
@@ -123,9 +132,9 @@ state through `window.__audioReactiveState` and `window.__audioReactiveInfo`,
 including `audioSource`, `audioEnabled`, `audioMode`, `contextState`,
 `contextSampleRate`, `audioPackets`, `featurePackets`, `fftBins`, fixture
 diagnostics (`fixtureUrl`, `fixtureState`, `fixtureDecoded`, `fixtureBytes`,
-`fixtureSampleRate`, `fixtureChannels`, `fixtureDuration`, `fixtureLoop`,
-`fixturePlaying`, `fixtureFetches`, `fixtureError`), the latest smoothed
-features, controls, and animation state. `fixtureSampleRate` is the decoded
+`fixtureErrorCode`, `fixtureSampleRate`, `fixtureChannels`, `fixtureDuration`,
+`fixtureLoop`, `fixturePlaying`, `fixtureFetches`, `fixtureError`), the latest
+smoothed features, controls, and animation state. `fixtureSampleRate` is the decoded
 `AudioBuffer` rate, which follows the `AudioContext` sample rate; the WAV file
 itself is 44,100 Hz and browsers may resample it during `decodeAudioData`.
 The `lastFeature.source` field is `Web Audio AnalyserNode` for the procedural
@@ -161,11 +170,12 @@ visualizer interactive and smoke-testable without autoplay permission. The
 status line identifies the source as `synthetic fallback`; after a successful
 user gesture it identifies `Web Audio AnalyserNode` or the fixture loop label.
 
-If fixture decoding fails after sound is already enabled, the oscillator/noise
-signal stays active and analysed, the host reports the decode error in
-`audioStatus`, `fixtureState`, and `fixtureError`, and switching to `synth`
-keeps the running graph intact. A failed enable from fixture mode leaves the
-synthetic fallback active rather than partially replacing the observation.
+If fixture loading or decoding fails after sound is already enabled, the
+oscillator/noise signal stays active and analysed, the host reports the error
+in `audioStatus`, `fixtureState`, `fixtureErrorCode`, and `fixtureError`, and
+switching to `synth` keeps the running graph intact. A failed enable from
+fixture mode leaves the synthetic fallback active rather than partially
+replacing the observation.
 
 The fallback is not a simulated audio decoder and is not evidence that a
 platform can play or analyse audio. It is a deterministic visual test signal.
@@ -197,10 +207,18 @@ The example is covered by:
   fixture restart, source switching that stops the loop, mute returning to the
   fallback and stopping playback, re-enable restarting the cached loop,
   intensity/palette controls, and non-blank Canvas2D output;
+- browser smoke failure coverage with a routed HTTP 404 for `sample.wav`
+  (`fixtureState = "error"`, `fixtureErrorCode = "http-error"`, zero bytes,
+  error UI, synthetic fallback) and an invalid WAV body
+  (`fixtureErrorCode = "decode-failed"`, decoded byte count, error UI,
+  synthetic fallback), followed by recovery when switching back to `synth`;
 - `npm run perf` and `npm run a11y` through the dynamic showcase manifest;
 - package validation for the staged Toy files including the shared
-  `runtime.js` and `assets/sample.wav`, relative paths,
-  `index.html` at or below 1 MiB, and the complete package at or below 50 MiB.
+  `runtime.js`, `asset-loader.js`, and `assets/sample.wav`, relative paths,
+  the 2 MiB audio budget and asset metadata, `index.html` at or below 1 MiB,
+  and the complete package at or below 50 MiB.
 
 The browser smoke does not compare sound output or certify a codec/device
-matrix. Bilibili Toy upload and video publication remain owner actions.
+matrix. MoonBit still has no audio decoder or MoonBit asset loader; fixture I/O
+stays in the browser host under [`assets.md`](assets.md). Bilibili Toy upload
+and video publication remain owner actions.

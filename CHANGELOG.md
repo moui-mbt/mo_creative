@@ -9,6 +9,30 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Added a reusable host asset contract. `examples/creative_canvas/asset-loader.js`
+  exports `ASSET_BUDGETS`, `ASSET_ERROR_CODES`, `AssetLoadError`,
+  `fetchAssetBytes`, and `loadAudioBuffer`; URL and limit validation happen
+  before fetch, non-2xx and empty responses are rejected, numeric
+  `Content-Length` is prechecked with body cancellation, readable streams are
+  capped with reader cancellation on overflow, and environments without streams
+  fall back to a capped buffered read. `scripts/asset-contract.mjs` maps media
+  extensions to image 8 MiB, audio 2 MiB, video 8 MiB, and generic 8 MiB
+  budgets. `image-loader.js` now fetches through the shared helper, adds
+  `maxImageBytes` (8 MiB default) and `signal`, preserves the response
+  Content-Type, keeps its `loadImageRgba:` prefix and 64 MiB RGBA cap, and
+  attaches stable error codes and causes. The audio fixture uses
+  `loadAudioBuffer` under the 2 MiB audio budget and publishes
+  `fixtureErrorCode`; browser smoke routes HTTP 404 and invalid WAV bodies to
+  verify error UI, synthetic fallback, and recovery, and probes the loader's
+  budgets, streaming cancellation, exact-limit acceptance, decode failures,
+  and image compressed limit. Packaging validates per-asset budgets and emits
+  sorted `assets` metadata (`path`, `bytes`, `sha256`, `kind`, `mediaType`,
+  `maxBytes`) plus `limits.assetBudgets` and `verified.assetBudgets`; showcase
+  build verifies Node/browser budget parity, validates staged assets, records
+  `assets`, and stages `asset-loader.js` for Image Playground and Audio Reactive
+  Visualizer. [`docs/assets.md`](docs/assets.md) documents the helper contract,
+  error codes, packaging metadata, and limitations. No MoonBit package symbol,
+  `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Audio Reactive Visualizer now ships a self-generated deterministic 2.0 second
   PCM16 mono WAV fixture (`examples/audio_reactive/assets/sample.wav`,
   176,444 B, SHA-256
@@ -79,10 +103,13 @@ project follows the 0.x compatibility policy in
   240 KiB, if any deferred poster image is requested, or if the guarded mobile
   hero fetches `/sketches/generative-orbit/` before activation. With the hero
   deferred, responsive poster candidates, and poster fallbacks in place, the
-  2026-12-19 baseline is 88,279 B across 3 requests (44,883 B documents,
+  2026-12-19 baseline was 88,279 B across 3 requests (44,883 B documents,
   32,735 B stylesheets, 10,661 B scripts) with zero hero or poster resources;
   the responsive markup and loader added 2,058 B over the previous 86,221 B
   shell, and the previous eager-hero payload was 158,673 B across 8 requests.
+  The Audio Reactive Visualizer source-selector markup raised the 2026-12-20
+  measurement to 88,472 B (45,076 B documents, 32,735 B stylesheets, 10,661 B
+  scripts), 193 B above that baseline and still well below the 240 KiB ceiling.
 - Skip links on the showcase home and all fourteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
   landmark instead of only scrolling. The shared runtime forwards game keys
@@ -115,6 +142,15 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `loadImageRgba` now applies an 8 MiB compressed-image budget before decoding
+  and preserves the fetched Content-Type on the decoded Blob. Existing callers
+  that need larger compressed images must pass `maxImageBytes` explicitly; the
+  64 MiB decoded RGBA bound, `loadImageRgba:` error prefix, and returned
+  `{ width, height, rgba, sourceType }` shape are unchanged. Audio fixture
+  failures now publish stable `fixtureErrorCode` values and record decoded or
+  streamed byte counts when available; HTTP and decode failures keep the
+  running oscillator/noise signal or synthetic fallback instead of partially
+  replacing the observation.
 - `FixedStep` now clamps finite `max_frame_ms` values to at most
   `max(1000, max_steps * step_ms)` ms and bounds the retained accumulator to
   `max(max_frame_ms, step_ms)` after every push. A 1.0e12 ms pathological cap

@@ -23,6 +23,9 @@ browser fetch + createImageBitmap/Canvas2D decode
 The reusable helper lives in
 [`examples/creative_canvas/image-loader.js`](../examples/creative_canvas/image-loader.js).
 It is browser-host code and is not part of the MoonBit package API.
+It uses the shared budgeted fetch contract from
+[`asset-loader.js`](../examples/creative_canvas/asset-loader.js), documented in
+[`assets.md`](assets.md).
 
 ```js
 import { loadImageRgba } from "./image-loader.js";
@@ -33,12 +36,17 @@ const { width, height, rgba, sourceType } =
 // width=640, height=360, rgba.length=921600, sourceType="image/png"
 ```
 
+`options` accepts `maxImageBytes` (default 8 MiB for the compressed response),
+`maxRgbaBytes` (default 64 MiB for decoded RGBA8), and `signal` (an
+`AbortSignal`). Validation of the URL and both limits happens before any fetch.
+
 The function:
 
-1. requires a non-empty URL string;
-2. calls `fetch(url, { cache: "no-store", credentials: "same-origin" })` and
-   rejects non-2xx responses or empty bodies with an explicit
-   `loadImageRgba:` error;
+1. requires a non-empty URL string and positive safe-integer limits;
+2. calls `fetchAssetBytes` with `cache: "no-store"`, `credentials:
+   "same-origin"`, `signal`, and `maxBytes: maxImageBytes`; this rejects
+   non-2xx responses, network or abort failures, oversized or empty bodies, and
+   preserves the response `Content-Type` on the `Blob`;
 3. decodes the blob with `createImageBitmap(blob)`, falling back to a hidden
    `<img>` plus `image.decode()` when `createImageBitmap` is unavailable or
    rejects the blob;
@@ -52,6 +60,12 @@ The function:
 
 The returned pixels are independent of the temporary decode canvas. The caller
 owns the array and may upload it to wasm.
+
+Errors keep the `loadImageRgba:` message prefix, carry a stable `code`
+(`invalid-url`, `invalid-limit`, `fetch-failed`, `http-error`, `too-large`,
+`empty`, `decode-failed`, `aborted`, or image-specific `invalid-rgba`), and
+attach the underlying `AssetLoadError` as `cause`. The shared budgets, streaming
+cap, and error fields are documented in [`assets.md`](assets.md).
 
 The helper does not resize automatically, read EXIF orientation, or normalize
 the image's visual orientation beyond what the browser's decoder does. Images
@@ -258,9 +272,10 @@ on every machine.
 - MoonBit has **no PNG/JPEG decoder, no `loadImage`, no file or URL access, and
   no native image loader**. It cannot read the asset by itself. The browser
   performs all file loading, decoding, and RGBA extraction.
-- There is no MoonBit audio pipeline, reusable asset-pack system, native
-  encoder, or native export path yet; the audio example's browser host decodes
-  one self-generated WAV fixture only.
+- There is no MoonBit audio pipeline, MoonBit asset loader, native encoder, or
+  native export path yet. Browser image and audio hosts share the budgeted
+  helper contract in [`assets.md`](assets.md); the audio example decodes one
+  self-generated WAV fixture through that helper.
 - Text metrics are host-provided: the typography playground uses Canvas2D
   `measureText`, and MoonBit performs simple line layout. There is no MoonBit
   font decoder, complex shaping, or built-in text measurement; see

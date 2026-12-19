@@ -45,8 +45,9 @@ here and in [`docs/api.md`](api.md).
 
 The in-repository p5 layer is a deliberately smaller subset of p5. Its missing
 features are not compatibility bugs. Current limitations include no built-in
-video, image, or audio decoding, no MoonBit audio pipeline, and no asset loader.
-Hosts may supply RGBA frames to `p5.Image` and normalized audio features to an
+video, image, or audio decoding, no MoonBit audio pipeline, and no MoonBit asset
+loader. Hosts may supply RGBA frames to `p5.Image` and normalized audio features
+to an
 example-level Toy ABI; PNG/WebM export and Web Audio analysis are browser-host
 features, not part of the MoonBit package API.
 
@@ -70,7 +71,16 @@ not part of the published `0.1.4` snapshot:
   fixture decoded by the browser host with `decodeAudioData` and looped through
   `AnalyserNode`. The default synth source, synthetic fallback, runtime audio
   ABI, MoonBit package surface, and showcase URL are unchanged; MoonBit still
-  has no audio decoder or asset loader.
+  has no audio decoder or MoonBit asset loader.
+
+The shared browser-host asset contract adds `asset-loader.js`, the Node-side
+`asset-contract.mjs`, per-kind byte budgets, stable host error codes, and
+per-asset metadata in package/build reports. It adds no MoonBit package symbol
+or `.mbti` change, and the image/audio Toy ABIs and showcase URLs are unchanged.
+`loadImageRgba` keeps its `loadImageRgba:` error prefix and default 64 MiB RGBA
+limit while adding an 8 MiB compressed-image limit, `maxImageBytes`, `signal`,
+and stable `code`/`cause` fields. Callers that need to load compressed images
+above 8 MiB must raise `maxImageBytes` explicitly.
 
 No root or `p5/` public symbol is removed or renamed by this work. The game
 rules live in `examples/yiren_autochess/game`, and the paint layer lives in

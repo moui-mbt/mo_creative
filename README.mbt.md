@@ -28,6 +28,7 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 [Host images and filters](docs/image.md) ·
 [Host text metrics and layout](docs/typography.md) ·
 [Host audio features and ABI](docs/audio.md) ·
+[Host asset loading and budgets](docs/assets.md) ·
 [p5 drawing and migration](docs/p5.md) ·
 [Yiren Autochess design](docs/yiren-autochess.md) ·
 [Changelog](CHANGELOG.md)
@@ -323,9 +324,9 @@ never opens or decodes the WebM.
 The page provides play/pause, seek, loop, PNG snapshot, and WebM recording. It
 shows a play entry point when autoplay is blocked, reports codec/load failures,
 and starts paused with a static first frame under reduced motion. The asset and
-codec/hosting requirements are documented in
-[`examples/video_player/README.md`](examples/video_player/README.md) and
-[`docs/video.md`](docs/video.md).
+budget/codec/hosting requirements are documented in
+[`examples/video_player/README.md`](examples/video_player/README.md),
+[`docs/video.md`](docs/video.md), and [`docs/assets.md`](docs/assets.md).
 
 ### Image Playground
 
@@ -334,7 +335,10 @@ file-loading path. The browser fetches `assets/sample.png`, decodes it with
 `createImageBitmap` (falling back to `<img>` + `decode()`), extracts straight
 RGBA8 through Canvas2D `getImageData`, and uploads the pixels through the chunk
 ABI. MoonBit receives only `width`, `height`, and RGBA bytes through
-`p5.Image::from_rgba`; it never sees a file, URL, or codec handle.
+`p5.Image::from_rgba`; it never sees a file, URL, or codec handle. Image fetches
+use the shared `asset-loader.js` contract: `loadImageRgba` enforces an 8 MiB
+compressed-image limit and a 64 MiB RGBA limit, preserves the response
+Content-Type, and attaches stable error codes and causes.
 
 The MoonBit side implements grayscale (BT.601 weights), invert, normalized
 threshold, and separable box blur with clamped edges, plus opaque, posterize,
@@ -376,8 +380,9 @@ SDK contract.
 host-audio path. The browser lazily creates an `AudioContext` after a user
 gesture and can generate oscillators plus seeded noise (the default
 `Oscillator + seeded noise` source) or fetch and decode the self-generated
-deterministic 2.0 second loop `assets/sample.wav` with `decodeAudioData`,
-playing it through a looping `AudioBufferSourceNode` (`assets/sample.wav loop`).
+deterministic 2.0 second loop `assets/sample.wav` through the shared
+`loadAudioBuffer` helper (`decodeAudioData`, 2 MiB audio budget), playing it
+through a looping `AudioBufferSourceNode` (`assets/sample.wav loop`).
 Both sources feed the same `AnalyserNode` with `fftSize = 1024` to extract RMS,
 peak, bass/mid/treble energy, spectral centroid, and 32 log-spaced FFT bins. It
 sends the normalized `0..=1` numbers through a staged runtime ABI:
@@ -393,9 +398,10 @@ enabled, the host sends a deterministic synthetic feature signal so the page
 still animates without autoplay. Selecting the fixture while sound is disabled
 stays silent and does not fetch; enabling decodes and loops the WAV, a decoded
 buffer is cached across source switches and mute/unmute, and a decode failure
-reports an error without replacing the running oscillator/noise signal. See
-[`docs/audio.md`](docs/audio.md) for the analyser mapping, packet contract,
-fixture boundary, fallback, and control behavior.
+reports an error with a stable `fixtureErrorCode` without replacing the running
+oscillator/noise signal. See [`docs/audio.md`](docs/audio.md) for the analyser
+mapping, packet contract, fixture boundary, fallback, and control behavior, and
+[`docs/assets.md`](docs/assets.md) for the shared loader contract.
 
 ## Playable examples
 
@@ -446,7 +452,8 @@ They remain examples and do not define the kit's public API.
   grayscale, invert, threshold, and blur methods. Filters clamp channels,
   preserve or blur alpha according to the filter, and raise
   `ImageError::InvalidFilter` on invalid parameters. There is still no image
-  decoder or `loadImage`; the browser host decodes files.
+  decoder or `loadImage`; the browser host decodes files through the shared
+  budgeted helper documented in [`docs/assets.md`](docs/assets.md).
 
 ## Creative core
 
@@ -619,16 +626,20 @@ CI jobs:
   player checks `readyState >= 2`, playback progress, seek, loop, and export
   controls, and the image playground checks the decoded 640×360 upload, filter
   controls, canvas pixel changes after filter/strength/reset, and PNG export
-  capability; the typography playground checks host `measureText` delivery,
+  capability, and probes the shared `asset-loader.js` budgets, error codes,
+  Content-Length precheck, streaming overflow cancellation, and compressed
+  image limit; the typography playground checks host `measureText` delivery,
   text/font-size/alignment changes, the empty-text state, and PNG export; the
   audio visualizer checks the synthetic fallback, 32 FFT bins, the
   user-gesture Web Audio start, lazy fixture selection, `decodeAudioData` and
   looping fixture diagnostics and features, cached source switching, mute and
-  re-enable loop behavior, intensity/palette controls, and pause state;
+  re-enable loop behavior, intensity/palette controls, and pause state, plus
+  routed HTTP 404/invalid WAV fixture failures, error UI, synthetic fallback,
+  and recovery;
   Yiren Autochess checks the title state, Enter start, first-card purchase,
   auto-deploy, fight, 4× speed, result, and round-2 transition;
-  then the job runs `npm run perf` and `npm run a11y` and uploads all three
-  JSON reports as the `browser-quality-evidence` artifact;
+  then the job runs `npm run perf`, `npm run a11y`, and `npm run links` and
+  uploads all four JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
   fourteen Toys; the outcome is written to the job summary.
@@ -639,8 +650,10 @@ CI jobs:
   adding sketches/games/Toys, and pull-request rules.
 - [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
   reporting route.
-- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P4.1 work and later
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P3.7/P4.1 work and later
   candidates, with no dates promised.
+- [Host asset contract](docs/assets.md): browser image/audio loaders, byte
+  budgets, stable error codes, and package asset metadata.
 - [Hackathon submission map](docs/hackathon-submission.md): the six current
   MoonBit Hackathon 2026 criteria, registry facts, AI-use statement, and
   pre-submit checks.
@@ -665,15 +678,17 @@ CI jobs:
 - PNG and WebM export are browser-host features. Native targets have no encoder;
   WebM requires `MediaRecorder`, `canvas.captureStream`, and a supported MIME
   type, and unsupported browsers report a reason.
-- The image playground lets the browser load and decode PNG/JPEG into RGBA and
-  MoonBit applies grayscale, invert, threshold, and blur filters. MoonBit still
-  has no decoder, `loadImage`, or file/URL access. No asset loader or native
-  export path yet.
+- The image playground lets the browser load and decode PNG/JPEG into RGBA
+  through the shared `asset-loader.js` contract (8 MiB compressed image limit,
+  64 MiB RGBA limit), and MoonBit applies grayscale, invert, threshold, and blur
+  filters. MoonBit still has no decoder, `loadImage`, file/URL access, MoonBit
+  asset loader, or native export path.
 - All audio generation, `AudioContext` setup, FFT analysis, and normalized
   feature extraction happen in the browser host. MoonBit has no audio decoder,
-  audio asset loader, microphone handling, or native audio backend. The example
-  ships one self-generated deterministic WAV fixture (`assets/sample.wav`)
-  decoded by the browser host and uses no CDN or external sound source.
+  MoonBit-side audio asset loading, microphone handling, or native audio
+  backend. The example ships one self-generated deterministic WAV fixture
+  (`assets/sample.wav`) decoded by the browser through shared `loadAudioBuffer`
+  (2 MiB audio budget) and uses no CDN or external sound source.
 - Text metrics are not built into MoonBit. The typography playground relies on
   browser Canvas2D `measureText` for width, ascent, descent, and line gap; the
   MoonBit side performs simple line layout only. There is no font decoder,
@@ -701,9 +716,11 @@ all enter the same `p5.Image` path; P3.3 browser `measureText` plus MoonBit
 text layout enters the p5 text path; P3.4 Web Audio features enter the MoonBit
 state and p5 drawing path. The browser host performs exports, audio
 generation/analysis, and decoding of the self-generated WAV fixture via
-`decodeAudioData`. Native codecs, native export, MoonBit-side audio decoding,
-asset-loading APIs, `loadImage`, MoonBit font decoding, and complex shaping
-remain unimplemented.
+`decodeAudioData`; the cross-cutting P3.7 host asset contract (`asset-loader.js`
+and `asset-contract.mjs`) applies byte budgets, stable error codes, and package
+asset metadata, documented in [`docs/assets.md`](docs/assets.md). Native
+codecs, native export, MoonBit-side audio decoding, MoonBit-side asset loading,
+`loadImage`, MoonBit font decoding, and complex shaping remain unimplemented.
 
 ## License
 

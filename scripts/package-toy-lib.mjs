@@ -15,6 +15,7 @@ import { dirname, extname, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { unzipSync, zipSync } from "fflate";
+import { ASSET_BUDGETS, assetContractForPath } from "./asset-contract.mjs";
 
 export const repoRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -206,6 +207,7 @@ function validateZip(packageDir, packageZip, names) {
   if (!listing.includes("index.html")) {
     fail("index.html must be at the zip root");
   }
+  const assets = [];
   for (const name of listing) {
     const segments = name.split(/[\\/]/);
     if (segments.some(segment => forbiddenSegments.has(segment))) {
@@ -214,6 +216,24 @@ function validateZip(packageDir, packageZip, names) {
     const extension = extname(name).toLowerCase();
     if (!allowedExtensions.has(extension) || extension === ".map") {
       fail(`extension is not whitelisted: ${name}`);
+    }
+    const contract = assetContractForPath(name);
+    if (contract) {
+      const path = join(packageDir, name);
+      const bytes = statSync(path).size;
+      if (bytes > contract.maxBytes) {
+        fail(
+          `asset ${name} is ${bytes} bytes; the ${contract.kind} limit is ${contract.maxBytes} bytes`,
+        );
+      }
+      assets.push({
+        path: name,
+        bytes,
+        sha256: sha256(path),
+        kind: contract.kind,
+        mediaType: contract.mediaType,
+        maxBytes: contract.maxBytes,
+      });
     }
   }
   const indexPath = join(packageDir, "index.html");
@@ -232,7 +252,8 @@ function validateZip(packageDir, packageZip, names) {
   if (zipBytes > 50 * megaByte) {
     fail(`zip is ${zipBytes} bytes; the limit is 50 MiB`);
   }
-  return { indexSize, unpackedBytes, zipBytes };
+  assets.sort((left, right) => left.path.localeCompare(right.path));
+  return { indexSize, unpackedBytes, zipBytes, assets };
 }
 
 /**
@@ -315,6 +336,7 @@ export function packageToy({
     game: title,
     package: relative(repoRoot, `${artifactBase}.zip`),
     entries: names,
+    assets: sizes.assets,
     indexBytes: sizes.indexSize,
     unpackedBytes: sizes.unpackedBytes,
     zipBytes: sizes.zipBytes,
@@ -322,6 +344,7 @@ export function packageToy({
     limits: {
       indexBytes: megaByte,
       packageBytes: 50 * megaByte,
+      assetBudgets: ASSET_BUDGETS,
     },
     verified: {
       indexAtZipRoot: true,
@@ -332,6 +355,7 @@ export function packageToy({
       whitelistedExtensions: true,
       sourceMaps: false,
       byteLimits: true,
+      assetBudgets: true,
     },
   };
   writeFileSync(artifactReport, `${JSON.stringify(report, null, 2)}\n`);

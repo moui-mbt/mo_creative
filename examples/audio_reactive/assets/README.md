@@ -28,9 +28,12 @@ high-frequency/noise accents, and the decays finish near zero at the loop
 boundary so the next beat starts cleanly. The noise bursts use a deterministic
 LCG sequence aligned to the eighth-note grid.
 
-The browser host fetches `./assets/sample.wav`, decodes it with
-`AudioContext.decodeAudioData`, and plays a looping `AudioBufferSourceNode`
-through the existing `AnalyserNode` graph. MoonBit never receives samples or
+The browser host fetches `./assets/sample.wav` through the shared
+`loadAudioBuffer` helper in `examples/creative_canvas/asset-loader.js`
+(2 MiB audio budget), decodes it with `AudioContext.decodeAudioData`, and plays
+a looping `AudioBufferSourceNode` through the existing `AnalyserNode` graph.
+The shared loader contract is documented in
+[`docs/assets.md`](../../../docs/assets.md). MoonBit never receives samples or
 handles and still has no audio decoder; the host sends only normalized `0..=1`
 feature packets. Browsers may resample the 44,100 Hz WAV to the current
 `AudioContext` sample rate during `decodeAudioData`; the buffer diagnostics

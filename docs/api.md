@@ -182,7 +182,8 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   `threshold`, and `blur` wrappers. Gray/Threshold use BT.601 luma; Blur is a
   separable box blur over RGBA with clamped edges; invalid parameters raise
   `ImageError::InvalidFilter` before mutation. There is still no image decoder
-  or `loadImage`; the browser host decodes files into RGBA.
+  or `loadImage`; the browser host decodes files into RGBA through the shared
+  budgeted helper documented in [`assets.md`](assets.md).
 - **Image drawing:** `Sketch::image(image, x, y, ...)` defaults its size to the
   image dimensions, applies the current transform/blend mode, clamps opacity,
   and forwards an optional tint to `Surface::draw_image`. Backends scale actual
@@ -445,8 +446,9 @@ The Toy entry `examples/image_playground/toy_wasm/main.mbt` exports the staged
 plus `runtime_set_filter`, `runtime_reset_filter`, `runtime_filter_kind`,
 `runtime_filter_strength`, dimensions, frame count, and `runtime_tick`. The browser
 fetches and decodes `examples/image_playground/assets/sample.png` with
-`loadImageRgba`, then uploads RGBA. MoonBit never opens the file. See
-[`image.md`](image.md).
+`loadImageRgba` under the shared 8 MiB compressed-image budget, then uploads
+RGBA. MoonBit never opens the file. See [`image.md`](image.md) and
+[`assets.md`](assets.md).
 
 ### Typography Playground
 
@@ -482,10 +484,11 @@ The Toy entry `examples/audio_reactive/toy_wasm/main.mbt` exports the staged
 intensity/palette setters, feature readers, and `runtime_tick`. The browser host
 generates oscillator/seeded-noise signals or fetches and decodes the
 self-generated `examples/audio_reactive/assets/sample.wav` loop with
-`decodeAudioData`, analyses it with `AnalyserNode`, and uploads only normalized
-`0..=1` features. MoonBit never reads WAV bytes or decodes samples. See
-[`audio.md`](audio.md) for the feature mapping, fixture provenance, fallback,
-and limitations.
+`loadAudioBuffer` (`decodeAudioData` under the shared 2 MiB audio budget),
+analyses it with `AnalyserNode`, and uploads only normalized `0..=1` features.
+MoonBit never reads WAV bytes or decodes samples. See [`audio.md`](audio.md)
+for the feature mapping, fixture provenance, fallback, and limitations, and
+[`assets.md`](assets.md) for the shared host loader contract.
 
 Generated interface:
 [`examples/audio_reactive/sketch/pkg.generated.mbti`](../examples/audio_reactive/sketch/pkg.generated.mbti).

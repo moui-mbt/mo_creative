@@ -168,6 +168,11 @@ node scripts/generate-video-asset.mjs
 The generator requires a local FFmpeg with `libvpx-vp9` and `drawtext` support.
 CI does not run FFmpeg; it packages and tests the committed asset.
 
+Packaging and showcase validation classify `.webm` as a video asset under the
+shared 8 MiB video budget and record its byte count and SHA-256 metadata; see
+[`assets.md`](assets.md). The video player still loads this asset through its
+`<video>` element rather than the byte-fetch helper.
+
 The programmatic source frames are deterministic, but libvpx/Matroska output is
 not byte-stable across runs or toolchain versions: Segment/Track UIDs and
 encoder decisions may change. The documented SHA-256 identifies the committed
@@ -250,10 +255,13 @@ when support is missing.
 
 - No built-in video file decoding, image decoding, or MoonBit-side playback.
 - No native PNG/WebM encoder or native export path.
-- No MoonBit audio pipeline, reusable asset loader, or MoonBit `loadImage`;
+- No MoonBit audio pipeline, MoonBit asset loader, or MoonBit `loadImage`;
   browser image decoding and the MoonBit `p5.Image` filter path are documented
   in [`image.md`](image.md), and the audio example's browser-host WAV fixture
-  decoding is documented in [`audio.md`](audio.md).
+  decoding is documented in [`audio.md`](audio.md). The reusable browser
+  budgeted loader for image and audio bytes lives in `asset-loader.js` and is
+  documented in [`assets.md`](assets.md); the video path remains the browser
+  `<video>` element.
 - Text metrics are host-provided rather than built into MoonBit: the
   typography playground uses Canvas2D `measureText` and MoonBit line layout.
   There is no MoonBit font decoder or complex shaping; see

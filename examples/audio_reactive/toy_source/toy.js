@@ -1,10 +1,11 @@
 import "./runtime.js";
+import { ASSET_BUDGETS, loadAudioBuffer } from "./asset-loader.js";
 
 const FFT_BINS = 32;
 const FFT_SIZE = 1024;
 const FIXTURE_PATH = "assets/sample.wav";
 const FIXTURE_URL = `./${FIXTURE_PATH}`;
-const MAX_FIXTURE_BYTES = 2 * 1024 * 1024;
+const MAX_FIXTURE_BYTES = ASSET_BUDGETS.audio;
 const WEB_AUDIO_SOURCE = "Web Audio AnalyserNode";
 const FIXTURE_SOURCE_LABEL = `${WEB_AUDIO_SOURCE} · ${FIXTURE_PATH} loop`;
 
@@ -40,6 +41,7 @@ let audioSource = "synth";
 let audioTogglePending = false;
 let fixtureState = "idle";
 let fixtureError = "";
+let fixtureErrorCode = "";
 let fixtureBytes = 0;
 let fixtureFetches = 0;
 let audioError = "";
@@ -172,6 +174,7 @@ function publishState() {
     fixtureState,
     fixtureDecoded: Boolean(fixtureBuffer),
     fixtureBytes,
+    fixtureErrorCode,
     fixtureSampleRate: fixtureBuffer?.sampleRate ?? 0,
     fixtureChannels: fixtureBuffer?.numberOfChannels ?? 0,
     fixtureDuration: fixtureBuffer?.duration ?? 0,
@@ -246,45 +249,31 @@ async function ensureFixtureDecoded() {
   }
   fixtureState = "loading";
   fixtureError = "";
+  fixtureErrorCode = "";
   fixtureBytes = 0;
   fixtureFetches += 1;
   syncAudioButton();
   publishState();
   fixtureRequest = (async () => {
     try {
-      const response = await fetch(FIXTURE_URL);
-      if (!response.ok) {
-        throw new Error(`fetch(${FIXTURE_URL}) -> HTTP ${response.status}`);
-      }
-      const declaredBytes = Number(response.headers.get("content-length"));
-      if (Number.isFinite(declaredBytes) && declaredBytes > MAX_FIXTURE_BYTES) {
-        throw new Error(
-          `${FIXTURE_PATH} declares ${declaredBytes} bytes, above the 2 MiB fixture limit`,
-        );
-      }
-      const raw = await response.arrayBuffer();
-      fixtureBytes = raw.byteLength;
-      if (fixtureBytes < 12) {
-        throw new Error(`${FIXTURE_PATH} is too small (${fixtureBytes} bytes)`);
-      }
-      if (fixtureBytes > MAX_FIXTURE_BYTES) {
-        throw new Error(
-          `${FIXTURE_PATH} is ${fixtureBytes} bytes, above the 2 MiB fixture limit`,
-        );
-      }
-      const decoded = await audioContext.decodeAudioData(raw.slice(0));
-      if (!decoded || decoded.numberOfChannels < 1 || decoded.duration <= 0) {
-        throw new Error(`${FIXTURE_PATH} decoded to an empty AudioBuffer`);
-      }
-      fixtureBuffer = decoded;
+      const loaded = await loadAudioBuffer(FIXTURE_URL, audioContext, {
+        maxBytes: MAX_FIXTURE_BYTES,
+      });
+      fixtureBuffer = loaded.buffer;
+      fixtureBytes = loaded.byteLength;
       fixtureState = "decoded";
       fixtureError = "";
+      fixtureErrorCode = "";
       syncAudioButton();
       publishState();
-      return decoded;
+      return loaded.buffer;
     } catch (error) {
       fixtureState = "error";
       fixtureError = error?.message ?? String(error);
+      fixtureErrorCode = error?.code ?? "";
+      fixtureBytes = Number.isSafeInteger(error?.actualBytes)
+        ? error.actualBytes
+        : 0;
       fixtureRequest = null;
       syncAudioButton();
       publishState();
@@ -475,6 +464,7 @@ async function setAudioSource(nextSource) {
   if (fixtureState === "error") {
     fixtureState = "idle";
     fixtureError = "";
+    fixtureErrorCode = "";
   }
   syncAudioButton();
   publishState();
@@ -681,6 +671,7 @@ audioSourceSelect?.addEventListener("change", () => {
   setAudioSource(audioSourceSelect.value).catch(error => {
     fixtureState = "error";
     fixtureError = error?.message ?? String(error);
+    fixtureErrorCode = error?.code ?? "";
     syncAudioButton();
     publishState();
   });

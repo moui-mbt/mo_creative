@@ -7,6 +7,7 @@ packageToy({
   slug: "audio-reactive-visualizer",
   title: "Audio Reactive Visualizer",
   extraSourceFiles: [
+    ["asset-loader.js", "examples/creative_canvas/asset-loader.js"],
     ["assets/sample.wav", "examples/audio_reactive/assets/sample.wav"],
   ],
 });

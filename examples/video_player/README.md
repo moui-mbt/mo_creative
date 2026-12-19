@@ -72,6 +72,10 @@ node scripts/generate-video-asset.mjs
 使用已提交的资产。更多来源与复现说明见
 [`assets/README.md`](assets/README.md)。
 
+打包与 showcase 校验会把 `.webm` 作为 video 资产按共享 8 MiB 预算校验，
+并记录字节数与 SHA-256 元数据；详见 [`docs/assets.md`](../../docs/assets.md)。
+video player 仍通过浏览器 `<video>` 元素加载该资产，而不是走字节 fetch helper。
+
 程序化源动画是确定性的，但 libvpx/Matroska 不保证逐字节稳定：不同
 FFmpeg/libvpx 版本可能产生不同的编码决策与 Segment/Track UID。已提交文件
 的 SHA-256 是资产标识，不承诺重新生成时字节完全一致。
@@ -85,10 +89,12 @@ moon test examples/video_player/sketch --target wasm-gc
 
 原生测试用合成 RGBA 帧验证尺寸/长度校验、`draw_image` 像素参数、失败时保留
 旧帧、媒体时钟归一化与 digest。浏览器 smoke 额外验证 `readyState >= 2`、
-播放推进 `currentTime`、seek、loop 与导出控件；perf/a11y 动态覆盖全部 8 个
+播放推进 `currentTime`、seek、loop 与导出控件；perf/a11y 动态覆盖全部 14 个
 入口。
 
 ## 限制
 
-MoonBit 内仍没有视频/图片解码器、音频、资源加载、过滤器、`loadImage`、
-文本度量或原生导出；浏览器 codec 支持与自动播放策略因平台而异。
+MoonBit 内仍没有视频/图片解码器、音频解码或 MoonBit 侧资源加载、
+`loadImage`、内置文本度量或原生导出；浏览器图片/音频 host 使用共享预算
+加载器（见 [`docs/assets.md`](../../docs/assets.md)），视频仍由 `<video>`
+加载。浏览器 codec 支持与自动播放策略因平台而异。
