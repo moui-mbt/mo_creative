@@ -726,13 +726,16 @@
               </div>
               <h3>Audio Reactive Visualizer</h3>
               <p>
-                浏览器用 Web Audio oscillator 与 seeded noise 生成声音，
+                浏览器用 Web Audio oscillator 与 seeded noise 生成声音，或
+                fetch + <code>decodeAudioData</code> 解码自生成 WAV 夹具循环，
                 <code>AnalyserNode</code> 提取 RMS、频段、频谱质心与 32 个
-                FFT bin；MoonBit 接收数值特征，做平滑、低频瞬态检测和
-                p5 径向频谱绘制，不包含音频解码器。
+                FFT bin；MoonBit 接收数值特征，做平滑、低频瞬态检测和 p5
+                径向频谱绘制，不包含 MoonBit 音频解码器。
               </p>
               <ul class="card-tags" aria-label="Audio Reactive Visualizer 标签">
                 <li>Web Audio</li>
+                <li>decodeAudioData</li>
+                <li>WAV fixture</li>
                 <li>FFT32</li>
                 <li>feature ABI</li>
                 <li>synthetic fallback</li>
@@ -761,7 +764,7 @@
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  音频 ABI 文档 <span aria-hidden="true">↗</span>
+                  音频 ABI 与 WAV 夹具文档 <span aria-hidden="true">↗</span>
                 </a>
               </div>
             </div>

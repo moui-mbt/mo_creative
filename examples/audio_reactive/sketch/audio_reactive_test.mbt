@@ -24,6 +24,35 @@ fn test_features(
 }
 
 ///|
+fn test_fixture_features(phase : Double) -> AudioFeatures {
+  let beat_accent = if phase == 0.0 { 0.18 } else { 0.0 }
+  let bass_energy = 0.26 + 0.14 * (1.0 - phase) + beat_accent
+  let mid_energy = 0.18 + 0.10 * phase
+  let treble_energy = 0.12 + 0.16 * phase
+  let fft : Array[Double] = []
+  for index in 0..<32 {
+    let position = index.to_double() / 31.0
+    let value = if index < 8 {
+      bass_energy * (1.0 - position * 2.0)
+    } else if index < 20 {
+      mid_energy * (1.0 - (position - 0.25) * 0.9)
+    } else {
+      treble_energy * (0.45 + (position - 0.62) * 1.4)
+    }
+    fft.push(value.max(0.0).min(1.0))
+  }
+  AudioFeatures::new(
+    rms=0.24 + 0.12 * phase,
+    peak=0.36 + 0.16 * phase,
+    bass=bass_energy,
+    mid=mid_energy,
+    treble=treble_energy,
+    centroid=0.30 + 0.18 * phase,
+    fft~,
+  )
+}
+
+///|
 test "audio features clamp, copy, and normalize to 32 bins" {
   let fft : Array[Double] = [0.2, 2.0, -1.0, 0.5]
   let features = AudioFeatures::new(
@@ -115,5 +144,31 @@ test "same audio sequence produces the same recorder output" {
   right_visualizer.update(1.0 / 60.0)
   left_visualizer.draw(left)
   right_visualizer.draw(right)
+  assert_eq(left_recorder.snapshot(), right_recorder.snapshot())
+}
+
+///|
+test "fixture-like loop spectrum packets produce deterministic drawing" {
+  let left_recorder = @p5.Recorder::new()
+  let right_recorder = @p5.Recorder::new()
+  let left = @p5.Sketch::new(left_recorder as &@p5.Surface, 960.0, 540.0)
+  let right = @p5.Sketch::new(right_recorder as &@p5.Surface, 960.0, 540.0)
+  let left_visualizer = AudioReactiveVisualizer::new()
+  let right_visualizer = AudioReactiveVisualizer::new()
+  for step in 0..<8 {
+    let phase = (step % 4).to_double() / 4.0
+    left_visualizer.push(test_fixture_features(phase))
+    right_visualizer.push(test_fixture_features(phase))
+    left_visualizer.update(1.0 / 60.0)
+    right_visualizer.update(1.0 / 60.0)
+    left_visualizer.draw(left)
+    right_visualizer.draw(right)
+  }
+  assert_eq(left_visualizer.packet_count(), 8)
+  assert_eq(left_visualizer.frame_count(), 8)
+  assert_eq(left_visualizer.fft_bins(), 32)
+  assert_true(left_visualizer.energy() > 0.0)
+  assert_true(left_visualizer.beat() > 0.5)
+  assert_true(left_visualizer.pulse() > 0.0)
   assert_eq(left_recorder.snapshot(), right_recorder.snapshot())
 }

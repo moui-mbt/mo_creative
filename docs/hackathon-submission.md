@@ -14,7 +14,8 @@ p5-style drawing layer, a host `FrameClock`, an optional platformer motion
 kernel, and fourteen browser examples. MoonBit implements the simulation,
 layout, state, input semantics, and drawing commands. JavaScript is limited to
 browser-host duties such as Canvas2D, Web Audio, `<video>`, image decoding, and
-file export.
+file export, including decoding the self-generated WAV fixture for the audio
+visualizer.
 
 - Repository: <https://github.com/moui-mbt/mo_creative>
 - Showcase: <https://moui-mbt.github.io/mo_creative/>

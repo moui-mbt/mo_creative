@@ -66,6 +66,11 @@ not part of the published `0.1.4` snapshot:
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.
+- Audio Reactive Visualizer adds an optional, example-local self-generated WAV
+  fixture decoded by the browser host with `decodeAudioData` and looped through
+  `AnalyserNode`. The default synth source, synthetic fallback, runtime audio
+  ABI, MoonBit package surface, and showcase URL are unchanged; MoonBit still
+  has no audio decoder or asset loader.
 
 No root or `p5/` public symbol is removed or renamed by this work. The game
 rules live in `examples/yiren_autochess/game`, and the paint layer lives in

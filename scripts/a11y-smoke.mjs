@@ -327,6 +327,7 @@ function structureFailures(entry, structure, focus, skipLink) {
   if (entry.id === "audio-reactive-visualizer") {
     for (const id of [
       "audio-toggle",
+      "audio-source",
       "play-toggle",
       "intensity",
       "palette",

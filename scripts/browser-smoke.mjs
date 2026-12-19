@@ -98,6 +98,11 @@ const mimeTypes = {
   ".gif": "image/gif",
   ".avif": "image/avif",
   ".ico": "image/x-icon",
+  ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
   ".webm": "video/webm",
 };
 
@@ -2015,58 +2020,83 @@ async function inspectP5Playground(page, label) {
 }
 
 async function inspectAudioVisualizer(page, label) {
-  const ui = await page.evaluate(() => {
-    const state = window.__audioReactiveInfo ?? null;
-    const hostLabel = document.querySelector("#host-audio-label");
-    const analysisStatus = document.querySelector("#analysis-status");
-    const audioStatus = document.querySelector("#audio-status");
-    const audioToggle = document.querySelector("#audio-toggle");
-    const playToggle = document.querySelector("#play-toggle");
-    const intensity = document.querySelector("#intensity");
-    const intensityOutput = document.querySelector("#intensity-output");
-    const palette = document.querySelector("#palette");
-    return {
-      state,
-      hostLabel: hostLabel?.textContent?.replace(/\s+/g, " ").trim() ?? "",
-      analysisStatus:
-        analysisStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
-      audioStatus: audioStatus?.textContent?.replace(/\s+/g, " ").trim() ?? "",
-      audioToggle: audioToggle
-        ? {
-            text: audioToggle.textContent?.trim() ?? "",
-            pressed: audioToggle.getAttribute("aria-pressed"),
-          }
-        : null,
-      playToggle: playToggle
-        ? {
-            text: playToggle.textContent?.trim() ?? "",
-            pressed: playToggle.getAttribute("aria-pressed"),
-          }
-        : null,
-      intensity: intensity
-        ? {
-            min: Number(intensity.min),
-            max: Number(intensity.max),
-            step: Number(intensity.step),
-            value: Number(intensity.value),
-          }
-        : null,
-      intensityOutput: intensityOutput?.textContent?.trim() ?? "",
-      paletteValues: palette
-        ? [...palette.options].map(option => option.value)
-        : [],
-    };
-  });
+  const fixtureSourceLabel = "Web Audio AnalyserNode · assets/sample.wav loop";
+  const expectedFixtureBytes = statSync(
+    join(
+      siteDir,
+      "demos",
+      "audio-reactive-visualizer",
+      "assets",
+      "sample.wav",
+    ),
+  ).size;
+  const readAudioUi = () =>
+    page.evaluate(() => {
+      const text = selector =>
+        document
+          .querySelector(selector)
+          ?.textContent?.replace(/\s+/g, " ")
+          .trim() ?? "";
+      const audioToggle = document.querySelector("#audio-toggle");
+      const playToggle = document.querySelector("#play-toggle");
+      const audioSource = document.querySelector("#audio-source");
+      const intensity = document.querySelector("#intensity");
+      const palette = document.querySelector("#palette");
+      return {
+        state: window.__audioReactiveInfo ?? null,
+        hostLabel: text("#host-audio-label"),
+        analysisStatus: text("#analysis-status"),
+        audioStatus: text("#audio-status"),
+        audioToggle: audioToggle
+          ? {
+              text: audioToggle.textContent?.trim() ?? "",
+              pressed: audioToggle.getAttribute("aria-pressed"),
+            }
+          : null,
+        playToggle: playToggle
+          ? {
+              text: playToggle.textContent?.trim() ?? "",
+              pressed: playToggle.getAttribute("aria-pressed"),
+            }
+          : null,
+        audioSourceControl: audioSource
+          ? {
+              value: audioSource.value,
+              values: [...audioSource.options].map(option => option.value),
+              labels: [...audioSource.options].map(
+                option => option.textContent?.trim() ?? "",
+              ),
+            }
+          : null,
+        intensity: intensity
+          ? {
+              min: Number(intensity.min),
+              max: Number(intensity.max),
+              step: Number(intensity.step),
+              value: Number(intensity.value),
+            }
+          : null,
+        intensityOutput: text("#intensity-output"),
+        paletteValues: palette
+          ? [...palette.options].map(option => option.value)
+          : [],
+      };
+    });
+
+  const ui = await readAudioUi();
   if (!ui.state) {
     fail(`${label}: audio state was not published`);
   }
   if (!ui.state.ready || ui.state.error) {
     fail(`${label}: audio visualizer was not ready: ${JSON.stringify(ui.state)}`);
   }
+  const hostLabel = ui.hostLabel.toLowerCase();
   if (
-    !ui.hostLabel.toLowerCase().includes("web audio fft") ||
-    !ui.hostLabel.toLowerCase().includes("runtime abi") ||
-    !ui.hostLabel.toLowerCase().includes("no moonbit decoder")
+    !hostLabel.includes("web audio fft") ||
+    !hostLabel.includes("runtime abi") ||
+    !hostLabel.includes("no moonbit decoder") ||
+    !hostLabel.includes("decodeaudiodata") ||
+    !hostLabel.includes("assets/sample.wav loop")
   ) {
     fail(`${label}: host Web Audio boundary label is missing`);
   }
@@ -2089,6 +2119,18 @@ async function inspectAudioVisualizer(page, label) {
     fail(`${label}: playback toggle is missing or does not start playing`);
   }
   if (
+    !ui.audioSourceControl ||
+    JSON.stringify(ui.audioSourceControl.values) !==
+      JSON.stringify(["synth", "fixture"]) ||
+    ui.audioSourceControl.value !== "synth" ||
+    ui.audioSourceControl.labels.some(labelText => !labelText)
+  ) {
+    fail(
+      `${label}: audio source selector is missing or unexpected: ` +
+        JSON.stringify(ui.audioSourceControl),
+    );
+  }
+  if (
     !ui.intensity ||
     ui.intensity.min !== 0.25 ||
     ui.intensity.max !== 2.5 ||
@@ -2102,31 +2144,154 @@ async function inspectAudioVisualizer(page, label) {
   if (JSON.stringify(ui.paletteValues) !== JSON.stringify(["0", "1", "2"])) {
     fail(`${label}: palette selector does not expose three palettes`);
   }
+  if (
+    ui.state.audioSource !== "synth" ||
+    ui.state.fixtureState !== "idle" ||
+    ui.state.fixtureDecoded !== false ||
+    ui.state.fixtureBytes !== 0 ||
+    ui.state.fixtureFetches !== 0 ||
+    ui.state.fixturePlaying !== false ||
+    ui.state.fixtureLoop !== false
+  ) {
+    fail(
+      `${label}: audio fixture should stay untouched before selection: ` +
+        JSON.stringify({
+          audioSource: ui.state.audioSource,
+          fixtureState: ui.state.fixtureState,
+          fixtureDecoded: ui.state.fixtureDecoded,
+          fixtureBytes: ui.state.fixtureBytes,
+          fixtureFetches: ui.state.fixtureFetches,
+          fixturePlaying: ui.state.fixturePlaying,
+          fixtureLoop: ui.state.fixtureLoop,
+        }),
+    );
+  }
+
+  await page.locator("#audio-source").selectOption("fixture");
+  await page.waitForFunction(
+    () => window.__audioReactiveInfo?.audioSource === "fixture",
+    null,
+    { timeout: 5_000 },
+  );
+  const fixtureSelected = await readAudioUi();
+  if (
+    fixtureSelected.state.audioSource !== "fixture" ||
+    fixtureSelected.state.fixtureState !== "idle" ||
+    fixtureSelected.state.fixtureDecoded !== false ||
+    fixtureSelected.state.fixtureBytes !== 0 ||
+    fixtureSelected.state.fixtureFetches !== 0 ||
+    fixtureSelected.state.fixturePlaying !== false ||
+    fixtureSelected.state.lastFeature?.source !== "synthetic fallback" ||
+    fixtureSelected.audioSourceControl?.value !== "fixture"
+  ) {
+    fail(
+      `${label}: selecting the fixture before enabling sound changed decode state: ` +
+        JSON.stringify({
+          state: fixtureSelected.state,
+          audioSourceControl: fixtureSelected.audioSourceControl,
+        }),
+    );
+  }
+  if (
+    !fixtureSelected.audioStatus.toLowerCase().includes("assets/sample.wav") ||
+    !fixtureSelected.audioStatus.toLowerCase().includes("decodeaudiodata")
+  ) {
+    fail(`${label}: fixture selection status does not describe lazy decoding`);
+  }
 
   await page.locator("#audio-toggle").click();
   await page.waitForFunction(
-    () => window.__audioReactiveInfo?.audioEnabled === true,
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioEnabled === true &&
+        state.audioSource === "fixture" &&
+        state.fixtureState === "decoded" &&
+        state.fixtureDecoded === true &&
+        state.fixturePlaying === true &&
+        state.fixtureLoop === true &&
+        state.lastFeature?.source ===
+          "Web Audio AnalyserNode · assets/sample.wav loop"
+      );
+    },
     null,
     { timeout: 8_000 },
   );
   await page.waitForFunction(
-    () => window.__audioReactiveInfo?.lastFeature?.source === "Web Audio AnalyserNode",
+    () => {
+      const feature = window.__audioReactiveInfo?.lastFeature;
+      return (
+        feature?.source === "Web Audio AnalyserNode · assets/sample.wav loop" &&
+        Number.isFinite(feature.rms) &&
+        Number.isFinite(feature.bass) &&
+        Number.isFinite(feature.mid) &&
+        Number.isFinite(feature.treble) &&
+        feature.rms > 0.01 &&
+        feature.bass > 0.01 &&
+        feature.mid > 0.005 &&
+        feature.treble > 0.001
+      );
+    },
     null,
     { timeout: 8_000 },
   );
-  const enabled = await page.evaluate(() => window.__audioReactiveInfo);
-  if (enabled.audioMode !== "web-audio" || enabled.contextState !== "running") {
-    fail(`${label}: Web Audio did not start in the expected running mode: ${JSON.stringify(enabled)}`);
+  const enabledUi = await readAudioUi();
+  const enabled = enabledUi.state;
+  if (
+    enabled.audioMode !== "web-audio" ||
+    enabled.contextState !== "running" ||
+    enabled.audioSource !== "fixture" ||
+    enabled.fixtureState !== "decoded" ||
+    enabled.fixtureDecoded !== true ||
+    enabled.fixtureBytes !== expectedFixtureBytes ||
+    enabled.contextSampleRate < 8000 ||
+    enabled.fixtureSampleRate !== enabled.contextSampleRate ||
+    enabled.fixtureChannels !== 1 ||
+    Math.abs(enabled.fixtureDuration - 2) > 0.02 ||
+    enabled.fixtureLoop !== true ||
+    enabled.fixturePlaying !== true ||
+    enabled.fixtureFetches !== 1 ||
+    enabled.lastFeature?.source !== fixtureSourceLabel ||
+    enabled.audioError
+  ) {
+    fail(
+      `${label}: Web Audio fixture path did not start cleanly: ` +
+        JSON.stringify(enabled),
+    );
   }
-  const enabledToggle = await page.evaluate(() => {
-    const toggle = document.querySelector("#audio-toggle");
-    return {
-      text: toggle?.textContent?.trim() ?? "",
-      pressed: toggle?.getAttribute("aria-pressed"),
-    };
-  });
-  if (enabledToggle.pressed !== "true" || enabledToggle.text !== "静音") {
+  if (
+    enabled.analyserCalls < 1 ||
+    !Number.isFinite(enabled.lastFeature.rms) ||
+    enabled.lastFeature.rms < 0 ||
+    enabled.lastFeature.rms > 1 ||
+    enabled.lastFeature.rms <= 0.01 ||
+    enabled.lastFeature.bass <= 0.01 ||
+    enabled.lastFeature.bass > 1 ||
+    enabled.lastFeature.mid < 0 ||
+    enabled.lastFeature.mid > 1 ||
+    enabled.lastFeature.treble < 0 ||
+    enabled.lastFeature.treble > 1
+  ) {
+    fail(
+      `${label}: fixture features were not normalized or analysed: ` +
+        JSON.stringify(enabled.lastFeature),
+    );
+  }
+  if (enabledUi.audioToggle.pressed !== "true" || enabledUi.audioToggle.text !== "静音") {
     fail(`${label}: audio toggle did not expose the enabled state`);
+  }
+  if (
+    !enabledUi.audioStatus.toLowerCase().includes("assets/sample.wav loop") ||
+    !enabledUi.audioStatus.toLowerCase().includes("decoded") ||
+    !enabledUi.analysisStatus.includes(fixtureSourceLabel)
+  ) {
+    fail(
+      `${label}: enabled fixture status does not identify decode/loop: ` +
+        JSON.stringify({
+          audioStatus: enabledUi.audioStatus,
+          analysisStatus: enabledUi.analysisStatus,
+        }),
+    );
   }
 
   await page.locator("#play-toggle").click();
@@ -2194,14 +2359,207 @@ async function inspectAudioVisualizer(page, label) {
     { timeout: 5_000 },
   );
 
+  await page.locator("#audio-source").selectOption("synth");
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioSource === "synth" &&
+        state.fixturePlaying === false &&
+        state.fixtureLoop === false &&
+        state.lastFeature?.source === "Web Audio AnalyserNode"
+      );
+    },
+    null,
+    { timeout: 5_000 },
+  );
+  const synthSwitchUi = await readAudioUi();
+  if (
+    synthSwitchUi.state.audioEnabled !== true ||
+    synthSwitchUi.state.audioMode !== "web-audio" ||
+    synthSwitchUi.state.contextState !== "running" ||
+    synthSwitchUi.state.fixtureState !== "decoded" ||
+    synthSwitchUi.state.fixtureDecoded !== true ||
+    synthSwitchUi.state.fixtureBytes !== expectedFixtureBytes ||
+    synthSwitchUi.state.fixtureFetches !== 1 ||
+    synthSwitchUi.state.fixturePlaying !== false ||
+    synthSwitchUi.state.fixtureLoop !== false ||
+    synthSwitchUi.audioSourceControl?.value !== "synth" ||
+    !synthSwitchUi.audioStatus.toLowerCase().includes(
+      "oscillator + seeded noise",
+    )
+  ) {
+    fail(
+      `${label}: switching back to oscillator/noise did not stop the fixture loop: ` +
+        JSON.stringify(synthSwitchUi),
+    );
+  }
+
+  await page.locator("#audio-source").selectOption("fixture");
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioSource === "fixture" &&
+        state.fixturePlaying === true &&
+        state.fixtureLoop === true &&
+        state.lastFeature?.source ===
+          "Web Audio AnalyserNode · assets/sample.wav loop"
+      );
+    },
+    null,
+    { timeout: 5_000 },
+  );
+  const fixtureAgainUi = await readAudioUi();
+  if (
+    fixtureAgainUi.state.fixtureFetches !== 1 ||
+    fixtureAgainUi.state.fixtureBytes !== expectedFixtureBytes ||
+    fixtureAgainUi.state.fixturePlaying !== true ||
+    fixtureAgainUi.state.fixtureLoop !== true ||
+    fixtureAgainUi.state.audioEnabled !== true
+  ) {
+    fail(
+      `${label}: cached fixture did not restart its loop cleanly: ` +
+        JSON.stringify(fixtureAgainUi.state),
+    );
+  }
+
+  await page.locator("#audio-toggle").click();
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioEnabled === false &&
+        state.fixturePlaying === false &&
+        state.lastFeature?.source === "synthetic fallback"
+      );
+    },
+    null,
+    { timeout: 5_000 },
+  );
+  const mutedUi = await readAudioUi();
+  if (
+    mutedUi.state.audioMode !== "web-audio-muted" ||
+    mutedUi.state.contextState !== "running" ||
+    mutedUi.state.audioSource !== "fixture" ||
+    mutedUi.state.fixtureState !== "decoded" ||
+    mutedUi.state.fixtureDecoded !== true ||
+    mutedUi.state.fixtureBytes !== expectedFixtureBytes ||
+    mutedUi.state.fixtureFetches !== 1 ||
+    mutedUi.state.fixturePlaying !== false ||
+    mutedUi.state.fixtureLoop !== false ||
+    mutedUi.state.lastFeature?.source !== "synthetic fallback" ||
+    mutedUi.audioToggle?.pressed !== "false" ||
+    mutedUi.audioToggle?.text !== "启用声音" ||
+    !mutedUi.audioStatus.toLowerCase().includes("synthetic fallback")
+  ) {
+    fail(
+      `${label}: mute did not stop fixture playback or restore fallback: ` +
+        JSON.stringify(mutedUi),
+    );
+  }
+
+  await page.locator("#audio-toggle").click();
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioEnabled === true &&
+        state.fixturePlaying === true &&
+        state.fixtureLoop === true &&
+        state.lastFeature?.source ===
+          "Web Audio AnalyserNode · assets/sample.wav loop"
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const resumedUi = await readAudioUi();
+  if (
+    resumedUi.state.audioMode !== "web-audio" ||
+    resumedUi.state.contextState !== "running" ||
+    resumedUi.state.audioSource !== "fixture" ||
+    resumedUi.state.fixtureFetches !== 1 ||
+    resumedUi.state.fixtureBytes !== expectedFixtureBytes ||
+    resumedUi.state.fixtureLoop !== true ||
+    resumedUi.state.fixturePlaying !== true ||
+    resumedUi.audioToggle?.pressed !== "true" ||
+    resumedUi.audioToggle?.text !== "静音" ||
+    !resumedUi.audioStatus.toLowerCase().includes("assets/sample.wav loop")
+  ) {
+    fail(
+      `${label}: re-enabling audio did not restart the cached fixture loop: ` +
+        JSON.stringify(resumedUi),
+    );
+  }
+
   return {
     initial: ui,
+    fixtureSelectedBeforeEnable: {
+      audioSource: fixtureSelected.state.audioSource,
+      fixtureState: fixtureSelected.state.fixtureState,
+      fixtureBytes: fixtureSelected.state.fixtureBytes,
+      fixtureFetches: fixtureSelected.state.fixtureFetches,
+      lastFeatureSource: fixtureSelected.state.lastFeature?.source ?? "",
+      audioStatus: fixtureSelected.audioStatus,
+    },
     enabled: {
       audioMode: enabled.audioMode,
       contextState: enabled.contextState,
+      contextSampleRate: enabled.contextSampleRate,
       audioPackets: enabled.audioPackets,
       featurePackets: enabled.featurePackets,
       fftBins: enabled.fftBins,
+      audioSource: enabled.audioSource,
+      fixtureState: enabled.fixtureState,
+      fixtureDecoded: enabled.fixtureDecoded,
+      fixtureBytes: enabled.fixtureBytes,
+      fixtureSampleRate: enabled.fixtureSampleRate,
+      fixtureChannels: enabled.fixtureChannels,
+      fixtureDuration: enabled.fixtureDuration,
+      fixtureLoop: enabled.fixtureLoop,
+      fixturePlaying: enabled.fixturePlaying,
+      fixtureFetches: enabled.fixtureFetches,
+      lastFeatureSource: enabled.lastFeature?.source ?? "",
+      analysisStatus: enabledUi.analysisStatus,
+      audioStatus: enabledUi.audioStatus,
+    },
+    sourceSwitch: {
+      synth: {
+        audioSource: synthSwitchUi.state.audioSource,
+        fixturePlaying: synthSwitchUi.state.fixturePlaying,
+        fixtureLoop: synthSwitchUi.state.fixtureLoop,
+        fixtureFetches: synthSwitchUi.state.fixtureFetches,
+        lastFeatureSource: synthSwitchUi.state.lastFeature?.source ?? "",
+      },
+      fixtureAgain: {
+        audioSource: fixtureAgainUi.state.audioSource,
+        fixturePlaying: fixtureAgainUi.state.fixturePlaying,
+        fixtureLoop: fixtureAgainUi.state.fixtureLoop,
+        fixtureFetches: fixtureAgainUi.state.fixtureFetches,
+        lastFeatureSource: fixtureAgainUi.state.lastFeature?.source ?? "",
+      },
+    },
+    muteAndResume: {
+      muted: {
+        audioEnabled: mutedUi.state.audioEnabled,
+        audioMode: mutedUi.state.audioMode,
+        fixturePlaying: mutedUi.state.fixturePlaying,
+        fixtureLoop: mutedUi.state.fixtureLoop,
+        fixtureFetches: mutedUi.state.fixtureFetches,
+        lastFeatureSource: mutedUi.state.lastFeature?.source ?? "",
+        audioToggle: mutedUi.audioToggle,
+      },
+      resumed: {
+        audioEnabled: resumedUi.state.audioEnabled,
+        audioMode: resumedUi.state.audioMode,
+        contextState: resumedUi.state.contextState,
+        fixturePlaying: resumedUi.state.fixturePlaying,
+        fixtureLoop: resumedUi.state.fixtureLoop,
+        fixtureFetches: resumedUi.state.fixtureFetches,
+        lastFeatureSource: resumedUi.state.lastFeature?.source ?? "",
+        audioToggle: resumedUi.audioToggle,
+      },
     },
     intensityCanvasChanged: afterIntensity.hash !== frozenFrame.hash,
     paletteCanvasChanged: afterPalette.hash !== beforePalette.hash,
