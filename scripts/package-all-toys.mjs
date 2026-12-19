@@ -21,7 +21,6 @@ const packages = [
   ["audio_reactive", "Audio Reactive Visualizer", "audio-reactive-visualizer"],
   ["p5_playground", "P5 Playground", "p5-playground"],
   ["platformer_lab", "Platformer Lab", "platformer-lab"],
-  ["yiren_autochess", "Yiren Autochess", "yiren-autochess"],
 ];
 
 function fail(message) {

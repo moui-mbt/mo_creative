@@ -7,7 +7,7 @@ GitHub release. `0.1.3` is a mooncakes-only audio snapshot with no
 [GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4),
 and the [mooncakes](https://mooncakes.io/moui-mbt/mo_creative) version were all
 published on 2026-12-18 for a thirteen-entry snapshot. The current `main` line
-adds Yiren Autochess as the fourteenth entry. See [`install.md`](install.md) for checkout,
+keeps the same thirteen-entry showcase. See [`install.md`](install.md) for checkout,
 workspace, and registry setup.
 
 ## Package map
@@ -33,8 +33,6 @@ workspace, and registry setup.
 | `moui-mbt/mo_creative/examples/typography_playground/sketch` | Host-measured typography parameters, line layout, and display state | [`examples/typography_playground/sketch/pkg.generated.mbti`](../examples/typography_playground/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/audio_reactive/sketch` | Host audio feature state, visualizer, and deterministic drawing | [`examples/audio_reactive/sketch/pkg.generated.mbti`](../examples/audio_reactive/sketch/pkg.generated.mbti) |
 | `moui-mbt/mo_creative/examples/p5_playground/sketch` | Four switchable p5-style sketches and their demo state | [`examples/p5_playground/sketch/pkg.generated.mbti`](../examples/p5_playground/sketch/pkg.generated.mbti) |
-| `moui-mbt/mo_creative/examples/yiren_autochess/game` | Yiren Autochess rules, content, economy, combat, AI, flow, snapshot, and layout | [`examples/yiren_autochess/game/pkg.generated.mbti`](../examples/yiren_autochess/game/pkg.generated.mbti) |
-| `moui-mbt/mo_creative/examples/yiren_autochess/paint` | Yiren Autochess p5 ink-and-talisman presentation and deterministic paint tests | [`examples/yiren_autochess/paint/pkg.generated.mbti`](../examples/yiren_autochess/paint/pkg.generated.mbti) |
 
 The examples are maintained as runnable reference packages. They are tested and
 kept buildable, but they are not a promise that their internal layout will never
@@ -454,7 +452,7 @@ This capability returns a calendar key only. It does not derive daily seeds,
 run timers, or persist records; games own daily seed derivation and
 persistence. Pages that never call `local_date_key()` are unchanged: adding
 the unused import does not alter logical size, DPR, lifecycle keys, historical
-defaults, or any of the 14 showcase entries.
+defaults, or any of the 13 showcase entries.
 
 ### Browser runtime attributes
 
@@ -471,10 +469,10 @@ own `<script>` tag:
 | `data-ambient-score` | empty (off) | Non-empty string opts into the procedural pentatonic ambient score |
 
 `data-run-when-reduced` is also available for pages that must keep a static
-frame painted under reduced motion. Yiren Autochess sets explicit 1280×720,
-DPR 1.5, lifecycle `__yirenLifecycleState`, and game-state
-`__yirenAutochessState`. Toys that omit the new attributes keep their existing
-960×540 / DPR 2 / `"running"` lifecycle behavior.
+frame painted under reduced motion. A page that needs a larger logical surface
+can set explicit `data-logical-width`/`data-logical-height` and a DPR cap, and
+choose distinct lifecycle and game-state keys. Toys that omit the new attributes
+keep their existing 960×540 / DPR 2 / `"running"` lifecycle behavior.
 
 ### Runtime ABI, diagnostics, and opt-in CSS
 
@@ -530,7 +528,7 @@ size/aspect, pointer mapping, 960×540 default surface, DPR defaults,
 `"running"` lifecycle, and existing showcase sizing. The runtime still defines
 the ABI, including the unused `local_date_key` import, and publishes passive
 diagnostics and CSS custom properties, but it never resizes or relayouts a
-page and the unused date import has no effect unless the page opts in. All 14
+page and the unused date import has no effect unless the page opts in. All 13
 showcase URLs, ids, titles, and default behavior remain unchanged.
 
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
@@ -804,13 +802,10 @@ Each game has an independent rules package and a Toy composition root:
 | Star Merge | `examples/star_merge/game/` | [`pkg.generated.mbti`](../examples/star_merge/game/pkg.generated.mbti) | `examples/star_merge/toy_wasm/main.mbt` |
 | Meteor Break | `examples/meteor_break/game/` | [`pkg.generated.mbti`](../examples/meteor_break/game/pkg.generated.mbti) | `examples/meteor_break/toy_wasm/main.mbt` |
 | Moon Snake | `examples/moon_snake/game/` | [`pkg.generated.mbti`](../examples/moon_snake/game/pkg.generated.mbti) | `examples/moon_snake/toy_wasm/main.mbt` |
-| Yiren Autochess | `examples/yiren_autochess/game/` | [`pkg.generated.mbti`](../examples/yiren_autochess/game/pkg.generated.mbti) | `examples/yiren_autochess/toy_wasm/main.mbt` |
 
-Yiren Autochess also has a p5-only presentation package at
-`examples/yiren_autochess/paint/`; it imports `game/` and `p5/` but owns no
-rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`, and
-`auto_deploy` are example-level APIs documented in
-[`yiren-autochess.md`](yiren-autochess.md), not additions to the root package.
+The 《异人棋局·一人之下》 autochess (game rules, p5 paint, snapshot, and Toy
+entry) now lives in the separate private repository
+`wzzc-dev/yiren-autochess`; it is not part of this public package map.
 
 The shared Canvas2D surface is `examples/browser_canvas/`, and
 `examples/browser_canvas/runtime.js` is the single browser runtime used by every

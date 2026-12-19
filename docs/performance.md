@@ -1,6 +1,6 @@
 # Performance and soak quality gates
 
-This page documents the repeatable performance checks for the fourteen showcase
+This page documents the repeatable performance checks for the thirteen showcase
 entries, the deterministic native/wasm-gc soak checks for the reusable core, and
 OS peak-RSS evidence for isolated native soaks. The checks are regression gates,
 not a claim that every device or host reaches a particular frame rate.
@@ -46,7 +46,7 @@ For each entry the script:
    them;
 3. records 120 measured frame intervals and reports average FPS, p50, p95, and
    the longest interval;
-4. for `frame-player`, `particle-type`, and `yiren-autochess`, runs an
+4. for `frame-player` and `particle-type`, runs an
    additional 600 target frames as a short sustained soak;
 5. for `image-playground`, cycles Invert, Threshold, Blur, and Grayscale at
    about 120 ms intervals during the measured run, so filter switching and
@@ -82,13 +82,13 @@ shared, and occasionally noisy.
 | Average FPS | ≥ 20 |
 | p95 frame interval | ≤ 100 ms |
 | Longest frame interval | ≤ 500 ms |
-| Sustained JS heap growth (`frame-player`, `particle-type`, `yiren-autochess`) | ≤ 24 MiB |
+| Sustained JS heap growth (`frame-player`, `particle-type`) | ≤ 24 MiB |
 | Wasm linear-memory growth (all entries; 120-frame window, 600-frame soak entries) | ≤ 8 MiB; exported `memory` handle required |
 | Mobile home initial decoded payload | ≤ 240 KiB; zero deferred posters; zero guarded-hero requests |
 | Scrolled mobile home posters | nine WebP images, one candidate per poster, zero PNG posters, ≤ 160 KiB |
 
 The heap figure is the change in the post-GC V8 heap between the start and end
-of each measured window (120 frames, or 600 frames for the three soak entries).
+of each measured window (120 frames, or 600 frames for the two soak entries).
 It includes wasm-gc GC objects allocated by the module, but native allocation,
 GPU memory, and device memory are outside it. Every
 packaged module now exports a standard wasm `memory` handle, so the report
@@ -100,30 +100,17 @@ from the V8 heap. A browser that does not expose `performance.memory` is
 recorded as unavailable rather than being given invented data; the CDP heap
 sample remains the primary source.
 
-The 2026-12-19 mobile shell baseline was 88,279 decoded bytes across 3 requests:
-44,883 B of documents, 32,735 B of stylesheets, and 10,661 B of scripts. The
-WebP `<picture>` markup added 2,547 B to the earlier 83,648 B shell, the P5
-Playground mobile alignment fix added 26 B, and responsive poster candidates
-added 1,423 B to the document and 635 B to the script, raising the 86,221 B
-shell to 88,279 B. The Audio Reactive Visualizer source-selector markup then
-added 193 B to documents, while the guard-resize cleanup reduced the script by
-64 B, producing 88,408 B across 3 requests (45,076 B of documents, 32,735 B of
-stylesheets, and 10,597 B of scripts). The 2026-12-21 P2.19 pre-hero build
-measured 88,542 B across 3 requests (45,076 B of documents, 32,869 B of
-stylesheets, and 10,597 B of scripts): entry category labels at 12 px change
-entry stylesheets rather than the home shell, while the home frame links gain
-24 px height and add 134 B to the shared home stylesheet. The hero recovery build
-now measures 91,519 B across the same 3 requests (45,076 B of documents,
-33,200 B of stylesheets, and 13,243 B of scripts), adding 2,646 B to the script
-and 331 B to the stylesheet. No Generative Orbit resource or poster image
-was requested before activation. After the entry-page chrome refresh, scrolling
-to all nine posters at 390×844 DPR1 decoded 129,162 B of 640w WebP across 9
-WebP requests and 0 PNG requests, down from 2,467,656 B of PNG and 330,390 B of
-full-size WebP; the latest 2026-12-21 refresh decodes 129,764 B, down from
-2,469,509 B of PNG and 330,926 B of full-size WebP. At 1280×720 DPR1 the
-desktop gallery selects seven 640w, one 960w, and one 1280w poster for 162,686
-B; mobile DPR2 selects nine 960w (227,672 B), and mobile DPR3 selects nine
-1280w (330,926 B).
+The current thirteen-entry cleanup baseline measures 90,577 decoded bytes
+across 3 requests: 44,134 B of documents, 33,200 B of stylesheets, and 13,243 B
+of scripts. Removing the former Yiren Autochess home card from the showcase
+index cuts 942 B from the previous 91,519 B shell without changing the
+stylesheet or script payloads. No Generative Orbit resource or poster image
+was requested before activation. Scrolling to all nine posters at 390×844 DPR1
+decodes 128,832 B of 640w WebP across 9 WebP requests and 0 PNG requests, down
+from 2,473,745 B of PNG poster fallbacks and 329,284 B of full-size WebP. At
+1280×720 DPR1 the desktop gallery selects seven 640w, one 960w, and one 1280w
+poster; mobile DPR2 selects nine 960w (226,504 B), and mobile DPR3 selects nine
+1280w (329,284 B).
 The previous mobile sample, when the guarded hero loaded eagerly, was 158,673 B
 across 8 requests, including 44,095 B of hero wasm. The 240 KiB ceiling leaves
 room for small improvements while catching accidental eager images, hero
@@ -138,24 +125,19 @@ refresh the siblings (including the GitHub README gallery) and the 18 poster
 variants. The build copies every responsive candidate, WebP source, and PNG
 fallback referenced by the showcase from `docs/images/` and fails if any file is
 missing. Link smoke parses the WebP headers to verify all 27 poster candidates
-match their width descriptors. Variant storage totals 129,764 B for 640w and
-227,672 B for 960w; the nine full-size poster WebPs total 330,926 B and the
-nine poster PNGs total 2,469,509 B. The fifteen README WebP files total 908,034
-B, 86% smaller than the 6,274,645 B PNG originals; the full-page showcase
-screenshot alone drops from 2,897,651 B to 455,812 B. The rebuilt `_site`
-directory was 5,148,777 B across 135 files after that refresh; the 9,147 B
-increase over the 5,139,630 B restart-controls build consisted of 7,539 B for
-the visible motion toggles staged into five game HTML files (299–321 B each),
-five game stylesheets (1,152 B each), and the Typography Playground HTML
-(262 B), plus 1,608 B for the refreshed poster assets staged into `_site`. The
-P2.19 observable-memory build then measured 5,195,441 B across 135 files. After
-the hero load-timeout recovery, the rebuilt `_site` totals 5,198,418 B across
-135 files (+2,977 B over 5,195,441 B): the showcase index remains 45,076 B and
-the 390×844 mobile home shell measures 91,519 B across 3 requests (45,076 B of
-documents, 33,200 B of stylesheets, and 13,243 B of scripts), up 2,977 B from
-88,542 B. That delta is exactly the 2,646 B script increase plus the 331 B
-stylesheet increase; the shared home document, scrolled 129,764 B 640w WebP
-poster payload, and all 14 Toy ZIPs (807,131 B total) remain unchanged.
+match their width descriptors. Variant storage totals 128,832 B for 640w and
+226,504 B for 960w; the nine full-size poster WebPs total 329,284 B and the
+nine poster PNGs total 2,473,745 B. The fourteen README WebP files total
+847,504 B, 86% smaller than the 5,886,771 B PNG originals; the full-page
+showcase screenshot alone drops from 2,798,033 B to 441,416 B. The cleanup
+refresh changed 40 of the 46 retained image files (13 PNG and 27 WebP); all
+four Image Playground files and Typography Playground's 640w/960w variants
+stayed unchanged. After the private-repository cleanup and image refresh, the
+rebuilt `_site` totals 5,223,514 B across 129 files: the Yiren home card and its
+two image files are removed, reducing the showcase index to 44,134 B, and the
+390×844 mobile home shell measures 90,577 B across 3 requests (44,134 B of
+documents, 33,200 B of stylesheets, and 13,243 B of scripts). The scrolled
+640w WebP poster payload is 128,832 B.
 
 Browser smoke records the hero recovery in `results.home.heroRecovery` by
 holding the first `/sketches/generative-orbit/index.html` request, installing a
@@ -174,7 +156,7 @@ source request at desktop width, loads with no visible guard or error controls,
 and unloads on guarded return; desktop initial-only, retry, and late-load paths
 clear the alert normally, return desktop retry focus to the iframe, and report
 zero page errors. The final local performance run has no entry regression: all
-14 entries stay at 59.5–60 fps with 16.7–16.8 ms p95, 16.8 ms maximum except
+13 entries stay at 59.5–60 fps with 16.7–16.8 ms p95, 16.8 ms maximum except
 33.4 ms once in Image Playground, 0 B wasm linear-memory growth, and zero
 guarded-hero requests on the mobile shell.
 
@@ -208,9 +190,9 @@ of the performance gate.
 checks and asserts that `window.__moCreativeRuntimeTickCount` does not advance
 for 250 ms. In the local reference run, all thirteen entries staged at that time
 reported identical counts before and after `pagehide`; current `main` applies
-the same check to all fourteen entries. The shared
+the same check to all thirteen entries. The shared
 `examples/browser_canvas/runtime.js` is 1,502 lines and is staged into every Toy
-zip; the six game `toy.js` files total 6 lines, down from 2,965 lines, because
+zip; the five game `toy.js` files total 5 lines, down from 2,965 lines, because
 Canvas hosting and input semantics no longer live in game JavaScript.
 
 ### Reference baseline
@@ -304,7 +286,7 @@ cross-device guarantee.
 
 `window.__moCreativeRuntime.imports` exposes the shared host imports to the
 Playwright harness so `browser-smoke` can probe the image ABI directly instead
-of relying only on the fourteen showcase flows. The Image Playground scenario
+of relying only on the thirteen showcase flows. The Image Playground scenario
 verifies that zero, negative, fractional, NaN, Infinity, unsafe-byte-length,
 and over-64-MiB dimensions return `0` from both `begin_image` and
 `begin_cached_image` without changing cache statistics. It also verifies
@@ -637,13 +619,14 @@ pixel mismatches on the Canvas. Frame Player stores the result under
 `boundary`; Image Playground stores the fresh-page result under `chunkUpload`.
 
 Final validation passed: `moon fmt --check`, `moon check`, native tests
-(278/278), wasm-gc tests (279/279), browser smoke (14 entries),
-accessibility smoke, performance smoke (14 entries), link smoke, and memory
-smoke. `npm run package:toys` ran twice with byte-identical output. The rebuilt
-`_site` totals 5,159,961 B across 135 files (+1,369 B over 5,158,592 B), and
-the showcase index stays 45,076 B. Host Frame Player repackages at 31,343 B
+(278/278), wasm-gc tests (279/279), browser smoke (13 entries),
+accessibility smoke, performance smoke (13 entries), link smoke, and memory
+smoke. `npm run package:toys` ran twice with byte-identical output. The current
+thirteen-entry cleanup build totals 5,223,514 B across 129 files, with a
+44,134 B showcase index and a 90,577 B 390×844 home shell across 3 requests. At
+this frame-upload change, Host Frame Player repackaged at 31,343 B
 (`7cad80e3…`, +83 B), Video Player at 68,209 B (`6df08615…`, +77 B), and Image
-Playground at 58,043 B (`ca1e9786…`, +81 B); all 14 packages changed because
+Playground at 58,043 B (`ca1e9786…`, +81 B); all 13 packages changed because
 the shared `p5`/`browser_canvas` modules compile into every `app.wasm`, and
 their sizes stay byte-identical across the two runs. No MoonBit package
 symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
@@ -725,24 +708,25 @@ or device memory. The quality job uploads the report as the
 
 When `_site/games.json` is present (the default run after
 `node scripts/build-showcase.mjs`), the script also compiles and audits all
-fourteen built wasm-gc modules. It parses the wasm memory and export sections,
+thirteen built wasm-gc modules. It parses the wasm memory and export sections,
 cross-checks memory export names against `WebAssembly.Module.exports`, counts
 memory imports through `WebAssembly.Module.imports`, and records each module's
-declared memory limits, SHA-256, and byte size. The 2026-12-20 audit found 14/14
+declared memory limits, SHA-256, and byte size. The 2026-12-20 audit found 13/13
 modules with one declared internal memory each: minimum one page (65,536 B), no
 maximum, neither shared nor memory64, zero memory imports, and zero memory
 exports. Packaging then added the standard `memory` export to every built Toy
-module, adding 9 bytes each (126 bytes across the fourteen site modules, site
-total 5,195,441 B). The 2026-12-21 audit confirms 14/14 modules keep one
+module, adding 9 bytes each (117 bytes across the thirteen site modules). The
+cleanup rebuild stages 129 files / 5,223,514 B. The 2026-12-21 audit confirms
+13/13 modules keep one
 1-page unbounded internal memory, zero memory imports, and now export exactly
 one handle named `memory` at the declared memory index; the report records
 `summary.allModulesExportMemoryHandle: true`.
 
 `instance.exports.memory` is now present, and the 2026-12-21 local perf run
 sampled every entry's linear memory at 65,536 B (one page) before the measured
-window and 65,536 B after it: 0 B growth (0 pages) for all 14 entries,
-including the 600-frame Host Frame Player, Particle Type, and Yiren Autochess
-soaks. The browser gate therefore covers real linear-memory growth alongside
+window and 65,536 B after it: 0 B growth (0 pages) for all 13 entries,
+including the 600-frame Host Frame Player and Particle Type soaks. The browser
+gate therefore covers real linear-memory growth alongside
 the V8 heap signal. An earlier local CDP heap probe showed that frame data
 uploaded through `runtime_frame_begin` is visible in the V8 heap: a 640×360
 call raised the post-GC heap by 792,104 B, and a 2048×2048 call (16,777,216

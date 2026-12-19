@@ -39,7 +39,6 @@ const expectedEntries = [
   ["typography-playground", "./demos/typography-playground/index.html"],
   ["audio-reactive-visualizer", "./demos/audio-reactive-visualizer/index.html"],
   ["platformer-lab", "./games/platformer-lab/index.html"],
-  ["yiren-autochess", "./games/yiren-autochess/index.html"],
 ];
 
 export function fail(message) {

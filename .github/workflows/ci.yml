@@ -86,8 +86,6 @@ jobs:
             examples/audio_reactive/sketch \
             examples/platformer_lab/game \
             examples/platformer_lab/sketch \
-            examples/yiren_autochess/game \
-            examples/yiren_autochess/paint \
             examples/p5_playground/sketch
           do
             echo "::group::moon test $pkg --target native"
@@ -115,8 +113,6 @@ jobs:
             examples/audio_reactive/sketch \
             examples/platformer_lab/game \
             examples/platformer_lab/sketch \
-            examples/yiren_autochess/game \
-            examples/yiren_autochess/paint \
             examples/p5_playground/sketch
           do
             echo "::group::moon test $pkg --target wasm-gc"
@@ -304,8 +300,6 @@ jobs:
             examples/audio_reactive/sketch \
             examples/platformer_lab/game \
             examples/platformer_lab/sketch \
-            examples/yiren_autochess/game \
-            examples/yiren_autochess/paint \
             examples/p5_playground/sketch
           do
             moon test "$pkg" --target native

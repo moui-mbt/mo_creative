@@ -21,7 +21,6 @@ const SOAK_FRAMES = 600;
 const LONG_RUN_IDS = new Set([
   "frame-player",
   "particle-type",
-  "yiren-autochess",
 ]);
 const INTERACTION_IDS = new Set(["image-playground", "typography-playground"]);
 const THRESHOLDS = {

@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the fourteen
+This page describes the accessibility work and automated checks for the thirteen
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -9,8 +9,8 @@ WCAG conformance or equivalent gameplay for every input method.
 The checks cover the built pages for:
 
 - the showcase home page at desktop, mobile, and short-landscape widths;
-- six games: Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer
-  Lab, and Yiren Autochess;
+- five games: Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer
+  Lab;
 - three p5-style creative sketches: Generative Orbit, Particle Type, P5
   Playground;
 - the host frame demo: Host Frame Player;
@@ -57,18 +57,17 @@ deferred loading, the selected WebP candidate at desktop and mobile DPRs, and
 that no PNG poster is fetched alongside it. Link smoke checks all 27 candidate
 files and their width descriptors.
 
-The six game entries keep their control hint at a 12 px minimum with at least
+The five game entries keep their control hint at a 12 px minimum with at least
 1.5 line height and normal wrapping. At 390 px, the Star Merge, Meteor Break,
 and Moon Snake hints fit on one line; Moon Runner and Platformer Lab wrap to
-two lines beside or above the motion toggle, and the longer Yiren Autochess
-hint wraps to two lines. Browser smoke checks each hint's font size, line
-height, scroll width, and the page's horizontal width so readability fixes
-cannot introduce clipped or overflowing text.
+two lines beside or above the motion toggle. Browser smoke checks each hint's
+font size, line height, scroll width, and the page's horizontal width so
+readability fixes cannot introduce clipped or overflowing text.
 
-Every one of the fourteen entries is also checked at 320×667. The page must
+Every one of the thirteen entries is also checked at 320×667. The page must
 not scroll horizontally, the game canvas must stay at least 280×160 with at
 least 160 px visible above the fold, every visible input, select, and button
-must keep the 44×44 touch-target floor, and the six game hints must stay at 12 px
+must keep the 44×44 touch-target floor, and the five game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
 
 The stacked Typography Playground card scrolls vertically to 1,261 px at
@@ -84,8 +83,8 @@ but is measured through its wrapping `.control-loop` label. A separate
 overflow, and 44×44 targets on every entry.
 Every entry must show a header at least 36 px high with a 24 px favicon mark,
 `Mo Creative` brand text at 13 px or larger, the `可玩示例` or `创意示例`
-category subtitle at 12 px or larger, and an unclipped `h1` matching the page
-title at 16 px or larger; the footer must name the entry at 12 px or larger
+  category subtitle at 12 px or larger, and an unclipped `h1` matching the page
+  title at 16 px or larger; the footer must name the entry at 12 px or larger
 outside short landscape. Header, stage, and footer widths must align, the
 document scroll width must not exceed the viewport, and visible host labels,
 status lines, hints, buttons, selects, inputs, textareas, and footers must stay
@@ -101,7 +100,7 @@ header/stage/footer widths misalign, or visible labels fall below 12 px. The
 2026-12-21 run measured header 48 px at desktop and 42.7–61.2 px across mobile,
 compact, landscape, and wide-landscape views, title 25 px desktop / 18 px mobile
 / 17 px landscape, category subtitle 12 px across all views, minimum label
-12 px, zero horizontal overflow, and zero panel overlap across all 14 entries.
+12 px, zero horizontal overflow, and zero panel overlap across all 13 entries.
 Every visible enabled creative control measured at least 44×44 across 390×844,
 320×667, 568×320, 844×390, and the 1024×768 coarse-pointer context, while
 desktop fine-pointer controls stayed at 24–36 px heights.
@@ -177,11 +176,11 @@ For every entry it:
   to report `reduced: true` and `paused: true`;
 - samples the canvas twice 300 ms apart and requires a non-empty static image
   under reduced motion;
-- requires a visible paused control on every entry except Yiren Autochess (the
-  five rAF games, three p5 sketches, Host Frame Player, Video Player, Image
-  Playground, Typography Playground, and Audio Reactive Visualizer), checks its
-  `播放` label and `aria-pressed="false"` state, and checks that the loading
-  animation is disabled;
+- requires a visible paused control on every entry (the five rAF games, three
+  p5 sketches, Host Frame Player, Video Player, Image Playground, Typography
+  Playground, and Audio Reactive Visualizer), checks its `播放` label and
+  `aria-pressed="false"` state, and checks that the loading animation is
+  disabled;
 - clicks that control on each of those thirteen entries and requires the
   runtime loop to resume (`window.__moCreativeMotion.paused === false`,
   recorded ticks advancing over 300 ms, the button switching to `暂停` with
@@ -213,8 +212,8 @@ page probe also checks live reduced-motion changes: pause and frozen uploads/tic
 explicit resume under reduce, auto-resume only when the preference paused
 playback, preservation of a user pause, and hidden preference handoff, with zero
 page errors. Its `sharedMotionRecovery` probe covers the other twelve entries
-(all except Video Player and Yiren Autochess): no-preference startup runs
-motion; a live reduce transition pauses and freezes runtime ticks and Host Frame
+(all except Video Player): no-preference startup runs motion; a live reduce
+transition pauses and freezes runtime ticks and Host Frame
 Player frames while updating the motion toggle and P5/Image/Typography/Audio
 state snapshots; clearing auto-resumes; explicit resume under reduce survives
 clear; explicit pause freezes and remains paused across reduce and clear; and
@@ -234,7 +233,7 @@ npm run a11y
 
 ## Shared page structure
 
-The showcase home and all fourteen entry pages now provide:
+The showcase home and all thirteen entry pages now provide:
 
 - a skip link to `#main-content` that moves keyboard focus to the main
   landmark instead of only scrolling;
@@ -261,9 +260,9 @@ document order.
 
 ## Keyboard paths
 
-The canvas is the primary keyboard target. Every entry except Yiren Autochess
-exposes a visible pause/play control: the five rAF games place it beside the
-game hint, and the sketches and demos place it with their page controls.
+The canvas is the primary keyboard target. Every entry exposes a visible
+pause/play control: the five rAF games place it beside the game hint, and the
+sketches and demos place it with their page controls.
 
 | Entry | Keyboard controls |
 | --- | --- |
@@ -311,9 +310,8 @@ an explicit user pause stays paused and explicit playback under reduced motion
 remains allowed. P5 Playground, Image Playground, and Typography Playground
 recompute their published reduced-motion state from the live media query; Audio
 Reactive Visualizer updates its published pause/reduced state from the shared
-runtime. Yiren Autochess keeps its frozen presentation under reduce and does
-not auto-resume when the preference clears. CSS reduced-motion rules remove
-decorative transitions and load-spinner animation.
+runtime. CSS reduced-motion rules remove decorative transitions and
+load-spinner animation.
 
 - Generative Orbit, Particle Type, P5 Playground, Host Frame Player, Video
   Player, Image Playground, Typography Playground, and Audio Reactive Visualizer
@@ -333,12 +331,6 @@ decorative transitions and load-spinner animation.
   `Escape` control the game's own pause state instead of the motion loop, so the
   visible button is the reduced-motion resume control. A later preference clear
   preserves the startup pause until that control is used.
-- Yiren Autochess keeps a paint loop while freezing all time-based presentation
-  (shake, clouds, particles, and title motion), so its canvas remains static
-  across reads and turn-based play stays available. It intentionally has no
-  in-page motion toggle; clearing reduce does not auto-resume its presentation,
-  so reload the page after changing the operating-system preference to start a
-  normal-motion session.
 
 The automated check verifies the reported state, the disabled loading animation,
 and a non-empty canvas sample that remains unchanged across two reads under
@@ -381,8 +373,7 @@ complete audit of every in-canvas status cue or game mechanic.
   input equivalence are out of scope.
 - Reduced-motion support pauses animation and auto-resumes only a pause caused
   by a live preference change; it does not provide a reduced-motion gameplay
-  mode for the games, and Yiren Autochess keeps its reload-to-change contract
-  with no in-page motion toggle.
+  mode for the games.
 - The browser gate runs only Chromium in CI. Safari/Firefox behavior, mobile
   screen readers, switch control, and OS-level accessibility settings beyond
   reduced motion have not been exhaustively tested.
