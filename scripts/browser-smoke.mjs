@@ -1149,6 +1149,390 @@ async function inspectImagePlayground(page, label) {
   };
 }
 
+async function inspectImageHostAbi(page, label) {
+  const result = await page.evaluate(() => {
+    const runtime = window.__moCreativeRuntime;
+    const imports = runtime?.imports;
+    const ctx = runtime?.ctx;
+    const stats = window.__moCreativeImageCacheStats;
+    if (!imports || !ctx || !stats) {
+      return { available: false };
+    }
+
+    const pack = (r, g, b, a) => r | (g << 8) | (b << 16) | (a << 24);
+    const background = [255, 0, 255, 255];
+    const backgroundStyle = "#ff00ff";
+    const snapshotStats = () => ({ ...stats });
+    const bytesEqual = (actual, expected) =>
+      actual.length === expected.length &&
+      expected.every((value, index) => actual[index] === value);
+    const pixelAt = (pixels, width, x, y) => {
+      const offset = (y * width + x) * 4;
+      return [
+        pixels[offset],
+        pixels[offset + 1],
+        pixels[offset + 2],
+        pixels[offset + 3],
+      ];
+    };
+    const draw = (handle, width, height) =>
+      imports.draw_image(handle, 0, 0, width, height, 1, 0, 0, 0, 0, 0);
+    const runCanvasProbe = (width, height, paint) => {
+      const saved = ctx.getImageData(0, 0, width, height);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = backgroundStyle;
+      ctx.fillRect(0, 0, width, height);
+      paint();
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      ctx.restore();
+      ctx.putImageData(saved, 0, 0);
+      return pixels;
+    };
+
+    const invalidDimensionCases = [
+      ["zero-width", 0, 4],
+      ["zero-height", 4, 0],
+      ["negative-width", -1, 4],
+      ["negative-height", 4, -1],
+      ["fractional-width", 1.5, 4],
+      ["fractional-height", 4, 2.5],
+      ["nan-width", NaN, 4],
+      ["infinite-height", 4, Infinity],
+      ["over-64mib-width", 4097, 4096],
+      ["over-64mib-height", 4096, 4097],
+      ["unsafe-byte-length", 4.3e15, 1],
+      ["oversized-square", 65536, 65536],
+      ["overflowing-product", 1e10, 1e10],
+    ];
+    const cacheStatsBeforeInvalid = snapshotStats();
+    const beginImageInvalid = invalidDimensionCases.map(([, width, height]) =>
+      imports.begin_image(width, height),
+    );
+    const beginCachedInvalid = invalidDimensionCases.map(([, width, height]) =>
+      imports.begin_cached_image(width, height, 0x7fffffff, 0x7fffffff),
+    );
+    const cacheStatsAfterInvalid = snapshotStats();
+    const cacheStatsUnchanged = Object.keys(cacheStatsBeforeInvalid).every(
+      key => cacheStatsBeforeInvalid[key] === cacheStatsAfterInvalid[key],
+    );
+
+    const p0 = pack(255, 0, 0, 255);
+    const p1 = pack(0, 255, 0, 255);
+    const p2 = pack(0, 0, 255, 255);
+    const p3 = pack(255, 255, 0, 255);
+    const garbage = pack(1, 2, 3, 4);
+    const garbageWords = [
+      garbage,
+      garbage,
+      garbage,
+      garbage,
+      garbage,
+      garbage,
+      garbage,
+      garbage,
+    ];
+
+    const smallHandle = imports.begin_image(2, 2);
+    imports.image_chunk(smallHandle, 0, p0, p1, p2);
+    const partialPixels = runCanvasProbe(2, 2, () =>
+      draw(smallHandle, 2, 2),
+    );
+    const partialChunkZeroFill = bytesEqual(partialPixels, [
+      255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, ...background,
+    ]);
+    imports.image_chunk(
+      smallHandle,
+      0,
+      p0,
+      p1,
+      p2,
+      p3,
+      garbage,
+      garbage,
+      garbage,
+      garbage,
+    );
+    const trailingPixels = runCanvasProbe(2, 2, () =>
+      draw(smallHandle, 2, 2),
+    );
+    const trailingWordsIgnored = bytesEqual(trailingPixels, [
+      255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255,
+    ]);
+
+    const invalidChunkCalls = [
+      [smallHandle, -1],
+      [smallHandle, 1],
+      [smallHandle, 0.5],
+      [smallHandle, NaN],
+      [smallHandle, Infinity],
+      [smallHandle, 4.3e15],
+      [999999999, 0],
+    ];
+    let invalidChunkThrew = false;
+    for (const [handle, chunk] of invalidChunkCalls) {
+      try {
+        imports.image_chunk(handle, chunk, ...garbageWords);
+      } catch (error) {
+        invalidChunkThrew = true;
+      }
+    }
+    const invalidChunkPixels = runCanvasProbe(2, 2, () =>
+      draw(smallHandle, 2, 2),
+    );
+    const invalidChunkPixelsStable = bytesEqual(
+      invalidChunkPixels,
+      trailingPixels,
+    );
+
+    const invalidDrawPixels = runCanvasProbe(2, 2, () => {
+      imports.draw_image(smallHandle, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0);
+      imports.draw_image(smallHandle, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0);
+      imports.draw_image(smallHandle, 0, 0, -2, 2, 1, 0, 0, 0, 0, 0);
+      imports.draw_image(999999999, 0, 0, 2, 2, 1, 0, 0, 0, 0, 0);
+    });
+    const invalidDrawNoOp = bytesEqual(invalidDrawPixels, [
+      ...background,
+      ...background,
+      ...background,
+      ...background,
+    ]);
+
+    let invalidHandleThrew = false;
+    try {
+      imports.image_chunk(999999999, 0, ...garbageWords);
+      imports.commit_cached_image(999999999);
+      imports.end_image(999999999);
+    } catch (error) {
+      invalidHandleThrew = true;
+    }
+    const invalidHandleReady = imports.cached_image_ready(999999999);
+
+    imports.end_image(smallHandle);
+    const reusedHandle = imports.begin_image(2, 2);
+    imports.image_chunk(reusedHandle, 0, pack(10, 20, 30, 255));
+    const reusedPixels = runCanvasProbe(2, 2, () =>
+      draw(reusedHandle, 2, 2),
+    );
+    const reusedBufferCleared = bytesEqual(reusedPixels, [
+      10,
+      20,
+      30,
+      255,
+      ...background,
+      ...background,
+      ...background,
+    ]);
+    imports.end_image(reusedHandle);
+
+    const cachedPixels = [p0, p1, p2, p3, pack(20, 30, 40, 255), pack(50, 60, 70, 255)];
+    const cachedHandle = imports.begin_cached_image(
+      3,
+      2,
+      0x4d4f,
+      0x4142,
+    );
+    const cachedReadyBeforeCommit = imports.cached_image_ready(cachedHandle);
+    imports.image_chunk(
+      cachedHandle,
+      0,
+      ...cachedPixels,
+      garbage,
+      garbage,
+    );
+    imports.image_chunk(cachedHandle, 1, ...garbageWords);
+    imports.commit_cached_image(cachedHandle);
+    const cachedReadyAfterCommit = imports.cached_image_ready(cachedHandle);
+    const cachedProbePixels = runCanvasProbe(3, 2, () =>
+      draw(cachedHandle, 3, 2),
+    );
+    const cachedExpected = cachedPixels.flatMap(word => [
+      word & 0xff,
+      (word >>> 8) & 0xff,
+      (word >>> 16) & 0xff,
+      (word >>> 24) & 0xff,
+    ]);
+    const cachedPixelsMatch = bytesEqual(cachedProbePixels, cachedExpected);
+    imports.end_image(cachedHandle);
+
+    const width640 = 640;
+    const height360 = 360;
+    const totalPixels = width640 * height360;
+    const chunkCount = Math.ceil(totalPixels / 8);
+    const colorForPixel = pixel => [
+      (pixel * 17 + 3) & 0xff,
+      (pixel * 29 + 7) & 0xff,
+      (pixel * 53 + 11) & 0xff,
+      255,
+    ];
+    const handle640 = imports.begin_cached_image(
+      width640,
+      height360,
+      0x7a3c9f21,
+      0x5b8d0e47,
+    );
+    for (let chunk = 0; chunk < chunkCount; chunk += 1) {
+      const words = [];
+      for (let index = 0; index < 8; index += 1) {
+        const [r, g, b, a] = colorForPixel(chunk * 8 + index);
+        words.push(pack(r, g, b, a));
+      }
+      imports.image_chunk(handle640, chunk, ...words);
+    }
+    imports.image_chunk(handle640, 0.5, ...garbageWords);
+    imports.image_chunk(handle640, 1.5, ...garbageWords);
+    imports.image_chunk(handle640, chunkCount, ...garbageWords);
+    imports.image_chunk(handle640, chunkCount + 1, ...garbageWords);
+    imports.image_chunk(handle640, -1, ...garbageWords);
+    imports.commit_cached_image(handle640);
+    const pixels640 = runCanvasProbe(width640, height360, () =>
+      draw(handle640, width640, height360),
+    );
+    const samplePoints = [
+      [0, 0],
+      [4, 0],
+      [7, 0],
+      [8, 0],
+      [12, 0],
+      [15, 0],
+      [16, 0],
+      [320, 180],
+      [639, 359],
+    ];
+    const pixelSampleMismatches = [];
+    for (const [x, y] of samplePoints) {
+      const expected = colorForPixel(y * width640 + x);
+      const actual = pixelAt(pixels640, width640, x, y);
+      if (!bytesEqual(actual, expected)) {
+        pixelSampleMismatches.push({ x, y, expected, actual });
+      }
+    }
+    imports.end_image(handle640);
+
+    return {
+      available: true,
+      invalidDimensionCases: invalidDimensionCases.map(([name]) => name),
+      beginImageInvalid,
+      beginCachedInvalid,
+      cacheStatsUnchanged,
+      smallHandleNonzero: Number.isSafeInteger(smallHandle) && smallHandle > 0,
+      partialChunkZeroFill,
+      trailingWordsIgnored,
+      invalidChunkThrew,
+      invalidChunkPixelsStable,
+      invalidDrawNoOp,
+      invalidHandleThrew,
+      invalidHandleReady,
+      reusedHandleNonzero: Number.isSafeInteger(reusedHandle) && reusedHandle > 0,
+      reusedBufferCleared,
+      cachedHandleNonzero: Number.isSafeInteger(cachedHandle) && cachedHandle > 0,
+      cachedReadyBeforeCommit,
+      cachedReadyAfterCommit,
+      cachedPixelsMatch,
+      handle640Nonzero: Number.isSafeInteger(handle640) && handle640 > 0,
+      chunkCount,
+      pixelSampleMismatches,
+    };
+  });
+  if (!result.available) {
+    fail(`${label}: shared runtime host imports are unavailable`);
+  }
+  if (result.beginImageInvalid.some(value => value !== 0)) {
+    fail(
+      `${label}: begin_image accepted an invalid dimension: ` +
+        JSON.stringify({
+          cases: result.invalidDimensionCases,
+          results: result.beginImageInvalid,
+        }),
+    );
+  }
+  if (result.beginCachedInvalid.some(value => value !== 0)) {
+    fail(
+      `${label}: begin_cached_image accepted an invalid dimension: ` +
+        JSON.stringify({
+          cases: result.invalidDimensionCases,
+          results: result.beginCachedInvalid,
+        }),
+    );
+  }
+  if (!result.cacheStatsUnchanged) {
+    fail(`${label}: invalid image dimensions changed cache statistics`);
+  }
+  if (!result.smallHandleNonzero) {
+    fail(`${label}: begin_image did not create a valid 2x2 handle`);
+  }
+  if (!result.partialChunkZeroFill) {
+    fail(`${label}: partial image_chunk did not preserve zero-filled pixels`);
+  }
+  if (!result.trailingWordsIgnored) {
+    fail(`${label}: image_chunk extra words leaked past the RGBA buffer`);
+  }
+  if (result.invalidChunkThrew) {
+    fail(`${label}: invalid image_chunk calls threw instead of no-oping`);
+  }
+  if (!result.invalidChunkPixelsStable) {
+    fail(`${label}: invalid chunk offsets modified existing pixels`);
+  }
+  if (!result.invalidDrawNoOp) {
+    fail(`${label}: draw_image with invalid handle or size changed pixels`);
+  }
+  if (result.invalidHandleThrew) {
+    fail(`${label}: invalid image handles threw instead of no-oping`);
+  }
+  if (result.invalidHandleReady !== 0) {
+    fail(
+      `${label}: cached_image_ready returned ${result.invalidHandleReady} for an invalid handle`,
+    );
+  }
+  if (!result.reusedHandleNonzero) {
+    fail(`${label}: begin_image did not create a reused 2x2 handle`);
+  }
+  if (!result.reusedBufferCleared) {
+    fail(`${label}: reused ImageData retained stale pixels after begin_image`);
+  }
+  if (!result.cachedHandleNonzero) {
+    fail(`${label}: begin_cached_image did not create a valid 3x2 handle`);
+  }
+  if (result.cachedReadyBeforeCommit !== 0) {
+    fail(`${label}: cached image reported ready before commit`);
+  }
+  if (result.cachedReadyAfterCommit !== 1) {
+    fail(`${label}: cached image did not report ready after commit`);
+  }
+  if (!result.cachedPixelsMatch) {
+    fail(`${label}: cached 3x2 image pixels were not uploaded intact`);
+  }
+  if (!result.handle640Nonzero) {
+    fail(`${label}: begin_cached_image rejected the 640x360 image`);
+  }
+  if (result.chunkCount !== 28800) {
+    fail(`${label}: 640x360 upload expected 28,800 chunks, got ${result.chunkCount}`);
+  }
+  if (result.pixelSampleMismatches.length > 0) {
+    fail(
+      `${label}: 640x360 image upload pixel samples did not match: ` +
+        JSON.stringify(result.pixelSampleMismatches),
+    );
+  }
+  return {
+    invalidDimensionsRejected: result.invalidDimensionCases.length,
+    cacheStatsUnchanged: result.cacheStatsUnchanged,
+    partialChunkZeroFill: result.partialChunkZeroFill,
+    trailingWordsIgnored: result.trailingWordsIgnored,
+    invalidChunkNoOp: result.invalidChunkPixelsStable && !result.invalidChunkThrew,
+    invalidDrawNoOp: result.invalidDrawNoOp,
+    invalidHandleNoOp:
+      !result.invalidHandleThrew && result.invalidHandleReady === 0,
+    reusedBufferCleared: result.reusedBufferCleared,
+    cachedImageUpload: result.cachedPixelsMatch,
+    image640x360Chunks: result.chunkCount,
+    image640x360Samples: 9,
+  };
+}
+
 async function inspectTypographyPlayground(page, label) {
   const ui = await page.evaluate(() => {
     const state = window.__typographyPlaygroundState ?? null;
@@ -3734,6 +4118,10 @@ window.toy = {
           entry.id === "image-playground"
             ? await inspectImagePlayground(page, entry.title)
             : undefined;
+        const imageHostAbi =
+          entry.id === "image-playground"
+            ? await inspectImageHostAbi(page, entry.title)
+            : undefined;
         const typographyUi =
           entry.id === "typography-playground"
             ? await inspectTypographyPlayground(page, entry.title)
@@ -3759,6 +4147,7 @@ window.toy = {
           ...(frameUi ? { framePlayer: frameUi } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
+          ...(imageHostAbi ? { imageHostAbi } : {}),
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
           ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),

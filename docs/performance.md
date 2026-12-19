@@ -238,6 +238,26 @@ gate to Image Playground 60.00 FPS / 16.7 ms p95 and Host Frame Player
 meaningful gain and was removed. These remain local measurements rather than a
 cross-device guarantee.
 
+### 2026-12-19 image host ABI boundary checks
+
+`window.__moCreativeRuntime.imports` exposes the shared host imports to the
+Playwright harness so `browser-smoke` can probe the image ABI directly instead
+of relying only on the fourteen showcase flows. The Image Playground scenario
+verifies that zero, negative, fractional, NaN, Infinity, unsafe-byte-length,
+and over-64-MiB dimensions return `0` from both `begin_image` and
+`begin_cached_image` without changing cache statistics. It also verifies
+out-of-range, fractional, non-finite, and invalid-handle chunk calls are
+no-ops, partial chunks retain zero-filled pixels, trailing chunk words past the
+RGBA buffer are ignored, a reused staging buffer is cleared, invalid
+`draw_image` sizes do not paint, and `cached_image_ready` returns `0` for an
+unknown handle.
+
+The same probe uploads a deterministic 640×360 image through
+`begin_cached_image`, `image_chunk`, and `commit_cached_image`, then checks
+nine pixels across chunk boundaries and the final pixel against the expected
+pattern. This keeps the real 28,800-chunk path covered alongside the negative
+ABI checks.
+
 ### Running it locally
 
 ```sh

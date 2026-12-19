@@ -9,6 +9,14 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- The shared runtime exposes `window.__moCreativeRuntime.imports`, and browser
+  smoke now directly probes the host image ABI. Image Playground asserts
+  invalid dimensions and unsafe/over-64-MiB buffers return `0`, out-of-range or
+  fractional chunk offsets and invalid handles are no-ops, partial chunks keep
+  zero-filled pixels, reused staging buffers are cleared, and invalid
+  `draw_image` sizes do not paint. It also uploads a deterministic 640×360
+  image through the real chunk path and checks nine pixels across chunk
+  boundaries.
 - Showcase posters now ship committed WebP siblings and use `<picture>` with a
   PNG fallback, so nine deferred previews decode from 255,984 B of full-size
   WebP instead of 1,597,945 B of PNG (84% smaller). `npm run images:webp`
@@ -77,6 +85,9 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `image_chunk` now requires a safe non-negative integer chunk index instead of
+  accepting fractional indices whose `chunk * 32` happened to land inside the
+  RGBA buffer. Fractional, non-finite, and out-of-range chunks are ignored.
 - `create_graphics` image recording now captures pixels through copy-on-write
   snapshots instead of deep-copying the full RGBA buffer for every image op.
   Repeated draws of an unchanged image share one frozen snapshot; later
