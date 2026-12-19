@@ -142,6 +142,22 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Shared Canvas2D image uploads again bind the fixed eight-word `image_chunk`
+  signature for full chunks, with a word-list fallback only for the final
+  partial chunk. Full-chunk calls therefore avoid a rest-parameter array and
+  ignore extra words beyond the eighth argument so they cannot overwrite the
+  next chunk. Images larger than the 32 MiB cache budget but within the 64 MiB
+  host limit use one transient staging entry instead of violating persistent
+  cache bounds; recycled staging buffers are cleared before reuse so partial
+  chunks retain blank-buffer semantics. `BrowserCanvasSurface::draw_image`
+  releases transient handles through the additive `release_image` runtime
+  import (`host_release_image`), preserving `end_image` disposal semantics
+  while cached handles stay owned by the digest LRU cache. Browser smoke adds
+  probes for a ninth chunk word, oversized cache bypass, stale free-list
+  reuse, transient-release retention, and `end_image` disposal. A local
+  browser microbenchmark of 28,800 calls did not isolate a stable throughput
+  gain from the fixed signature, so no performance improvement is claimed. No
+  MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Browser host export and runtime input handling now fail closed on invalid
   transitions and values. `createWebmRecorder` clamps finite `fps` to `1..120`
   and falls back to `30` for non-finite values; `stop()` rejects when

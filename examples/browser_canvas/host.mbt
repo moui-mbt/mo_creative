@@ -107,6 +107,9 @@ extern "wasm" fn host_draw_image(
 ) = "moon_game_canvas" "draw_image"
 
 ///|
+extern "wasm" fn host_release_image(handle : Int32) = "moon_game_canvas" "release_image"
+
+///|
 extern "wasm" fn host_cached_image_ready(handle : Int32) -> Int32 = "moon_game_canvas" "cached_image_ready"
 
 ///|
@@ -589,6 +592,7 @@ pub impl @p5.Surface for BrowserCanvasSurface with fn draw_image(
   host_draw_image(
     handle, x, y, width, height, opacity, has_tint, tr, tg, tb, ta,
   )
+  host_release_image(handle)
 }
 
 ///|

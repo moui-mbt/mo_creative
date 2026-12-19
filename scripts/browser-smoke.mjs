@@ -2041,6 +2041,12 @@ async function inspectImageHostAbi(page, label) {
     }
 
     const pack = (r, g, b, a) => r | (g << 8) | (b << 16) | (a << 24);
+    const wordBytes = word => [
+      word & 0xff,
+      (word >>> 8) & 0xff,
+      (word >>> 16) & 0xff,
+      (word >>> 24) & 0xff,
+    ];
     const background = [255, 0, 255, 255];
     const backgroundStyle = "#ff00ff";
     const snapshotStats = () => ({ ...stats });
@@ -2100,6 +2106,40 @@ async function inspectImageHostAbi(page, label) {
     const cacheStatsUnchanged = Object.keys(cacheStatsBeforeInvalid).every(
       key => cacheStatsBeforeInvalid[key] === cacheStatsAfterInvalid[key],
     );
+    for (let index = 0; index < 10; index += 1) {
+      imports.begin_cached_image(
+        1,
+        1,
+        0x6f000000 + index,
+        0x6e000000 + index,
+      );
+    }
+    const cacheStatsBeforeOversized = snapshotStats();
+    const oversizedHandle = imports.begin_cached_image(
+      2048,
+      4097,
+      0x33333333,
+      0x55555555,
+    );
+    const oversizedHandleNonzero =
+      Number.isSafeInteger(oversizedHandle) && oversizedHandle > 0;
+    const oversizedReadyBeforeCommit = imports.cached_image_ready(oversizedHandle);
+    imports.release_image(oversizedHandle);
+    const oversizedReadyAfterRelease = imports.cached_image_ready(oversizedHandle);
+    const secondOversizedHandle = imports.begin_cached_image(
+      2048,
+      4097,
+      0x33333333,
+      0x55555555,
+    );
+    const oversizedNotCached =
+      Number.isSafeInteger(secondOversizedHandle) &&
+      secondOversizedHandle > oversizedHandle;
+    imports.release_image(secondOversizedHandle);
+    const cacheStatsAfterOversized = snapshotStats();
+    const oversizedCacheStatsUnchanged = Object.keys(
+      cacheStatsBeforeOversized,
+    ).every(key => cacheStatsBeforeOversized[key] === cacheStatsAfterOversized[key]);
 
     const p0 = pack(255, 0, 0, 255);
     const p1 = pack(0, 255, 0, 255);
@@ -2209,6 +2249,41 @@ async function inspectImageHostAbi(page, label) {
     ]);
     imports.end_image(reusedHandle);
 
+    const staleHandle = imports.begin_cached_image(
+      2,
+      2,
+      0x11111111,
+      0x22222222,
+    );
+    const stalePixels = [p0, p1, p2, p3];
+    imports.image_chunk(staleHandle, 0, ...stalePixels);
+    imports.commit_cached_image(staleHandle);
+    for (let index = 0; index < 10; index += 1) {
+      imports.begin_cached_image(
+        1,
+        1,
+        0x71000000 + index,
+        0x31000000 + index,
+      );
+    }
+    const reusedCachedHandle = imports.begin_cached_image(
+      2,
+      2,
+      0x66666666,
+      0x77777777,
+    );
+    imports.image_chunk(reusedCachedHandle, 0, p0, p1, p2);
+    imports.commit_cached_image(reusedCachedHandle);
+    const reusedCachedPixels = runCanvasProbe(2, 2, () =>
+      draw(reusedCachedHandle, 2, 2),
+    );
+    const reusedCachedZeroFill = bytesEqual(reusedCachedPixels, [
+      ...wordBytes(p0),
+      ...wordBytes(p1),
+      ...wordBytes(p2),
+      ...background,
+    ]);
+
     const cachedPixels = [p0, p1, p2, p3, pack(20, 30, 40, 255), pack(50, 60, 70, 255)];
     const cachedHandle = imports.begin_cached_image(
       3,
@@ -2227,6 +2302,8 @@ async function inspectImageHostAbi(page, label) {
     imports.image_chunk(cachedHandle, 1, ...garbageWords);
     imports.commit_cached_image(cachedHandle);
     const cachedReadyAfterCommit = imports.cached_image_ready(cachedHandle);
+    imports.release_image(cachedHandle);
+    const cachedReadyAfterRelease = imports.cached_image_ready(cachedHandle);
     const cachedProbePixels = runCanvasProbe(3, 2, () =>
       draw(cachedHandle, 3, 2),
     );
@@ -2238,6 +2315,7 @@ async function inspectImageHostAbi(page, label) {
     ]);
     const cachedPixelsMatch = bytesEqual(cachedProbePixels, cachedExpected);
     imports.end_image(cachedHandle);
+    const cachedReadyAfterEnd = imports.cached_image_ready(cachedHandle);
 
     const width640 = 640;
     const height360 = 360;
@@ -2255,14 +2333,19 @@ async function inspectImageHostAbi(page, label) {
       0x7a3c9f21,
       0x5b8d0e47,
     );
+    let firstChunkWords = [];
     for (let chunk = 0; chunk < chunkCount; chunk += 1) {
       const words = [];
       for (let index = 0; index < 8; index += 1) {
         const [r, g, b, a] = colorForPixel(chunk * 8 + index);
         words.push(pack(r, g, b, a));
       }
+      if (chunk === 0) {
+        firstChunkWords = words.slice();
+      }
       imports.image_chunk(handle640, chunk, ...words);
     }
+    imports.image_chunk(handle640, 0, ...firstChunkWords, garbage);
     imports.image_chunk(handle640, 0.5, ...garbageWords);
     imports.image_chunk(handle640, 1.5, ...garbageWords);
     imports.image_chunk(handle640, chunkCount, ...garbageWords);
@@ -2299,6 +2382,11 @@ async function inspectImageHostAbi(page, label) {
       beginImageInvalid,
       beginCachedInvalid,
       cacheStatsUnchanged,
+      oversizedHandleNonzero,
+      oversizedReadyBeforeCommit,
+      oversizedReadyAfterRelease,
+      oversizedNotCached,
+      oversizedCacheStatsUnchanged,
       smallHandleNonzero: Number.isSafeInteger(smallHandle) && smallHandle > 0,
       partialChunkZeroFill,
       trailingWordsIgnored,
@@ -2309,9 +2397,14 @@ async function inspectImageHostAbi(page, label) {
       invalidHandleReady,
       reusedHandleNonzero: Number.isSafeInteger(reusedHandle) && reusedHandle > 0,
       reusedBufferCleared,
+      reusedCachedHandleNonzero:
+        Number.isSafeInteger(reusedCachedHandle) && reusedCachedHandle > 0,
+      reusedCachedZeroFill,
       cachedHandleNonzero: Number.isSafeInteger(cachedHandle) && cachedHandle > 0,
       cachedReadyBeforeCommit,
       cachedReadyAfterCommit,
+      cachedReadyAfterRelease,
+      cachedReadyAfterEnd,
       cachedPixelsMatch,
       handle640Nonzero: Number.isSafeInteger(handle640) && handle640 > 0,
       chunkCount,
@@ -2341,6 +2434,21 @@ async function inspectImageHostAbi(page, label) {
   }
   if (!result.cacheStatsUnchanged) {
     fail(`${label}: invalid image dimensions changed cache statistics`);
+  }
+  if (!result.oversizedHandleNonzero) {
+    fail(`${label}: begin_cached_image rejected a valid over-cache-budget image`);
+  }
+  if (result.oversizedReadyBeforeCommit !== 0) {
+    fail(`${label}: oversized cached image reported ready before commit`);
+  }
+  if (result.oversizedReadyAfterRelease !== 0) {
+    fail(`${label}: oversized image handle survived release_image`);
+  }
+  if (!result.oversizedNotCached) {
+    fail(`${label}: oversized image entered the persistent digest cache`);
+  }
+  if (!result.oversizedCacheStatsUnchanged) {
+    fail(`${label}: oversized image changed persistent cache statistics`);
   }
   if (!result.smallHandleNonzero) {
     fail(`${label}: begin_image did not create a valid 2x2 handle`);
@@ -2374,6 +2482,12 @@ async function inspectImageHostAbi(page, label) {
   if (!result.reusedBufferCleared) {
     fail(`${label}: reused ImageData retained stale pixels after begin_image`);
   }
+  if (!result.reusedCachedHandleNonzero) {
+    fail(`${label}: begin_cached_image did not create a reused 2x2 handle`);
+  }
+  if (!result.reusedCachedZeroFill) {
+    fail(`${label}: reused cached ImageData retained stale pixels`);
+  }
   if (!result.cachedHandleNonzero) {
     fail(`${label}: begin_cached_image did not create a valid 3x2 handle`);
   }
@@ -2382,6 +2496,12 @@ async function inspectImageHostAbi(page, label) {
   }
   if (result.cachedReadyAfterCommit !== 1) {
     fail(`${label}: cached image did not report ready after commit`);
+  }
+  if (result.cachedReadyAfterRelease !== 1) {
+    fail(`${label}: release_image dropped a cached image handle`);
+  }
+  if (result.cachedReadyAfterEnd !== 0) {
+    fail(`${label}: end_image did not dispose a cached image handle`);
   }
   if (!result.cachedPixelsMatch) {
     fail(`${label}: cached 3x2 image pixels were not uploaded intact`);

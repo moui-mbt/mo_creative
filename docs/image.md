@@ -202,7 +202,11 @@ Filter details:
 
 The shared browser host keys its upload cache by `Image::content_digest()` and
 draws cached entries from offscreen canvases, so repeated frames of the same
-filtered image do not repeat the RGBA export or chunk upload.
+filtered image do not repeat the RGBA export or chunk upload. Images larger
+than the cache's 32 MiB budget but within the host's 64 MiB limit are still
+drawn through one transient staging entry instead of being retained in the
+persistent digest cache. Recycled staging entries are zero-filled before a new
+handle starts, so partial chunk writes keep blank-buffer semantics.
 
 The page exposes a filter `<select>`, a strength/parameter range, a reset
 button, and a PNG export button. All are native keyboard-focusable controls
