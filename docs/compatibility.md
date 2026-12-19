@@ -77,6 +77,18 @@ accumulator or particle pool. Function names, signatures, finite-input pixel
 behavior, the Toy ABI, and showcase URLs are unchanged. Hosts do not need to
 migrate.
 
+The geometry hardening changes only undefined, invalid, or degenerate runtime
+behavior: `Aabb::new` and `Circle::new` normalize non-finite coordinates,
+negative or non-finite extents and radii, and overflowing far edges to finite
+zero-extent values; predicates apply the same normalization to public fields.
+Zero-extent boxes and zero-radius circles no longer count as overlaps, and
+circle distance checks no longer overflow to `Infinity` for large finite
+coordinates. Function names and signatures are unchanged, ordinary finite boxes
+with positive non-overflowing extents and circles with positive finite radii
+keep their previous overlap behavior, and hosts do not need to migrate. Callers
+that relied on negative dimensions producing reversed bounds or on zero-radius
+point containment must stop doing so.
+
 ## Breaking changes
 
 A change is breaking when it removes or renames a public symbol, changes a

@@ -56,6 +56,15 @@ The root public surface is grouped as follows. The exact signatures are in
 ### Math, geometry, and camera
 
 - `Vec2`, `Aabb`, and `Circle` with overlap and distance helpers.
+  `Aabb::new` and `Circle::new` normalize invalid input rather than storing it:
+  non-finite coordinates become `0.0`, negative or non-finite widths, heights,
+  or radii become `0.0`, and a finite extent whose far edge would overflow is
+  treated as `0.0` so bounds stay finite. Geometry methods normalize public
+  fields the same way. `Aabb::overlaps` requires positive overlap on both
+  axes, so touching edges and zero-extent boxes never overlap;
+  `Circle::overlaps` and `Circle::overlaps_aabb` use overflow-safe
+  `@cmath.hypot` distances and treat zero-radius circles and zero-extent boxes
+  as never overlapping.
 - `clamp`, `lerp`, `ease_out_cubic`, `smoothstep`, and `parallax_offset`.
 - `Camera` with deterministic decaying shake and offset updates.
 
