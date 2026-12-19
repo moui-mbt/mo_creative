@@ -1980,6 +1980,12 @@ async function captureShowcaseScreenshot(context, origin) {
       const loaded = await Promise.all(
         images.map(async image => {
           image.loading = "eager";
+          const source = image
+            .closest("picture")
+            ?.querySelector("source[data-poster-src]");
+          if (source && !source.hasAttribute("srcset")) {
+            source.srcset = source.dataset.posterSrc;
+          }
           if (!image.hasAttribute("src")) {
             image.src = image.dataset.posterSrc;
           }
@@ -2398,6 +2404,12 @@ window.toy = {
         posterImagesWithSrc: posterImages.filter(image =>
           image.hasAttribute("src"),
         ).length,
+        posterWebpSources: posterImages.filter(image => {
+          const source = image
+            .closest("picture")
+            ?.querySelector('source[type="image/webp"][data-poster-src]');
+          return Boolean(source) && !source.hasAttribute("srcset");
+        }).length,
         posterImagesLoaded: document.querySelectorAll(
           ".run-poster[data-poster-loaded]",
         ).length,
@@ -2536,6 +2548,7 @@ window.toy = {
     }
     if (
       homeStructure.posterImagesWithSrc !== 0 ||
+      homeStructure.posterWebpSources !== homeStructure.posterImages ||
       homeStructure.posterImagesLoaded !== 0
     ) {
       fail(
@@ -2572,6 +2585,24 @@ window.toy = {
       () => document.querySelector(".run-poster img[data-poster-src]")?.hasAttribute("src"),
       { timeout: 5_000 },
     );
+    const posterFormat = await homePage.evaluate(() => {
+      const image = document.querySelector(".run-poster img[data-poster-src]");
+      const source = image
+        ?.closest("picture")
+        ?.querySelector('source[type="image/webp"][data-poster-src]');
+      return {
+        currentSrc: image?.currentSrc ?? "",
+        sourceSrcset: source?.getAttribute("srcset") ?? "",
+      };
+    });
+    if (
+      !posterFormat.currentSrc.endsWith(".webp") ||
+      !posterFormat.sourceSrcset.endsWith(".webp")
+    ) {
+      fail(
+        `showcase index: poster did not select its WebP source: ${JSON.stringify(posterFormat)}`,
+      );
+    }
     await homePage.evaluate(() => {
       window.__runLoadingEvidence = null;
       window.__runLoadingObserver = new MutationObserver(records => {

@@ -23,6 +23,13 @@ touch guard is absent, still loads the live hero immediately. Decoded sizes are
 used so the gate does not depend on the static server's compression settings;
 production GitHub Pages transfer is smaller.
 
+The same browser page then scrolls through the home until all nine poster
+runners report `data-poster-loaded`. This second sample records the decoded
+image responses, requires every poster to be served from its WebP source,
+rejects any PNG poster request, and fails above 340 KiB. The PNG files remain
+committed as the `<picture>` fallback and as the documented screenshots; the
+gate measures the WebP path that current Chromium selects.
+
 For each entry the script:
 
 1. waits for the page's `data-state-key` to become `running`;
@@ -67,6 +74,7 @@ shared, and occasionally noisy.
 | Longest frame interval | ≤ 500 ms |
 | Sustained JS heap growth (`frame-player`, `particle-type`, `yiren-autochess`) | ≤ 24 MiB |
 | Mobile home initial decoded payload | ≤ 240 KiB; zero deferred posters; zero guarded-hero requests |
+| Scrolled mobile home posters | nine WebP images, zero PNG posters, ≤ 340 KiB |
 
 The heap figure is the change in the post-GC JavaScript heap between the start
 and end of the 600-frame run. It is not wasm linear memory, native allocation,
@@ -74,15 +82,23 @@ GPU memory, or device memory. A browser that does not expose
 `performance.memory` is recorded as unavailable rather than being given
 invented data; the CDP heap sample remains the primary source.
 
-The 2026-12-19 mobile shell baseline was 83,648 decoded bytes across 3
-requests: 41,245 B of documents, 32,637 B of stylesheets, and 9,766 B of
+The 2026-12-19 mobile shell baseline was 86,195 decoded bytes across 3
+requests: 43,460 B of documents, 32,709 B of stylesheets, and 10,026 B of
 scripts. No Generative Orbit resource or poster image was requested before
-activation. The previous mobile sample, when the guarded hero loaded eagerly,
-was 158,673 B across 8 requests, including 44,095 B of hero wasm. The 240 KiB
-ceiling leaves room for small improvements while catching accidental eager
-images, hero loading, or new runtime dependencies. Tapping the mobile guard
-loads the same live hero payload on demand; closing it removes the iframe
-source so the wasm animation stops.
+activation. Before the WebP `<picture>` markup, the same shell measured 83,648
+B; the fallback markup costs 2,547 B, while scrolling to all nine posters
+drops from 1,597,945 B of PNG to 255,984 B of WebP. The previous mobile sample,
+when the guarded hero loaded eagerly, was 158,673 B across 8 requests,
+including 44,095 B of hero wasm. The 240 KiB ceiling leaves room for small
+improvements while catching accidental eager images, hero loading, or new
+runtime dependencies. Tapping the mobile guard loads the same live hero
+payload on demand; closing it removes the iframe source so the wasm animation
+stops.
+
+The nine poster WebP files are encoded with libwebp at quality 84 and
+compression level 6. After regenerating screenshots, run `npm run posters:webp`
+to refresh the siblings; the build copies both the WebP sources and PNG
+fallbacks from `docs/images/` and fails if either is missing.
 
 ## Local 60 FPS target
 

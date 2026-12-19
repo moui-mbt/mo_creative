@@ -30,6 +30,7 @@ const THRESHOLDS = {
   maxFrameMsMax: 500,
   soakMemoryGrowthBytesMax: 24 * 1024 * 1024,
   homeInitialBytesMax: 240 * 1024,
+  homePosterBytesMax: 340 * 1024,
 };
 
 function writeReport(report) {
@@ -307,6 +308,27 @@ function validateHome(home) {
       `guarded mobile hero loaded ${home.heroRequests} resource(s) before activation`,
     );
   }
+  if (
+    !home.posterPayload ||
+    home.posterPayload.count === 0 ||
+    home.posterPayload.webpRequests !== home.posterPayload.count
+  ) {
+    failures.push(
+      `scrolled home did not load every poster through WebP: ${JSON.stringify(home.posterPayload)}`,
+    );
+  } else if (home.posterPayload.pngRequests !== 0) {
+    failures.push(
+      `scrolled home loaded ${home.posterPayload.pngRequests} PNG poster(s) alongside WebP`,
+    );
+  }
+  if (
+    home.posterPayload &&
+    home.posterPayload.bytes > THRESHOLDS.homePosterBytesMax
+  ) {
+    failures.push(
+      `scrolled home poster payload is ${home.posterPayload.bytes} B, above the ${THRESHOLDS.homePosterBytesMax} B budget`,
+    );
+  }
   return failures;
 }
 
@@ -356,26 +378,62 @@ async function measureHomePayload(context, origin) {
     }
     await page.waitForTimeout(500);
     await Promise.all(pending);
+    const initialResources = resources.slice();
     const byType = {};
-    for (const resource of resources) {
+    for (const resource of initialResources) {
       byType[resource.type] =
         (byType[resource.type] ?? 0) + resource.bytes;
     }
-    const totalBytes = resources.reduce(
+    const totalBytes = initialResources.reduce(
       (sum, resource) => sum + resource.bytes,
       0,
     );
-    const posterImages = resources.filter(
+    const posterImages = initialResources.filter(
       resource =>
         resource.type === "image" &&
         new URL(resource.url).pathname.includes("/images/"),
     ).length;
-    const heroRequests = resources.filter(resource =>
+    const heroRequests = initialResources.filter(resource =>
       new URL(resource.url).pathname.includes("/sketches/generative-orbit/"),
     ).length;
-    const nonOkResponses = resources.filter(
+    const nonOkResponses = initialResources.filter(
       resource => resource.status !== 200 && resource.status !== 206,
     ).length;
+    await page.evaluate(async () => {
+      const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const step = Math.max(240, Math.round(window.innerHeight * 0.75));
+      const height = document.documentElement.scrollHeight;
+      for (let y = 0; y < height; y += step) {
+        window.scrollTo(0, y);
+        await delay(60);
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll(".run-poster").length > 0 &&
+        document.querySelectorAll(".run-poster[data-poster-loaded]").length ===
+          document.querySelectorAll(".run-poster").length,
+      null,
+      { timeout: 10_000 },
+    );
+    await page.waitForTimeout(300);
+    await Promise.all(pending);
+    const posterResources = resources.filter(
+      resource =>
+        resource.type === "image" &&
+        new URL(resource.url).pathname.includes("/images/"),
+    );
+    const posterPayload = {
+      count: posterResources.length,
+      bytes: posterResources.reduce((sum, resource) => sum + resource.bytes, 0),
+      webpRequests: posterResources.filter(resource =>
+        new URL(resource.url).pathname.endsWith(".webp"),
+      ).length,
+      pngRequests: posterResources.filter(resource =>
+        new URL(resource.url).pathname.endsWith(".png"),
+      ).length,
+    };
     const result = {
       viewport: { width: 390, height: 844 },
       totalBytes,
@@ -383,8 +441,9 @@ async function measureHomePayload(context, origin) {
       posterImages,
       heroRequests,
       nonOkResponses,
-      requestCount: resources.length,
-      resources,
+      posterPayload,
+      requestCount: initialResources.length,
+      resources: initialResources,
       pageErrors,
       failedRequests,
     };
@@ -524,7 +583,9 @@ async function main() {
     } else {
       console.log(
         `  ${report.home.totalBytes} B decoded across ${report.home.requestCount} requests, ` +
-          `posters=${report.home.posterImages}`,
+          `posters=${report.home.posterImages}, ` +
+          `scrolled posters=${report.home.posterPayload.bytes} B ` +
+          `(${report.home.posterPayload.webpRequests} WebP)`,
       );
     }
     for (const entry of entries) {

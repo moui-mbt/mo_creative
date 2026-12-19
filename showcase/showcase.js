@@ -1,6 +1,7 @@
 (() => {
   const runSelector = "a[data-run-iframe]";
   const posterSelector = "img[data-poster-src]";
+  const posterSourceSelector = "source[data-poster-src]";
   const closeLabel = "关闭演示";
   const loadTimeoutMs = 12_000;
   const markPosterLoaded = image => {
@@ -11,6 +12,12 @@
     const image = poster.querySelector(posterSelector);
     if (!image || image.hasAttribute("src")) {
       return;
+    }
+    const source = image
+      .closest("picture")
+      ?.querySelector(posterSourceSelector);
+    if (source && !source.hasAttribute("srcset")) {
+      source.srcset = source.dataset.posterSrc;
     }
     image.addEventListener("load", () => markPosterLoaded(image), {
       once: true,
