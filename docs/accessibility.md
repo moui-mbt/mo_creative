@@ -1,6 +1,6 @@
 # Accessibility quality gate
 
-This page describes the accessibility work and automated checks for the fourteen
+This page describes the accessibility work and automated checks for the thirteen
 showcase entries. It is a scoped engineering report, not a claim of complete
 WCAG conformance or equivalent gameplay for every input method.
 
@@ -9,8 +9,8 @@ WCAG conformance or equivalent gameplay for every input method.
 The checks cover the built pages for:
 
 - the showcase home page at desktop, mobile, and short-landscape widths;
-- six games: Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer
-  Lab, and Yiren Autochess;
+- five games: Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer
+  Lab;
 - three p5-style creative sketches: Generative Orbit, Particle Type, P5
   Playground;
 - the host frame demo: Host Frame Player;
@@ -46,16 +46,16 @@ Each poster runner keeps one `<img>` with a descriptive `alt` text inside a
 that both paths are present, the WebP source is selected in Chromium, and no
 PNG poster is fetched alongside it.
 
-The six game entries keep their control hint at a 12 px minimum with at least
-1.5 line height and normal wrapping. At 390 px, five hints fit on one line,
-while the longer Yiren Autochess hint wraps to two lines; browser smoke checks
-each hint's font size, line height, scroll width, and the page's horizontal
-width so readability fixes cannot introduce clipped or overflowing text.
+The five game entries keep their control hint at a 12 px minimum with at least
+1.5 line height and normal wrapping. At 390 px, all five hints fit on one line;
+browser smoke checks each hint's font size, line height, scroll width, and the
+page's horizontal width so readability fixes cannot introduce clipped or
+overflowing text.
 
-Every one of the fourteen entries is also checked at 320×667. The page must
+Every one of the thirteen entries is also checked at 320×667. The page must
 not scroll horizontally, the game canvas must stay at least 280×160 with at
 least 160 px visible above the fold, every visible input, select, and button
-must keep the 24×24 target floor, and the six game hints must stay at 12 px
+must keep the 24×24 target floor, and the five game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
 
 Short landscape viewports between 480 and 960 px wide and at most 480 px tall
@@ -146,7 +146,7 @@ npm run a11y
 
 ## Shared page structure
 
-The showcase home and all fourteen entry pages now provide:
+The showcase home and all thirteen entry pages now provide:
 
 - a skip link to `#main-content` that moves keyboard focus to the main
   landmark instead of only scrolling;
@@ -211,12 +211,10 @@ rules remove decorative transitions and load-spinner animation.
   lays out its default text once, and the audio visualizer paints its initial
   silent/synthetic frame without starting an `AudioContext`, so their
   reduced-motion canvas is not blank.
-- Five of the six games do not start their rAF game loop when reduced motion is
-  active. Yiren Autochess keeps a paint loop but freezes all time-based
-  presentation (shake, clouds, particles, and title motion), so its canvas is
-  static across reads. The game controls remain bound, but there is currently
-  no in-page resume control. After changing the operating-system preference,
-  reload the page to start a normal-motion session.
+- The five games do not start their rAF game loop when reduced motion is
+  active. The game controls remain bound, but there is currently no in-page
+  resume control. After changing the operating-system preference, reload the
+  page to start a normal-motion session.
 
 The automated check verifies the reported state, the disabled loading animation,
 and a non-empty canvas sample that remains unchanged across two reads under

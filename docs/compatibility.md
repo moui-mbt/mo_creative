@@ -50,9 +50,9 @@ Hosts may supply RGBA frames to `p5.Image` and normalized audio features to an
 example-level Toy ABI; PNG/WebM export and Web Audio analysis are browser-host
 features, not part of the MoonBit package API.
 
-Current workspace work adds the fourteenth showcase example, Yiren Autochess,
-and the additive browser-host capabilities used by its 1280×720 page. These are
-not part of the published `0.1.4` snapshot:
+Current workspace work keeps the thirteen showcase entries unchanged and adds
+additive browser-host capabilities. These are not part of the published `0.1.4`
+snapshot:
 
 - `BrowserCanvasSurface::new_sized(width, height)` is additive;
   `BrowserCanvasSurface::new()` still returns 960×540 and `begin_frame` now uses
@@ -64,12 +64,12 @@ not part of the published `0.1.4` snapshot:
   `data-max-dpr`, and `data-game-state-key` attributes. Missing attributes
   default to 960×540, DPR 2, and the historical lifecycle/game-state keys.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
-  behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
-  `_site/games/`.
+  behavior are unchanged.
 
-No root or `p5/` public symbol is removed or renamed by this work. The game
-rules live in `examples/yiren_autochess/game`, and the paint layer lives in
-`examples/yiren_autochess/paint`; neither is part of the versioned library API.
+No root or `p5/` public symbol is removed or renamed by this work. The
+《异人棋局·一人之下》 autochess moved to the separate private repository
+`wzzc-dev/yiren-autochess`; its rules, paint, and Toy entry are not part of
+this repository or the versioned library API.
 
 The `0.1.4` fixed-step and particle hardening changes only undefined or invalid
 runtime behavior: non-finite configuration and deltas no longer poison the

@@ -8,7 +8,7 @@ game-independent math, geometry, fixed-step timing, deterministic randomness,
 particles, a camera, and portable input events. `p5/` provides a p5-style
 drawing layer with color, transforms, paths, text, image filters, offscreen
 graphics, and a testable sketch lifecycle. The repository also ships eight
-non-game creative examples and six playable examples. The non-game examples
+non-game creative examples and five playable examples. The non-game examples
 include three p5-style sketches (two generative examples plus the four-in-one
 P5 Playground), a procedural host-frame player, and a browser-video player that
 decodes a local WebM with a hidden `<video>`
@@ -29,7 +29,6 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 [Host text metrics and layout](docs/typography.md) ·
 [Host audio features and ABI](docs/audio.md) ·
 [p5 drawing and migration](docs/p5.md) ·
-[Yiren Autochess design](docs/yiren-autochess.md) ·
 [Changelog](CHANGELOG.md)
 
 ## Gallery
@@ -79,11 +78,6 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 | ![Platformer Lab](docs/images/platformer-lab.png) |
 | Fixed 120 Hz platformer motion kernel with gravity, swept axis-by-axis AABB, coyote time, jump buffering, and variable jump height; the example adds coins, fall respawn, and a goal portal |
 
-| Yiren Autochess |
-|---|
-| ![Yiren Autochess](docs/images/yiren-autochess.png) |
-| A 12-round single-player autochess in an ink, talisman, and qi-light visual language: shopping, merging, synergies, items, augments, one time stop, deterministic auto-battles, and the 张之维 boss. All rules live in MoonBit; every frame is procedural p5 |
-
 The screenshots are generated from the built `_site/` by
 `npm run smoke:screenshots`; they are not hand-supplied marketing images. This
 Mooncakes README keeps plain PNG Markdown, while the GitHub README uses WebP
@@ -108,10 +102,10 @@ GitHub assets.
 - **`examples/`**: three creative sketches, a host-frame player, a browser-video
   player, a host-image + MoonBit-filter playground, a host-text-metrics +
   MoonBit-layout playground, a Web Audio feature + MoonBit-state visualizer,
-  six playable examples, and their Toy hosts. Moon Runner rules live in
+  five playable examples, and their Toy hosts. Moon Runner rules live in
   `examples/moon_runner/game/`; its p5 paint layer lives in
   `examples/moon_runner/sketch/`.
-- **`showcase/`**: the GitHub Pages site. The build stages all fourteen Toys into
+- **`showcase/`**: the GitHub Pages site. The build stages all thirteen Toys into
   `_site/`.
 
 Dependencies point one way: the root package imports only MoonBit core, `p5/`
@@ -130,7 +124,7 @@ Requirements:
 
 > **Release status:** `0.1.4` is the current release. The repository version is
 > `0.1.4`; that release snapshot contains thirteen entries, and current `main`
-> adds Yiren Autochess as the fourteenth. The annotated `v0.1.4` tag points
+> keeps the same thirteen entries. The annotated `v0.1.4` tag points
 > at the release commit, the
 > [GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
 > is public, and [mooncakes](https://mooncakes.io/moui-mbt/mo_creative) lists
@@ -210,7 +204,7 @@ npm run images:webp
 ```
 
 `npm run smoke` uses Playwright Chromium to load the index, all eight non-game
-examples, and all six playable examples. `npm run smoke:screenshots` also
+examples, and all five playable examples. `npm run smoke:screenshots` also
 refreshes the `docs/images/*.png` files referenced above.
 
 ## Version and migration
@@ -247,12 +241,11 @@ compatibility aliases for the old pre-release root symbols are provided in
 | Eight non-game example cores (including frame/video players, image playground, typography playground, the audio visualizer, and P5 Playground) | `native`, `wasm-gc`, `wasm` |
 | `examples/moon_runner/game` and `examples/moon_runner/sketch` | `native`, `wasm-gc`, `wasm` |
 | `motion/` and Platformer Lab game/sketch | `native`, `wasm-gc`, `wasm` |
-| Yiren Autochess game/paint | `native`, `wasm-gc`, `wasm` |
-| The other four game cores | `native`, `wasm-gc`, `wasm` |
-| `examples/browser_canvas/` and fourteen `toy_wasm/` roots | `wasm-gc` |
+| The other three game cores | `native`, `wasm-gc`, `wasm` |
+| `examples/browser_canvas/` and thirteen `toy_wasm/` roots | `wasm-gc` |
 
 CI explicitly tests the root, `p5/`, `sketch/`, Moon Runner game/sketch, the
-`motion/` and Platformer Lab packages, the other four game cores, and all
+`motion/` and Platformer Lab packages, the other three game cores, and all
 eight non-game example cores under native and wasm-gc. Toys are built and
 packaged under wasm-gc only.
 
@@ -398,16 +391,17 @@ analyser mapping, packet contract, fallback, and control behavior.
 | Meteor Break | Paddle, meteor ball, brick waves, lives | Drag / A D, tap / Space serve, R restart |
 | Moon Snake | Grid snake, food growth, collision | Arrows / WASD / swipe, R restart |
 | Platformer Lab | 120 Hz platformer with coins, fall respawn, a goal portal, and a visible coyote/buffer HUD | A / D or arrows move, Space / W jumps, R restarts, touch moves on the left/right thirds and jumps in the middle |
-| Yiren Autochess | 12-round single-player autochess: shop, merge, synergies, items, augments, time stop, boss, restart | Enter start/continue, 1–5 buy, A auto-deploy, Space fight, Q time stop, F speed, X sell, H help |
 
 They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
 game owns its rules package. Platformer Lab additionally reuses the `motion/`
-kernel; Yiren Autochess keeps its pure rules in `game/` and its p5 layer in
-`paint/`. Every Toy imports the same `examples/browser_canvas/runtime.js` for
+kernel. Every Toy imports the same `examples/browser_canvas/runtime.js` for
 wasm loading, Canvas2D imports, the rAF driver, lifecycle cleanup, and raw input
 forwarding; semantic key, pointer, drag, and pause mappings stay in MoonBit.
 They remain examples and do not define the kit's public API.
+
+The 《异人棋局·一人之下》 autochess has moved to the separate private repo
+`wzzc-dev/yiren-autochess` and is no longer a public showcase or Toy entry here.
 
 ## p5 drawing layer
 
@@ -460,7 +454,7 @@ kept in examples. `sketch/` only adds the host-facing `FrameClock`.
 
 ![Mo Creative showcase](docs/images/showcase.png)
 
-`node scripts/build-showcase.mjs` packages all fourteen Toys and stages:
+`node scripts/build-showcase.mjs` packages all thirteen Toys and stages:
 
 ```text
 _site/sketches/generative-orbit/
@@ -476,11 +470,10 @@ _site/games/star-merge/
 _site/games/meteor-break/
 _site/games/moon-snake/
 _site/games/platformer-lab/
-_site/games/yiren-autochess/
 ```
 
 It writes `_site/games.json` with the original `games` entries plus
-yiren-autochess and platformer-lab, the existing two `sketches` entries plus
+platformer-lab, the existing two `sketches` entries plus
 p5-playground, and the
 `demos` array containing frame-player, video-player, image-playground,
 typography-playground, and audio-reactive-visualizer.
@@ -505,7 +498,6 @@ node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
 node examples/moon_snake/package-toy.mjs
 node examples/platformer_lab/package-toy.mjs
-node examples/yiren_autochess/package-toy.mjs
 ```
 
 Outputs are `artifacts/<id>-toy.zip` with JSON reports containing sizes and
@@ -555,10 +547,6 @@ moon test examples/platformer_lab/game --target native
 moon test examples/platformer_lab/game --target wasm-gc
 moon test examples/platformer_lab/sketch --target native
 moon test examples/platformer_lab/sketch --target wasm-gc
-moon test examples/yiren_autochess/game --target native
-moon test examples/yiren_autochess/game --target wasm-gc
-moon test examples/yiren_autochess/paint --target native
-moon test examples/yiren_autochess/paint --target wasm-gc
 npm ci
 node scripts/package-all-toys.mjs
 node scripts/build-showcase.mjs
@@ -590,19 +578,12 @@ and deterministic playback. See
 [`docs/accessibility.md`](docs/accessibility.md) for the measurement method, CI
 floors, and known limits.
 
-Yiren Autochess adds 12 game tests for shop odds and finite pools, economy and
-streaks, merge/refund/item transfer, synergy dedupe and combat mods, fixed-tick
-determinism, shields/lifesteal/statuses/time stop, AI budgets and same-seed
-replay, the 12-round flow, 1280×720 layout hit rectangles, deterministic
-auto-deploy, and a seeded boss victory on seed 424242. Its three paint tests
-cover deterministic title/planning frames and reduced-motion stability.
-
 CI jobs:
 
 - `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
   native/wasm-gc package tests, Toy packaging, and showcase build;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
-  all fourteen manifest entries load, canvas dimensions are 16:9 and reasonable,
+  all thirteen manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
   label, playback control, and export capability detection, while the video
   player checks `readyState >= 2`, playback progress, seek, loop, and export
@@ -612,13 +593,11 @@ CI jobs:
   text/font-size/alignment changes, the empty-text state, and PNG export; the
   audio visualizer checks the synthetic fallback, 32 FFT bins, the
   user-gesture Web Audio start, intensity/palette controls, and pause state;
-  Yiren Autochess checks the title state, Enter start, first-card purchase,
-  auto-deploy, fight, 4× speed, result, and round-2 transition;
   then the job runs `npm run perf` and `npm run a11y` and uploads all three
   JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;
 - `windows`: Windows `moon check` and wasm-gc compilation/packaging for all
-  fourteen Toys; the outcome is written to the job summary.
+  thirteen Toys; the outcome is written to the job summary.
 
 ## Community and support
 
@@ -626,7 +605,7 @@ CI jobs:
   adding sketches/games/Toys, and pull-request rules.
 - [Code of Conduct](CODE_OF_CONDUCT.md): Contributor Covenant 2.1 with a usable
   reporting route.
-- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P4.1 work and later
+- [Roadmap](docs/roadmap.md): completed P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6 work and later
   candidates, with no dates promised.
 - [Hackathon submission map](docs/hackathon-submission.md): the six current
   MoonBit Hackathon 2026 criteria, registry facts, AI-use statement, and
@@ -634,7 +613,7 @@ CI jobs:
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,
-  reduced-motion behavior, and known limits for the fourteen entries.
+  reduced-motion behavior, and known limits for the thirteen entries.
 - [Release runbook](docs/release.md): the completed 0.1.4 release record,
   verification, failure handling, and rollback; release actions remain
   owner-only.
