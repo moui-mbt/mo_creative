@@ -6,4 +6,7 @@ packageToy({
   example: "audio_reactive",
   slug: "audio-reactive-visualizer",
   title: "Audio Reactive Visualizer",
+  extraSourceFiles: [
+    ["assets/sample.wav", "examples/audio_reactive/assets/sample.wav"],
+  ],
 });

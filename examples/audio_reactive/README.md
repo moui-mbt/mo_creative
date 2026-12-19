@@ -1,13 +1,16 @@
 # Audio Reactive Visualizer
 
 一个不使用 MoonBit 音频解码器的实时视觉示例。浏览器用 Web Audio 生成
-oscillator 与 seeded noise，`AnalyserNode` 提取 RMS、peak、低频/中频/高频、
-频谱质心与 32 个 FFT bin；数值特征通过 Toy ABI 每帧送入 MoonBit。
-MoonBit 只负责平滑、低频瞬态检测、能量历史和 p5 绘制。
+oscillator 与 seeded noise，或 `fetch` 并用 `decodeAudioData` 解码仓库内
+自生成的确定性 WAV 夹具 `assets/sample.wav` 后循环播放；
+`AnalyserNode` 从两种信号中提取 RMS、peak、低频/中频/高频、频谱质心与
+32 个 FFT bin。数值特征通过 Toy ABI 每帧送入 MoonBit。MoonBit 只负责平滑、
+低频瞬态检测、能量历史和 p5 绘制。
 
 页面明确标注 **“web audio fft -> runtime abi, no moonbit decoder”**。这里没有
-音频文件、外部音源、CDN 或 MoonBit codec；声音默认关闭，首次点击
-“启用声音”才创建 `AudioContext`。
+下载的外部音源、CDN 或 MoonBit codec；唯一的音频文件是自生成的
+`assets/sample.wav`，且默认不加载。声音默认关闭，首次点击“启用声音”才创建
+`AudioContext`；启用 WAV 时由浏览器 host 负责 `decodeAudioData` 与循环播放。
 
 ## 运行
 
@@ -23,14 +26,22 @@ npm run serve
 ## 控件与行为
 
 - 暂停/继续（按钮，或 canvas 聚焦时 Space/P）；
-- 启用声音/静音（Web Audio 自生成信号，不加载音频资产）；
+- 音源选择：`Oscillator + seeded noise`（默认）或 `assets/sample.wav loop`；
+- 启用声音/静音：首次启用才创建 `AudioContext`；静音会停止 fixture loop
+  并把主增益降到 0；
 - 强度滑杆 `0.25..=2.5`；
 - 配色 Aurora / Ember / Ice；
-- 未启用声音或 Web Audio 不可用时，使用确定性的 synthetic fallback，
-  画面仍会随动画时间推进。
+- 声音关闭（包括静音）时选择 WAV 只更新选择状态，不 fetch、不解码；启用或
+  恢复声音时执行 `fetch + decodeAudioData + loop`，成功解码的缓冲会缓存，
+  切换音源或静音/恢复不会重复 fetch，每次恢复会创建新的循环
+  `AudioBufferSourceNode`；
+- 未启用声音、Web Audio 不可用或启用解码失败时，使用确定性的 synthetic
+  fallback，画面仍会随动画时间推进；已启用后切换 WAV 解码失败时会继续
+  oscillator/noise 信号并显示错误状态。
 
-启用声音后，浏览器每帧分析 oscillator + seeded noise 的混合信号，并把
-特征包送入 MoonBit。音频按钮不会自动播放；在
+启用声音后，浏览器每帧分析当前信号源并把特征包送入 MoonBit；分析状态行
+显示 `Web Audio AnalyserNode` 或 `Web Audio AnalyserNode · assets/sample.wav loop`。
+音频按钮不会自动播放；在
 `prefers-reduced-motion: reduce` 下动画默认暂停，用户可显式继续。
 
 ## Host ABI
@@ -50,8 +61,25 @@ bin 时成功。失败包不会替换上一帧状态。其他导出包括强度/
 `examples/browser_canvas/runtime.js` 启动；Canvas host、rAF、生命周期与原始
 键鼠转发都不在 `toy.js` 中。
 
+`window.__audioReactiveInfo` 还暴露音源与夹具诊断：`audioSource`、
+`fixtureUrl`、`fixtureState`、`fixtureDecoded`、`fixtureBytes`、
+`fixtureSampleRate`、`fixtureChannels`、`fixtureDuration`、`fixtureLoop`、
+`fixturePlaying`、`fixtureFetches`、`fixtureError`，以及上下文采样率
+`contextSampleRate`。`fixtureSampleRate` 是解码后的 `AudioBuffer` 采样率，
+通常等于 `AudioContext.sampleRate`；WAV 文件本身为 44,100 Hz，浏览器可能在
+`decodeAudioData` 时重采样。
+
 完整契约、归一化和 fallback 说明见
 [`docs/audio.md`](../../docs/audio.md)。
+
+## 音频夹具
+
+`assets/sample.wav` 是自生成的确定性 2.0 秒循环：RIFF/WAVE PCM16 mono、
+44,100 Hz、176,444 字节，SHA-256
+`24fabde4b1170de0c2e12e5ac54fc381f7b215090e7de304b00ac21d06e8aa82`。
+`scripts/generate-audio-asset.mjs` 用固定 LCG seed 生成它，频率为 0.5 Hz 的
+整数倍且节拍/八分音符包络对齐 2.0 秒边界。来源、格式、预算、许可证与
+重新生成方式见 [`assets/README.md`](assets/README.md)。
 
 ## 测试
 
@@ -62,11 +90,17 @@ moon test examples/audio_reactive/sketch --target wasm-gc
 
 测试覆盖：`AudioFeatures` 的 clamp、深拷贝与 32-bin 规范化；低频瞬态、
 pulse/energy 历史；强度/配色 clamp；空特征下仍产生非空确定性 Recorder
-输出；相同特征序列产生相同绘制结果。浏览器 smoke 另查 runtime ABI 包计数、
-32 个 FFT bin、synthetic fallback、控件与 Web Audio 启用状态。
+输出；相同特征序列产生相同绘制结果；以及类夹具循环频谱包络下的确定性
+绘制。浏览器 smoke 另查 runtime ABI 包计数、32 个 FFT bin、synthetic
+fallback、启用前选择夹具不走 fetch/decode、首次启用后真实
+`decodeAudioData` + 循环播放的字节/采样率/声道/时长与归一化特征、缓存后
+切换与恢复、切回 oscillator/noise 停止 loop、静音停止 loop 并回到
+fallback、控件与 Web Audio 启用状态。
 
 ## 限制
 
 MoonBit 内没有音频解码、音频资源加载、麦克风权限处理或原生音频后端。
-浏览器 Web Audio API、自动播放策略、采样率与设备音频路径因平台而异；
-该示例只读取分析后的 0..1 数值特征。
+WAV 夹具由浏览器 `decodeAudioData` 解码并循环播放；不支持的格式、损坏文件
+或缺失资产会有明确错误状态，不会由 MoonBit 尝试解码。浏览器 Web Audio API、
+自动播放策略、采样率与设备音频路径因平台而异；该示例只读取分析后的
+0..1 数值特征。

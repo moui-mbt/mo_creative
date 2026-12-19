@@ -160,7 +160,15 @@ const demos = [
     example: "audio_reactive",
     packageScript: "examples/audio_reactive/package-toy.mjs",
     report: "audio-reactive-visualizer-toy-package.json",
-    tags: ["Web Audio", "FFT32", "feature ABI", "no MoonBit decoder"],
+    tags: [
+      "Web Audio",
+      "decodeAudioData",
+      "WAV fixture",
+      "FFT32",
+      "feature ABI",
+      "no MoonBit decoder",
+    ],
+    extraFiles: ["assets/sample.wav"],
   },
 ];
 const allowedExtensions = new Set([

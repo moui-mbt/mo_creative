@@ -12,10 +12,10 @@ frame player、一个由浏览器
 `<video>` 解码本地 WebM 的 video player、一个由浏览器解码 PNG 并在
 MoonBit 中执行图片滤镜的 image playground，以及一个由浏览器 Canvas2D
 `measureText` 提供字体度量、MoonBit 完成换行/对齐/行高的 typography
-playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完成
-平滑与状态绘制的 audio-reactive visualizer。媒体解码、音频分析、字体
-选择与导出留在浏览器，MoonBit 接收 RGBA 像素、音频数值特征或文本度量
-并用 p5 绘制/布局。
+playground，再加一个由浏览器 Web Audio 生成信号或解码自生成 WAV 夹具并
+提取 FFT 特征、MoonBit 完成平滑与状态绘制的 audio-reactive visualizer。
+媒体解码、WAV 解码、音频分析、字体选择与导出留在浏览器，MoonBit 接收
+RGBA 像素、音频数值特征或文本度量并用 p5 绘制/布局。
 
 在线 Showcase：**https://moui-mbt.github.io/mo_creative/**
 
@@ -70,7 +70,7 @@ playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完�
 | Audio Reactive Visualizer |
 |---|
 | <picture><source srcset="docs/images/audio-reactive-visualizer.webp" type="image/webp" /><img src="docs/images/audio-reactive-visualizer.png" alt="Audio Reactive Visualizer" /></picture> |
-| 浏览器 Web Audio 生成 oscillator + seeded noise，`AnalyserNode` 提取 RMS、peak、频段、频谱质心与 32-bin FFT；MoonBit 只接收 0..1 数值特征，做平滑、低频瞬态检测、能量历史与 p5 绘制，不包含音频解码器 |
+| 浏览器 Web Audio 生成 oscillator + seeded noise，或 `decodeAudioData` 解码自生成 `assets/sample.wav` 循环；`AnalyserNode` 提取 RMS、peak、频段、频谱质心与 32-bin FFT；MoonBit 只接收 0..1 数值特征，做平滑、低频瞬态检测、能量历史与 p5 绘制，不包含 MoonBit 音频解码器 |
 
 ### Playable examples / 可玩示例
 
@@ -265,17 +265,17 @@ game/sketch、`motion/`、Platformer Lab 的 game/sketch、其余四款游戏和
 | [`video_player`](examples/video_player) | 浏览器 `<video>` 解码本地 VP9 WebM，取帧为 RGBA；播放/暂停、seek、loop 与导出 | `Image::from_rgba`、`Sketch::image`、`Surface.draw_image`、host frame ABI |
 | [`image_playground`](examples/image_playground) | 浏览器解码自生成 PNG 为 RGBA8；滤镜选择、强度、重置与 PNG 导出 | `Image::from_rgba`、`Image::filter`/`filter_in_place`、`grayscale`、`invert`、`threshold`、`blur`、`Sketch::image` |
 | [`typography_playground`](examples/typography_playground) | 浏览器 `measureText` 提供真实字体度量；文本编辑、字号、对齐、字距、行高、换行宽度与 PNG 导出；B站 Toy 内玩家提交文本经官方 `checkInputSafety` 检测 | `FontSpec`、`TextMetrics`、`Sketch::measure_text`、`Sketch::layout_text`、`Sketch::text` |
-| [`audio_reactive`](examples/audio_reactive) | 浏览器 Web Audio 生成并分析声音，上传 RMS/peak/频段/质心/32-bin FFT；MoonBit 平滑、检测低频瞬态并绘制 | `AudioFeatures`、`AudioReactiveVisualizer`、Toy audio feature ABI、p5 路径/圆/文字 |
+| [`audio_reactive`](examples/audio_reactive) | 浏览器 Web Audio 生成 oscillator/noise 或解码自生成 WAV 夹具并分析，上传 RMS/peak/频段/质心/32-bin FFT；MoonBit 平滑、检测低频瞬态并绘制 | `AudioFeatures`、`AudioReactiveVisualizer`、Toy audio feature ABI、p5 路径/圆/文字 |
 
 八者都没有计分、关卡、胜负或 Moon Runner 规则。frame player 的帧由浏览器
 host 生成，video player 的帧由浏览器 `<video>` 解码，image playground 的
 PNG 由浏览器解码，typography playground 的字体度量由浏览器 Canvas2D
 `measureText` 提供且 B站 Toy 文本提交走官方 `checkInputSafety` SDK，
-audio visualizer 的音频信号与频谱由浏览器 Web Audio
-生成/分析，P5 Playground 的媒体解码同样留在 host；MoonBit 只接收 RGBA
-像素、文本度量或 0..1 音频特征，执行滤镜、简单行布局与状态映射并绘制，
-不包含解码器、字体解码、shaping 引擎或音频解码器。各自带 Toy 入口、
-打包脚本和 native/wasm-gc 测试。
+audio visualizer 的音频信号与频谱由浏览器 Web Audio 生成/分析，或由浏览器
+`decodeAudioData` 解码自生成 WAV 夹具循环后分析，P5 Playground 的媒体解码
+同样留在 host；MoonBit 只接收 RGBA 像素、文本度量或 0..1 音频特征，执行
+滤镜、简单行布局与状态映射并绘制，不包含解码器、字体解码、shaping 引擎或
+MoonBit 音频解码器。各自带 Toy 入口、打包脚本和 native/wasm-gc 测试。
 
 ### Host video/frames + export / Host 视频帧与导出
 
@@ -503,8 +503,8 @@ wasm-gc 下运行。image playground 还覆盖真实 host RGBA 合成帧、滤�
 阈值、模糊边缘、重置与非法参数；typography 覆盖注入 metrics、显式/自动
 换行、对齐、行高、字距、空文本、超长词与宽度/高度边界，不使用真实系统
 字体宽度做脆弱断言。audio visualizer 覆盖 32-bin 规范化/深拷贝、平滑、
-低频瞬态、pulse/energy 历史、控制 clamp 与确定性 Recorder 输出。性能与
-可访问性门禁的测量方法、CI 地板和已知限制见
+低频瞬态、pulse/energy 历史、控制 clamp、确定性 Recorder 输出与类夹具
+循环频谱包络。性能与可访问性门禁的测量方法、CI 地板和已知限制见
 [`docs/performance.md`](docs/performance.md) 与
 [`docs/accessibility.md`](docs/accessibility.md)。
 
@@ -523,7 +523,8 @@ CI 结构：
   PNG 导出能力，typography playground 的 host `measureText` 传递、文本/
   字号/对齐变化后的画布差异、空文本状态与 PNG 导出控件，并运行
   audio visualizer 的 synthetic fallback、32-bin FFT、用户手势启用
-  Web Audio、强度/配色与暂停控件，
+  Web Audio、启用前懒加载 WAV 夹具、`decodeAudioData` 与循环诊断/特征、
+  缓存切换、静音与恢复循环、强度/配色与暂停控件，
   `npm run perf` 与 `npm run a11y`；三类 JSON 报告作为
   `browser-quality-evidence` artifact 上传；
 - `platform-matrix`：Ubuntu 与 macOS 跑 check、native 测试与打包；
@@ -562,7 +563,9 @@ CI 结构：
   接收 RGBA 并执行已实现的滤镜，仍没有 `loadImage` 或文件/URL 访问。
 - audio visualizer 的音频生成、`AudioContext`、FFT 与 0..1 特征提取全在
   浏览器 host；MoonBit 没有音频解码器、音频资源加载、麦克风处理或原生
-  音频后端。没有 CDN、外部音源或音频资产。
+  音频后端。唯一的音频文件是仓库自生成、默认不加载的确定性
+  `assets/sample.wav` 夹具，由浏览器 `decodeAudioData` 解码；没有 CDN 或
+  外部音源。
 - **文本度量不是 MoonBit 内置能力**：typography playground 由浏览器
   Canvas2D `measureText` 提供宽度、ascent、descent 与 line gap，MoonBit
   只做简单行布局。当前不支持字体解码、复杂 shaping（Arabic/Indic 连写）、
@@ -583,9 +586,10 @@ CI 结构：
 五条 host 路线已落地：P2.1 的程序化 host 帧、P3.1 的浏览器 `<video>`
 解码帧、P3.2 的浏览器图片解码 + MoonBit 滤镜都进入同一 `p5.Image`
 路径，P3.3 的浏览器 `measureText` + MoonBit 文本布局进入 p5 文本路径，
-P3.4 的 Web Audio 0..1 特征进入 MoonBit 状态与 p5 绘制路径；导出与
-音频生成/分析留在浏览器。仍未实现的是 MoonBit 内的解码/编码、字体解码与
-复杂 shaping、原生导出、音频解码、资源加载与 `loadImage`。
+P3.4 的 Web Audio 0..1 特征进入 MoonBit 状态与 p5 绘制路径；导出、
+音频生成/分析以及自生成 WAV 夹具的浏览器 `decodeAudioData` 解码留在
+浏览器。仍未实现的是 MoonBit 内的解码/编码、字体解码与复杂 shaping、
+原生导出、MoonBit 侧音频解码、资源加载与 `loadImage`。
 
 ## License
 

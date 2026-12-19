@@ -38,8 +38,9 @@
       <p id="host-audio-label" class="host-label">
         web audio fft -> runtime abi, no moonbit decoder
         <span>
-          Oscillator + seeded noise → AnalyserNode → RMS / peak / bands /
-          32-bin FFT → MoonBit 状态与 p5 绘制
+          Oscillator + seeded noise / assets/sample.wav loop → decodeAudioData →
+          AnalyserNode → RMS / peak / bands / 32-bin FFT → MoonBit 状态与 p5
+          绘制
         </span>
       </p>
 
@@ -60,6 +61,13 @@
         >
           启用声音
         </button>
+        <label class="control control-source">
+          <span>音源</span>
+          <select id="audio-source" aria-label="音频信号源">
+            <option value="synth" selected>Oscillator + seeded noise</option>
+            <option value="fixture">assets/sample.wav loop</option>
+          </select>
+        </label>
         <label class="control">
           <span>强度</span>
           <input
@@ -84,17 +92,19 @@
       </form>
 
       <p id="audio-status" class="status-line" role="status" aria-live="polite">
-        声音默认关闭；点击启用 Web Audio 自生成信号。
+        声音默认关闭；点击启用 Web Audio 自生成信号或解码 assets/sample.wav 循环。
       </p>
       <p id="analysis-status" class="status-line" role="status" aria-live="polite">
         等待第一帧 host 特征…
       </p>
       <p id="canvas-description" class="sr-only">
         Canvas 显示由浏览器 Web Audio AnalyserNode 提取的 RMS、peak、低频、
-        中频、高频、频谱质心与 32 个 FFT bin。Oscillator 和 seeded noise
-        都由浏览器生成，MoonBit 只接收数值特征、平滑状态并绘制径向频谱、
-        中心核和能量历史。键盘路径：聚焦画面后按空格暂停或继续；音频按钮、
-        强度滑杆和配色选择器均可用 Tab 到达，滑杆与选择器支持方向键。
+        中频、高频、频谱质心与 32 个 FFT bin。信号源可由浏览器生成
+        Oscillator 和 seeded noise，或由浏览器 fetch + decodeAudioData 解码
+        assets/sample.wav 循环；MoonBit 只接收数值特征、平滑状态并绘制径向
+        频谱、中心核和能量历史。键盘路径：聚焦画面后按空格暂停或继续；音频
+        按钮、音源选择器、强度滑杆和配色选择器均可用 Tab 到达，滑杆与选择器
+        支持方向键。
       </p>
     </main>
     <footer class="page-footer sr-only">

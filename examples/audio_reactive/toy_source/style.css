@@ -161,8 +161,8 @@ canvas:focus-visible {
 }
 
 .controls {
-  display: grid;
-  grid-template-columns: auto auto minmax(150px, 1fr) minmax(130px, 0.7fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
   padding: 9px 11px;
@@ -174,10 +174,15 @@ canvas:focus-visible {
 .control {
   display: flex;
   align-items: center;
+  flex: 1 1 150px;
   gap: 7px;
   min-width: 0;
   color: var(--muted);
   font-size: 12px;
+}
+
+.control-source {
+  flex: 1.1 1 160px;
 }
 
 .control > span:first-child {
@@ -193,6 +198,7 @@ select {
   background: #07101f;
   color: var(--ink);
   padding: 5px 8px;
+  min-height: 26px;
   font: inherit;
   font-size: 12px;
 }
@@ -213,11 +219,13 @@ output {
 }
 
 .button {
+  flex: 0 0 auto;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #07101f;
   color: var(--ink);
   padding: 7px 13px;
+  min-height: 28px;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -252,11 +260,7 @@ output {
 
 @media (max-width: 720px) {
   .controls {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .control {
-    grid-column: span 2;
+    gap: 8px 10px;
   }
 }
 

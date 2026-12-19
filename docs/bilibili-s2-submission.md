@@ -26,7 +26,7 @@ CI `browser-smoke` job 在 GitHub Actions 中对构建后的 Showcase 真实执�
   - **Video Player**：浏览器 `<video>` 解码本地 WebM；
   - **Image Playground**：浏览器 PNG 解码 + MoonBit 图片滤镜；
   - **Typography Playground**：浏览器 `measureText` + MoonBit 文本布局；
-  - **Audio Reactive Visualizer**（`0.1.3` 快照首次加入，`0.1.4` 继续提供）：浏览器 Web Audio 生成并分析声音，MoonBit 接收数值特征做状态与 p5 绘制
+  - **Audio Reactive Visualizer**（`0.1.3` 快照首次加入，`0.1.4` 继续提供）：浏览器 Web Audio 生成并分析声音，或解码仓库内自生成的 WAV 夹具循环，MoonBit 接收数值特征做状态与 p5 绘制
 - P3.5 新增的可选 creative 示例（`0.1.4`）：
   - **P5 Playground**：四个可切换的 p5 sketch，展示 image、offscreen graphics 与 tint；
 - P3.6 新增的可选可玩示例（`0.1.4`）：
@@ -205,8 +205,9 @@ node examples/platformer_lab/package-toy.mjs
 - [ ] **源码可以继续保持开源**；源码公开不等于视频在其他平台首发。
 - [ ] 四个 Toy 的发布/预览截图、zip SHA-256 与录制日期留档。
 - [ ] 所有画面、字体、音乐、音效和素材有明确来源；四游戏 Toy 不加音频，
-      audio visualizer 的 Web Audio 信号由浏览器自生成，不加载外部音频资产，
-      也不在运行时下载第三方素材。
+      audio visualizer 的 Web Audio 信号可由浏览器自生成，也可解码仓库内
+      自生成的确定性 WAV 夹具；不加载外部音频资产，也不在运行时下载
+      第三方素材。
 - [ ] 不在 Toy 内伪造 LLM/模型功能；程序化 autopilot 必须如实描述。
 - [ ] 只在 B站活动页上传最终 zip；保留 package 报告以复核同一构建。
 - [ ] 发布前再次检查：标题、封面、Toy 入口、二维码、hashtag 指向同一产品。

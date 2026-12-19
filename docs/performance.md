@@ -54,7 +54,8 @@ For each entry the script:
    `measureText`, MoonBit relayout, and redraw are included in the statistics;
 7. for `audio-reactive-visualizer`, measures the running synthetic fallback
    animation without opening an `AudioContext`, so the result covers the
-   MoonBit update/draw path plus the feature-packet ABI but not sound output;
+   MoonBit update/draw path plus the feature-packet ABI but not sound output,
+   fixture fetch/decode, or loop playback;
 8. records page errors and failed requests;
 9. takes a forced-GC heap sample before and after the sustained run through the
    Chromium DevTools Protocol (`HeapProfiler.collectGarbage` followed by
@@ -138,8 +139,9 @@ floor rather than a fixed 60 FPS target; the later content-digest cache raised
 local runs to roughly 40 FPS.
 `typography-playground` also runs on normal rAF and remained near 60 FPS while
 cycling text and font parameters in the reference run. `audio-reactive-visualizer`
-runs on normal rAF with the synthetic fallback; enabling Web Audio is a separate
-user gesture and is not part of the performance gate.
+runs on normal rAF with the synthetic fallback; enabling Web Audio or decoding
+and looping the optional WAV fixture is a separate user gesture and is not part
+of the performance gate.
 
 ### 2026-12-15 shared-runtime lifecycle check
 

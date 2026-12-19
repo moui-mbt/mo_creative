@@ -2,9 +2,15 @@ import "./runtime.js";
 
 const FFT_BINS = 32;
 const FFT_SIZE = 1024;
+const FIXTURE_PATH = "assets/sample.wav";
+const FIXTURE_URL = `./${FIXTURE_PATH}`;
+const MAX_FIXTURE_BYTES = 2 * 1024 * 1024;
+const WEB_AUDIO_SOURCE = "Web Audio AnalyserNode";
+const FIXTURE_SOURCE_LABEL = `${WEB_AUDIO_SOURCE} · ${FIXTURE_PATH} loop`;
 
 const playToggle = document.querySelector("#play-toggle");
 const audioToggle = document.querySelector("#audio-toggle");
+const audioSourceSelect = document.querySelector("#audio-source");
 const intensityInput = document.querySelector("#intensity");
 const intensityOutput = document.querySelector("#intensity-output");
 const paletteSelect = document.querySelector("#palette");
@@ -17,6 +23,11 @@ let failureMessage = "";
 let audioContext = null;
 let analyser = null;
 let masterGain = null;
+let synthBus = null;
+let fixtureGain = null;
+let fixtureSource = null;
+let fixtureBuffer = null;
+let fixtureRequest = null;
 let bassVoice = null;
 let bassOctaveVoice = null;
 let midVoice = null;
@@ -25,6 +36,12 @@ let noiseGain = null;
 let patternTimer = null;
 let audioEnabled = false;
 let audioMode = "synthetic";
+let audioSource = "synth";
+let audioTogglePending = false;
+let fixtureState = "idle";
+let fixtureError = "";
+let fixtureBytes = 0;
+let fixtureFetches = 0;
 let audioError = "";
 let analyserCalls = 0;
 let audioPackets = 0;
@@ -64,20 +81,80 @@ function syncOutputs() {
   }
 }
 
+function fixtureSummary() {
+  if (fixtureState === "decoded" && fixtureBuffer) {
+    return (
+      `decoded ${fixtureBuffer.duration.toFixed(2)} s · ` +
+      `${fixtureBuffer.sampleRate} Hz · ${fixtureBuffer.numberOfChannels}ch · ` +
+      `${fixtureBytes} B`
+    );
+  }
+  if (fixtureState === "loading") {
+    return `${FIXTURE_PATH} 正在 fetch + decodeAudioData`;
+  }
+  if (fixtureState === "error") {
+    return `${FIXTURE_PATH} 解码失败：${fixtureError}`;
+  }
+  return `${FIXTURE_PATH} 尚未解码`;
+}
+
 function syncAudioButton() {
   if (audioToggle) {
     audioToggle.textContent = audioEnabled ? "静音" : "启用声音";
     audioToggle.setAttribute("aria-pressed", String(audioEnabled));
   }
-  setStatus(
-    audioStatus,
-    audioEnabled
-      ? `Web Audio 运行中 · ${audioContext?.state ?? "unknown"} · oscillator + seeded noise`
-      : audioError
-        ? `Web Audio 未启用：${audioError} · 当前使用 synthetic fallback`
-        : "声音默认关闭；点击启用 Web Audio 自生成信号。当前使用 synthetic fallback。",
-    audioEnabled ? "ready" : audioError ? "error" : "idle",
-  );
+  if (audioSourceSelect) {
+    audioSourceSelect.value = audioSource;
+  }
+  let message;
+  let state;
+  if (audioEnabled) {
+    let sourceText;
+    if (audioSource === "fixture" && fixtureSource) {
+      sourceText = `${FIXTURE_PATH} loop（${fixtureSummary()}）`;
+    } else if (audioSource === "fixture" && fixtureState === "loading") {
+      sourceText = `${fixtureSummary()}，当前继续 oscillator + seeded noise`;
+    } else if (audioSource === "fixture" && fixtureState === "error") {
+      sourceText = `${fixtureSummary()}，当前继续 oscillator + seeded noise`;
+    } else {
+      sourceText = "oscillator + seeded noise";
+    }
+    message =
+      `Web Audio 运行中 · ${audioContext?.state ?? "unknown"} · ${sourceText}`;
+    state =
+      audioSource === "fixture" && fixtureState === "error"
+        ? "error"
+        : audioSource === "fixture" && fixtureState === "loading"
+          ? "busy"
+          : "ready";
+  } else if (audioError) {
+    message = `Web Audio 未启用：${audioError} · 当前使用 synthetic fallback`;
+    state = "error";
+  } else if (audioSource === "fixture" && fixtureState === "error") {
+    message = `${fixtureSummary()}，当前使用 synthetic fallback`;
+    state = "error";
+  } else if (
+    audioSource === "fixture" &&
+    fixtureState === "decoded" &&
+    fixtureBuffer
+  ) {
+    message = `声音默认关闭；${fixtureSummary()}；点击启用声音循环播放。当前使用 synthetic fallback。`;
+    state = "idle";
+  } else if (audioSource === "fixture" && fixtureState === "loading") {
+    message =
+      `声音默认关闭；正在 fetch + decodeAudioData 解码 ${FIXTURE_PATH}，` +
+      "当前使用 synthetic fallback。";
+    state = "busy";
+  } else if (audioSource === "fixture") {
+    message =
+      `声音默认关闭；点击启用声音会 fetch + decodeAudioData 解码 ` +
+      `${FIXTURE_URL} 并循环播放。当前使用 synthetic fallback。`;
+    state = "idle";
+  } else {
+    message = "声音默认关闭；点击启用 Web Audio 自生成信号。当前使用 synthetic fallback。";
+    state = "idle";
+  }
+  setStatus(audioStatus, message, state);
 }
 
 function publishState() {
@@ -85,10 +162,23 @@ function publishState() {
   const motion = window.__moCreativeMotion ?? {};
   const state = {
     ready: Boolean(instance && failureMessage.length === 0),
+    audioSource,
     audioEnabled,
     audioMode,
     audioError,
     contextState: audioContext?.state ?? "none",
+    contextSampleRate: audioContext?.sampleRate ?? 0,
+    fixtureUrl: FIXTURE_URL,
+    fixtureState,
+    fixtureDecoded: Boolean(fixtureBuffer),
+    fixtureBytes,
+    fixtureSampleRate: fixtureBuffer?.sampleRate ?? 0,
+    fixtureChannels: fixtureBuffer?.numberOfChannels ?? 0,
+    fixtureDuration: fixtureBuffer?.duration ?? 0,
+    fixtureLoop: Boolean(fixtureSource?.loop),
+    fixturePlaying: Boolean(fixtureSource),
+    fixtureFetches,
+    fixtureError,
     analyserCalls,
     audioPackets,
     featurePackets: exports?.runtime_audio_packets?.() ?? 0,
@@ -134,6 +224,105 @@ function connectVoice(source, gainValue, destination) {
   return { source, gain };
 }
 
+function applyAudioSourceRouting() {
+  if (!audioContext || !synthBus || !fixtureGain) {
+    return;
+  }
+  const now = audioContext.currentTime;
+  const fixtureActive = audioSource === "fixture" && Boolean(fixtureSource);
+  synthBus.gain.setTargetAtTime(fixtureActive ? 0 : 1, now, 0.02);
+  fixtureGain.gain.setTargetAtTime(fixtureActive ? 1 : 0, now, 0.02);
+}
+
+async function ensureFixtureDecoded() {
+  if (fixtureBuffer) {
+    return fixtureBuffer;
+  }
+  if (fixtureRequest) {
+    return fixtureRequest;
+  }
+  if (!audioContext) {
+    throw new Error(`AudioContext 尚未创建，无法解码 ${FIXTURE_PATH}`);
+  }
+  fixtureState = "loading";
+  fixtureError = "";
+  fixtureBytes = 0;
+  fixtureFetches += 1;
+  syncAudioButton();
+  publishState();
+  fixtureRequest = (async () => {
+    try {
+      const response = await fetch(FIXTURE_URL);
+      if (!response.ok) {
+        throw new Error(`fetch(${FIXTURE_URL}) -> HTTP ${response.status}`);
+      }
+      const declaredBytes = Number(response.headers.get("content-length"));
+      if (Number.isFinite(declaredBytes) && declaredBytes > MAX_FIXTURE_BYTES) {
+        throw new Error(
+          `${FIXTURE_PATH} declares ${declaredBytes} bytes, above the 2 MiB fixture limit`,
+        );
+      }
+      const raw = await response.arrayBuffer();
+      fixtureBytes = raw.byteLength;
+      if (fixtureBytes < 12) {
+        throw new Error(`${FIXTURE_PATH} is too small (${fixtureBytes} bytes)`);
+      }
+      if (fixtureBytes > MAX_FIXTURE_BYTES) {
+        throw new Error(
+          `${FIXTURE_PATH} is ${fixtureBytes} bytes, above the 2 MiB fixture limit`,
+        );
+      }
+      const decoded = await audioContext.decodeAudioData(raw.slice(0));
+      if (!decoded || decoded.numberOfChannels < 1 || decoded.duration <= 0) {
+        throw new Error(`${FIXTURE_PATH} decoded to an empty AudioBuffer`);
+      }
+      fixtureBuffer = decoded;
+      fixtureState = "decoded";
+      fixtureError = "";
+      syncAudioButton();
+      publishState();
+      return decoded;
+    } catch (error) {
+      fixtureState = "error";
+      fixtureError = error?.message ?? String(error);
+      fixtureRequest = null;
+      syncAudioButton();
+      publishState();
+      throw error;
+    }
+  })();
+  return fixtureRequest;
+}
+
+function startFixtureLoop() {
+  if (!audioContext || !fixtureGain || !fixtureBuffer) {
+    return false;
+  }
+  if (fixtureSource) {
+    return true;
+  }
+  const source = audioContext.createBufferSource();
+  source.buffer = fixtureBuffer;
+  source.loop = true;
+  source.loopStart = 0;
+  source.loopEnd = fixtureBuffer.duration;
+  source.connect(fixtureGain);
+  source.start(audioContext.currentTime);
+  fixtureSource = source;
+  return true;
+}
+
+function stopFixtureLoop() {
+  if (!fixtureSource) {
+    return;
+  }
+  try {
+    fixtureSource.stop();
+  } catch {}
+  fixtureSource.disconnect();
+  fixtureSource = null;
+}
+
 function ensureAudioGraph() {
   if (audioContext) {
     return;
@@ -154,23 +343,29 @@ function ensureAudioGraph() {
   masterGain.gain.value = 0.0;
   masterGain.connect(analyser);
   analyser.connect(audioContext.destination);
+  synthBus = audioContext.createGain();
+  synthBus.gain.value = audioSource === "synth" ? 1 : 0;
+  synthBus.connect(masterGain);
+  fixtureGain = audioContext.createGain();
+  fixtureGain.gain.value = 0;
+  fixtureGain.connect(masterGain);
 
   const bass = audioContext.createOscillator();
   bass.type = "sine";
   bass.frequency.value = 55;
-  bassVoice = connectVoice(bass, 0.30, masterGain);
+  bassVoice = connectVoice(bass, 0.30, synthBus);
   const octave = audioContext.createOscillator();
   octave.type = "sine";
   octave.frequency.value = 82.41;
-  bassOctaveVoice = connectVoice(octave, 0.12, masterGain);
+  bassOctaveVoice = connectVoice(octave, 0.12, synthBus);
   const mid = audioContext.createOscillator();
   mid.type = "triangle";
   mid.frequency.value = 220;
-  midVoice = connectVoice(mid, 0.09, masterGain);
+  midVoice = connectVoice(mid, 0.09, synthBus);
   const high = audioContext.createOscillator();
   high.type = "square";
   high.frequency.value = 660;
-  highVoice = connectVoice(high, 0.022, masterGain);
+  highVoice = connectVoice(high, 0.022, synthBus);
 
   const noise = audioContext.createBufferSource();
   noise.buffer = seededNoiseBuffer(audioContext);
@@ -183,7 +378,7 @@ function ensureAudioGraph() {
   const noiseGainNode = audioContext.createGain();
   noiseGainNode.gain.value = 0.012;
   band.connect(noiseGainNode);
-  noiseGainNode.connect(masterGain);
+  noiseGainNode.connect(synthBus);
   noiseGain = { source: noise, gain: noiseGainNode, filter: band };
   noise.start();
 
@@ -225,19 +420,86 @@ function ensureAudioGraph() {
 
 async function toggleAudio() {
   if (!audioEnabled) {
+    audioError = "";
     ensureAudioGraph();
     await audioContext.resume();
     if (audioContext.state !== "running") {
       throw new Error(`AudioContext state is ${audioContext.state}`);
     }
+    if (audioSource === "fixture") {
+      await ensureFixtureDecoded();
+      if (audioSource === "fixture") {
+        startFixtureLoop();
+      } else {
+        stopFixtureLoop();
+      }
+    } else {
+      stopFixtureLoop();
+    }
+    applyAudioSourceRouting();
     audioEnabled = true;
     audioMode = "web-audio";
     audioError = "";
-    masterGain.gain.setTargetAtTime(0.16, audioContext.currentTime, 0.04);
+    const targetGain = audioSource === "fixture" && fixtureSource ? 0.24 : 0.16;
+    masterGain.gain.setTargetAtTime(targetGain, audioContext.currentTime, 0.04);
   } else {
     audioEnabled = false;
     audioMode = "web-audio-muted";
     masterGain?.gain.setTargetAtTime(0, audioContext.currentTime, 0.04);
+    stopFixtureLoop();
+    applyAudioSourceRouting();
+  }
+  syncAudioButton();
+  publishState();
+}
+
+async function setAudioSource(nextSource) {
+  const normalized = nextSource === "fixture" ? "fixture" : "synth";
+  if (normalized === audioSource) {
+    if (audioSourceSelect) {
+      audioSourceSelect.value = audioSource;
+    }
+    return;
+  }
+  audioSource = normalized;
+  audioError = "";
+
+  if (normalized === "synth") {
+    stopFixtureLoop();
+    applyAudioSourceRouting();
+    syncAudioButton();
+    publishState();
+    return;
+  }
+
+  if (fixtureState === "error") {
+    fixtureState = "idle";
+    fixtureError = "";
+  }
+  syncAudioButton();
+  publishState();
+
+  if (!audioContext || !audioEnabled) {
+    return;
+  }
+
+  try {
+    await ensureFixtureDecoded();
+  } catch {
+    syncAudioButton();
+    publishState();
+    return;
+  }
+
+  if (audioSource !== normalized) {
+    syncAudioButton();
+    publishState();
+    return;
+  }
+
+  if (audioEnabled && audioContext.state === "running") {
+    startFixtureLoop();
+    applyAudioSourceRouting();
   }
   syncAudioButton();
   publishState();
@@ -307,7 +569,10 @@ function analyseAudio() {
     treble,
     centroid,
     fft,
-    source: "Web Audio AnalyserNode",
+    source:
+      audioSource === "fixture" && fixtureSource
+        ? FIXTURE_SOURCE_LABEL
+        : WEB_AUDIO_SOURCE,
   };
 }
 
@@ -393,12 +658,31 @@ playToggle?.addEventListener("click", () => {
 });
 
 audioToggle?.addEventListener("click", () => {
-  toggleAudio().catch(error => {
-    audioError = error.message;
-    audioMode = "synthetic";
-    audioEnabled = false;
+  if (audioTogglePending) {
+    return;
+  }
+  audioTogglePending = true;
+  toggleAudio()
+    .catch(error => {
+      audioError = error.message;
+      audioMode = "synthetic";
+      audioEnabled = false;
+      stopFixtureLoop();
+      syncAudioButton();
+      setStatus(audioStatus, `Web Audio 无法启动：${error.message}`, "error");
+      publishState();
+    })
+    .finally(() => {
+      audioTogglePending = false;
+    });
+});
+
+audioSourceSelect?.addEventListener("change", () => {
+  setAudioSource(audioSourceSelect.value).catch(error => {
+    fixtureState = "error";
+    fixtureError = error?.message ?? String(error);
     syncAudioButton();
-    setStatus(audioStatus, `Web Audio 无法启动：${error.message}`, "error");
+    publishState();
   });
 });
 

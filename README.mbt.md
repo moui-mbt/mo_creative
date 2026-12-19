@@ -62,7 +62,7 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 | Host audio visualizer |
 |---|
 | ![Audio Reactive Visualizer](docs/images/audio-reactive-visualizer.png) |
-| Browser Web Audio generates oscillators plus seeded noise, `AnalyserNode` supplies RMS, peak, bands, spectral centroid, and 32 FFT bins; MoonBit only receives normalized feature numbers, smooths state, detects bass transients, and draws with p5. There is no audio decoder, audio asset, or external runtime |
+| Browser Web Audio generates oscillators plus seeded noise or decodes the self-generated `assets/sample.wav` loop with `decodeAudioData`; `AnalyserNode` supplies RMS, peak, bands, spectral centroid, and 32 FFT bins; MoonBit only receives normalized feature numbers, smooths state, detects bass transients, and draws with p5. There is no MoonBit audio decoder or external runtime |
 
 | Playable example | Playable example |
 |---|---|
@@ -374,11 +374,15 @@ SDK contract.
 
 `examples/audio_reactive` is the eleventh showcase entry and the first
 host-audio path. The browser lazily creates an `AudioContext` after a user
-gesture, generates oscillators plus seeded noise, and uses an `AnalyserNode`
-with `fftSize = 1024` to extract RMS, peak, bass/mid/treble energy, spectral
-centroid, and 32 log-spaced FFT bins. It sends the normalized `0..=1` numbers
-through a staged runtime ABI: `runtime_audio_begin`, exactly 32 ordered
-`runtime_audio_bin` calls, then `runtime_audio_commit`.
+gesture and can generate oscillators plus seeded noise (the default
+`Oscillator + seeded noise` source) or fetch and decode the self-generated
+deterministic 2.0 second loop `assets/sample.wav` with `decodeAudioData`,
+playing it through a looping `AudioBufferSourceNode` (`assets/sample.wav loop`).
+Both sources feed the same `AnalyserNode` with `fftSize = 1024` to extract RMS,
+peak, bass/mid/treble energy, spectral centroid, and 32 log-spaced FFT bins. It
+sends the normalized `0..=1` numbers through a staged runtime ABI:
+`runtime_audio_begin`, exactly 32 ordered `runtime_audio_bin` calls, then
+`runtime_audio_commit`.
 
 MoonBit copies the features into `AudioFeatures`, smooths them in
 `AudioReactiveVisualizer`, detects simple bass transients, keeps a seeded
@@ -386,8 +390,12 @@ energy history, and draws a radial spectrum, bass-driven core, orbiting
 accents, and history bars. It never opens an audio file, creates an
 `AudioContext`, decodes samples, or reads a codec handle. Before audio is
 enabled, the host sends a deterministic synthetic feature signal so the page
-still animates without autoplay. See [`docs/audio.md`](docs/audio.md) for the
-analyser mapping, packet contract, fallback, and control behavior.
+still animates without autoplay. Selecting the fixture while sound is disabled
+stays silent and does not fetch; enabling decodes and loops the WAV, a decoded
+buffer is cached across source switches and mute/unmute, and a decode failure
+reports an error without replacing the running oscillator/noise signal. See
+[`docs/audio.md`](docs/audio.md) for the analyser mapping, packet contract,
+fixture boundary, fallback, and control behavior.
 
 ## Playable examples
 
@@ -583,7 +591,8 @@ explicit and wrapped lines, alignment offsets, line height, letter spacing,
 empty text, overlong words, whitespace, and width/height boundaries without
 asserting a concrete system font's glyph advances. Audio Reactive Visualizer
 covers feature clamping/copying to 32 bins, smoothing, bass transients,
-pulse/energy history, control bounds, and deterministic recorder output.
+pulse/energy history, control bounds, deterministic recorder output, and a
+fixture-like loop spectrum sequence.
 `motion/` covers gravity, swept AABB walls, coyote time, jump buffering,
 sub-pixel accumulation, negative tile coordinates, replay determinism, and
 camera clamping; Platformer Lab covers level solids, coins, goal state, restart,
@@ -613,7 +622,9 @@ CI jobs:
   capability; the typography playground checks host `measureText` delivery,
   text/font-size/alignment changes, the empty-text state, and PNG export; the
   audio visualizer checks the synthetic fallback, 32 FFT bins, the
-  user-gesture Web Audio start, intensity/palette controls, and pause state;
+  user-gesture Web Audio start, lazy fixture selection, `decodeAudioData` and
+  looping fixture diagnostics and features, cached source switching, mute and
+  re-enable loop behavior, intensity/palette controls, and pause state;
   Yiren Autochess checks the title state, Enter start, first-card purchase,
   auto-deploy, fight, 4× speed, result, and round-2 transition;
   then the job runs `npm run perf` and `npm run a11y` and uploads all three
@@ -661,7 +672,8 @@ CI jobs:
 - All audio generation, `AudioContext` setup, FFT analysis, and normalized
   feature extraction happen in the browser host. MoonBit has no audio decoder,
   audio asset loader, microphone handling, or native audio backend. The example
-  ships no audio files and uses no CDN or external sound source.
+  ships one self-generated deterministic WAV fixture (`assets/sample.wav`)
+  decoded by the browser host and uses no CDN or external sound source.
 - Text metrics are not built into MoonBit. The typography playground relies on
   browser Canvas2D `measureText` for width, ascent, descent, and line gap; the
   MoonBit side performs simple line layout only. There is no font decoder,
@@ -687,10 +699,11 @@ Five host routes are implemented: P2.1 procedural host frames, P3.1 browser
 `<video>` decoded frames, and P3.2 browser image decode plus MoonBit filters
 all enter the same `p5.Image` path; P3.3 browser `measureText` plus MoonBit
 text layout enters the p5 text path; P3.4 Web Audio features enter the MoonBit
-state and p5 drawing path. The browser host performs exports and audio
-generation/analysis. Native codecs, native export, audio decoding, asset
-loading, `loadImage`, MoonBit font decoding, and complex shaping remain
-unimplemented.
+state and p5 drawing path. The browser host performs exports, audio
+generation/analysis, and decoding of the self-generated WAV fixture via
+`decodeAudioData`. Native codecs, native export, MoonBit-side audio decoding,
+asset-loading APIs, `loadImage`, MoonBit font decoding, and complex shaping
+remain unimplemented.
 
 ## License
 

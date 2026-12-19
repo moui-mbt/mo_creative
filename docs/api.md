@@ -467,6 +467,29 @@ browser surface measures each candidate line with Canvas2D `measureText` and
 draws with local system font stacks; MoonBit never opens a font file. See
 [`typography.md`](typography.md).
 
+### Audio Reactive Visualizer
+
+`AudioReactiveVisualizer` in `examples/audio_reactive/sketch/` stores normalized
+host audio features, smooths RMS/bass/mid/treble, detects simple bass
+transients, keeps pulse and energy history, and draws a radial spectrum with
+p5. Its interface includes `setup`, `update`, `draw`, `push`, `features`,
+`fft_bins`, `packet_count`, `frame_count`, `smooth_rms`, `smooth_bass`,
+`smooth_mid`, `smooth_treble`, `beat`, `pulse`, `energy`, `intensity`,
+`set_intensity`, `palette`, and `set_palette`.
+
+The Toy entry `examples/audio_reactive/toy_wasm/main.mbt` exports the staged
+`runtime_audio_begin` / `runtime_audio_bin` / `runtime_audio_commit` ABI, plus
+intensity/palette setters, feature readers, and `runtime_tick`. The browser host
+generates oscillator/seeded-noise signals or fetches and decodes the
+self-generated `examples/audio_reactive/assets/sample.wav` loop with
+`decodeAudioData`, analyses it with `AnalyserNode`, and uploads only normalized
+`0..=1` features. MoonBit never reads WAV bytes or decodes samples. See
+[`audio.md`](audio.md) for the feature mapping, fixture provenance, fallback,
+and limitations.
+
+Generated interface:
+[`examples/audio_reactive/sketch/pkg.generated.mbti`](../examples/audio_reactive/sketch/pkg.generated.mbti).
+
 ## Other playable examples
 
 Each game has an independent rules package and a Toy composition root:

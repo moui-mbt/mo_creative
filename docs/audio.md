@@ -1,14 +1,14 @@
 # Host audio features and the Toy ABI
 
 This document describes the audio boundary used by
-`examples/audio_reactive`. The browser owns all audio I/O, analysis, and
-sound generation. MoonBit owns the visual state and drawing. There is no
-MoonBit decoder, audio asset, native audio backend, or external audio service.
+`examples/audio_reactive`. The browser owns all audio I/O, analysis, fixture
+decoding, and sound generation. MoonBit owns the visual state and drawing.
+There is no MoonBit decoder, native audio backend, or external audio service.
 
 ## Signal path
 
 ```text
-oscillators + seeded noise
+oscillators + seeded noise / decoded assets/sample.wav loop
   -> AudioContext / AnalyserNode
   -> RMS, peak, bass, mid, treble, centroid, 32 FFT bins
   -> runtime_audio_begin / runtime_audio_bin* / runtime_audio_commit
@@ -16,7 +16,18 @@ oscillators + seeded noise
 ```
 
 The page starts silent. `#audio-toggle` creates an `AudioContext` only after a
-user gesture, so it does not autoplay. The graph contains:
+user gesture, so it does not autoplay. `#audio-source` selects one of two host
+signal sources:
+
+- `synth` (default, `Oscillator + seeded noise`) builds a procedural graph;
+- `fixture` (`assets/sample.wav loop`) fetches the local fixture, decodes it
+  with the browser's `AudioContext.decodeAudioData`, and plays a looping
+  `AudioBufferSourceNode` through the same `AnalyserNode`.
+
+The graph routes both sources into one `masterGain -> analyser -> destination`
+chain. The synth voices connect through a `synthBus` gain and the fixture
+through a `fixtureGain` gain, so switching sources crossfades rather than
+mixing both. The procedural synth graph contains:
 
 - sine oscillators around 55 Hz and 82.41 Hz for the bass voice;
 - a triangle oscillator around 220 Hz for the mid voice;
@@ -24,8 +35,36 @@ user gesture, so it does not autoplay. The graph contains:
 - a looping noise buffer generated from a fixed 32-bit LCG seed and filtered
   by a band-pass node.
 
-There is no downloaded music, sound effect, or media file. The browser
-`AudioContext`, oscillator scheduling, and audible output are host features.
+Selecting `fixture` while sound is disabled stays silent and does not fetch or
+decode; enabling sound creates the graph (if needed), resumes the context,
+fetches `./assets/sample.wav`, decodes the WAV, and starts the loop. Selecting
+`fixture` after sound is enabled decodes asynchronously while the existing
+oscillator/noise signal continues, then routes to the fixture loop. A
+successful decode is cached: later source switches and mute/unmute reuse the
+`AudioBuffer` without another fetch, and each re-enable creates a new looping
+`AudioBufferSourceNode`. Muting stops the fixture source and ramps `masterGain`
+to zero so no hidden loop keeps running. A source switch clears the previous
+enable error; a failed fixture decode is cleared when the user switches away
+and back to `fixture` or retries enable.
+
+There is no downloaded music, sound effect, or external media file. The only
+audio asset is the repository's self-generated fixture:
+
+- `examples/audio_reactive/assets/sample.wav` is canonical RIFF/WAVE signed
+  16-bit little-endian PCM, mono, 44,100 Hz, 2.0 seconds (88,200 frames),
+  176,444 bytes, SHA-256
+  `24fabde4b1170de0c2e12e5ac54fc381f7b215090e7de304b00ac21d06e8aa82`;
+- `scripts/generate-audio-asset.mjs` synthesizes it deterministically from a
+  fixed LCG seed with exact half-Hz oscillator cycles and a beat/eighth-note
+  grid aligned to the 2.0 second loop boundary;
+- `examples/audio_reactive/assets/README.md` records provenance, size,
+  format, license, and regeneration.
+
+The browser `AudioContext`, `decodeAudioData`, oscillator scheduling, and
+audible output are host features. `decodeAudioData` is a browser decoder;
+MoonBit never reads the WAV bytes, receives samples or handles, or sees the
+source format. The fixture is optional: the procedural synth and fallback
+paths work without loading the file.
 
 `AnalyserNode` uses `fftSize = 1024`, `smoothingTimeConstant = 0.72`, a
 `-92..-12` dB range, and the current device sample rate. The host maps the
@@ -78,12 +117,21 @@ runtime_tick(now_ms)           _start()
 
 The shared `examples/browser_canvas/runtime.js` owns fetch/instantiate,
 Canvas2D, the rAF driver, lifecycle cleanup, and raw input forwarding. The Toy
-script only analyses Web Audio and registers frame/ready hooks. The browser
-publishes diagnostic state through
-`window.__audioReactiveState` and `window.__audioReactiveInfo`, including
-`audioEnabled`, `audioMode`, `audioPackets`, `featurePackets`, `fftBins`,
-the latest smoothed features, controls, and animation state. These are browser
-diagnostics, not a public MoonBit API.
+script owns the Web Audio graph, source switching, fixture fetch/decode, and
+analysis, and registers frame/ready hooks. The browser publishes diagnostic
+state through `window.__audioReactiveState` and `window.__audioReactiveInfo`,
+including `audioSource`, `audioEnabled`, `audioMode`, `contextState`,
+`contextSampleRate`, `audioPackets`, `featurePackets`, `fftBins`, fixture
+diagnostics (`fixtureUrl`, `fixtureState`, `fixtureDecoded`, `fixtureBytes`,
+`fixtureSampleRate`, `fixtureChannels`, `fixtureDuration`, `fixtureLoop`,
+`fixturePlaying`, `fixtureFetches`, `fixtureError`), the latest smoothed
+features, controls, and animation state. `fixtureSampleRate` is the decoded
+`AudioBuffer` rate, which follows the `AudioContext` sample rate; the WAV file
+itself is 44,100 Hz and browsers may resample it during `decodeAudioData`.
+The `lastFeature.source` field is `Web Audio AnalyserNode` for the procedural
+synth and `Web Audio AnalyserNode · assets/sample.wav loop` when the fixture
+loop is driving the analyser. These are browser diagnostics, not a public
+MoonBit API.
 
 ## MoonBit state and drawing
 
@@ -101,25 +149,34 @@ diagnostics, not a public MoonBit API.
 The visualizer does not read a file, create an `AudioContext`, decode samples,
 or know the source format. It receives only finite normalized numbers. Its
 headless tests use `p5.Recorder` and assert non-empty deterministic drawing
-output for silent and packet-driven sequences.
+output for silent and packet-driven sequences, including a deterministic
+fixture-like loop spectrum sequence with bass transients and broadband bins.
 
 ## Synthetic fallback
 
-Before the user enables sound, or when `AudioContext` is unavailable, the host
-sends deterministic synthetic features derived from animation time. This keeps
-the visualizer interactive and smoke-testable without autoplay permission. The
+Before the user enables sound, when `AudioContext` is unavailable, or when
+enabling fails (including a fixture fetch/decode failure), the host sends
+deterministic synthetic features derived from animation time. This keeps the
+visualizer interactive and smoke-testable without autoplay permission. The
 status line identifies the source as `synthetic fallback`; after a successful
-user gesture it identifies `Web Audio AnalyserNode`.
+user gesture it identifies `Web Audio AnalyserNode` or the fixture loop label.
+
+If fixture decoding fails after sound is already enabled, the oscillator/noise
+signal stays active and analysed, the host reports the decode error in
+`audioStatus`, `fixtureState`, and `fixtureError`, and switching to `synth`
+keeps the running graph intact. A failed enable from fixture mode leaves the
+synthetic fallback active rather than partially replacing the observation.
 
 The fallback is not a simulated audio decoder and is not evidence that a
 platform can play or analyse audio. It is a deterministic visual test signal.
 
 ## Accessibility and reduced motion
 
-The page exposes native buttons, a labeled range, and a labeled select. The
-canvas has an accessible name, description, and keyboard shortcut metadata.
-Space/P pauses while the canvas is focused; Tab reaches the animation and audio
-buttons, intensity slider, and palette selector.
+The page exposes native buttons, a labeled audio-source select, a labeled
+range, and a labeled palette select. The canvas has an accessible name,
+description, and keyboard shortcut metadata. Space/P pauses while the canvas
+is focused; Tab reaches the animation and audio buttons, audio-source select,
+intensity slider, and palette selector.
 
 `prefers-reduced-motion: reduce` starts the visualizer paused. The initial
 wasm frame is still painted, and the visible playback control can resume
@@ -131,13 +188,18 @@ triggered by reduced-motion startup.
 The example is covered by:
 
 - native and wasm-gc tests for feature clamping/copying, smoothing, transient
-  detection, history, control bounds, and deterministic recorder output;
+  detection, history, control bounds, deterministic recorder output, and a
+  fixture-like loop spectrum sequence;
 - `npm run smoke` for the Toy page, packet counts, 32 bins, fallback before
-  audio, the user-gesture audio toggle, intensity/palette controls, and
-  non-blank Canvas2D output;
+  audio, lazy fixture selection before enable, `decodeAudioData` and looping
+  `AudioBufferSourceNode` diagnostics (bytes, sample rate, channels, duration,
+  loop/play state, one fetch), normalized non-zero fixture features, cached
+  fixture restart, source switching that stops the loop, mute returning to the
+  fallback and stopping playback, re-enable restarting the cached loop,
+  intensity/palette controls, and non-blank Canvas2D output;
 - `npm run perf` and `npm run a11y` through the dynamic showcase manifest;
 - package validation for the staged Toy files including the shared
-  `runtime.js`, relative paths,
+  `runtime.js` and `assets/sample.wav`, relative paths,
   `index.html` at or below 1 MiB, and the complete package at or below 50 MiB.
 
 The browser smoke does not compare sound output or certify a codec/device
