@@ -10,7 +10,8 @@
   "scripts": {
     "package:toys": "node scripts/package-all-toys.mjs",
     "build:showcase": "node scripts/build-showcase.mjs",
-    "posters:webp": "node scripts/encode-poster-webp.mjs",
+    "images:webp": "node scripts/encode-doc-webp.mjs",
+    "posters:webp": "node scripts/encode-doc-webp.mjs",
     "serve": "node scripts/serve-showcase.mjs",
     "smoke": "node scripts/browser-smoke.mjs",
     "smoke:screenshots": "node scripts/browser-smoke.mjs --screenshots",

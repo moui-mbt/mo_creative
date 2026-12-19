@@ -96,9 +96,12 @@ payload on demand; closing it removes the iframe source so the wasm animation
 stops.
 
 The nine poster WebP files are encoded with libwebp at quality 84 and
-compression level 6. After regenerating screenshots, run `npm run posters:webp`
-to refresh the siblings; the build copies both the WebP sources and PNG
-fallbacks from `docs/images/` and fails if either is missing.
+compression level 6. After regenerating screenshots, run `npm run images:webp`
+to refresh the siblings (including the GitHub README gallery); the build copies
+both the WebP sources and PNG fallbacks from `docs/images/` and fails if either
+is missing. The fifteen README WebP files total 771,048 B, 83% smaller than the
+4,421,335 B PNG originals; the full-page showcase screenshot alone drops from
+2,218,931 B to 408,340 B.
 
 ## Local 60 FPS target
 

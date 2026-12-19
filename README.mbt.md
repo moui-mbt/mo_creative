@@ -84,8 +84,11 @@ Online showcase: **https://moui-mbt.github.io/mo_creative/**
 | ![Yiren Autochess](docs/images/yiren-autochess.png) |
 | A 12-round single-player autochess in an ink, talisman, and qi-light visual language: shopping, merging, synergies, items, augments, one time stop, deterministic auto-battles, and the 张之维 boss. All rules live in MoonBit; every frame is procedural p5 |
 
-The PNGs are generated from the built `_site/` by `npm run smoke:screenshots`;
-they are not hand-supplied marketing images.
+The screenshots are generated from the built `_site/` by
+`npm run smoke:screenshots`; they are not hand-supplied marketing images. This
+Mooncakes README keeps plain PNG Markdown, while the GitHub README uses WebP
+first; run `npm run images:webp` after refreshing the screenshots to update the
+GitHub assets.
 
 ## Layers
 
@@ -203,6 +206,7 @@ checks and screenshots:
 npx playwright install chromium
 npm run smoke
 npm run smoke:screenshots
+npm run images:webp
 ```
 
 `npm run smoke` uses Playwright Chromium to load the index, all eight non-game

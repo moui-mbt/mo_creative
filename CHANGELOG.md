@@ -11,10 +11,19 @@ project follows the 0.x compatibility policy in
 
 - Showcase posters now ship committed WebP siblings and use `<picture>` with a
   PNG fallback, so nine deferred previews decode from 255,984 B instead of
-  1,597,945 B (84% smaller) when the home is scrolled. `npm run posters:webp`
+  1,597,945 B (84% smaller) when the home is scrolled. `npm run images:webp`
   regenerates the WebP files after screenshots change. The performance smoke
   now scrolls the home, requires every poster to load through WebP with no PNG
   poster requests, and fails above 340 KiB of scrolled poster payload.
+- The GitHub README gallery now uses `<picture>` with WebP sources and PNG
+  fallbacks for all fifteen screenshots; the Mooncakes README keeps plain PNG
+  Markdown because Mooncakes rejects raw HTML. The fifteen WebP files total
+  771,048 B, 83% smaller than the 4,421,335 B PNG originals, while the
+  full-page showcase screenshot alone drops from 2,218,931 B to 408,340 B. All
+  PNG fallbacks remain committed. `npm run images:webp` encodes every PNG in
+  `docs/images/`; `npm run posters:webp` remains an alias. Link smoke verifies
+  the GitHub picture sources, PNG fallbacks, alt text, and files, plus complete
+  Markdown image coverage in the Mooncakes README.
 - The performance smoke now measures the showcase home at 390×844 before the
   entry loop, records decoded response sizes by resource type, and fails above
   240 KiB, if any deferred poster image is requested, or if the guarded mobile

@@ -63,6 +63,14 @@ MoonBit capabilities. No dates are promised.
   340 KiB of decoded poster payload. The 2026-12-19 mobile shell baseline was
   86,195 B across 3 requests; all nine posters decoded from 255,984 B of WebP
   instead of 1,597,945 B of PNG after scrolling.
+- The GitHub README gallery uses the WebP-first `<picture>` pattern for all
+  fifteen screenshots, with PNG fallbacks and `npm run images:webp` for
+  regeneration. The Mooncakes README stays on plain PNG Markdown because
+  Mooncakes rejects raw HTML. The fifteen WebP files total 771,048 B, 83% smaller
+  than the 4,421,335 B PNG originals; the full-page showcase screenshot drops
+  from 2,218,931 B to 408,340 B. PNG fallbacks remain committed. Link smoke
+  validates each GitHub picture's WebP source, PNG fallback, alt text, and
+  files, plus Mooncakes Markdown image coverage.
 - Documented the methodology and limits in [`performance.md`](performance.md)
   and [`accessibility.md`](accessibility.md).
 

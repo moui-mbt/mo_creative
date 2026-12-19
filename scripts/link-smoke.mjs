@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import {
@@ -11,6 +17,85 @@ import {
 } from "./showcase-harness.mjs";
 
 const reportPath = join(repoRoot, "artifacts", "link-smoke.json");
+
+function inspectReadmeImages() {
+  const galleryPngs = readdirSync(join(repoRoot, "docs", "images"))
+    .filter(name => name.endsWith(".png"))
+    .sort()
+    .map(name => `docs/images/${name}`);
+  const github = readFileSync(join(repoRoot, "README.md"), "utf8");
+  const mooncakes = readFileSync(join(repoRoot, "README.mbt.md"), "utf8");
+  const issues = [];
+
+  const githubPictures = [...github.matchAll(/<picture>([\s\S]*?)<\/picture>/g)];
+  const githubFallbacks = [];
+  for (const picture of githubPictures) {
+    const source = picture[1].match(/<source\b[^>]*>/)?.[0] ?? "";
+    const image = picture[1].match(/<img\b[^>]*>/)?.[0] ?? "";
+    const webp = source.match(/\bsrcset="(docs\/images\/[^"]+\.webp)"/)?.[1];
+    const png = image.match(/\bsrc="(docs\/images\/[^"]+\.png)"/)?.[1];
+    if (!/type="image\/webp"/.test(source) || webp === undefined) {
+      issues.push("README.md: <picture> is missing a WebP <source>");
+    } else if (png !== undefined && webp !== png.replace(/\.png$/, ".webp")) {
+      issues.push(`README.md: WebP source does not match ${png}: ${webp}`);
+    } else if (!existsSync(join(repoRoot, webp))) {
+      issues.push(`README.md: WebP source is missing: ${webp}`);
+    }
+    if (png === undefined) {
+      issues.push("README.md: <picture> is missing a PNG fallback <img>");
+    } else {
+      githubFallbacks.push(png);
+      if (!existsSync(join(repoRoot, png))) {
+        issues.push(`README.md: PNG fallback is missing: ${png}`);
+      }
+    }
+    if (!/\balt="[^"]+"/.test(image)) {
+      issues.push("README.md: <picture> image is missing alt text");
+    }
+  }
+
+  const mooncakesImages = [
+    ...mooncakes.matchAll(/!\[([^\]]*)\]\((docs\/images\/[^)\s]+)\)/g),
+  ];
+  if (/<picture\b|<source\b/.test(mooncakes)) {
+    issues.push("README.mbt.md: Mooncakes rejects raw <picture> HTML");
+  }
+  for (const image of mooncakesImages) {
+    const alt = image[1].trim();
+    const path = image[2];
+    if (alt === "") {
+      issues.push(`README.mbt.md: image is missing alt text: ${path}`);
+    }
+    if (!existsSync(join(repoRoot, path))) {
+      issues.push(`README.mbt.md: image is missing: ${path}`);
+    }
+  }
+
+  for (const png of galleryPngs) {
+    const webp = png.replace(/\.png$/, ".webp");
+    if (!existsSync(join(repoRoot, webp))) {
+      issues.push(`README.md: WebP sibling is missing: ${webp}`);
+    }
+    const githubCount = githubFallbacks.filter(path => path === png).length;
+    const mooncakesCount = mooncakesImages.filter(image => image[2] === png).length;
+    if (githubCount !== 1) {
+      issues.push(`README.md: expected one picture for ${png}, found ${githubCount}`);
+    }
+    if (mooncakesCount !== 1) {
+      issues.push(
+        `README.mbt.md: expected one Markdown image for ${png}, found ${mooncakesCount}`,
+      );
+    }
+  }
+
+  return {
+    files: 2,
+    images: galleryPngs.length,
+    githubPictures: githubPictures.length,
+    mooncakesImages: mooncakesImages.length,
+    issues,
+  };
+}
 
 async function inspectPageLinks(page, origin) {
   return page.evaluate(async origin => {
@@ -98,6 +183,8 @@ async function main() {
   const pages = ["index.html", ...entries.map(entry => entry.path)];
   const results = [];
   const failures = [];
+  const readme = inspectReadmeImages();
+  failures.push(...readme.issues);
   try {
     for (const path of pages) {
       const url = `${origin}/${path}`;
@@ -124,6 +211,7 @@ async function main() {
   const report = {
     generatedAt: new Date().toISOString(),
     origin,
+    readme,
     pages: results,
   };
   mkdirSync(join(repoRoot, "artifacts"), { recursive: true });
@@ -133,7 +221,9 @@ async function main() {
   }
   const localLinks = results.reduce((sum, item) => sum + item.localLinks, 0);
   console.log(
-    `Link smoke passed for ${results.length} pages and ${localLinks} local links.`,
+    `Link smoke passed for ${results.length} pages, ${localLinks} local links, ` +
+      `${readme.githubPictures} GitHub README pictures, and ` +
+      `${readme.mooncakesImages} Mooncakes README images.`,
   );
   console.log(`Report: ${reportPath}`);
 }
