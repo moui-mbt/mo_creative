@@ -27,6 +27,12 @@ pub(all) struct TextLayout {
 }
 
 ///|
+priv struct MeasuredLine {
+  text : String
+  width : Double
+}
+
+///|
 fn text_char_count(text : String) -> Int32 {
   let mut count = 0
   for _ in text {
@@ -102,14 +108,17 @@ fn split_chars_by_width(
   text : String,
   maximum : Double,
   measure : (String) -> Double,
-) -> Array[String] {
-  let pieces : Array[String] = []
+) -> Array[MeasuredLine] {
+  if text == "" {
+    return [{ text, width: -1.0, }]
+  }
+  let pieces : Array[MeasuredLine] = []
   let mut current = StringBuilder()
   let mut has_content = false
   for ch in text {
     let candidate = current.to_string() + ch.to_string()
     if has_content && safe_measure(measure, candidate) > maximum {
-      pieces.push(current.to_string())
+      pieces.push({ text: current.to_string(), width: -1.0, })
       current = StringBuilder()
       ignore(current.write_char(ch))
       has_content = true
@@ -119,64 +128,39 @@ fn split_chars_by_width(
     }
   }
   if has_content {
-    pieces.push(current.to_string())
+    pieces.push({ text: current.to_string(), width: -1.0, })
   }
   if pieces.is_empty() {
-    pieces.push("")
+    pieces.push({ text: "", width: -1.0, })
   }
   pieces
 }
 
 ///|
-fn wrap_char_line(
-  line : String,
-  maximum : Double,
-  measure : (String) -> Double,
-) -> Array[String] {
-  if line == "" {
-    return [""]
-  }
-  let output : Array[String] = []
-  let mut current = StringBuilder()
-  let mut has_content = false
-  for ch in line {
-    let candidate = current.to_string() + ch.to_string()
-    if has_content && safe_measure(measure, candidate) > maximum {
-      output.push(current.to_string())
-      current = StringBuilder()
-      ignore(current.write_char(ch))
-      has_content = true
-    } else {
-      ignore(current.write_char(ch))
-      has_content = true
-    }
-  }
-  if has_content {
-    output.push(current.to_string())
-  }
-  if output.is_empty() {
-    output.push("")
-  }
-  output
-}
-
-///|
 /// Wraps one explicit line by ASCII spaces. Spaces at a wrap boundary are
 /// omitted; a word that is itself wider than `maximum` is split by characters.
+/// Whole-candidate measurements are reused for final line widths instead of
+/// being recomputed, while split pieces defer width measurement until
+/// truncation decides whether they are retained. No width is approximated from
+/// glyph advances, so shaping, kerning, ligatures, and letter spacing remain
+/// exact.
 fn wrap_word_line(
   line : String,
   maximum : Double,
   measure : (String) -> Double,
-) -> Array[String] {
+) -> Array[MeasuredLine] {
   if line == "" {
-    return [""]
+    let width = safe_measure(measure, line)
+    return [{ text: line, width, }]
   }
   let units = split_units(line)
   if units.is_empty() {
-    return [line]
+    let width = safe_measure(measure, line)
+    return [{ text: line, width, }]
   }
-  let output : Array[String] = []
+  let output : Array[MeasuredLine] = []
   let mut current = ""
+  let mut current_width = 0.0
   let mut pending_spaces = ""
   for unit in units {
     let (text, is_space) = unit
@@ -185,50 +169,54 @@ fn wrap_word_line(
       continue
     }
     let candidate = current + pending_spaces + text
-    if current != "" && safe_measure(measure, candidate) > maximum {
-      output.push(current)
+    let candidate_width = safe_measure(measure, candidate)
+    if current != "" && candidate_width > maximum {
+      output.push({ text: current, width: current_width, })
       current = ""
       pending_spaces = ""
-      if safe_measure(measure, text) > maximum {
+      let text_width = safe_measure(measure, text)
+      if text_width > maximum {
         let pieces = split_chars_by_width(text, maximum, measure)
         for index in 0..<(pieces.length() - 1) {
           output.push(pieces[index])
         }
-        current = pieces[pieces.length() - 1]
+        let last = pieces[pieces.length() - 1]
+        current = last.text
+        current_width = -1.0
       } else {
         current = text
+        current_width = text_width
       }
-    } else if safe_measure(measure, candidate) > maximum {
+    } else if candidate_width > maximum {
       let pieces = split_chars_by_width(candidate, maximum, measure)
       for index in 0..<(pieces.length() - 1) {
         output.push(pieces[index])
       }
-      current = pieces[pieces.length() - 1]
+      let last = pieces[pieces.length() - 1]
+      current = last.text
+      current_width = -1.0
       pending_spaces = ""
     } else {
       current = candidate
+      current_width = candidate_width
       pending_spaces = ""
     }
   }
   if pending_spaces != "" {
     let candidate = current + pending_spaces
-    if safe_measure(measure, candidate) <= maximum {
+    let candidate_width = safe_measure(measure, candidate)
+    if candidate_width <= maximum {
       current = candidate
-    }
-  }
-  if current != "" {
-    output.push(current)
-  } else if output.is_empty() {
-    // A line consisting only of spaces still preserves that whitespace when it
-    // fits; otherwise its characters are split like any other long unit.
-    if safe_measure(measure, pending_spaces) <= maximum {
-      output.push(pending_spaces)
-    } else {
+      current_width = candidate_width
+    } else if current == "" {
       output.append(split_chars_by_width(pending_spaces, maximum, measure))
     }
   }
-  if output.is_empty() {
-    output.push("")
+  if current != "" {
+    output.push({ text: current, width: current_width, })
+  } else if output.is_empty() {
+    let width = safe_measure(measure, "")
+    output.push({ text: "", width, })
   }
   output
 }
@@ -258,16 +246,23 @@ pub fn layout_text(
     max_width
   }
   let explicit = split_explicit_lines(content)
-  let raw_lines : Array[String] = []
+  // Width `-1.0` marks a line whose measurement is deferred until truncation
+  // decides whether it will be retained; `safe_measure` never returns negative.
+  let raw_lines : Array[MeasuredLine] = []
   for line in explicit {
-    if wrap_width <= 0.0 || safe_measure(measure, line) <= wrap_width {
-      raw_lines.push(line)
+    if wrap_width <= 0.0 {
+      raw_lines.push({ text: line, width: -1.0, })
     } else {
-      let wrapped = match wrap {
-        Word => wrap_word_line(line, wrap_width, measure)
-        Char => wrap_char_line(line, wrap_width, measure)
+      let line_width = safe_measure(measure, line)
+      if line_width <= wrap_width || line == "" {
+        raw_lines.push({ text: line, width: line_width, })
+      } else {
+        let wrapped = match wrap {
+          Word => wrap_word_line(line, wrap_width, measure)
+          Char => split_chars_by_width(line, wrap_width, measure)
+        }
+        raw_lines.append(wrapped)
       }
-      raw_lines.append(wrapped)
     }
   }
   let size = if font.size.is_nan() || font.size.is_inf() {
@@ -289,7 +284,12 @@ pub fn layout_text(
   let widths : Array[Double] = []
   let mut maximum = 0.0
   for index in 0..<line_count {
-    let width = safe_measure(measure, raw_lines[index])
+    let raw = raw_lines[index]
+    let width = if raw.width < 0.0 {
+      safe_measure(measure, raw.text)
+    } else {
+      raw.width
+    }
     widths.push(width)
     maximum = maximum.max(width)
   }
@@ -301,7 +301,7 @@ pub fn layout_text(
       HCenter => -width / 2.0
       Right => -width
     }
-    lines.push({ text: raw_lines[index], width, x, })
+    lines.push({ text: raw_lines[index].text, width, x, })
   }
   let safe_metrics = TextMetrics::new(
     width=maximum,

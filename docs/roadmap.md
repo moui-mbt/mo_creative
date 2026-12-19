@@ -144,6 +144,12 @@ MoonBit capabilities. No dates are promised.
   README gallery, smoke, performance, and accessibility coverage now include
   all ten entries. [`typography.md`](typography.md) documents the host ABI,
   fallback, browser/font differences, and the no-complex-shaping limitation.
+- Exact whole-candidate width reuse now removes duplicate text measurements
+  without approximating glyph advances; near-full-width word wrapping measured
+  45–46% lower in the native benchmark while kerning and letter-spacing
+  semantics remain exact. The browser host joins text-handle arrays once, and
+  browser smoke applies a 1,200-word long-text fixture while recording its
+  end-to-end latency.
 
 ### P3.4: Host audio features and Audio Reactive Visualizer
 
@@ -391,9 +397,11 @@ These items are candidates, not commitments. Their order is indicative.
   by `medium` smoothing. Keep the 32-byte ABI unless a batched replacement has
   a clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
-- Evaluate a shaping-preserving incremental text layout measurement. The audit
-  confirmed superlinear near-full-width word wrapping, but additive width
-  caching alone would change kerning/ligature decisions.
+- Evaluate a shaping-preserving incremental text layout measurement. Exact
+  whole-candidate reuse reduced near-full-width word wrapping by about 45–46%,
+  but it remains superlinear; additive width caching alone would change
+  kerning/ligature decisions, so further work needs a host-provided incremental
+  contract.
 - Add native allocator/RSS instrumentation before making native memory claims;
   the current performance gate only measures the browser JS heap.
 - Add a host resource-loading/asset-pack contract.

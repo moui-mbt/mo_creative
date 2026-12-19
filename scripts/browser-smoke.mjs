@@ -1404,6 +1404,55 @@ async function inspectTypographyPlayground(page, label) {
     fail(`${label}: oversized input should be rejected locally without an SDK call`);
   }
 
+  const longText = Array.from({ length: 1200 }, () => "typography").join(" ");
+  if (Buffer.byteLength(longText, "utf8") > 16_384) {
+    fail(`${label}: long-text fixture exceeded the playground byte limit`);
+  }
+  await page.locator("#text-input").fill(longText);
+  const longTextStarted = performance.now();
+  await page.locator("#apply-text").click();
+  await page.waitForFunction(
+    expected =>
+      window.__typographyPlaygroundState?.text === expected &&
+      window.__typographyPlaygroundState?.inputSafety === "ok" &&
+      window.__typographyPlaygroundState?.truncated === true,
+    longText,
+    { timeout: 5_000 },
+  );
+  const longTextMs = performance.now() - longTextStarted;
+  const longTextResult = await page.evaluate(() => ({
+    state: window.__typographyPlaygroundState,
+    sdkCalls: Number(window.__toySafetyCalls ?? 0),
+  }));
+  if (longTextResult.sdkCalls !== 5) {
+    fail(
+      `${label}: long text expected one SDK call, got ${longTextResult.sdkCalls}`,
+    );
+  }
+  if (
+    !longTextResult.state.truncated ||
+    longTextResult.state.lineCount !== 3 ||
+    !(longTextResult.state.layoutWidth > 0) ||
+    longTextResult.state.layoutWidth > longTextResult.state.wrapWidth + 1 ||
+    longTextResult.state.layoutHeight > 230 + 1
+  ) {
+    const summary = {
+      truncated: longTextResult.state.truncated,
+      lineCount: longTextResult.state.lineCount,
+      layoutWidth: longTextResult.state.layoutWidth,
+      layoutHeight: longTextResult.state.layoutHeight,
+      wrapWidth: longTextResult.state.wrapWidth,
+    };
+    fail(
+      `${label}: long-text layout is not bounded by wrap width and max height: ` +
+        JSON.stringify(summary),
+    );
+  }
+  const afterLong = await sampleCanvasHash(page);
+  if (afterLong.hash === afterText.hash) {
+    fail(`${label}: long text did not change canvas pixels`);
+  }
+
   await page.locator("#text-input").fill("");
   await page.locator("#apply-text").click();
   await page.waitForFunction(
@@ -1471,6 +1520,15 @@ async function inspectTypographyPlayground(page, label) {
   return {
     ...ui,
     canvas: { before, afterText, afterRestore, afterFontSize, afterAlign },
+    longText: {
+      words: 1200,
+      bytes: Buffer.byteLength(longText, "utf8"),
+      elapsedMs: Number(longTextMs.toFixed(1)),
+      lineCount: longTextResult.state.lineCount,
+      truncated: longTextResult.state.truncated,
+      layoutWidth: longTextResult.state.layoutWidth,
+      layoutHeight: longTextResult.state.layoutHeight,
+    },
     emptyState: {
       lineCount: emptyState.state.lineCount,
       layoutWidth: emptyState.state.layoutWidth,

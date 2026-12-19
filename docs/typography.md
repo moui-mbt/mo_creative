@@ -181,21 +181,41 @@ that draws the result.
 ### Measured wrapping cost
 
 The 2026-12-13 audit measured the candidate-based wrapping path with
-`p5/text_layout_bench_test.mbt`, an opt-in native `moon bench` suite. Inputs
-that fit in a small number of candidate strings scaled close to linearly:
-900, 1800, and 3600 char-wrapped characters had three-run medians of 158.70 µs,
-308.05 µs, and 611.24 µs respectively. A near-full-width word sequence exposed
-the superlinear case: 900 words measured 5.20 ms and 1800 words measured
-19.60 ms (3.77× for twice the input).
+`p5/text_layout_bench_test.mbt`, an opt-in native `moon bench` suite, and found
+a superlinear near-full-width word case caused by rebuilding and remeasuring
+whole candidate strings. The 2026-12-19 optimization preserves exact
+whole-candidate measurement but reuses the measured candidate width when a
+line is emitted, eliminating the duplicate measurement of fitting candidates
+and final lines.
 
-The cause is at [`layout_text`](../p5/text_layout.mbt) and its helpers:
-`current.to_string() + ch.to_string()` or `current + pending_spaces + text`
-rebuilds a candidate, then `measure(candidate)` remeasures the whole candidate
-for every addition. Removing that work would need a shaping-preserving
-incremental measurement design because Canvas2D `measureText` may include
-kerning and ligatures and is not necessarily additive. The audit therefore
-deferred this optimization; see
-[`performance.md`](performance.md#opt-in-text-layout-measurement).
+No width is approximated from glyph advances: Canvas2D `measureText` may
+include kerning and ligatures, and negative letter spacing can even make a
+prefix wider than a whole candidate. [`p5/text_layout_test.mbt`](../p5/text_layout_test.mbt)
+guards this with a non-additive kerning measurer and call-count assertions: a
+two-word wrap now takes four whole-candidate calls instead of six, and a
+fitting line takes one instead of two. Overlong words and character wrapping
+still measure the exact pieces they will draw.
+
+The shared browser host also stores text-handle appends in an array and joins
+once when a handle is measured or drawn, instead of concatenating a JavaScript
+string on every code point.
+
+Three consecutive before/after runs on 2026-12-19 gave:
+
+| Input | Before median (run range) | After median (run range) | Change |
+| --- | ---: | ---: | ---: |
+| 300 words × 5 chars | 99.93 µs (98.12–104.67 µs) | 101.52 µs (101.50–104.39 µs) | comparable |
+| 900 chars, char wrapping | 163.40 µs (159.43–165.04 µs) | 163.10 µs (161.23–175.87 µs) | comparable |
+| 1800 chars, char wrapping | 325.22 µs (315.97–339.44 µs) | 324.44 µs (314.87–371.24 µs) | comparable |
+| 3600 chars, char wrapping | 640.11 µs (632.13–653.94 µs) | 634.23 µs (633.65–654.20 µs) | comparable |
+| 900 near-full-width words | 5.21 ms (5.21–5.33 ms) | 2.84 ms (2.84–2.86 ms) | 45% lower |
+| 1800 near-full-width words | 20.30 ms (19.19–20.99 ms) | 11.05 ms (10.75–11.19 ms) | 46% lower |
+
+The near-full-width series still grows roughly 3.9× for twice the input
+(2.84 ms → 11.05 ms) because exact layout continues to measure whole candidate
+strings. Further asymptotic improvement would need a host-provided incremental
+measurement contract that accounts for shaping, not additive width caching.
+See [`performance.md`](performance.md#opt-in-text-layout-measurement).
 
 ## Native fallback
 

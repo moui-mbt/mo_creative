@@ -19,6 +19,24 @@ fn fixed_metrics() -> @p5.TextMetrics {
 }
 
 ///|
+/// Models pair-wise kerning: `'a'` followed by `'V'` advances five units
+/// instead of the twenty units two independent glyphs would add, so additive
+/// width sums are not exact.
+fn kerned_measure(text : String) -> Double {
+  let mut width = 0.0
+  let mut previous = 0
+  for ch in text {
+    let code = ch.to_int()
+    if code == 86 && previous == 97 {
+      width = width - 15.0
+    }
+    width = width + 10.0
+    previous = code
+  }
+  width
+}
+
+///|
 test "layout_text uses injected measurements and line height" {
   let font = @p5.FontSpec::new(size=10.0, leading=15.0, letter_spacing=2.0)
   let layout = @p5.layout_text("ab", font, fixed_metrics(), fn(text) {
@@ -54,6 +72,97 @@ test "layout_text wraps words and drops boundary spaces" {
   assert_true(close(layout.lines[1].width, 40.0))
   assert_true(close(layout.width, 50.0))
   assert_true(close(layout.height, 30.0))
+}
+
+///|
+test "layout_text uses exact whole-candidate measurements for kerning" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let joined = @p5.layout_text(
+    "abaV",
+    font,
+    fixed_metrics(),
+    kerned_measure,
+    max_width=28.0,
+  )
+  assert_eq(joined.lines.length(), 1)
+  assert_eq(joined.lines[0].text, "abaV")
+  assert_true(close(joined.width, 25.0))
+  let split = @p5.layout_text(
+    "abaV",
+    font,
+    fixed_metrics(),
+    kerned_measure,
+    max_width=22.0,
+  )
+  assert_eq(split.lines.length(), 2)
+  assert_eq(split.lines[0].text, "ab")
+  assert_eq(split.lines[1].text, "aV")
+  assert_true(close(split.lines[0].width, 20.0))
+  assert_true(close(split.lines[1].width, 5.0))
+}
+
+///|
+test "layout_text reuses candidate widths without duplicate measurement" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let mut wrapped_calls = 0
+  let wrapped_measure = fn(text) {
+    wrapped_calls = wrapped_calls + 1
+    fixed_measure(text)
+  }
+  let wrapped = @p5.layout_text(
+    "alpha beta",
+    font,
+    fixed_metrics(),
+    wrapped_measure,
+    max_width=60.0,
+  )
+  assert_eq(wrapped.lines.length(), 2)
+  assert_eq(wrapped_calls, 4)
+  let mut fit_calls = 0
+  let fit_measure = fn(text) {
+    fit_calls = fit_calls + 1
+    fixed_measure(text)
+  }
+  let fitting = @p5.layout_text(
+    "hello",
+    font,
+    fixed_metrics(),
+    fit_measure,
+    max_width=100.0,
+  )
+  assert_eq(fitting.lines.length(), 1)
+  assert_eq(fit_calls, 1)
+  let mut clipped_calls = 0
+  let clipped_measure = fn(text) {
+    clipped_calls = clipped_calls + 1
+    fixed_measure(text)
+  }
+  let clipped = @p5.layout_text(
+    "a\nb\nc",
+    font,
+    fixed_metrics(),
+    clipped_measure,
+    max_height=30.0,
+  )
+  assert_eq(clipped.lines.length(), 2)
+  assert_eq(clipped_calls, 2)
+  let mut char_clipped_calls = 0
+  let char_clipped_measure = fn(text) {
+    char_clipped_calls = char_clipped_calls + 1
+    fixed_measure(text)
+  }
+  let char_clipped = @p5.layout_text(
+    "abcdefghij",
+    font,
+    fixed_metrics(),
+    char_clipped_measure,
+    max_width=20.0,
+    max_height=15.0,
+    wrap=@p5.TextWrap::Char,
+  )
+  assert_eq(char_clipped.lines.length(), 1)
+  assert_eq(char_clipped.lines[0].text, "ab")
+  assert_eq(char_clipped_calls, 11)
 }
 
 ///|
@@ -150,6 +259,16 @@ test "layout_text preserves whitespace when it fits" {
   assert_eq(wrapped.lines.length(), 2)
   assert_eq(wrapped.lines[0].text, "hello")
   assert_eq(wrapped.lines[1].text, "world")
+  let overflow_spaces = @p5.layout_text(
+    "   ",
+    font,
+    fixed_metrics(),
+    fixed_measure,
+    max_width=25.0,
+  )
+  assert_eq(overflow_spaces.lines.length(), 2)
+  assert_eq(overflow_spaces.lines[0].text, "  ")
+  assert_eq(overflow_spaces.lines[1].text, " ")
 }
 
 ///|

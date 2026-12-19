@@ -302,29 +302,39 @@ tests and the browser frame/memory thresholds above.
 ### Opt-in text-layout measurement
 
 `p5/text_layout_bench_test.mbt` keeps the 2026-12-13 audit probe as a permanent
-native benchmark for the suspected repeated whole-candidate measurement in
-`p5/text_layout.mbt`. It injects a deterministic measure function and uses the
+native benchmark for whole-candidate wrapping in `p5/text_layout.mbt`. It
+injects a deterministic measure function and uses the
 bench framework's repeated samples; these are not CI gates.
 
-Three consecutive runs gave:
+The 2026-12-19 layout change reused exact candidate widths for emitted lines
+and removed duplicate candidate checks without introducing an additive width
+cache. `p5/text_layout_test.mbt` covers kerning-sensitive measurement and call
+counts, and `examples/browser_canvas/runtime.js` now stores text-handle
+uploads as arrays joined once instead of concatenating on every code point.
+Three consecutive before/after runs on 2026-12-19 gave:
 
-| Input | Median (run range) |
-| --- | ---: |
-| 300 words × 5 chars | 97.06 µs (93.68–98.43 µs) |
-| 900 chars, char wrapping | 158.70 µs (157.48–160.07 µs) |
-| 1800 chars, char wrapping | 308.05 µs (307.48–310.91 µs) |
-| 3600 chars, char wrapping | 611.24 µs (595.03–627.25 µs) |
-| 900 near-full-width words | 5.20 ms (4.88–5.29 ms) |
-| 1800 near-full-width words | 19.60 ms (19.51–20.60 ms) |
+| Input | Before median (run range) | After median (run range) | Change |
+| --- | ---: | ---: | ---: |
+| 300 words × 5 chars | 99.93 µs (98.12–104.67 µs) | 101.52 µs (101.50–104.39 µs) | comparable |
+| 900 chars, char wrapping | 163.40 µs (159.43–165.04 µs) | 163.10 µs (161.23–175.87 µs) | comparable |
+| 1800 chars, char wrapping | 325.22 µs (315.97–339.44 µs) | 324.44 µs (314.87–371.24 µs) | comparable |
+| 3600 chars, char wrapping | 640.11 µs (632.13–653.94 µs) | 634.23 µs (633.65–654.20 µs) | comparable |
+| 900 near-full-width words | 5.21 ms (5.21–5.33 ms) | 2.84 ms (2.84–2.86 ms) | 45% lower |
+| 1800 near-full-width words | 20.30 ms (19.19–20.99 ms) | 11.05 ms (10.75–11.19 ms) | 46% lower |
 
-The near-full-width sequence grew from 5.20 ms to 19.60 ms (3.77×) when the
-input count doubled, while the char-wrapped cases stayed near 2×. This confirms
-a practical superlinear path caused by rebuilding a candidate string and
-remeasuring the whole candidate. A safe incremental counter would still need
-whole-candidate verification because host `measureText` may include kerning and
-ligatures and is not necessarily additive. The layout code was therefore not
-changed in this batch; the measured risk is recorded in
-[`typography.md`](typography.md).
+The near-full-width sequence still grew from 2.84 ms to 11.05 ms (3.89×) when
+the input count doubled, while the char-wrapped cases stayed near 2×. Exact
+layout must still measure whole candidate strings because host `measureText`
+may include kerning and ligatures and is not necessarily additive; further
+asymptotic work needs a host-provided incremental contract. The full comparison
+is recorded in [`typography.md`](typography.md).
+
+The browser smoke now applies a legal 1,200-word, 13,199 B long-text fixture to
+Typography Playground, verifies truncation to three lines within the wrap width
+and 230 px preview limit, and records end-to-end `elapsedMs` in
+`artifacts/browser-smoke.json` instead of imposing a brittle wall-clock
+threshold. The 2026-12-19 local run measured 145.6 ms including the staged text
+upload, layout, and redraw; a second final run measured 151.6 ms.
 
 ### Not covered
 

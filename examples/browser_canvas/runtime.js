@@ -428,7 +428,7 @@ const canvasImports = {
   end_frame() {},
 
   publish_text(handle) {
-    const value = textHandles.get(handle);
+    const value = textHandles.get(handle)?.join("");
     textHandles.delete(handle);
     if (value === undefined) {
       return;
@@ -442,7 +442,7 @@ const canvasImports = {
   },
 
   announce_text(handle) {
-    const value = textHandles.get(handle);
+    const value = textHandles.get(handle)?.join("");
     textHandles.delete(handle);
     if (!liveRegion || value === undefined) {
       return;
@@ -706,14 +706,14 @@ const canvasImports = {
 
   begin_text() {
     const handle = nextTextHandle++;
-    textHandles.set(handle, "");
+    textHandles.set(handle, []);
     return handle;
   },
 
   text_append(handle, codePoint) {
-    const value = textHandles.get(handle);
-    if (value !== undefined) {
-      textHandles.set(handle, value + String.fromCodePoint(Number(codePoint)));
+    const parts = textHandles.get(handle);
+    if (parts !== undefined) {
+      parts.push(String.fromCodePoint(Number(codePoint)));
     }
   },
 
@@ -726,7 +726,7 @@ const canvasImports = {
     letterSpacing,
     field,
   ) {
-    const value = textHandles.get(handle) ?? "";
+    const value = textHandles.get(handle)?.join("") ?? "";
     applyTextFont(fontSize, fontWeight, italic, familyCode);
     const spacing = setCanvasLetterSpacing(letterSpacing);
     let result = 0;
@@ -772,7 +772,7 @@ const canvasImports = {
     strokeWidth,
     letterSpacing,
   ) {
-    const value = textHandles.get(handle) ?? "";
+    const value = textHandles.get(handle)?.join("") ?? "";
     textHandles.delete(handle);
     if (value.length === 0) {
       return;
