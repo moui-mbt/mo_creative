@@ -65,15 +65,21 @@ pointers and mobile widths, so swipes scroll the page instead of being captured
 by the demo canvas. Activating the guard enables iframe interaction and exposes
 a `结束互动` control that restores the guard. While guarded, the iframe is
 `inert`, so keyboard users cannot focus content hidden under the overlay;
-activation clears `inert` and closing restores it. Browser smoke verifies the
-hit target, inert state, focus transfer, and restoration at 390 px. The guard
-is re-evaluated when the viewport crosses 760 px or the pointer capability
-changes, so loading at desktop and later resizing to mobile cannot leave a
-trapped iframe or duplicate controls. It dispatches real CDP touch swipes and
-requires more than 200 px of page scroll before activation, near-zero page
-scroll while the demo intentionally captures touch, and restored scrolling
-after the guard returns. The 2026-12-19 run measured 352 / 0 / 354 px, then
-354 px after a 390 → 1280 → 390 px resize round trip.
+activation clears `inert` and closing restores it. The guarded iframe also has
+no `src` until activation, so the hidden demo does not fetch or animate wasm in
+the background. A CSS orbit placeholder keeps the frame visually complete, and
+the activation control announces `正在载入互动演示…` while the real iframe
+loads. Focus moves to the iframe only after its load event. Closing removes the
+source again and returns focus to the guard. A `<noscript>` link opens
+Generative Orbit when JavaScript is unavailable. Browser smoke verifies the hit
+target, inert state, missing source, focus transfer, and restoration at 390 px.
+The guard is re-evaluated when the viewport crosses 760 px or the pointer
+capability changes, so loading at desktop and later resizing to mobile cannot
+leave a trapped iframe or duplicate controls. It dispatches real CDP touch
+swipes and requires more than 200 px of page scroll before activation,
+near-zero page scroll while the demo intentionally captures touch, and
+restored scrolling after the guard returns. The 2026-12-19 run measured
+357 / 0 / 352 px, then 335 px after a 390 → 1280 → 390 px resize round trip.
 
 Activated posters also expose a polite `正在载入演示…` status and mark their
 stage `aria-busy` until the iframe load event or the close control clears it;

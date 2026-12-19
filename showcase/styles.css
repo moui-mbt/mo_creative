@@ -460,11 +460,118 @@ main {
 }
 
 .hero-demo-frame iframe {
+  position: relative;
+  z-index: 0;
   width: 100%;
   height: 100%;
   border: 0;
   border-radius: 19px;
   background: #04070c;
+}
+
+.hero-demo-placeholder {
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 19px;
+  background:
+    radial-gradient(
+      circle at 18% 24%,
+      rgba(189, 239, 255, 0.52) 0 1px,
+      transparent 1.8px
+    ),
+    radial-gradient(
+      circle at 78% 18%,
+      rgba(255, 255, 255, 0.4) 0 1px,
+      transparent 1.7px
+    ),
+    radial-gradient(
+      circle at 64% 72%,
+      rgba(185, 160, 255, 0.42) 0 1px,
+      transparent 1.8px
+    ),
+    radial-gradient(
+      circle at 34% 84%,
+      rgba(189, 239, 255, 0.38) 0 1px,
+      transparent 1.6px
+    ),
+    radial-gradient(
+      ellipse at 52% 48%,
+      rgba(43, 76, 145, 0.34),
+      transparent 58%
+    ),
+    linear-gradient(145deg, #0a1020, #04070c 64%);
+  opacity: 1;
+  pointer-events: none;
+  transition:
+    opacity 240ms ease,
+    visibility 240ms step-end;
+}
+
+.hero-demo-frame.is-hero-loaded .hero-demo-placeholder {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 240ms ease,
+    visibility 0s linear 240ms;
+}
+
+.hero-placeholder-orbit {
+  position: relative;
+  width: min(34%, 132px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(125, 220, 255, 0.34);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 10px rgba(125, 220, 255, 0.025),
+    0 0 44px rgba(72, 112, 255, 0.24);
+  transform: rotate(-14deg);
+}
+
+.hero-placeholder-orbit::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 42%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, #fff7df 0 12%, transparent 13%),
+    radial-gradient(circle at 42% 42%, var(--warm) 0 34%, #a97935 72%);
+  box-shadow: 0 0 30px rgba(255, 203, 125, 0.48);
+  transform: translate(-50%, -50%);
+}
+
+.hero-placeholder-orbit::after {
+  content: "";
+  position: absolute;
+  inset: 38% -18%;
+  border: 1px solid rgba(185, 160, 255, 0.5);
+  border-radius: 50%;
+  transform: rotate(28deg);
+}
+
+.hero-noscript {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(189, 239, 255, 0.42);
+  border-radius: 999px;
+  background: rgba(7, 10, 16, 0.88);
+  color: var(--accent-soft);
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
 }
 
 .hero-demo-frame.is-touch-guarded:not(.is-interactive) iframe {

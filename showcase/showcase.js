@@ -50,6 +50,9 @@
   const heroFrame = document.querySelector(".hero-demo-frame");
   const heroIframe = heroFrame?.querySelector("iframe");
   if (heroFrame && heroIframe) {
+    const heroSrc =
+      heroIframe.dataset.heroSrc || heroIframe.getAttribute("src") || "";
+    heroIframe.removeAttribute("src");
     const heroTouchMedia = window.matchMedia?.(
       "(hover: none), (pointer: coarse)",
     );
@@ -58,10 +61,9 @@
     activate.type = "button";
     activate.className = "hero-activate";
     activate.hidden = true;
-    activate.setAttribute(
-      "aria-label",
-      `点按互动：${heroIframe.title || "Mo Creative 实时演示"}`,
-    );
+    const heroTitle = heroIframe.title || "Mo Creative 实时演示";
+    const activateAriaLabel = `点按互动：${heroTitle}`;
+    activate.setAttribute("aria-label", activateAriaLabel);
     const activateLabel = document.createElement("span");
     activateLabel.className = "hero-activate-label";
     activateLabel.textContent = "点按互动";
@@ -73,36 +75,107 @@
     deactivate.setAttribute("aria-label", "结束互动，恢复页面浏览");
     deactivate.hidden = true;
     let heroGuardActive = false;
+    let heroLoadState = "idle";
+    let heroInteractiveRequested = false;
+    const setActivateLabel = (label, ariaLabel = activateAriaLabel) => {
+      activateLabel.textContent = label;
+      activate.setAttribute("aria-label", ariaLabel);
+    };
+    const completeHeroActivation = () => {
+      if (
+        !heroGuardActive ||
+        !heroInteractiveRequested ||
+        heroLoadState !== "loaded"
+      ) {
+        return;
+      }
+      heroFrame.classList.add("is-interactive");
+      activate.hidden = true;
+      deactivate.hidden = false;
+      heroIframe.inert = false;
+      heroIframe.focus({ preventScroll: true });
+    };
+    const requestHero = () => {
+      if (!heroSrc || heroLoadState !== "idle") {
+        return;
+      }
+      heroLoadState = "loading";
+      heroFrame.setAttribute("aria-busy", "true");
+      heroIframe.src = heroSrc;
+    };
+    const unloadHero = () => {
+      heroIframe.removeAttribute("src");
+      heroLoadState = "idle";
+      heroInteractiveRequested = false;
+      heroFrame.classList.remove("is-hero-loaded");
+      heroFrame.removeAttribute("aria-busy");
+      setActivateLabel("点按互动");
+    };
     const setHeroInteractive = interactive => {
       if (!heroGuardActive) {
         return;
       }
-      heroFrame.classList.toggle("is-interactive", interactive);
-      activate.hidden = interactive;
-      deactivate.hidden = !interactive;
-      heroIframe.inert = !interactive;
       if (interactive) {
-        heroIframe.focus({ preventScroll: true });
-      } else {
-        activate.focus({ preventScroll: true });
+        heroInteractiveRequested = true;
+        if (heroLoadState === "loaded") {
+          completeHeroActivation();
+        } else {
+          setActivateLabel(
+            "正在载入互动演示…",
+            `正在载入互动演示：${heroTitle}`,
+          );
+          requestHero();
+        }
+        return;
       }
+      heroInteractiveRequested = false;
+      heroFrame.classList.remove("is-interactive");
+      activate.hidden = false;
+      deactivate.hidden = true;
+      heroIframe.inert = true;
+      unloadHero();
+      activate.focus({ preventScroll: true });
     };
     activate.addEventListener("click", () => setHeroInteractive(true));
     deactivate.addEventListener("click", () => setHeroInteractive(false));
+    heroIframe.addEventListener("load", () => {
+      if (!heroIframe.hasAttribute("src")) {
+        return;
+      }
+      heroLoadState = "loaded";
+      heroFrame.classList.add("is-hero-loaded");
+      heroFrame.removeAttribute("aria-busy");
+      setActivateLabel("点按互动");
+      if (heroInteractiveRequested) {
+        completeHeroActivation();
+      }
+    });
     heroFrame.append(activate, deactivate);
     const syncHeroGuard = () => {
       const shouldGuard =
         Boolean(heroTouchMedia?.matches || heroNarrowMedia?.matches) ||
         window.innerWidth <= 760;
-      if (shouldGuard === heroGuardActive) {
+      const changed = shouldGuard !== heroGuardActive;
+      heroGuardActive = shouldGuard;
+      if (shouldGuard) {
+        if (changed) {
+          heroFrame.classList.add("is-touch-guarded");
+          heroFrame.classList.remove("is-interactive");
+          activate.hidden = false;
+          deactivate.hidden = true;
+          heroIframe.inert = true;
+          heroInteractiveRequested = false;
+          setActivateLabel("点按互动");
+        }
         return;
       }
-      heroGuardActive = shouldGuard;
-      heroFrame.classList.toggle("is-touch-guarded", shouldGuard);
+      heroFrame.classList.remove("is-touch-guarded");
       heroFrame.classList.remove("is-interactive");
-      activate.hidden = !shouldGuard;
+      activate.hidden = true;
       deactivate.hidden = true;
-      heroIframe.inert = shouldGuard;
+      heroIframe.inert = false;
+      heroInteractiveRequested = false;
+      requestHero();
     };
     for (const media of [heroTouchMedia, heroNarrowMedia]) {
       if (media?.addEventListener) {

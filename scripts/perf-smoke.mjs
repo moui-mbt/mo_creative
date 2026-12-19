@@ -302,6 +302,11 @@ function validateHome(home) {
       `initial home payload loaded ${home.posterImages} deferred poster image(s)`,
     );
   }
+  if (home.heroRequests !== 0) {
+    failures.push(
+      `guarded mobile hero loaded ${home.heroRequests} resource(s) before activation`,
+    );
+  }
   return failures;
 }
 
@@ -365,6 +370,9 @@ async function measureHomePayload(context, origin) {
         resource.type === "image" &&
         new URL(resource.url).pathname.includes("/images/"),
     ).length;
+    const heroRequests = resources.filter(resource =>
+      new URL(resource.url).pathname.includes("/sketches/generative-orbit/"),
+    ).length;
     const nonOkResponses = resources.filter(
       resource => resource.status !== 200 && resource.status !== 206,
     ).length;
@@ -373,6 +381,7 @@ async function measureHomePayload(context, origin) {
       totalBytes,
       byType,
       posterImages,
+      heroRequests,
       nonOkResponses,
       requestCount: resources.length,
       resources,

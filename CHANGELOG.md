@@ -10,10 +10,12 @@ project follows the 0.x compatibility policy in
 ### Added
 
 - The performance smoke now measures the showcase home at 390×844 before the
-  entry loop, records decoded response sizes by resource type (including the
-  eager hero iframe), and fails above 240 KiB or if any deferred poster image is
-  requested. The 2026-12-19 baseline was 158,673 B across 8 requests with zero
-  poster images.
+  entry loop, records decoded response sizes by resource type, and fails above
+  240 KiB, if any deferred poster image is requested, or if the guarded mobile
+  hero fetches `/sketches/generative-orbit/` before activation. With the hero
+  deferred, the 2026-12-19 baseline is 83,648 B across 3 requests with zero
+  hero or poster resources; the previous eager-hero payload was 158,673 B
+  across 8 requests.
 - Skip links on the showcase home and all fourteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
   landmark instead of only scrolling. The shared runtime forwards game keys
@@ -87,7 +89,13 @@ project follows the 0.x compatibility policy in
   CDP touch swipes that require page scroll before activation, intentional
   capture while the demo is active, and restored scrolling after it closes.
   The guarded iframe is `inert` until activation so keyboard users cannot focus
-  the covered demo by accident.
+  the covered demo by accident. It also stays unloaded until activation, so a
+  mobile visit does not fetch or animate the Generative Orbit wasm behind the
+  guard. A CSS orbit placeholder keeps the frame visually complete, the
+  activation control announces `正在载入互动演示…` until the iframe load
+  event, and closing the demo removes the source again. Desktop still loads the
+  live hero immediately, and a `<noscript>` link opens Generative Orbit when
+  JavaScript is unavailable.
 - The hero guard now follows viewport and pointer-capability changes instead of
   being decided only at load. Desktop loads keep the iframe directly
   interactive; resizing or rotating across the 760 px boundary adds or removes
