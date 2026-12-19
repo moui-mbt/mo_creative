@@ -42,3 +42,18 @@ test "bench Image::copy 1024x768" (it : @bench.T) {
   let image = blur_bench_image(1024, 768)
   it.bench(fn() { it.keep(image.copy()) })
 }
+
+///|
+test "bench create_graphics record Image 1024x768 x32" (it : @bench.T) {
+  let image = blur_bench_image(1024, 768)
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1024.0, 768.0)
+  let graphics = sketch.create_graphics(1024, 768)
+  it.bench(fn() {
+    graphics.clear()
+    for _ in 0..<32 {
+      graphics.image(image, 0.0, 0.0)
+    }
+    it.keep(graphics)
+  })
+}

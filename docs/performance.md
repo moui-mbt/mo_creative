@@ -294,10 +294,11 @@ moon bench --target native --release p5/text_layout_bench_test.mbt
 
 The particle suite keeps 12 and 128 live particles across 1,000 updates. The
 image suite measures RGBA export, deep copy, and 8-pixel box blur at
-512×384 and 1024×768. The text suite keeps the word, character, and
-near-full-width word cases used by the audit. These are developer diagnostics
-for before/after work, not CI gates; CI continues to use the deterministic soak
-tests and the browser frame/memory thresholds above.
+512×384 and 1024×768, plus repeated image recording into a `create_graphics`
+buffer. The text suite keeps the word, character, and near-full-width word
+cases used by the audit. These are developer diagnostics for before/after work,
+not CI gates; CI continues to use the deterministic soak tests and the browser
+frame/memory thresholds above.
 
 ### Opt-in text-layout measurement
 
@@ -335,6 +336,31 @@ and 230 px preview limit, and records end-to-end `elapsedMs` in
 `artifacts/browser-smoke.json` instead of imposing a brittle wall-clock
 threshold. The 2026-12-19 local run measured 145.6 ms including the staged text
 upload, layout, and redraw; a second final run measured 151.6 ms.
+
+### Opt-in graphics image recording measurement
+
+`RecordingSurface::draw_image` previously called `Image::copy()` for every
+recorded image op, copying the whole RGBA buffer even when the same unchanged
+image was drawn repeatedly. Recording now freezes the source buffer through a
+shared snapshot marker; the next pixel write, resize, or in-place filter copies
+the buffer before mutating it. Recorded and replayed pixels therefore keep
+record-time snapshot semantics without paying a full image copy for every draw.
+
+`p5/image_bench_test.mbt` adds a permanent native benchmark that clears a
+1024×768 graphics buffer and records the same 1024×768 image 32 times. Three
+consecutive before/after runs on 2026-12-19 gave:
+
+| Case | Before median (run range) | After median (run range) | Change |
+| --- | ---: | ---: | ---: |
+| 32 × recorded 1024×768 image | 35.73 ms (33.85–41.61 ms) | 3.85 µs (3.48–4.15 µs) | about 9,300× lower |
+
+`Image::copy` and `to_rgba` stayed comparable (copy median 440.87 µs before and
+454.47 µs after; `to_rgba` median 505.12 µs before and 444.61 µs after), so the
+snapshot marker did not regress the existing image hot paths. The benchmark is,
+like the other suites, a developer diagnostic rather than a CI gate.
+`p5/graphics_test.mbt` verifies that recorded snapshots survive source pixel
+writes, `filter_in_place`, `resize`, shallow image copies, and nested graphics
+replay, while a new recording after mutation captures the changed pixels.
 
 ### Not covered
 

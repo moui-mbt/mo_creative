@@ -77,6 +77,15 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `create_graphics` image recording now captures pixels through copy-on-write
+  snapshots instead of deep-copying the full RGBA buffer for every image op.
+  Repeated draws of an unchanged image share one frozen snapshot; later
+  `set`/`set_pixel`, `resize`, or `filter_in_place` writes detach the mutable
+  image before changing pixels. In three native benchmark runs, recording the
+  same 1024×768 image 32 times dropped from a 35.73 ms median (33.85–41.61 ms)
+  to 3.85 µs (3.48–4.15 µs), while `Image::copy` and `to_rgba` stayed
+  comparable. `p5/graphics_test.mbt` covers source and shallow-copy mutation,
+  resize/filter, nested replay, and recordings made after source mutation.
 - `layout_text` now reuses measured whole-candidate widths for emitted lines and
   removes duplicate candidate measurement while preserving exact kerning,
   ligature, and letter-spacing semantics. In three consecutive native benchmark
