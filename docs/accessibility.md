@@ -40,6 +40,12 @@ Browser smoke also checks a 320×667 viewport: all five links must fit in two
 rows, the page must not scroll horizontally, at least 64 px of the guarded hero
 demo must remain above the fold, and the iframe must stay inert.
 
+Each poster runner keeps one `<img>` with a descriptive `alt` text inside a
+`<picture>` element; a WebP `<source>` provides the smaller image and the PNG
+`src` remains the fallback when WebP is unavailable. Browser smoke verifies
+that both paths are present, the WebP source is selected in Chromium, and no
+PNG poster is fetched alongside it.
+
 The six game entries keep their control hint at a 12 px minimum with at least
 1.5 line height and normal wrapping. At 390 px, five hints fit on one line,
 while the longer Yiren Autochess hint wraps to two lines; browser smoke checks

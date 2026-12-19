@@ -9,13 +9,19 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Showcase posters now ship committed WebP siblings and use `<picture>` with a
+  PNG fallback, so nine deferred previews decode from 255,984 B instead of
+  1,597,945 B (84% smaller) when the home is scrolled. `npm run posters:webp`
+  regenerates the WebP files after screenshots change. The performance smoke
+  now scrolls the home, requires every poster to load through WebP with no PNG
+  poster requests, and fails above 340 KiB of scrolled poster payload.
 - The performance smoke now measures the showcase home at 390×844 before the
   entry loop, records decoded response sizes by resource type, and fails above
   240 KiB, if any deferred poster image is requested, or if the guarded mobile
   hero fetches `/sketches/generative-orbit/` before activation. With the hero
-  deferred, the 2026-12-19 baseline is 83,648 B across 3 requests with zero
-  hero or poster resources; the previous eager-hero payload was 158,673 B
-  across 8 requests.
+  deferred and poster fallbacks in place, the 2026-12-19 baseline is 86,195 B
+  across 3 requests with zero hero or poster resources; the previous
+  eager-hero payload was 158,673 B across 8 requests.
 - Skip links on the showcase home and all fourteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
   landmark instead of only scrolling. The shared runtime forwards game keys
