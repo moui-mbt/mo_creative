@@ -57,9 +57,10 @@ MoonBit capabilities. No dates are promised.
   Enter/Space/arrow keys to native controls when focus is on a link, button,
   input, or select.
 - The performance smoke now records the mobile showcase home's initial decoded
-  payload, including the eager hero iframe, and fails above 240 KiB or if a
-  deferred poster image is requested. The 2026-12-19 baseline was 158,673 B
-  across 8 requests with zero poster images.
+  payload, fails above 240 KiB, if a deferred poster image is requested, or if
+  the guarded hero fetches its iframe before activation. The 2026-12-19 mobile
+  shell baseline was 83,648 B across 3 requests with zero hero or poster
+  resources; the previous eager-hero payload was 158,673 B across 8 requests.
 - Documented the methodology and limits in [`performance.md`](performance.md)
   and [`accessibility.md`](accessibility.md).
 
@@ -306,14 +307,18 @@ MoonBit capabilities. No dates are promised.
   demo canvas. Tapping enables interaction and exposes a close control that
   restores the guard. The guarded iframe is also `inert` until activation, so
   keyboard focus cannot land on content hidden under the
-  overlay. The guard follows 760 px viewport changes and pointer capability,
-  removes its overlay and inert state on desktop, and re-arms without duplicate
-  controls when the page returns to mobile. Browser smoke dispatches real CDP
-  touch swipes at 390 px: swiping over the guarded hero must scroll more than
-  200 px, an activated demo must keep intentional touch capture, and closing
-  the demo must restore page scrolling. It also performs a 390 → 1280 → 390 px
-  resize round trip, requiring 352 / 0 / 354 px before, during, and after
-  interaction and 354 px after the guard returns on resize.
+  overlay. It also leaves the iframe `src` unset until activation, shows a
+  lightweight CSS orbit placeholder, announces loading while the real frame
+  arrives, and removes the source again on close so the wasm animation stops.
+  Desktop still loads the live hero eagerly. The guard follows 760 px viewport
+  changes and pointer capability, removes its overlay and inert state on
+  desktop, and re-arms without duplicate controls when the page returns to
+  mobile. Browser smoke dispatches real CDP touch swipes at 390 px: swiping over
+  the guarded hero must scroll more than 200 px, an activated demo must keep
+  intentional touch capture, and closing the demo must restore page scrolling.
+  It also performs a 390 → 1280 → 390 px resize round trip, requiring
+  357 / 0 / 352 px before, during, and after interaction and 335 px after the
+  guard returns on resize.
 - `npm run links` checks every local URL and page anchor across the home page
   and fourteen entries and runs in the browser quality CI job. The same job
   still runs browser, performance, and accessibility smoke and uploads all four

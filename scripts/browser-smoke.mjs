@@ -2883,6 +2883,9 @@ window.toy = {
               ? getComputedStyle(iframe).pointerEvents
               : null,
             iframeInert: iframe?.inert ?? null,
+            iframeSrc: iframe?.getAttribute("src") ?? null,
+            activateText: overlay?.innerText.trim() ?? "",
+            activateAriaLabel: overlay?.getAttribute("aria-label") ?? "",
             centerHitsOverlay: hit === overlay || overlay?.contains(hit),
           };
         })();
@@ -2966,6 +2969,9 @@ window.toy = {
         mobileHero.heroGuard.closeHidden !== true ||
         mobileHero.heroGuard.iframePointerEvents !== "none" ||
         mobileHero.heroGuard.iframeInert !== true ||
+        mobileHero.heroGuard.iframeSrc !== null ||
+        mobileHero.heroGuard.activateText !== "点按互动" ||
+        !mobileHero.heroGuard.activateAriaLabel.startsWith("点按互动") ||
         !mobileHero.heroGuard.centerHitsOverlay
       ) {
         fail(
@@ -3007,6 +3013,17 @@ window.toy = {
       }
       await resetScroll();
       await mobilePage.locator(".hero-activate").click();
+      await mobilePage.waitForFunction(
+        () => {
+          const frame = document.querySelector(".hero-demo-frame");
+          return (
+            frame?.classList.contains("is-hero-loaded") === true &&
+            frame.classList.contains("is-interactive") === true
+          );
+        },
+        null,
+        { timeout: 20_000 },
+      );
       const heroActive = await mobilePage.evaluate(() => {
         const frame = document.querySelector(".hero-demo-frame");
         const iframe = frame?.querySelector("iframe");
@@ -3019,6 +3036,10 @@ window.toy = {
           closeVisible: close ? !close.hidden : false,
           iframeFocused: document.activeElement === iframe,
           iframeInert: iframe?.inert ?? null,
+          iframeSrc: iframe?.getAttribute("src") ?? null,
+          placeholderLoaded:
+            frame?.classList.contains("is-hero-loaded") ?? false,
+          ariaBusy: frame?.getAttribute("aria-busy") ?? null,
         };
       });
       if (
@@ -3026,7 +3047,10 @@ window.toy = {
         heroActive.iframePointerEvents !== "auto" ||
         !heroActive.closeVisible ||
         !heroActive.iframeFocused ||
-        heroActive.iframeInert !== false
+        heroActive.iframeInert !== false ||
+        heroActive.iframeSrc !== "./sketches/generative-orbit/index.html" ||
+        !heroActive.placeholderLoaded ||
+        heroActive.ariaBusy !== null
       ) {
         fail(
           `showcase index: mobile hero activation did not enable interaction: ${JSON.stringify(heroActive)}`,
@@ -3057,6 +3081,10 @@ window.toy = {
             overlay.getBoundingClientRect().width > 0,
           overlayFocused: document.activeElement === overlay,
           iframeInert: iframe?.inert ?? null,
+          iframeSrc: iframe?.getAttribute("src") ?? null,
+          overlayAriaLabel: overlay?.getAttribute("aria-label") ?? "",
+          placeholderLoaded:
+            frame?.classList.contains("is-hero-loaded") ?? true,
         };
       });
       if (
@@ -3064,7 +3092,10 @@ window.toy = {
         heroRestored.iframePointerEvents !== "none" ||
         !heroRestored.overlayVisible ||
         !heroRestored.overlayFocused ||
-        heroRestored.iframeInert !== true
+        heroRestored.iframeInert !== true ||
+        heroRestored.iframeSrc !== null ||
+        !heroRestored.overlayAriaLabel.startsWith("点按互动") ||
+        heroRestored.placeholderLoaded
       ) {
         fail(
           `showcase index: mobile hero did not restore the activation guard: ${JSON.stringify(heroRestored)}`,
