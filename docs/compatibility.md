@@ -89,6 +89,11 @@ keep their previous overlap behavior, and hosts do not need to migrate. Callers
 that relied on negative dimensions producing reversed bounds or on zero-radius
 point containment must stop doing so.
 
+`ParticleSystem::particles_copy()` is an additive snapshot accessor.
+`ParticleSystem::particles()` retains its existing internal-array behavior for
+migration and hot-path reading, so no public symbol is removed or renamed and
+hosts do not need to migrate.
+
 ## Breaking changes
 
 A change is breaking when it removes or renames a public symbol, changes a

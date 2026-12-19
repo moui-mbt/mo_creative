@@ -101,6 +101,7 @@ pub fn ParticleSystem::emit(Self, ParticleKind, Double, Double, Int32, speed? : 
 pub fn ParticleSystem::live_count(Self) -> Int32
 pub fn ParticleSystem::new(UInt32) -> Self
 pub fn ParticleSystem::particles(Self) -> Array[Particle]
+pub fn ParticleSystem::particles_copy(Self) -> Array[Particle]
 pub fn ParticleSystem::update(Self, Double) -> Unit
 
 pub struct Rng {

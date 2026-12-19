@@ -9,6 +9,13 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Added `ParticleSystem::particles_copy`, a deep snapshot of the live particle
+  pool: mutating the returned array or particle fields does not affect the
+  internal pool, and later pool updates do not change the snapshot. Existing
+  `particles()` keeps its internal-array behavior for migration and hot-path
+  reading. `core_test.mbt` covers snapshot isolation, update isolation, and
+  empty pools; no existing signature, showcase URL, state key, Toy ABI, or
+  finite-input behavior changed.
 - The shared runtime exposes `window.__moCreativeRuntime.imports`, and browser
   smoke now directly probes the host image ABI. Image Playground asserts
   invalid dimensions and unsafe/over-64-MiB buffers return `0`, out-of-range or

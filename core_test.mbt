@@ -333,6 +333,32 @@ test "particle compaction drops non-finite pooled records" {
 }
 
 ///|
+test "particle snapshot isolates external mutation and later pool updates" {
+  let particles = ParticleSystem::new(41)
+  particles.emit(@mo_creative.Dust, 1.0, 2.0, 3, life=1.0)
+  let snapshot = particles.particles_copy()
+  assert_false(physical_equal(snapshot, particles.particles()))
+  assert_eq(snapshot.length(), 3)
+  assert_eq(snapshot[0].x, 1.0)
+  snapshot[0].x = 99.0
+  snapshot[0].life = 0.0
+  snapshot.clear()
+  assert_eq(particles.live_count(), 3)
+  assert_eq(particles.particles()[0].x, 1.0)
+  assert_true(particles.particles()[0].life > 0.0)
+
+  let before = particles.particles_copy()
+  let initial_life = before[0].life
+  particles.update(0.1)
+  assert_eq(before[0].life, initial_life)
+  assert_eq(before[0].x, 1.0)
+  assert_true(particles.particles()[0].life < initial_life)
+  assert_eq(particles.live_count(), 3)
+  let empty = ParticleSystem::new(43)
+  assert_eq(empty.particles_copy().length(), 0)
+}
+
+///|
 test "input events normalize keys and pointer presses" {
   assert_eq(normalize_key(" "), "Space")
   assert_eq(normalize_key("Spacebar"), "Space")
