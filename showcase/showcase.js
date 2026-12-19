@@ -186,8 +186,7 @@
           activate.hidden = false;
           deactivate.hidden = true;
           heroIframe.inert = true;
-          heroInteractiveRequested = false;
-          setActivateLabel("点按互动");
+          unloadHero();
         }
         return;
       }
