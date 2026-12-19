@@ -396,6 +396,7 @@ own `<script>` tag:
 | `data-logical-width` | `960` | Clamped to 320–1920 |
 | `data-logical-height` | `540` | Clamped to 240–1920 |
 | `data-max-dpr` | `2` | Clamped to 1–2 |
+| `data-ambient-score` | empty (off) | Non-empty string opts into the procedural pentatonic ambient score |
 
 `data-run-when-reduced` is also available for pages that must keep a static
 frame painted under reduced motion. Yiren Autochess sets explicit 1280×720,
@@ -438,6 +439,14 @@ JavaScript imports. Its focused test checks that `new()` keeps 960×540 and that
 state keys end to end. Audio and storage are optional host behavior: a page
 without the wasm imports still renders, and blocked audio or storage degrades
 to no-op cues and fallback integers.
+
+The ambient score is also opt-in. A page that sets `data-ambient-score` starts
+the synthesizer after its first `pointerdown` or `keydown`, so browser autoplay
+policies are respected. It reads `muted` and an optional numeric `music_level`
+(clamped to 0–1, defaulting to 0.4 when absent) from the published game state;
+`muted` silences it. The host exposes `window.__moCreativeScore`
+(`kind`, `started`, `level`, `gain`) as a browser diagnostic. Missing Web Audio
+or blocked autoplay leaves the score silent without failing the frame loop.
 
 ## Host clock
 
