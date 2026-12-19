@@ -85,6 +85,18 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `Aabb::new` and `Circle::new` now normalize invalid geometry inputs instead
+  of storing them: non-finite coordinates fall back to `0.0`, negative or
+  non-finite width, height, or radius become `0.0`, and finite extents whose
+  far edge would overflow are treated as `0.0`. `Aabb` and `Circle` methods
+  apply the same normalization to public fields, `Aabb::overlaps` requires
+  positive overlap on both axes, and `Circle` distance checks use
+  overflow-safe `@cmath.hypot`. Zero-extent boxes and zero-radius circles never
+  overlap; ordinary finite boxes with positive non-overflowing extents and
+  circles with positive finite radii keep their previous behavior.
+  `core_test.mbt` covers NaN/Infinity/negative/overflowing AABBs and circles,
+  zero extents, touching edges, raw field normalization, and `1.1e200`-scale
+  distances.
 - `image_chunk` now requires a safe non-negative integer chunk index instead of
   accepting fractional indices whose `chunk * 32` happened to land inside the
   RGBA buffer. Fractional, non-finite, and out-of-range chunks are ignored.

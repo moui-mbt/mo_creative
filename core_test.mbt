@@ -39,6 +39,85 @@ test "circle collisions handle corners and distance" {
 }
 
 ///|
+test "aabb normalizes invalid inputs and ignores zero-extent boxes" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let invalid = Aabb::new(nan, infinity, -5.0, infinity)
+  assert_eq(invalid.x, 0.0)
+  assert_eq(invalid.y, 0.0)
+  assert_eq(invalid.width, 0.0)
+  assert_eq(invalid.height, 0.0)
+  assert_eq(invalid.right(), 0.0)
+  assert_eq(invalid.bottom(), 0.0)
+  assert_eq(invalid.center_x(), 0.0)
+  assert_eq(invalid.center_y(), 0.0)
+  assert_false(invalid.overlaps(Aabb::new(-1.0, -1.0, 2.0, 2.0)))
+
+  let reversed = Aabb::new(10.0, 0.0, -15.0, 10.0)
+  assert_eq(reversed.width, 0.0)
+  assert_eq(reversed.right(), 10.0)
+  assert_false(reversed.overlaps(Aabb::new(-10.0, 0.0, 25.0, 10.0)))
+
+  let zero_width = Aabb::new(10.0, 0.0, 0.0, 10.0)
+  let zero_height = Aabb::new(0.0, 5.0, 10.0, 0.0)
+  assert_false(zero_width.overlaps(Aabb::new(-10.0, 0.0, 25.0, 10.0)))
+  assert_false(zero_height.overlaps(Aabb::new(0.0, -10.0, 10.0, 25.0)))
+  assert_false(
+    Aabb::new(0.0, 0.0, 0.0, 0.0).overlaps(Aabb::new(-1.0, -1.0, 2.0, 2.0)),
+  )
+
+  let overflowing = Aabb::new(1.0e308, 1.0e308, 1.0e308, 1.0e308)
+  assert_eq(overflowing.width, 0.0)
+  assert_eq(overflowing.height, 0.0)
+  assert_eq(overflowing.right(), 1.0e308)
+  assert_eq(overflowing.bottom(), 1.0e308)
+  assert_true(overflowing.center_x().is_finite())
+  assert_true(overflowing.center_y().is_finite())
+
+  let raw : Aabb = { x: nan, y: infinity, width: -4.0, height: infinity, }
+  assert_eq(raw.right(), 0.0)
+  assert_eq(raw.bottom(), 0.0)
+  assert_eq(raw.center_x(), 0.0)
+  assert_eq(raw.center_y(), 0.0)
+  assert_false(raw.overlaps(Aabb::new(-1.0, -1.0, 2.0, 2.0)))
+}
+
+///|
+test "circle normalizes invalid inputs and keeps huge distances finite" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let invalid = Circle::new(nan, infinity, nan)
+  assert_eq(invalid.x, 0.0)
+  assert_eq(invalid.y, 0.0)
+  assert_eq(invalid.radius, 0.0)
+  assert_false(invalid.overlaps(Circle::new(0.0, 0.0, 1.0)))
+  assert_false(invalid.overlaps_aabb(Aabb::new(-1.0, -1.0, 2.0, 2.0)))
+
+  let negative = Circle::new(1.0, 2.0, -4.0)
+  assert_eq(negative.radius, 0.0)
+  assert_false(negative.overlaps(Circle::new(1.0, 2.0, 0.0)))
+  assert_false(negative.overlaps_aabb(Aabb::new(0.0, 0.0, 10.0, 10.0)))
+
+  let infinite_radius = Circle::new(0.0, 0.0, infinity)
+  assert_eq(infinite_radius.radius, 0.0)
+  assert_false(infinite_radius.overlaps(Circle::new(1.0, 0.0, 1.0)))
+
+  let huge_left = Circle::new(-1.0e200, 0.0, 1.1e200)
+  let huge_right = Circle::new(1.0e200, 0.0, 1.1e200)
+  assert_true(huge_left.overlaps(huge_right))
+  assert_true(
+    huge_left.overlaps_aabb(Aabb::new(0.0, -1.0e200, 1.1e200, 2.0e200)),
+  )
+
+  let raw : Circle = { x: nan, y: infinity, radius: -2.0, }
+  assert_false(raw.overlaps(Circle::new(0.0, 0.0, 1.0)))
+  assert_false(raw.overlaps_aabb(Aabb::new(-1.0, -1.0, 2.0, 2.0)))
+  assert_false(
+    Circle::new(4.0, 4.0, 2.0).overlaps_aabb(Aabb::new(4.0, 4.0, 0.0, 4.0)),
+  )
+}
+
+///|
 test "math helpers clamp, interpolate, and wrap" {
   assert_eq(clamp(5.0, 0.0, 3.0), 3.0)
   assert_eq(lerp(0.0, 10.0, 0.5), 5.0)
