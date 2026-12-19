@@ -77,6 +77,16 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `layout_text` now reuses measured whole-candidate widths for emitted lines and
+  removes duplicate candidate measurement while preserving exact kerning,
+  ligature, and letter-spacing semantics. In three consecutive native benchmark
+  runs, 900 and 1800 near-full-width words dropped from 5.21 ms to 2.84 ms and
+  20.30 ms to 11.05 ms (45% and 46%), while char-wrapped cases stayed
+  comparable and the near-full-width series remains superlinear.
+  `p5/text_layout_test.mbt` adds kerning-sensitive and call-count regressions,
+  the Canvas2D host joins text-handle arrays once instead of concatenating on
+  every code point, and browser smoke applies a 1,200-word, 13,199 B long-text
+  fixture and records its end-to-end latency in the report.
 - Browser smoke now waits for Chromium to resolve the poster's WebP `currentSrc`
   before asserting source selection, avoiding a race where `src` and `srcset`
   were set before `currentSrc` became available.
