@@ -142,6 +142,18 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `createWebmRecorder` now removes recorder listeners and stops capture stream
+  tracks on every terminal stop path. Normal completion and empty-output
+  failure previously settled `stop()` while leaving the canvas capture stream
+  active and reusing it for the next recording; all terminal paths now tear
+  down the recorder so subsequent `start()` calls allocate a fresh
+  `captureStream(fps)` stream and `MediaRecorder`. Browser smoke's fake
+  recorder probe creates distinct tracks per capture call and asserts one
+  post-stop track stop, a second `captureStream` call with a new recorder and
+  stream on restart, and empty-output rejection without download followed by a
+  clean retry. Updated `docs/video.md`, `docs/performance.md`, and
+  `docs/compatibility.md`. No MoonBit package symbol, `.mbti`, showcase URL,
+  state key, or Toy ABI changed.
 - The showcase hero guard now unloads the iframe when a desktop viewport
   resizes back into the guarded mobile or coarse-pointer state, removing `src`,
   `is-hero-loaded`, and `aria-busy` and resetting activation state instead of

@@ -244,7 +244,10 @@ rejects any pending `stop()`, and suppresses the queued final
 `dataavailable`/`stop` events so `pagehide` cannot trigger a partial WebM
 download. After disposal, `start()` throws and `stop()` rejects with a disposed
 error. A failed recorder is torn down so the next `start()` creates a fresh
-stream.
+stream. Normal completion and empty-output failure also remove the recorder
+listeners and stop the capture stream tracks before settling, so the canvas is
+no longer being captured after `stop()` resolves or rejects; every subsequent
+`start()` calls `captureStream(fps)` again for a fresh stream and recorder.
 
 ## Browser compatibility and testing
 
@@ -259,11 +262,12 @@ stream.
   detection and control state, not whether a particular CI browser produces a
   stable recording. The frame-player scenario also injects a fake
   `MediaRecorder` to probe the export helper deterministically: fps
-  sanitization, chunk reset across recordings, stop result bytes, pending/idle
-  stop rejection, recorder error and throwing `stop()` recovery, idempotent
-  terminal disposal during active and pending recordings without partial
-  downloads, and explicit unsupported reasons. Actual recording remains a
-  manual/browser-dependent step.
+  sanitization, chunk reset across recordings, stop result bytes, capture-track
+  teardown and fresh stream/recorder creation after normal and empty-output
+  stops, pending/idle stop rejection, recorder error and throwing `stop()`
+  recovery, idempotent terminal disposal during active and pending recordings
+  without partial downloads, and explicit unsupported reasons. Actual
+  recording remains a manual/browser-dependent step.
 - Performance smoke measures the video player with the same CI floor as other
   entries. Frame uploads follow the decoded video cadence, so the player may
   report about 30 FPS in headless Chromium rather than 60 FPS.

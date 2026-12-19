@@ -86,8 +86,11 @@ The shared browser-host export and runtime input hardening changes only invalid
 or degenerate host behavior. `createWebmRecorder` clamps finite `fps` to
 `1..120`, falls back to `30` for non-finite values, rejects pending or active
 `stop()` calls when a recorder reports an error or throws, and makes `dispose()`
-idempotent and terminal without downloading partial chunks. The Canvas2D
-runtime ignores invalid Unicode scalar values in `text_append`, normalizes
+idempotent and terminal without downloading partial chunks. Every terminal stop
+path—including normal success and empty output—removes recorder listeners and
+stops capture tracks, so a later `start()` allocates a fresh stream. The
+Canvas2D runtime ignores invalid Unicode scalar values in `text_append`,
+normalizes
 non-finite colors and font sizes, requires finite positive `draw_image`
 geometry, and returns `null` for invalid pointer rectangles instead of
 forwarding `NaN`. These are example-level host JS contracts; no MoonBit package
