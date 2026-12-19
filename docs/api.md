@@ -249,6 +249,11 @@ historical surface is unchanged, and the following capabilities are additive:
 - `announce(text)` writes text to the host live region (`#game-live`).
 - `prefers_reduced_motion()` returns the host media-query result as a MoonBit
   bool.
+- `play_sound(kind)` asks the host to synthesize a short cue by semantic id;
+  audio construction, caching, and autoplay recovery stay in JavaScript.
+- `storage_int(key, fallback)` and `set_storage_int(key, value)` read and write
+  small namespaced integers in the page's `localStorage`. Invalid, unavailable,
+  or blocked storage falls back instead of failing the game.
 
 ### Browser runtime attributes
 
@@ -271,14 +276,17 @@ DPR 1.5, lifecycle `__yirenLifecycleState`, and game-state
 
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
 drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
-writes the live region, and handles page lifecycle. Game rules and coordinate
-hit testing stay in MoonBit.
+writes the live region, synthesizes optional audio cues, reads/writes namespaced
+local integers, and handles page lifecycle. Game rules, sound selection, record
+semantics, and coordinate hit testing stay in MoonBit.
 
 `examples/browser_canvas` is wasm-gc-only because its surface delegates to
 JavaScript imports. Its focused test checks that `new()` keeps 960×540 and that
 `new_sized` clamps explicit dimensions; the browser smoke exercises
 `publish_state`, `announce`, reduced motion, and the separate lifecycle/game
-state keys end to end.
+state keys end to end. Audio and storage are optional host behavior: a page
+without the wasm imports still renders, and blocked audio or storage degrades
+to no-op cues and fallback integers.
 
 ## Host clock
 
