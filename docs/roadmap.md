@@ -58,7 +58,7 @@ MoonBit capabilities. No dates are promised.
   input, or select.
 - The performance smoke now records the mobile showcase home's initial decoded
   payload, including the eager hero iframe, and fails above 240 KiB or if a
-  deferred poster image is requested. The 2026-12-19 baseline was 156,326 B
+  deferred poster image is requested. The 2026-12-19 baseline was 158,673 B
   across 8 requests with zero poster images.
 - Documented the methodology and limits in [`performance.md`](performance.md)
   and [`accessibility.md`](accessibility.md).

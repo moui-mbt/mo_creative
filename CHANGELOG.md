@@ -12,7 +12,7 @@ project follows the 0.x compatibility policy in
 - The performance smoke now measures the showcase home at 390×844 before the
   entry loop, records decoded response sizes by resource type (including the
   eager hero iframe), and fails above 240 KiB or if any deferred poster image is
-  requested. The 2026-12-19 baseline was 156,326 B across 8 requests with zero
+  requested. The 2026-12-19 baseline was 158,673 B across 8 requests with zero
   poster images.
 - Skip links on the showcase home and all fourteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
