@@ -14,13 +14,17 @@ const title = config.title || "Mo Creative sketch";
 const ambientScoreKind =
   typeof config.ambientScore === "string" ? config.ambientScore.trim() : "";
 function boundedNumber(value, fallback, minimum, maximum) {
-  const parsed = Number(value);
+  let parsed;
+  try {
+    parsed = Number(value);
+  } catch {
+    return fallback;
+  }
   if (!Number.isFinite(parsed)) {
     return fallback;
   }
   return Math.max(minimum, Math.min(maximum, parsed));
 }
-
 const MAX_HOST_FRAME_DIMENSION = 8192;
 const MAX_HOST_TRANSFORM_VALUE = 1_000_000;
 const MAX_HOST_COORDINATE = 10_000_000;
@@ -78,18 +82,48 @@ function enumOption(value, options, fallback) {
   return index === null ? fallback : options[index];
 }
 
-const LOGICAL_WIDTH = boundedNumber(config.logicalWidth, 960, 320, 1920);
-const LOGICAL_HEIGHT = boundedNumber(config.logicalHeight, 540, 240, 1920);
+const DEFAULT_LOGICAL_WIDTH = 960;
+const DEFAULT_LOGICAL_HEIGHT = 540;
+const MAX_LOGICAL_WIDTH = 1920;
+const MAX_LOGICAL_HEIGHT = 1920;
+const MIN_LOGICAL_WIDTH = 320;
+const MIN_LOGICAL_HEIGHT = 240;
+function clampLogicalWidth(value) {
+  return boundedNumber(
+    value,
+    DEFAULT_LOGICAL_WIDTH,
+    MIN_LOGICAL_WIDTH,
+    MAX_LOGICAL_WIDTH,
+  );
+}
+function clampLogicalHeight(value) {
+  return boundedNumber(
+    value,
+    DEFAULT_LOGICAL_HEIGHT,
+    MIN_LOGICAL_HEIGHT,
+    MAX_LOGICAL_HEIGHT,
+  );
+}
+let logicalWidth = clampLogicalWidth(config.logicalWidth);
+let logicalHeight = clampLogicalHeight(config.logicalHeight);
 const MAX_DPR = boundedNumber(config.maxDpr, 2, 1, 2);
 const runWhenReduced = config.runWhenReduced === "true";
 const canvas = document.querySelector("#game");
 const loading = document.querySelector("#loading");
 const failure = document.querySelector("#failure");
 const liveRegion = document.querySelector("#game-live");
-const ctx = canvas.getContext("2d", {
-  alpha: false,
-  desynchronized: true,
-});
+const ctx = (() => {
+  try {
+    return (
+      canvas?.getContext?.("2d", {
+        alpha: false,
+        desynchronized: true,
+      }) ?? null
+    );
+  } catch {
+    return null;
+  }
+})();
 let currentPathInvalid = false;
 const hostTextMetricsState = {
   engine: "Canvas2D measureText",
@@ -98,7 +132,8 @@ const hostTextMetricsState = {
   measuredCharacters: 0,
   incrementalMeasureReuses: 0,
   fontStack: "system",
-  letterSpacingApi: "letterSpacing" in ctx ? "canvas2d" : "manual-per-glyph",
+  letterSpacingApi:
+    ctx && "letterSpacing" in ctx ? "canvas2d" : "manual-per-glyph",
   lastWidth: 0,
 };
 window.__moCreativeHostTextMetrics = hostTextMetricsState;
@@ -154,6 +189,7 @@ const imageTintContext = imageTintScratch.getContext("2d");
 const readyHooks = [];
 const frameHooks = [];
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+const coarsePointerMedia = window.matchMedia?.("(pointer: coarse)");
 const motionToggle = document.querySelector("[data-motion-toggle]");
 const lifecycleController = new AbortController();
 const consumedKeys = new Set();
@@ -165,6 +201,7 @@ let frameLoopStopped = false;
 let pageHidden = Boolean(document.hidden);
 let rafId = 0;
 let lastFrameMs = -1;
+let resizeObserver = null;
 
 window.__moCreativeRegisterReadyHook = hook => {
   if (typeof hook === "function") {
@@ -363,15 +400,104 @@ function fail(error) {
   setState("failed");
 }
 
+function safeViewportDimension(value, fallback) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function liveCssViewportWidth() {
+  return safeViewportDimension(window.innerWidth, DEFAULT_LOGICAL_WIDTH);
+}
+
+function liveCssViewportHeight() {
+  return safeViewportDimension(window.innerHeight, DEFAULT_LOGICAL_HEIGHT);
+}
+
+function canvasCssRect() {
+  if (!canvas || typeof canvas.getBoundingClientRect !== "function") {
+    return { width: 0, height: 0, left: 0, top: 0 };
+  }
+  try {
+    const rect = canvas.getBoundingClientRect();
+    const width = Number(rect?.width);
+    const height = Number(rect?.height);
+    const left = Number(rect?.left);
+    const top = Number(rect?.top);
+    return {
+      width: Number.isFinite(width) && width > 0 ? width : 0,
+      height: Number.isFinite(height) && height > 0 ? height : 0,
+      left: Number.isFinite(left) ? left : 0,
+      top: Number.isFinite(top) ? top : 0,
+    };
+  } catch {
+    return { width: 0, height: 0, left: 0, top: 0 };
+  }
+}
+
+function coarsePointerMatches() {
+  try {
+    return Boolean(
+      (coarsePointerMedia ?? window.matchMedia?.("(pointer: coarse)"))?.matches,
+    );
+  } catch {
+    return false;
+  }
+}
+
+const viewportState = {
+  cssWidth: DEFAULT_LOGICAL_WIDTH,
+  cssHeight: DEFAULT_LOGICAL_HEIGHT,
+  canvasWidth: 0,
+  canvasHeight: 0,
+  coarsePointer: false,
+  portrait: false,
+  logicalWidth: logicalWidth,
+  logicalHeight: logicalHeight,
+};
+window.__moCreativeViewport = viewportState;
+
+function publishViewportState() {
+  const cssWidth = liveCssViewportWidth();
+  const cssHeight = liveCssViewportHeight();
+  const rect = canvasCssRect();
+  viewportState.cssWidth = cssWidth;
+  viewportState.cssHeight = cssHeight;
+  viewportState.canvasWidth = rect.width;
+  viewportState.canvasHeight = rect.height;
+  viewportState.coarsePointer = coarsePointerMatches();
+  viewportState.portrait = cssWidth < cssHeight;
+  viewportState.logicalWidth = logicalWidth;
+  viewportState.logicalHeight = logicalHeight;
+}
+
+function publishLogicalProperties() {
+  const rootStyle = document.documentElement?.style;
+  if (!rootStyle) {
+    return;
+  }
+  rootStyle.setProperty("--mo-logical-width", `${logicalWidth}px`);
+  rootStyle.setProperty("--mo-logical-height", `${logicalHeight}px`);
+  rootStyle.setProperty(
+    "--mo-logical-aspect",
+    `${logicalWidth} / ${logicalHeight}`,
+  );
+}
+
 function configureCanvas() {
   dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
-  canvas.width = Math.round(LOGICAL_WIDTH * dpr);
-  canvas.height = Math.round(LOGICAL_HEIGHT * dpr);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = true;
-  // "high" forces expensive resampling on Canvas2D upscales; medium keeps
-  // full-rate animation on software-rendered headless and low-end browsers.
-  ctx.imageSmoothingQuality = "medium";
+  if (canvas) {
+    canvas.width = Math.round(logicalWidth * dpr);
+    canvas.height = Math.round(logicalHeight * dpr);
+  }
+  if (ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    // "high" forces expensive resampling on Canvas2D upscales; medium keeps
+    // full-rate animation on software-rendered headless and low-end browsers.
+    ctx.imageSmoothingQuality = "medium";
+  }
+  publishLogicalProperties();
+  publishViewportState();
 }
 
 function colorChannel(value) {
@@ -381,6 +507,29 @@ function colorChannel(value) {
   }
   return Math.round(Math.max(0, Math.min(1, number)) * 255);
 }
+
+function observeCanvasRect() {
+  if (!canvas || typeof ResizeObserver !== "function") {
+    return;
+  }
+  resizeObserver ??= new ResizeObserver(() => publishViewportState());
+  resizeObserver.observe(canvas);
+}
+
+function setLogicalSize(width, height) {
+  const nextWidth = clampLogicalWidth(width);
+  const nextHeight = clampLogicalHeight(height);
+  if (nextWidth === logicalWidth && nextHeight === logicalHeight) {
+    publishLogicalProperties();
+    publishViewportState();
+    return;
+  }
+  logicalWidth = nextWidth;
+  logicalHeight = nextHeight;
+  configureCanvas();
+}
+
+publishViewportState();
 
 function colorChannels(r, g, b) {
   return `rgb(${colorChannel(r)},${colorChannel(g)},${colorChannel(b)})`;
@@ -422,7 +571,7 @@ function applyTextFont(fontSize, fontWeight, italic, familyCode) {
 }
 
 function canvasLetterSpacingSupported() {
-  return "letterSpacing" in ctx;
+  return Boolean(ctx) && "letterSpacing" in ctx;
 }
 
 function setCanvasLetterSpacing(spacing) {
@@ -844,16 +993,21 @@ function playCue(kind) {
 }
 
 const canvasImports = {
-  begin_frame(width, height) {
-    const frameWidth = safeFrameDimension(width, LOGICAL_WIDTH);
-    const frameHeight = safeFrameDimension(height, LOGICAL_HEIGHT);
+  begin_frame(_width, _height) {
+    if (!ctx) {
+      return;
+    }
+    const fallbackWidth = Math.round(logicalWidth * dpr);
+    const fallbackHeight = Math.round(logicalHeight * dpr);
+    const clearWidth = safeFrameDimension(canvas?.width, fallbackWidth);
+    const clearHeight = safeFrameDimension(canvas?.height, fallbackHeight);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     if (canvasLetterSpacingSupported()) {
       ctx.letterSpacing = "0px";
     }
-    ctx.clearRect(0, 0, frameWidth * dpr, frameHeight * dpr);
+    ctx.clearRect(0, 0, clearWidth, clearHeight);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   },
 
@@ -885,6 +1039,30 @@ const canvasImports = {
 
   prefers_reduced_motion() {
     return reduceMotionMedia?.matches ? 1 : 0;
+  },
+
+  viewport_css_width() {
+    return liveCssViewportWidth();
+  },
+
+  viewport_css_height() {
+    return liveCssViewportHeight();
+  },
+
+  canvas_css_width() {
+    return canvasCssRect().width;
+  },
+
+  canvas_css_height() {
+    return canvasCssRect().height;
+  },
+
+  coarse_pointer() {
+    return coarsePointerMatches() ? 1 : 0;
+  },
+
+  set_logical_size(width, height) {
+    setLogicalSize(width, height);
   },
 
   play_sound(kind) {
@@ -1505,26 +1683,46 @@ const canvasImports = {
   },
 };
 
+function abiViewportSnapshot() {
+  const cssWidth = canvasImports.viewport_css_width();
+  const cssHeight = canvasImports.viewport_css_height();
+  return {
+    cssWidth,
+    cssHeight,
+    canvasWidth: canvasImports.canvas_css_width(),
+    canvasHeight: canvasImports.canvas_css_height(),
+    coarsePointer: canvasImports.coarse_pointer() === 1,
+    portrait: cssWidth < cssHeight,
+  };
+}
+
 function localPoint(event) {
-  const rect = canvas.getBoundingClientRect();
+  if (!canvas || typeof canvas.getBoundingClientRect !== "function") {
+    return null;
+  }
+  let rect;
+  try {
+    rect = canvas.getBoundingClientRect();
+  } catch {
+    return null;
+  }
+  const clientX = Number(event?.clientX);
+  const clientY = Number(event?.clientY);
   if (
     !rect ||
     !Number.isFinite(rect.left) ||
     !Number.isFinite(rect.top) ||
     !Number.isFinite(rect.width) ||
     !Number.isFinite(rect.height) ||
+    !Number.isFinite(clientX) ||
+    !Number.isFinite(clientY) ||
     rect.width <= 0 ||
     rect.height <= 0
   ) {
     return null;
   }
-  const clientX = Number(event?.clientX);
-  const clientY = Number(event?.clientY);
-  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
-    return null;
-  }
-  const x = ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
-  const y = ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+  const x = ((clientX - rect.left) / rect.width) * logicalWidth;
+  const y = ((clientY - rect.top) / rect.height) * logicalHeight;
   return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
 }
 
@@ -1870,12 +2068,30 @@ function bindCommandDeck() {
 
 function bindLifecycle() {
   const options = { signal: lifecycleController.signal };
+  observeCanvasRect();
+  coarsePointerMedia?.addEventListener?.(
+    "change",
+    () => publishViewportState(),
+    options,
+  );
+  window.visualViewport?.addEventListener?.(
+    "resize",
+    () => publishViewportState(),
+    options,
+  );
+  window.addEventListener(
+    "orientationchange",
+    () => publishViewportState(),
+    options,
+  );
   window.addEventListener(
     "resize",
     () => {
       const next = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
       if (next !== dpr) {
         configureCanvas();
+      } else {
+        publishViewportState();
       }
     },
     options,
@@ -1901,6 +2117,10 @@ function bindLifecycle() {
       frameLoopStopped = true;
       stopFrameLoop();
       if (!event.persisted) lifecycleController.abort();
+      if (!event.persisted) {
+        resizeObserver?.disconnect();
+        resizeObserver = null;
+      }
       consumedKeys.clear();
       instance?.exports.runtime_blur?.();
       setState("hidden");
@@ -1919,6 +2139,8 @@ function bindLifecycle() {
       if (!motionPaused || runWhenReduced) {
         startFrameLoop();
       }
+      observeCanvasRect();
+      publishViewportState();
       setState("running");
     },
     { signal: lifecycleController.signal },
@@ -1928,6 +2150,10 @@ function bindLifecycle() {
 async function boot() {
   setState("loading");
   configureCanvas();
+  if (!canvas || !ctx) {
+    fail(new Error("#game canvas or 2D context is unavailable"));
+    return;
+  }
   bindInput();
   bindPageTools();
   bindCommandDeck();
@@ -1951,6 +2177,8 @@ async function boot() {
     setState,
     setMotionPaused,
     startFrameLoop,
+    setLogicalSize,
+    viewport: abiViewportSnapshot,
     get exports() {
       return instance?.exports;
     },

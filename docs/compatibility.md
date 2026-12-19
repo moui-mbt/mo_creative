@@ -56,8 +56,20 @@ and the additive browser-host capabilities used by its 1280×720 page. These are
 not part of the published `0.1.4` snapshot:
 
 - `BrowserCanvasSurface::new_sized(width, height)` is additive;
-  `BrowserCanvasSurface::new()` still returns 960×540 and `begin_frame` now uses
-  the instance size.
+  `BrowserCanvasSurface::new()` still returns 960×540, `new_sized` remains
+  fixed and host-import-free, and `begin_frame` now uses the instance size while
+  the host clears the current backing store.
+- `BrowserViewport`, `viewport()`, and `set_logical_size(width, height)` are
+  additive browser-host APIs. Finite widths clamp to 320–1920 and finite
+  heights clamp to 240–1920; non-finite axes fall back independently to 960
+  wide or 540 high, matching `new_sized`. Mutable runtime logical dimensions,
+  current-logical pointer mapping, `--mo-logical-width` / `--mo-logical-height`
+  / `--mo-logical-aspect` CSS custom properties, and the
+  `window.__moCreativeViewport` and
+  `window.__moCreativeRuntime.setLogicalSize` / `.viewport()` diagnostics are
+  additive. Pages that never call the new API keep their historical logical
+  size/aspect, pointer mapping, 960×540 default surface, DPR/lifecycle
+  defaults, and existing showcase sizing unchanged.
 - `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
   helpers. Toys that do not call them keep the lifecycle-only state and their
   previous behavior.

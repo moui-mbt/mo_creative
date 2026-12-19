@@ -369,10 +369,13 @@ historical surface is unchanged, and the following capabilities are additive:
 
 - `BrowserCanvasSurface::new()` remains the default 960×540 surface.
 - `BrowserCanvasSurface::new_sized(width, height)` creates an explicit logical
-  surface. Values are clamped to 320–1920 wide and 240–1920 high; non-finite
-  values fall back to 960×540.
-- `BrowserCanvasSurface::begin_frame()` uses the instance size instead of a
-  hard-coded 960×540.
+  surface. Finite values clamp to 320–1920 wide and 240–1920 high; non-finite
+  axes fall back independently to 960 wide or 540 high, matching
+  `set_logical_size`. It uses the same pure clamp helpers and adds no host
+  imports.
+- `BrowserCanvasSurface::begin_frame()` uses the instance size for painting,
+  while the runtime clears the complete current backing store before each
+  frame, so dynamic logical-size changes cannot leave stale pixels.
 - `publish_state(json)` writes a compact JSON object to the browser game-state
   key. It does not change the lifecycle key.
 - `announce(text)` writes text to the host live region (`#game-live`).
@@ -383,6 +386,43 @@ historical surface is unchanged, and the following capabilities are additive:
 - `storage_int(key, fallback)` and `set_storage_int(key, value)` read and write
   small namespaced integers in the page's `localStorage`. Invalid, unavailable,
   or blocked storage falls back instead of failing the game.
+
+### Live viewport metrics and dynamic logical size
+
+```moonbit
+pub(all) struct BrowserViewport {
+  css_width : Double
+  css_height : Double
+  canvas_width : Double
+  canvas_height : Double
+  coarse_pointer : Bool
+  portrait : Bool
+}
+
+pub fn viewport() -> BrowserViewport
+pub fn set_logical_size(width : Double, height : Double) -> Unit
+```
+
+`viewport()` is a live host query; it returns a fresh snapshot on each call:
+
+| Field | Host measurement | Safe degradation |
+|---|---|---|
+| `css_width`, `css_height` | `window.innerWidth` / `window.innerHeight`, in CSS px | Non-finite or non-positive values fall back to finite 960 / 540 defaults |
+| `canvas_width`, `canvas_height` | `#game.getBoundingClientRect()` CSS width and height | Hidden iframe, missing canvas, or non-finite/non-positive rect reports 0 |
+| `coarse_pointer` | `matchMedia("(pointer: coarse)").matches` | Missing or blocked media query reports `false` |
+| `portrait` | `css_width < css_height`, derived in MoonBit | Boolean derived from the sanitized CSS dimensions |
+
+DOM/CSS measurement and canvas backing-store sizing stay in the browser host.
+Choosing a Wide/Portrait profile, layout, and coordinate hit testing remain
+MoonBit decisions. `viewport()` only measures; it does not force page layout.
+
+`set_logical_size(width, height)` asks the host to reconfigure the shared
+runtime logical size and canvas backing store. Finite widths clamp to 320–1920
+and finite heights clamp to 240–1920. A NaN or infinite axis falls back
+independently to 960 wide or 540 high, so invalid values never produce NaN
+canvas dimensions or page errors. This does not mutate an existing
+`BrowserCanvasSurface`: a game switching coordinate systems should construct a
+surface with dimensions matching the new logical size.
 
 ### Browser runtime attributes
 
@@ -403,6 +443,58 @@ frame painted under reduced motion. Yiren Autochess sets explicit 1280×720,
 DPR 1.5, lifecycle `__yirenLifecycleState`, and game-state
 `__yirenAutochessState`. Toys that omit the new attributes keep their existing
 960×540 / DPR 2 / `"running"` lifecycle behavior.
+
+### Runtime ABI, diagnostics, and opt-in CSS
+
+The shared runtime defines matching `moon_game_canvas` imports for every page:
+`viewport_css_width`, `viewport_css_height`, `canvas_css_width`,
+`canvas_css_height`, `coarse_pointer`, and `set_logical_size`. They call the
+same live measurement helpers as the browser diagnostics below. No existing
+showcase page calls these imports, so the capability remains opt-in.
+
+Mutable `logicalWidth` / `logicalHeight` initialize from `data-logical-width` /
+`data-logical-height` with the historical 960×540 defaults and clamps.
+`configureCanvas()` sizes the backing store to `round(logicalWidth * dpr)`
+× `round(logicalHeight * dpr)` at the current clamped DPR; window resizes and
+DPR changes preserve the current logical dimensions. `begin_frame` clears the
+entire current backing store, and `localPoint(event)` maps CSS pointer
+coordinates against the canvas rect into the **current** logical dimensions.
+Primary-pointer-only filtering and pointer capture are unchanged.
+
+After canvas configuration and every logical-size change, the runtime sets
+only these custom properties on `document.documentElement.style`:
+
+| Property | Format | Example |
+|---|---|---|
+| `--mo-logical-width` | `<width>px` | `1280px` |
+| `--mo-logical-height` | `<height>px` | `720px` |
+| `--mo-logical-aspect` | `<width> / <height>` | `1280 / 720` |
+
+No page dimensions or layout rules are forced. Pages may opt into these
+variables; pages that ignore them behave exactly as before.
+
+`window.__moCreativeViewport` publishes `{ cssWidth, cssHeight, canvasWidth,
+canvasHeight, coarsePointer, portrait, logicalWidth, logicalHeight }` using
+the same live helpers as the ABI queries. It updates after boot, window or
+`visualViewport` resizes, DPR changes, canvas-rect changes observed through
+`ResizeObserver`, coarse-pointer media changes, and logical-size changes.
+Missing DOM/canvas rect measurements degrade safely without throwing or
+stopping rAF. `window.__moCreativeRuntime.setLogicalSize(width, height)` is
+exposed after boot and invokes the same clamped configuration path as the
+`set_logical_size` ABI; invalid values follow the fallback contract above.
+`window.__moCreativeRuntime.viewport()`, exposed after boot, returns a fresh
+`{ cssWidth, cssHeight, canvasWidth, canvasHeight, coarsePointer, portrait }`
+snapshot assembled from the runtime's `canvasImports` queries, allowing browser
+tests to verify that the MoonBit `viewport()` ABI and diagnostic state agree.
+
+**Opt-in compatibility guarantee:** A page that never calls `viewport()`,
+`set_logical_size()`, or `window.__moCreativeRuntime.setLogicalSize()` keeps
+its historical logical size/aspect, pointer mapping, 960×540 default surface,
+DPR defaults, `"running"` lifecycle, and existing showcase sizing. The runtime
+still defines the ABI and publishes passive diagnostics and CSS custom
+properties, but it never resizes or relayouts a page based on them unless the
+page opts in. All 14 showcase URLs, ids, titles, and default behavior remain
+unchanged.
 
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
 drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
@@ -433,12 +525,18 @@ transform, stroke, text, geometry, path, clip, `draw_image`, and `fill_text`
 guards alongside finite-input rendering parity.
 
 `examples/browser_canvas` is wasm-gc-only because its surface delegates to
-JavaScript imports. Its focused test checks that `new()` keeps 960×540 and that
-`new_sized` clamps explicit dimensions; the browser smoke exercises
-`publish_state`, `announce`, reduced motion, and the separate lifecycle/game
-state keys end to end. Audio and storage are optional host behavior: a page
-without the wasm imports still renders, and blocked audio or storage degrades
-to no-op cues and fallback integers.
+JavaScript imports. Its focused tests cover the pure width/height clamp
+helpers and that `new()` keeps 960×540 while `new_sized` clamps explicit
+dimensions; browser smoke exercises live diagnostics, CSS custom properties,
+pointer mapping against current logical dimensions, a real coarse-pointer touch
+context with a reversible coarse-pointer media toggle, live canvas-rect and
+hidden-canvas zero-rect updates, fractional-DPR backing sizing, full-backing
+pixel clearing/content after dynamic resize, invalid fallbacks, and reversible
+720×1080 → 1280×720 restore as well as `publish_state`, `announce`, reduced
+motion, and the separate lifecycle/game state keys end to end. Audio and
+storage are optional host behavior: a page without the wasm imports still
+renders, and blocked audio or storage degrades to no-op cues and fallback
+integers.
 
 The ambient score is also opt-in. A page that sets `data-ambient-score` starts
 the synthesizer after its first `pointerdown` or `keydown`, so browser autoplay

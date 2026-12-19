@@ -30,6 +30,14 @@ const expectedEntries = [
   ["yiren-autochess", "./games/yiren-autochess/index.html"],
 ];
 
+function configuredLogicalDimension(value, fallback, minimum, maximum) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  return Math.max(minimum, Math.min(maximum, parsed));
+}
+
 function readManifestEntries() {
   const manifestPath = join(siteDir, "games.json");
   if (!existsSync(manifestPath)) {
@@ -50,6 +58,18 @@ function readManifestEntries() {
       if (!stateKey) {
         fail(`${item.title ?? item.id}: data-state-key is missing from ${htmlPath}`);
       }
+      const logicalWidth = configuredLogicalDimension(
+        html.match(/data-logical-width="([^"]+)"/)?.[1],
+        960,
+        320,
+        1920,
+      );
+      const logicalHeight = configuredLogicalDimension(
+        html.match(/data-logical-height="([^"]+)"/)?.[1],
+        540,
+        240,
+        1920,
+      );
       entries.push({
         id: item.id,
         title: item.title,
@@ -57,6 +77,8 @@ function readManifestEntries() {
         stateKey,
         category,
         creative,
+        logicalWidth,
+        logicalHeight,
       });
     }
   }
@@ -309,6 +331,214 @@ async function measureCanvas(page) {
       lumaVariance: variance,
     };
   });
+}
+
+const VIEWPORT_TOLERANCE = 1;
+
+function closeEnough(actual, expected, tolerance = VIEWPORT_TOLERANCE) {
+  return (
+    Number.isFinite(actual) &&
+    Number.isFinite(expected) &&
+    Math.abs(actual - expected) <= tolerance
+  );
+}
+
+function expectedLogicalCssValues(logicalWidth, logicalHeight) {
+  return {
+    width: `${logicalWidth}px`,
+    height: `${logicalHeight}px`,
+    aspect: `${logicalWidth} / ${logicalHeight}`,
+  };
+}
+
+function assertAbiViewportSnapshot(label, stage, diagnostic, abi) {
+  if (
+    !abi ||
+    typeof abi !== "object" ||
+    typeof abi.coarsePointer !== "boolean" ||
+    typeof abi.portrait !== "boolean"
+  ) {
+    fail(
+      `${label}: ${stage} ABI viewport snapshot is unavailable: ${JSON.stringify(abi)}`,
+    );
+  }
+  for (const key of ["cssWidth", "cssHeight", "canvasWidth", "canvasHeight"]) {
+    if (
+      !Number.isFinite(abi[key]) ||
+      !closeEnough(abi[key], diagnostic[key])
+    ) {
+      fail(
+        `${label}: ${stage} ABI ${key} disagrees with __moCreativeViewport: ${JSON.stringify({ abi, diagnostic })}`,
+      );
+    }
+  }
+  if (
+    abi.coarsePointer !== diagnostic.coarsePointer ||
+    abi.portrait !== diagnostic.portrait ||
+    abi.portrait !== (abi.cssWidth < abi.cssHeight)
+  ) {
+    fail(
+      `${label}: ${stage} ABI coarsePointer/portrait disagrees with __moCreativeViewport: ${JSON.stringify({ abi, diagnostic })}`,
+    );
+  }
+}
+
+async function inspectBrowserViewport(page, label, expected) {
+  try {
+    await page.waitForFunction(
+      () =>
+        Boolean(window.__moCreativeViewport) &&
+        typeof window.__moCreativeRuntime?.setLogicalSize === "function" &&
+        typeof window.__moCreativeRuntime?.viewport === "function",
+      null,
+      { timeout: 10_000 },
+    );
+  } catch {
+    fail(
+      `${label}: window.__moCreativeViewport, runtime.setLogicalSize, or runtime.viewport is unavailable`,
+    );
+  }
+  const snapshot = await page.evaluate(() => {
+    const state = window.__moCreativeViewport;
+    const canvas = document.querySelector("#game");
+    const rect = canvas?.getBoundingClientRect();
+    const style = document.documentElement.style;
+    const cssWidth = Number(state?.cssWidth);
+    const cssHeight = Number(state?.cssHeight);
+    return {
+      cssWidth,
+      cssHeight,
+      canvasWidth: Number(state?.canvasWidth),
+      canvasHeight: Number(state?.canvasHeight),
+      coarsePointer: state?.coarsePointer,
+      portrait: state?.portrait,
+      logicalWidth: Number(state?.logicalWidth),
+      logicalHeight: Number(state?.logicalHeight),
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      rectWidth: rect?.width ?? 0,
+      rectHeight: rect?.height ?? 0,
+      coarseMedia: Boolean(window.matchMedia?.("(pointer: coarse)")?.matches),
+      portraitDerived: cssWidth < cssHeight,
+      cssVarWidth: style.getPropertyValue("--mo-logical-width").trim(),
+      cssVarHeight: style.getPropertyValue("--mo-logical-height").trim(),
+      cssVarAspect: style.getPropertyValue("--mo-logical-aspect").trim(),
+      backingWidth: canvas instanceof HTMLCanvasElement ? canvas.width : 0,
+      backingHeight: canvas instanceof HTMLCanvasElement ? canvas.height : 0,
+      hasSetLogicalSize:
+        typeof window.__moCreativeRuntime?.setLogicalSize === "function",
+      abiViewport:
+        typeof window.__moCreativeRuntime?.viewport === "function"
+          ? window.__moCreativeRuntime.viewport()
+          : null,
+    };
+  });
+  for (const key of [
+    "cssWidth",
+    "cssHeight",
+    "canvasWidth",
+    "canvasHeight",
+    "logicalWidth",
+    "logicalHeight",
+  ]) {
+    if (!Number.isFinite(snapshot[key])) {
+      fail(
+        `${label}: __moCreativeViewport.${key} must be finite: ${JSON.stringify(snapshot)}`,
+      );
+    }
+  }
+  if (
+    !closeEnough(snapshot.cssWidth, snapshot.innerWidth) ||
+    !closeEnough(snapshot.cssHeight, snapshot.innerHeight)
+  ) {
+    fail(
+      `${label}: viewport diagnostic CSS size does not match window.innerWidth/innerHeight: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    !closeEnough(snapshot.canvasWidth, snapshot.rectWidth) ||
+    !closeEnough(snapshot.canvasHeight, snapshot.rectHeight)
+  ) {
+    fail(
+      `${label}: viewport diagnostic canvas size does not match getBoundingClientRect: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    typeof snapshot.coarsePointer !== "boolean" ||
+    snapshot.coarsePointer !== snapshot.coarseMedia
+  ) {
+    fail(
+      `${label}: coarsePointer does not match matchMedia("(pointer: coarse)"): ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    typeof snapshot.portrait !== "boolean" ||
+    snapshot.portrait !== snapshot.portraitDerived
+  ) {
+    fail(
+      `${label}: portrait must equal cssWidth < cssHeight: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    snapshot.logicalWidth !== expected.logicalWidth ||
+    snapshot.logicalHeight !== expected.logicalHeight
+  ) {
+    fail(
+      `${label}: logical size mismatch, expected ${expected.logicalWidth}x${expected.logicalHeight}: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  const expectedVars = expectedLogicalCssValues(
+    expected.logicalWidth,
+    expected.logicalHeight,
+  );
+  if (
+    snapshot.cssVarWidth !== expectedVars.width ||
+    snapshot.cssVarHeight !== expectedVars.height ||
+    snapshot.cssVarAspect !== expectedVars.aspect
+  ) {
+    fail(
+      `${label}: logical CSS custom properties mismatch, expected ${JSON.stringify(expectedVars)}: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    snapshot.backingWidth <= 0 ||
+    snapshot.backingHeight <= 0 ||
+    !snapshot.hasSetLogicalSize
+  ) {
+    fail(
+      `${label}: canvas backing store or runtime.setLogicalSize is unavailable: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  assertAbiViewportSnapshot(
+    label,
+    "boot/resized diagnostic",
+    snapshot,
+    snapshot.abiViewport,
+  );
+  return snapshot;
+}
+
+async function waitForDiagnosticSync(page, timeout = 5_000) {
+  await page
+    .waitForFunction(
+      tolerance => {
+        const state = window.__moCreativeViewport;
+        const canvas = document.querySelector("#game");
+        const rect = canvas?.getBoundingClientRect();
+        if (!state || !rect) {
+          return false;
+        }
+        return (
+          Math.abs(Number(state.cssWidth) - window.innerWidth) <= tolerance &&
+          Math.abs(Number(state.cssHeight) - window.innerHeight) <= tolerance &&
+          Math.abs(Number(state.canvasWidth) - rect.width) <= tolerance &&
+          Math.abs(Number(state.canvasHeight) - rect.height) <= tolerance
+        );
+      },
+      VIEWPORT_TOLERANCE,
+      { timeout },
+    )
+    .catch(() => {});
 }
 
 async function inspectControlTargets(
@@ -1105,7 +1335,7 @@ async function inspectLandscapeHome(browser, origin) {
   return results;
 }
 
-async function inspectPage(page, url, label, stateKey) {
+async function inspectPage(page, url, label, stateKey, expectedLogical) {
   const pageErrors = [];
   const failedRequests = [];
   const consoleErrors = [];
@@ -1191,7 +1421,8 @@ async function inspectPage(page, url, label, stateKey) {
   if (failedRequests.length > 0) {
     fail(`${label}: failed request: ${failedRequests.join("; ")}`);
   }
-  return { ...metrics, controlTargets };
+  const viewport = await inspectBrowserViewport(page, label, expectedLogical);
+  return { ...metrics, controlTargets, viewport };
 }
 
 async function inspectRuntimeLifecycle(page, label) {
@@ -9758,6 +9989,1008 @@ async function inspectAudioVisualizer(page, label) {
   };
 }
 
+async function sampleCanvasContent(page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      return { available: false };
+    }
+    const context = canvas.getContext("2d");
+    if (!context) {
+      return { available: false };
+    }
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const colors = new Set();
+    let count = 0;
+    let sum = 0;
+    let sumSquares = 0;
+    const step = Math.max(1, Math.floor(canvas.width / 240));
+    for (let y = 0; y < canvas.height; y += step) {
+      for (let x = 0; x < canvas.width; x += step) {
+        const offset = (y * canvas.width + x) * 4;
+        const r = pixels[offset] >> 3;
+        const g = pixels[offset + 1] >> 3;
+        const b = pixels[offset + 2] >> 3;
+        colors.add((r << 10) | (g << 5) | b);
+        const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        sum += luma;
+        sumSquares += luma * luma;
+        count += 1;
+      }
+    }
+    const mean = count > 0 ? sum / count : 0;
+    return {
+      available: true,
+      width: canvas.width,
+      height: canvas.height,
+      distinctColors: colors.size,
+      lumaMean: mean,
+      lumaVariance: count > 0 ? sumSquares / count - mean * mean : 0,
+    };
+  });
+}
+
+function assertCanvasContent(label, stage, metrics) {
+  if (!metrics.available || metrics.width <= 0 || metrics.height <= 0) {
+    fail(
+      `${label}: ${stage} canvas pixels are unavailable: ${JSON.stringify(metrics)}`,
+    );
+  }
+  if (metrics.distinctColors < 6 || metrics.lumaVariance < 0.5) {
+    fail(
+      `${label}: ${stage} canvas looks blank after resize: ${JSON.stringify(metrics)}`,
+    );
+  }
+}
+
+async function inspectBottomMarker(page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    const context = canvas?.getContext("2d");
+    if (!(canvas instanceof HTMLCanvasElement) || !context) {
+      return { available: false, markerPixels: 0 };
+    }
+    const row = context.getImageData(
+      0,
+      canvas.height - 1,
+      canvas.width,
+      1,
+    ).data;
+    let markerPixels = 0;
+    for (let index = 0; index < row.length; index += 4) {
+      if (row[index] >= 230 && row[index + 1] <= 25 && row[index + 2] >= 230) {
+        markerPixels += 1;
+      }
+    }
+    return {
+      available: true,
+      width: canvas.width,
+      height: canvas.height,
+      markerPixels,
+    };
+  });
+}
+
+function verifyRuntimeProbeSize(
+  label,
+  stage,
+  snapshot,
+  expectedWidth,
+  expectedHeight,
+  expectedDpr,
+) {
+  for (const key of [
+    "logicalWidth",
+    "logicalHeight",
+    "cssWidth",
+    "cssHeight",
+    "canvasWidth",
+    "canvasHeight",
+    "backingWidth",
+    "backingHeight",
+    "rectWidth",
+    "rectHeight",
+    "innerWidth",
+    "innerHeight",
+  ]) {
+    if (!Number.isFinite(snapshot[key])) {
+      fail(`${label}: ${stage} has non-finite ${key}: ${JSON.stringify(snapshot)}`);
+    }
+  }
+  if (
+    snapshot.logicalWidth !== expectedWidth ||
+    snapshot.logicalHeight !== expectedHeight
+  ) {
+    fail(
+      `${label}: ${stage} logical size should be ${expectedWidth}x${expectedHeight}: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  const expectedBackingWidth = Math.round(expectedWidth * expectedDpr);
+  const expectedBackingHeight = Math.round(expectedHeight * expectedDpr);
+  if (
+    snapshot.backingWidth !== expectedBackingWidth ||
+    snapshot.backingHeight !== expectedBackingHeight
+  ) {
+    fail(
+      `${label}: ${stage} backing store should be ${expectedBackingWidth}x${expectedBackingHeight} at DPR ${expectedDpr}: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    !closeEnough(snapshot.canvasWidth, snapshot.rectWidth) ||
+    !closeEnough(snapshot.canvasHeight, snapshot.rectHeight)
+  ) {
+    fail(
+      `${label}: ${stage} diagnostic canvas CSS size does not match the canvas rect: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    !closeEnough(snapshot.cssWidth, snapshot.innerWidth) ||
+    !closeEnough(snapshot.cssHeight, snapshot.innerHeight)
+  ) {
+    fail(
+      `${label}: ${stage} diagnostic CSS viewport does not match window.innerWidth/innerHeight: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  const expectedVars = expectedLogicalCssValues(expectedWidth, expectedHeight);
+  if (
+    snapshot.cssVarWidth !== expectedVars.width ||
+    snapshot.cssVarHeight !== expectedVars.height ||
+    snapshot.cssVarAspect !== expectedVars.aspect
+  ) {
+    fail(
+      `${label}: ${stage} CSS custom properties mismatch, expected ${JSON.stringify(expectedVars)}: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    typeof snapshot.portrait !== "boolean" ||
+    snapshot.portrait !== (snapshot.cssWidth < snapshot.cssHeight)
+  ) {
+    fail(
+      `${label}: ${stage} portrait must equal cssWidth < cssHeight: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  if (
+    typeof snapshot.coarsePointer !== "boolean" ||
+    snapshot.coarsePointer !== snapshot.coarseMedia
+  ) {
+    fail(
+      `${label}: ${stage} coarsePointer does not match matchMedia: ${JSON.stringify(snapshot)}`,
+    );
+  }
+  assertAbiViewportSnapshot(label, stage, snapshot, snapshot.abiViewport);
+  return snapshot;
+}
+
+async function inspectYirenViewportProbe(page, label) {
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
+  });
+
+  await page.waitForFunction(
+    () =>
+      Boolean(window.__moCreativeViewport) &&
+      typeof window.__moCreativeRuntime?.setLogicalSize === "function",
+    null,
+    { timeout: 10_000 },
+  );
+  const initialViewport = await inspectBrowserViewport(page, label, {
+    logicalWidth: 1280,
+    logicalHeight: 720,
+  });
+  const tickCountBefore = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount ?? 0,
+  );
+  const probe = await page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    const context = canvas?.getContext("2d");
+    const runtime = window.__moCreativeRuntime;
+    const state = window.__moCreativeViewport;
+    if (
+      !(canvas instanceof HTMLCanvasElement) ||
+      !context ||
+      !state ||
+      typeof runtime?.setLogicalSize !== "function" ||
+      typeof runtime?.viewport !== "function"
+    ) {
+      return { error: "viewport probe prerequisites are missing" };
+    }
+    const style = document.documentElement.style;
+    const configScript = document.querySelector(
+      "script[data-state-key], script[data-game-state-key]",
+    );
+    const maxDprConfig = Number(configScript?.dataset.maxDpr ?? 2);
+    const configuredMaxDpr = Number.isFinite(maxDprConfig)
+      ? Math.max(1, Math.min(2, maxDprConfig))
+      : 2;
+    const devicePixelRatio = Number(window.devicePixelRatio) || 1;
+    const expectedDpr = Math.max(
+      1,
+      Math.min(configuredMaxDpr, devicePixelRatio),
+    );
+    const read = () => {
+      const liveState = window.__moCreativeViewport;
+      const rect = canvas.getBoundingClientRect();
+      return {
+        logicalWidth: Number(liveState.logicalWidth),
+        logicalHeight: Number(liveState.logicalHeight),
+        cssWidth: Number(liveState.cssWidth),
+        cssHeight: Number(liveState.cssHeight),
+        canvasWidth: Number(liveState.canvasWidth),
+        canvasHeight: Number(liveState.canvasHeight),
+        coarsePointer: liveState.coarsePointer,
+        portrait: liveState.portrait,
+        coarseMedia: Boolean(window.matchMedia?.("(pointer: coarse)")?.matches),
+        backingWidth: canvas.width,
+        backingHeight: canvas.height,
+        rectWidth: rect.width,
+        rectHeight: rect.height,
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        cssVarWidth: style.getPropertyValue("--mo-logical-width").trim(),
+        cssVarHeight: style.getPropertyValue("--mo-logical-height").trim(),
+        cssVarAspect: style.getPropertyValue("--mo-logical-aspect").trim(),
+        stateVersion: Number(window.__yirenAutochessState?.stateVersion ?? -1),
+        abiViewport: runtime.viewport(),
+      };
+    };
+    const setAndRead = (width, height) => {
+      runtime.setLogicalSize(width, height);
+      return read();
+    };
+    const original = read();
+    const resized = setAndRead(720, 1080);
+    const rect = canvas.getBoundingClientRect();
+    const coarse = Boolean(
+      window.matchMedia?.("(pointer: coarse)")?.matches,
+    );
+    const pointerType = coarse ? "touch" : "mouse";
+    const pointerId = coarse ? 7 : 1;
+    const targetLogicalX = 640;
+    const targetLogicalY = 526;
+    const pointerClientX =
+      rect.left + rect.width * (targetLogicalX / 720);
+    const pointerClientY =
+      rect.top + rect.height * (targetLogicalY / 1080);
+    const beforeMoveVersion = Number(
+      window.__yirenAutochessState?.stateVersion ?? -1,
+    );
+    const pointerMove = new PointerEvent("pointermove", {
+      bubbles: true,
+      cancelable: true,
+      pointerId,
+      pointerType,
+      isPrimary: true,
+      clientX: pointerClientX,
+      clientY: pointerClientY,
+    });
+    const pointerEventDispatched = canvas.dispatchEvent(pointerMove);
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalAlpha = 1;
+    context.fillStyle = "#ff00ff";
+    context.fillRect(0, canvas.height - 1, canvas.width, 1);
+    context.restore();
+    const staleMarkerRow = canvas.height - 1;
+    return {
+      expectedDpr,
+      configuredMaxDpr,
+      devicePixelRatio,
+      pointerType,
+      pointerId,
+      pointerTarget: {
+        logicalX: targetLogicalX,
+        logicalY: targetLogicalY,
+        cssX: pointerClientX,
+        cssY: pointerClientY,
+      },
+      pointerEventDispatched,
+      markerRow: staleMarkerRow,
+      markerSeeded: true,
+      beforeMoveVersion,
+      original,
+      resized,
+    };
+  });
+  if (probe?.error) {
+    fail(`${label}: ${probe.error}`);
+  }
+  if (!Number.isFinite(probe.expectedDpr) || probe.expectedDpr < 1) {
+    fail(`${label}: expected DPR is not finite: ${JSON.stringify(probe)}`);
+  }
+  verifyRuntimeProbeSize(
+    label,
+    "original",
+    probe.original,
+    1280,
+    720,
+    probe.expectedDpr,
+  );
+  verifyRuntimeProbeSize(
+    label,
+    "resized 720x1080",
+    probe.resized,
+    720,
+    1080,
+    probe.expectedDpr,
+  );
+  if (probe.beforeMoveVersion < 0) {
+    fail(`${label}: Yiren game state was unavailable during pointer mapping probe`);
+  }
+  if (!probe.pointerEventDispatched) {
+    fail(`${label}: pointermove during size probe was not dispatched`);
+  }
+  await page.waitForFunction(
+    ({ tickBefore, versionBefore }) =>
+      (window.__moCreativeRuntimeTickCount ?? 0) > tickBefore &&
+      Number(window.__yirenAutochessState?.stateVersion ?? -1) > versionBefore,
+    {
+      tickBefore: tickCountBefore,
+      versionBefore: probe.beforeMoveVersion,
+    },
+    { timeout: 5_000 },
+  );
+  const stateVersionAfterMove = await page.evaluate(
+    () => Number(window.__yirenAutochessState?.stateVersion ?? -1),
+  );
+
+  const marker = await inspectBottomMarker(page);
+  if (!marker.available) {
+    fail(`${label}: resized canvas pixels were unavailable for stale-marker check`);
+  }
+  if (
+    marker.width !== probe.resized.backingWidth ||
+    marker.height !== probe.resized.backingHeight
+  ) {
+    fail(
+      `${label}: stale-marker inspection used unexpected backing dimensions: ${JSON.stringify({ marker, resized: probe.resized })}`,
+    );
+  }
+  if (marker.markerPixels > 0) {
+    fail(
+      `${label}: begin_frame left stale magenta pixels in the extended backing store after 720x1080 resize: ${JSON.stringify(marker)}`,
+    );
+  }
+
+  const resizedContent = await sampleCanvasContent(page);
+  assertCanvasContent(label, "resized 720x1080", resizedContent);
+  if (
+    resizedContent.width !== probe.resized.backingWidth ||
+    resizedContent.height !== probe.resized.backingHeight
+  ) {
+    fail(
+      `${label}: resized canvas content dimensions do not match backing store: ${JSON.stringify({ resizedContent, resized: probe.resized })}`,
+    );
+  }
+
+  const cancelProbe = await page.evaluate(
+    ({ pointerId, pointerType }) => {
+      const canvas = document.querySelector("#game");
+      if (!(canvas instanceof HTMLCanvasElement)) {
+        return { error: "canvas is missing during pointerleave" };
+      }
+      const beforeCancelVersion = Number(
+        window.__yirenAutochessState?.stateVersion ?? -1,
+      );
+      const pointerLeaveDispatched = canvas.dispatchEvent(
+        new PointerEvent("pointerleave", {
+          bubbles: false,
+          cancelable: true,
+          pointerId,
+          pointerType,
+          isPrimary: true,
+          buttons: 0,
+        }),
+      );
+      return {
+        beforeCancelVersion,
+        pointerLeaveDispatched,
+      };
+    },
+    {
+      pointerId: probe.pointerId,
+      pointerType: probe.pointerType,
+    },
+  );
+  if (cancelProbe.error) {
+    fail(`${label}: ${cancelProbe.error}`);
+  }
+  if (!cancelProbe.pointerLeaveDispatched) {
+    fail(`${label}: pointerleave after pointer mapping probe was not dispatched`);
+  }
+  await page.waitForFunction(
+    before => Number(window.__yirenAutochessState?.stateVersion ?? -1) > before,
+    cancelProbe.beforeCancelVersion,
+    { timeout: 5_000 },
+  );
+  const stateVersionAfterCancel = await page.evaluate(
+    () => Number(window.__yirenAutochessState?.stateVersion ?? -1),
+  );
+
+  const tickBeforeRestore = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount ?? 0,
+  );
+  const fallbackProbe = await page.evaluate(
+    ({ restoreWidth, restoreHeight }) => {
+      const canvas = document.querySelector("#game");
+      const runtime = window.__moCreativeRuntime;
+      const state = window.__moCreativeViewport;
+      if (
+        !(canvas instanceof HTMLCanvasElement) ||
+        !state ||
+      typeof runtime?.setLogicalSize !== "function" ||
+      typeof runtime?.viewport !== "function"
+      ) {
+        return { error: "fallback probe prerequisites are missing" };
+      }
+      const style = document.documentElement.style;
+      const read = () => {
+        const liveState = window.__moCreativeViewport;
+        const rect = canvas.getBoundingClientRect();
+        return {
+          logicalWidth: Number(liveState.logicalWidth),
+          logicalHeight: Number(liveState.logicalHeight),
+          cssWidth: Number(liveState.cssWidth),
+          cssHeight: Number(liveState.cssHeight),
+          canvasWidth: Number(liveState.canvasWidth),
+          canvasHeight: Number(liveState.canvasHeight),
+          coarsePointer: liveState.coarsePointer,
+          portrait: liveState.portrait,
+          coarseMedia: Boolean(
+            window.matchMedia?.("(pointer: coarse)")?.matches,
+          ),
+          backingWidth: canvas.width,
+          backingHeight: canvas.height,
+          rectWidth: rect.width,
+          rectHeight: rect.height,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          cssVarWidth: style.getPropertyValue("--mo-logical-width").trim(),
+          cssVarHeight: style.getPropertyValue("--mo-logical-height").trim(),
+          cssVarAspect: style.getPropertyValue("--mo-logical-aspect").trim(),
+          abiViewport: runtime.viewport(),
+        };
+      };
+      const setAndRead = (width, height) => {
+        runtime.setLogicalSize(width, height);
+        return read();
+      };
+      const invalidNan = setAndRead(Number.NaN, Number.NaN);
+      const invalidRange = setAndRead(-100, 4000);
+      const invalidPartial = setAndRead(Number.NaN, 901);
+      const invalidInfinity = setAndRead(
+        Number.POSITIVE_INFINITY,
+        Number.NEGATIVE_INFINITY,
+      );
+      const restored = setAndRead(restoreWidth, restoreHeight);
+      return {
+        invalidNan,
+        invalidRange,
+        invalidPartial,
+        invalidInfinity,
+        restored,
+      };
+    },
+    {
+      restoreWidth: probe.original.logicalWidth,
+      restoreHeight: probe.original.logicalHeight,
+    },
+  );
+  if (fallbackProbe?.error) {
+    fail(`${label}: ${fallbackProbe.error}`);
+  }
+  verifyRuntimeProbeSize(
+    label,
+    "NaN fallback",
+    fallbackProbe.invalidNan,
+    960,
+    540,
+    probe.expectedDpr,
+  );
+  verifyRuntimeProbeSize(
+    label,
+    "clamped negative/out-of-range",
+    fallbackProbe.invalidRange,
+    320,
+    1920,
+    probe.expectedDpr,
+  );
+  verifyRuntimeProbeSize(
+    label,
+    "independent NaN fallback",
+    fallbackProbe.invalidPartial,
+    960,
+    901,
+    probe.expectedDpr,
+  );
+  verifyRuntimeProbeSize(
+    label,
+    "infinite fallback",
+    fallbackProbe.invalidInfinity,
+    960,
+    540,
+    probe.expectedDpr,
+  );
+  verifyRuntimeProbeSize(
+    label,
+    "restored",
+    fallbackProbe.restored,
+    1280,
+    720,
+    probe.expectedDpr,
+  );
+  await page.waitForFunction(
+    before => (window.__moCreativeRuntimeTickCount ?? 0) > before,
+    tickBeforeRestore,
+    { timeout: 5_000 },
+  );
+  const restoredContent = await sampleCanvasContent(page);
+  assertCanvasContent(label, "restored 1280x720", restoredContent);
+  if (
+    restoredContent.width !== fallbackProbe.restored.backingWidth ||
+    restoredContent.height !== fallbackProbe.restored.backingHeight
+  ) {
+    fail(
+      `${label}: restored canvas content dimensions do not match backing store: ${JSON.stringify({ restoredContent, restored: fallbackProbe.restored })}`,
+    );
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await waitForDiagnosticSync(page);
+  const compactResizeViewport = await inspectBrowserViewport(page, label, {
+    logicalWidth: 1280,
+    logicalHeight: 720,
+  });
+  if (!compactResizeViewport.portrait) {
+    fail(
+      `${label}: resizing to 390x844 should update diagnostic portrait=true: ${JSON.stringify(compactResizeViewport)}`,
+    );
+  }
+
+  await page.setViewportSize({
+    width: probe.original.innerWidth,
+    height: probe.original.innerHeight,
+  });
+  await waitForDiagnosticSync(page);
+  const restoredResizeViewport = await inspectBrowserViewport(page, label, {
+    logicalWidth: 1280,
+    logicalHeight: 720,
+  });
+  if (restoredResizeViewport.portrait !== initialViewport.portrait) {
+    fail(
+      `${label}: restoring ${probe.original.innerWidth}x${probe.original.innerHeight} should restore diagnostic portrait=${initialViewport.portrait}: ${JSON.stringify(restoredResizeViewport)}`,
+    );
+  }
+  if (
+    !closeEnough(
+      restoredResizeViewport.canvasWidth,
+      initialViewport.canvasWidth,
+    ) ||
+    !closeEnough(
+      restoredResizeViewport.canvasHeight,
+      initialViewport.canvasHeight,
+    )
+  ) {
+    fail(
+      `${label}: restored viewport canvas rect did not match initial rect: ${JSON.stringify({ initial: initialViewport, restored: restoredResizeViewport })}`,
+    );
+  }
+
+  const rectProbe = await page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      return { error: "canvas is missing during live rect probe" };
+    }
+    const initialRect = canvas.getBoundingClientRect();
+    const previousWidth = canvas.style.width;
+    const previousHeight = canvas.style.height;
+    canvas.style.width = "320px";
+    canvas.style.height = "180px";
+    const mutationRect = canvas.getBoundingClientRect();
+    return {
+      previousWidth,
+      previousHeight,
+      initialWidth: initialRect.width,
+      initialHeight: initialRect.height,
+      mutationWidth: mutationRect.width,
+      mutationHeight: mutationRect.height,
+    };
+  });
+  if (rectProbe.error) {
+    fail(`${label}: ${rectProbe.error}`);
+  }
+  if (
+    !closeEnough(rectProbe.mutationWidth, 320) ||
+    !closeEnough(rectProbe.mutationHeight, 180)
+  ) {
+    fail(
+      `${label}: live rect probe did not produce a 320x180 canvas rect: ${JSON.stringify(rectProbe)}`,
+    );
+  }
+  try {
+    await page.waitForFunction(
+      ({ width, height }) => {
+        const state = window.__moCreativeViewport;
+        const canvas = document.querySelector("#game");
+        const rect = canvas?.getBoundingClientRect();
+        return (
+          Boolean(state) &&
+          Boolean(rect) &&
+          closeEnoughValue(rect.width, width) &&
+          closeEnoughValue(rect.height, height) &&
+          closeEnoughValue(Number(state.canvasWidth), rect.width) &&
+          closeEnoughValue(Number(state.canvasHeight), rect.height)
+        );
+        function closeEnoughValue(actual, expected) {
+          return Number.isFinite(actual) && Math.abs(actual - expected) <= 1;
+        }
+      },
+      {
+        width: rectProbe.mutationWidth,
+        height: rectProbe.mutationHeight,
+      },
+      { timeout: 5_000 },
+    );
+  } catch {
+    fail(
+      `${label}: live canvas rect change did not update __moCreativeViewport: ${JSON.stringify(rectProbe)}`,
+    );
+  }
+  const mutatedViewport = await inspectBrowserViewport(page, label, {
+    logicalWidth: 1280,
+    logicalHeight: 720,
+  });
+  if (
+    !closeEnough(mutatedViewport.canvasWidth, rectProbe.mutationWidth) ||
+    !closeEnough(mutatedViewport.canvasHeight, rectProbe.mutationHeight)
+  ) {
+    fail(
+      `${label}: diagnostic canvas size did not follow the live rect mutation: ${JSON.stringify({ rectProbe, mutatedViewport })}`,
+    );
+  }
+  await page.evaluate(
+    ({ previousWidth, previousHeight }) => {
+      const canvas = document.querySelector("#game");
+      if (!(canvas instanceof HTMLCanvasElement)) {
+        return;
+      }
+      if (previousWidth === "") {
+        canvas.style.removeProperty("width");
+      } else {
+        canvas.style.width = previousWidth;
+      }
+      if (previousHeight === "") {
+        canvas.style.removeProperty("height");
+      } else {
+        canvas.style.height = previousHeight;
+      }
+    },
+    {
+      previousWidth: rectProbe.previousWidth,
+      previousHeight: rectProbe.previousHeight,
+    },
+  );
+  await waitForDiagnosticSync(page);
+  const restoredRectViewport = await inspectBrowserViewport(page, label, {
+    logicalWidth: 1280,
+    logicalHeight: 720,
+  });
+  if (
+    !closeEnough(restoredRectViewport.canvasWidth, rectProbe.initialWidth) ||
+    !closeEnough(restoredRectViewport.canvasHeight, rectProbe.initialHeight)
+  ) {
+    fail(
+      `${label}: live canvas rect probe did not restore the original rect: ${JSON.stringify({ rectProbe, restoredRectViewport })}`,
+    );
+  }
+
+  const tickBeforeHiddenCanvas = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount ?? 0,
+  );
+  const hiddenProbe = await page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      return { error: "canvas is missing during hidden-rect probe" };
+    }
+    const previousDisplay = canvas.style.display;
+    canvas.style.display = "none";
+    const rect = canvas.getBoundingClientRect();
+    return {
+      previousDisplay,
+      rectWidth: rect.width,
+      rectHeight: rect.height,
+    };
+  });
+  if (hiddenProbe.error) {
+    fail(`${label}: ${hiddenProbe.error}`);
+  }
+  if (
+    !closeEnough(hiddenProbe.rectWidth, 0) ||
+    !closeEnough(hiddenProbe.rectHeight, 0)
+  ) {
+    fail(
+      `${label}: hidden canvas probe did not produce a zero rect: ${JSON.stringify(hiddenProbe)}`,
+    );
+  }
+  await waitForDiagnosticSync(page);
+  const hiddenViewport = await inspectBrowserViewport(page, label, {
+    logicalWidth: 1280,
+    logicalHeight: 720,
+  });
+  if (
+    hiddenViewport.canvasWidth !== 0 ||
+    hiddenViewport.canvasHeight !== 0 ||
+    hiddenViewport.abiViewport.canvasWidth !== 0 ||
+    hiddenViewport.abiViewport.canvasHeight !== 0
+  ) {
+    fail(
+      `${label}: hidden canvas must report zero canvas metrics through diagnostics and ABI: ${JSON.stringify(hiddenViewport)}`,
+    );
+  }
+  await page.waitForFunction(
+    before => (window.__moCreativeRuntimeTickCount ?? 0) > before,
+    tickBeforeHiddenCanvas,
+    { timeout: 5_000 },
+  );
+  const tickAfterHiddenCanvas = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount ?? 0,
+  );
+  await page.evaluate(
+    ({ previousDisplay }) => {
+      const canvas = document.querySelector("#game");
+      if (!(canvas instanceof HTMLCanvasElement)) {
+        return;
+      }
+      if (previousDisplay === "") {
+        canvas.style.removeProperty("display");
+      } else {
+        canvas.style.display = previousDisplay;
+      }
+    },
+    { previousDisplay: hiddenProbe.previousDisplay },
+  );
+  await waitForDiagnosticSync(page);
+  const hiddenRestoredViewport = await inspectBrowserViewport(page, label, {
+    logicalWidth: 1280,
+    logicalHeight: 720,
+  });
+  if (
+    !closeEnough(hiddenRestoredViewport.canvasWidth, rectProbe.initialWidth) ||
+    !closeEnough(hiddenRestoredViewport.canvasHeight, rectProbe.initialHeight)
+  ) {
+    fail(
+      `${label}: hidden canvas probe did not restore the original rect: ${JSON.stringify({ rectProbe, hiddenRestoredViewport })}`,
+    );
+  }
+
+  const state = await page.evaluate(() => window.__yirenAutochessState ?? null);
+  if (!state || state.screen !== "title") {
+    fail(
+      `${label}: viewport size probe disturbed the title screen: ${JSON.stringify(state)}`,
+    );
+  }
+  if (pageErrors.length > 0) {
+    fail(`${label}: page error during viewport probe: ${pageErrors.join("; ")}`);
+  }
+  if (consoleErrors.length > 0) {
+    fail(
+      `${label}: console error during viewport probe: ${consoleErrors.join("; ")}`,
+    );
+  }
+  const tickCountAfter = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount ?? 0,
+  );
+  return {
+    expectedDpr: probe.expectedDpr,
+    configuredMaxDpr: probe.configuredMaxDpr,
+    devicePixelRatio: probe.devicePixelRatio,
+    pointerType: probe.pointerType,
+    pointerTarget: probe.pointerTarget,
+    pointerEventDispatched: probe.pointerEventDispatched,
+    stateVersionBeforeMove: probe.beforeMoveVersion,
+    stateVersionAfterMove,
+    stateVersionAfterCancel,
+    tickCountBefore,
+    tickCountAfter,
+    marker: {
+      row: probe.markerRow,
+      width: marker.width,
+      height: marker.height,
+      markerPixels: marker.markerPixels,
+    },
+    markerCleared: marker.markerPixels === 0,
+    resizedContent,
+    restoredContent,
+    original: probe.original,
+    resized: probe.resized,
+    invalidNan: fallbackProbe.invalidNan,
+    invalidRange: fallbackProbe.invalidRange,
+    invalidPartial: fallbackProbe.invalidPartial,
+    invalidInfinity: fallbackProbe.invalidInfinity,
+    restored: fallbackProbe.restored,
+    resizePortrait: compactResizeViewport,
+    resizeRestored: restoredResizeViewport,
+    liveCanvasRect: {
+      initial: {
+        width: rectProbe.initialWidth,
+        height: rectProbe.initialHeight,
+      },
+      mutated: {
+        width: rectProbe.mutationWidth,
+        height: rectProbe.mutationHeight,
+      },
+      mutatedViewport,
+      restored: {
+        width: restoredRectViewport.canvasWidth,
+        height: restoredRectViewport.canvasHeight,
+      },
+    },
+    hiddenCanvas: {
+      rectWidth: hiddenProbe.rectWidth,
+      rectHeight: hiddenProbe.rectHeight,
+      viewport: hiddenViewport,
+      restoredWidth: hiddenRestoredViewport.canvasWidth,
+      restoredHeight: hiddenRestoredViewport.canvasHeight,
+      tickBefore: tickBeforeHiddenCanvas,
+      tickAfter: tickAfterHiddenCanvas,
+    },
+    initialViewport,
+    stateScreen: state.screen,
+  };
+}
+
+async function inspectTouchYirenViewport(browser, origin, label) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on("pageerror", error => {
+    pageErrors.push(error.message);
+  });
+  page.on("console", message => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
+  });
+  try {
+    const response = await page.goto(
+      `${origin}/games/yiren-autochess/index.html`,
+      {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      },
+    );
+    if (!response || response.status() !== 200) {
+      fail(
+        `${label}: touch context navigation failed with HTTP ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForFunction(
+      key => window[key] === "running",
+      "__yirenLifecycleState",
+      { timeout: 30_000 },
+    );
+    const probe = await inspectYirenViewportProbe(page, label);
+    const readCoarsePointerState = () =>
+      page.evaluate(() => {
+        const abi = window.__moCreativeRuntime?.viewport?.();
+        return {
+          media: Boolean(window.matchMedia?.("(pointer: coarse)")?.matches),
+          diagnostic: window.__moCreativeViewport?.coarsePointer,
+          abiCoarsePointer: abi?.coarsePointer,
+        };
+      });
+    const waitForCoarsePointer = expected =>
+      page.waitForFunction(
+        wanted => {
+          const media = Boolean(
+            window.matchMedia?.("(pointer: coarse)")?.matches,
+          );
+          const diagnostic = window.__moCreativeViewport?.coarsePointer;
+          const abi = window.__moCreativeRuntime?.viewport?.();
+          return (
+            media === wanted &&
+            diagnostic === wanted &&
+            abi?.coarsePointer === wanted
+          );
+        },
+        expected,
+        { timeout: 5_000 },
+      );
+    let coarsePointerLive;
+    try {
+      const cdp = await context.newCDPSession(page);
+      await waitForCoarsePointer(true);
+      const before = await readCoarsePointerState();
+      await cdp.send("Emulation.setTouchEmulationEnabled", {
+        enabled: false,
+        maxTouchPoints: 1,
+      });
+      await waitForCoarsePointer(false);
+      const disabled = await readCoarsePointerState();
+      await cdp.send("Emulation.setTouchEmulationEnabled", {
+        enabled: true,
+        maxTouchPoints: 1,
+      });
+      await waitForCoarsePointer(true);
+      const restored = await readCoarsePointerState();
+      coarsePointerLive = { before, disabled, restored };
+    } catch (error) {
+      fail(`${label}: live coarse-pointer toggle failed: ${error.message}`);
+    }
+    const coarseMedia = await page.evaluate(() =>
+      Boolean(window.matchMedia?.("(pointer: coarse)")?.matches),
+    );
+    if (!coarseMedia) {
+      fail(`${label}: touch context must report matchMedia("(pointer: coarse)")`);
+    }
+    if (probe.original.coarsePointer !== true) {
+      fail(
+        `${label}: touch context diagnostic coarsePointer must be true: ${JSON.stringify(probe.original)}`,
+      );
+    }
+    if (!probe.original.portrait || !probe.resizePortrait.portrait) {
+      fail(
+        `${label}: 390x844 touch context must report portrait=true: ${JSON.stringify(probe.original)}`,
+      );
+    }
+    if (probe.expectedDpr !== 1.5) {
+      fail(
+        `${label}: expected clamped touch DPR 1.5, got ${probe.expectedDpr} (raw ${probe.devicePixelRatio}, configured max ${probe.configuredMaxDpr})`,
+      );
+    }
+    if (pageErrors.length > 0) {
+      fail(`${label}: touch context page error: ${pageErrors.join("; ")}`);
+    }
+    if (consoleErrors.length > 0) {
+      fail(
+        `${label}: touch context console error: ${consoleErrors.join("; ")}`,
+      );
+    }
+    return {
+      coarseMedia,
+      coarsePointer: probe.original.coarsePointer,
+      coarsePointerLive,
+      portrait: probe.original.portrait,
+      configuredMaxDpr: probe.configuredMaxDpr,
+      devicePixelRatio: probe.devicePixelRatio,
+      expectedDpr: probe.expectedDpr,
+      pointerType: probe.pointerType,
+      pointerTarget: probe.pointerTarget,
+      stateVersionBeforeMove: probe.stateVersionBeforeMove,
+      stateVersionAfterMove: probe.stateVersionAfterMove,
+      stateVersionAfterCancel: probe.stateVersionAfterCancel,
+      markerCleared: probe.markerCleared,
+      resizedContent: probe.resizedContent,
+      restoredContent: probe.restoredContent,
+      original: probe.original,
+      resized: probe.resized,
+      invalidNan: probe.invalidNan,
+      invalidRange: probe.invalidRange,
+      invalidPartial: probe.invalidPartial,
+      invalidInfinity: probe.invalidInfinity,
+      restored: probe.restored,
+      resizePortrait: probe.resizePortrait,
+      resizeRestored: probe.resizeRestored,
+      liveCanvasRect: probe.liveCanvasRect,
+      hiddenCanvas: probe.hiddenCanvas,
+      stateScreen: probe.stateScreen,
+    };
+  } finally {
+    await page.close();
+    await context.close();
+  }
+}
+
 async function inspectYirenAutochess(page, label) {
   const pageErrors = [];
   const consoleErrors = [];
@@ -12507,6 +13740,10 @@ window.toy = {
           pageUrl,
           entry.title,
           entry.stateKey,
+          {
+            logicalWidth: entry.logicalWidth,
+            logicalHeight: entry.logicalHeight,
+          },
         );
         const frameUi =
           entry.id === "frame-player" ? await inspectFramePlayer(page, entry.title) : undefined;
@@ -12568,6 +13805,10 @@ window.toy = {
           entry.id === "audio-reactive-visualizer"
             ? await inspectAudioVisualizer(page, entry.title)
             : undefined;
+        const viewportProbe =
+          entry.id === "yiren-autochess"
+            ? await inspectYirenViewportProbe(page, entry.title)
+            : undefined;
         const yirenUi =
           entry.id === "yiren-autochess"
             ? await inspectYirenAutochess(page, entry.title)
@@ -12594,6 +13835,7 @@ window.toy = {
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
           ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),
+          ...(viewportProbe ? { viewportProbe } : {}),
           ...(yirenUi ? { yirenAutochess: yirenUi } : {}),
         };
         if (withScreenshots) {
@@ -12655,6 +13897,13 @@ window.toy = {
     } finally {
       await coarseContext.close();
     }
+
+    const touchViewport = await inspectTouchYirenViewport(
+      browser,
+      origin,
+      "Yiren Autochess (touch)",
+    );
+    results["yiren-autochess"].touchViewport = touchViewport;
 
     const toyHostPage = await context.newPage();
     try {
