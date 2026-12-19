@@ -1594,6 +1594,7 @@ main {
 
   .sketch-card:nth-child(3) {
     display: flex;
+    align-items: stretch;
   }
 
   .sketch-card:nth-child(3) .sketch-stage {

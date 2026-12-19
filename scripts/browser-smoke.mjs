@@ -2396,6 +2396,15 @@ window.toy = {
       const posterImages = [
         ...document.querySelectorAll("img[data-poster-src]"),
       ];
+      const posterSizes = [...document.querySelectorAll(".run-poster")].map(
+        poster => {
+          const rect = poster.getBoundingClientRect();
+          return {
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+          };
+        },
+      );
       return {
         iframes: document.querySelectorAll("iframe").length,
         navLinks: document.querySelectorAll(".site-nav a").length,
@@ -2413,6 +2422,7 @@ window.toy = {
         posterImagesLoaded: document.querySelectorAll(
           ".run-poster[data-poster-loaded]",
         ).length,
+        posterSizes,
         posterFallbacks: posters.every(
           link =>
             link.tagName === "A" &&
@@ -2545,6 +2555,15 @@ window.toy = {
     }
     if (homeStructure.posterImages !== homeStructure.posterRuns) {
       fail("showcase index: every poster control needs a deferred poster image");
+    }
+    if (
+      homeStructure.posterSizes.some(
+        size => size.width < 280 || size.height < 150,
+      )
+    ) {
+      fail(
+        `showcase index: every desktop poster stage must remain visible: ${JSON.stringify(homeStructure.posterSizes)}`,
+      );
     }
     if (
       homeStructure.posterImagesWithSrc !== 0 ||
@@ -2973,6 +2992,15 @@ window.toy = {
           posterImagesLoaded: document.querySelectorAll(
             ".run-poster[data-poster-loaded]",
           ).length,
+          posterSizes: [...document.querySelectorAll(".run-poster")].map(
+            poster => {
+              const rect = poster.getBoundingClientRect();
+              return {
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              };
+            },
+          ),
         };
       });
       if (!mobileHero.h1BeforeDemo) {
@@ -3002,6 +3030,15 @@ window.toy = {
       if (Object.values(mobileHero.targets).some(height => height < 44)) {
         fail(
           `showcase index: mobile touch targets must be at least 44px high: ${JSON.stringify(mobileHero.targets)}`,
+        );
+      }
+      if (
+        mobileHero.posterSizes.some(
+          size => size.width < 280 || size.height < 150,
+        )
+      ) {
+        fail(
+          `showcase index: every mobile poster stage must remain visible: ${JSON.stringify(mobileHero.posterSizes)}`,
         );
       }
       if (
@@ -3300,6 +3337,15 @@ window.toy = {
               )
             : 0,
           frameHeightPx: frame ? Math.round(frame.height) : 0,
+          posterSizes: [...document.querySelectorAll(".run-poster")].map(
+            poster => {
+              const rect = poster.getBoundingClientRect();
+              return {
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              };
+            },
+          ),
           scrollWidth: document.documentElement.scrollWidth,
           guarded: frameEl?.classList.contains("is-touch-guarded") ?? false,
           iframeInert: iframe?.inert ?? null,
@@ -3312,6 +3358,9 @@ window.toy = {
         !compactHero.allNavLinksVisible ||
         compactHero.scrollWidth > compactHero.viewport.width + 1 ||
         compactHero.frameVisiblePx < 64 ||
+        compactHero.posterSizes.some(
+          size => size.width < 260 || size.height < 140,
+        ) ||
         !compactHero.guarded ||
         compactHero.iframeInert !== true
       ) {

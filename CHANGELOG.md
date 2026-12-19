@@ -28,7 +28,7 @@ project follows the 0.x compatibility policy in
   entry loop, records decoded response sizes by resource type, and fails above
   240 KiB, if any deferred poster image is requested, or if the guarded mobile
   hero fetches `/sketches/generative-orbit/` before activation. With the hero
-  deferred and poster fallbacks in place, the 2026-12-19 baseline is 86,195 B
+  deferred and poster fallbacks in place, the 2026-12-19 baseline is 86,221 B
   across 3 requests with zero hero or poster resources; the previous
   eager-hero payload was 158,673 B across 8 requests.
 - Skip links on the showcase home and all fourteen entries now target
@@ -75,6 +75,11 @@ project follows the 0.x compatibility policy in
   that scrolls away instead of covering content. The desktop gallery no longer
   leaves a half-row gap after the third sketch card, and the layout avoids
   horizontal overflow across the tested desktop and mobile breakpoints.
+- At 760 px and below, the P5 Playground poster stage now stretches to fill its
+  card instead of collapsing to 2×1 px under the inherited centered flex
+  alignment. Browser smoke gates every poster stage at desktop, 390 px, and
+  320 px; measured P5 Playground posters are 286×160 at 320 px, 356×199 at
+  390 px, and 726×407 at 760 px.
 - Inline showcase demos now expose a visible `关闭演示` control. Activating it
   removes the iframe, restores the poster link, and returns keyboard focus;
   `npm run smoke` checks the label, target size, teardown, and focus
