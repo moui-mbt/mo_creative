@@ -37,7 +37,10 @@ without any media file or decoder.
    fallback when that API is unavailable;
 3. draws the decoded video into a 320×180 offscreen Canvas2D;
 4. reads the pixels with `getImageData` as straight RGBA8;
-5. uploads the frame through the same chunk ABI used by the frame player.
+5. views the `Uint8ClampedArray` as a `Uint32Array` (all supported browser
+   hosts are little-endian, matching WebAssembly memory), uploads eight words
+   per chunk through the same chunk ABI used by the frame player, and pads a
+   final partial chunk when needed.
 
 MoonBit never receives the WebM file or a codec handle. It receives only width,
 height, 32-byte RGBA chunks, and the browser media timestamp. The example’s
@@ -257,10 +260,15 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   supported WebM MIME type. Availability varies by browser, platform, codec
   build, and headless environment.
 - Browser smoke checks that the video reaches `readyState >= 2`, that playback
-  advances `currentTime`, that seeking reaches the requested time, that the
-  loop toggle works, and that export controls exist. It checks capability
-  detection and control state, not whether a particular CI browser produces a
-  stable recording. The frame-player scenario also injects a fake
+  advances `currentTime` and `frameCount`, that seeking reaches the requested
+  time, that the loop toggle works, and that export controls exist. The video
+  player records capture/upload/commit timings in
+  `window.__videoPlayerPerfStats`, and smoke fails if their average total
+  reaches 25 ms for the initial frame or during playback. Smoke also sends a
+  31×2 synthetic frame through the typed-word upload sequence to check partial
+  tail padding and exact `(17, 34, 51, 255)` Canvas channel order. It checks
+  capability detection and control state, not whether a particular CI browser
+  produces a stable recording. The frame-player scenario also injects a fake
   `MediaRecorder` to probe the export helper deterministically: fps
   sanitization, chunk reset across recordings, stop result bytes, capture-track
   teardown and fresh stream/recorder creation after normal and empty-output

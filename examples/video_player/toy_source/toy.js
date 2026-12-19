@@ -48,6 +48,19 @@ let usesVideoFrameCallback = false;
 let exportSupport = null;
 let webmRecorder = null;
 let webmRecording = false;
+const videoPerfStats = {
+  samples: 0,
+  captureMs: 0,
+  uploadMs: 0,
+  commitMs: 0,
+  totalMs: 0,
+  averageCaptureMs: 0,
+  averageUploadMs: 0,
+  averageCommitMs: 0,
+  averageTotalMs: 0,
+  maxTotalMs: 0,
+};
+window.__videoPlayerPerfStats = videoPerfStats;
 
 function setStatus(element, message, state = "idle") {
   if (!element) {
@@ -142,15 +155,6 @@ function mediaErrorMessage() {
   return "浏览器无法播放 assets/sample.webm。请确认文件存在、MIME 为 video/webm 且浏览器支持 VP9 WebM。";
 }
 
-function packWord(data, offset) {
-  return (
-    (data[offset] ?? 0) |
-    ((data[offset + 1] ?? 0) << 8) |
-    ((data[offset + 2] ?? 0) << 16) |
-    ((data[offset + 3] ?? 0) << 24)
-  );
-}
-
 function uploadDecodedFrame() {
   if (!api?.runtime_frame_begin || !sourceReady) {
     return false;
@@ -158,25 +162,69 @@ function uploadDecodedFrame() {
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
     return false;
   }
+  const started = performance.now();
   try {
     captureContext.drawImage(video, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
     const rgba = captureContext.getImageData(0, 0, FRAME_WIDTH, FRAME_HEIGHT).data;
+    const words = new Uint32Array(
+      rgba.buffer,
+      rgba.byteOffset,
+      rgba.length >>> 2,
+    );
+    const captured = performance.now();
     api.runtime_set_media_time?.(video.currentTime * 1000);
     api.runtime_frame_begin(FRAME_WIDTH, FRAME_HEIGHT);
-    for (let offset = 0; offset < rgba.length; offset += 32) {
+    const fullChunkWords = words.length - (words.length % 8);
+    for (let word = 0; word < fullChunkWords; word += 8) {
       api.runtime_frame_chunk(
-        offset,
-        packWord(rgba, offset),
-        packWord(rgba, offset + 4),
-        packWord(rgba, offset + 8),
-        packWord(rgba, offset + 12),
-        packWord(rgba, offset + 16),
-        packWord(rgba, offset + 20),
-        packWord(rgba, offset + 24),
-        packWord(rgba, offset + 28),
+        word * 4,
+        words[word],
+        words[word + 1],
+        words[word + 2],
+        words[word + 3],
+        words[word + 4],
+        words[word + 5],
+        words[word + 6],
+        words[word + 7],
       );
     }
+    if (fullChunkWords < words.length) {
+      api.runtime_frame_chunk(
+        fullChunkWords * 4,
+        words[fullChunkWords] ?? 0,
+        words[fullChunkWords + 1] ?? 0,
+        words[fullChunkWords + 2] ?? 0,
+        words[fullChunkWords + 3] ?? 0,
+        words[fullChunkWords + 4] ?? 0,
+        words[fullChunkWords + 5] ?? 0,
+        words[fullChunkWords + 6] ?? 0,
+        words[fullChunkWords + 7] ?? 0,
+      );
+    }
+    const uploaded = performance.now();
     api.runtime_frame_end();
+    const committed = performance.now();
+    videoPerfStats.samples += 1;
+    videoPerfStats.captureMs = captured - started;
+    videoPerfStats.uploadMs = uploaded - captured;
+    videoPerfStats.commitMs = committed - uploaded;
+    videoPerfStats.totalMs = committed - started;
+    videoPerfStats.averageCaptureMs +=
+      (videoPerfStats.captureMs - videoPerfStats.averageCaptureMs) /
+      videoPerfStats.samples;
+    videoPerfStats.averageUploadMs +=
+      (videoPerfStats.uploadMs - videoPerfStats.averageUploadMs) /
+      videoPerfStats.samples;
+    videoPerfStats.averageCommitMs +=
+      (videoPerfStats.commitMs - videoPerfStats.averageCommitMs) /
+      videoPerfStats.samples;
+    videoPerfStats.averageTotalMs +=
+      (videoPerfStats.totalMs - videoPerfStats.averageTotalMs) /
+      videoPerfStats.samples;
+    videoPerfStats.maxTotalMs = Math.max(
+      videoPerfStats.maxTotalMs,
+      videoPerfStats.totalMs,
+    );
     const ok = api.runtime_last_frame_ok?.() === 1;
     lastFrameError = api.runtime_last_frame_error?.() ?? 0;
     frameCount = api.runtime_frame_count?.() ?? frameCount;

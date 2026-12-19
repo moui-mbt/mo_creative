@@ -1765,6 +1765,9 @@ async function inspectVideoPlayer(page, label) {
       webmDisabled: Boolean(webmButton?.disabled),
       support: window.__videoPlayerExportSupport ?? null,
       frameCount: window.__videoPlayerFrameCount ?? 0,
+      perf: window.__videoPlayerPerfStats
+        ? { ...window.__videoPlayerPerfStats }
+        : null,
     };
   });
   if (!ui.hasVideo) {
@@ -1822,6 +1825,18 @@ async function inspectVideoPlayer(page, label) {
   if (ui.frameCount < 1) {
     fail(`${label}: no decoded video frame reached MoonBit`);
   }
+  if (!ui.perf || ui.perf.samples < 1) {
+    fail(`${label}: video frame timing samples are missing`);
+  }
+  if (
+    !Number.isFinite(ui.perf.averageTotalMs) ||
+    ui.perf.averageTotalMs >= 25
+  ) {
+    fail(
+      `${label}: video capture/upload averaged ` +
+        `${ui.perf.averageTotalMs.toFixed(2)}ms, above the 25ms budget`,
+    );
+  }
 
   const startedPlaying = ui.playPressed === "true";
   await page.locator("#play-toggle").click();
@@ -1847,9 +1862,25 @@ async function inspectVideoPlayer(page, label) {
   const afterPlay = await page.evaluate(() => ({
     currentTime: document.querySelector("#video-source")?.currentTime ?? 0,
     pressed: document.querySelector("#play-toggle")?.getAttribute("aria-pressed"),
+    frameCount: window.__videoPlayerFrameCount ?? 0,
+    perf: window.__videoPlayerPerfStats
+      ? { ...window.__videoPlayerPerfStats }
+      : null,
   }));
   if (afterPlay.pressed !== "true") {
     fail(`${label}: play control does not report playing state`);
+  }
+  if (afterPlay.frameCount <= ui.frameCount) {
+    fail(
+      `${label}: playback did not upload new decoded frames ` +
+        `(${ui.frameCount} -> ${afterPlay.frameCount})`,
+    );
+  }
+  if (afterPlay.perf?.averageTotalMs >= 25) {
+    fail(
+      `${label}: video capture/upload timing is above the 25ms budget during playback: ` +
+        JSON.stringify(afterPlay.perf),
+    );
   }
 
   await page.locator("#play-toggle").click();
@@ -1868,10 +1899,90 @@ async function inspectVideoPlayer(page, label) {
     seekTarget,
     { timeout: 5_000 },
   );
+  const wordUpload = await page.evaluate(() => {
+    const runtime = window.__moCreativeRuntime;
+    const api = runtime?.exports;
+    if (!runtime || !api?.runtime_frame_begin) {
+      return null;
+    }
+    const width = 31;
+    const height = 2;
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let offset = 0; offset < rgba.length; offset += 4) {
+      rgba[offset] = 17;
+      rgba[offset + 1] = 34;
+      rgba[offset + 2] = 51;
+      rgba[offset + 3] = 255;
+    }
+    const words = new Uint32Array(
+      rgba.buffer,
+      rgba.byteOffset,
+      rgba.length >>> 2,
+    );
+    const fullChunkWords = words.length - (words.length % 8);
+    const beforeCount = api.runtime_frame_count?.() ?? 0;
+    api.runtime_frame_begin(width, height);
+    for (let word = 0; word < fullChunkWords; word += 8) {
+      api.runtime_frame_chunk(
+        word * 4,
+        words[word],
+        words[word + 1],
+        words[word + 2],
+        words[word + 3],
+        words[word + 4],
+        words[word + 5],
+        words[word + 6],
+        words[word + 7],
+      );
+    }
+    if (fullChunkWords < words.length) {
+      api.runtime_frame_chunk(
+        fullChunkWords * 4,
+        words[fullChunkWords] ?? 0,
+        words[fullChunkWords + 1] ?? 0,
+        words[fullChunkWords + 2] ?? 0,
+        words[fullChunkWords + 3] ?? 0,
+        words[fullChunkWords + 4] ?? 0,
+        words[fullChunkWords + 5] ?? 0,
+        words[fullChunkWords + 6] ?? 0,
+        words[fullChunkWords + 7] ?? 0,
+      );
+    }
+    api.runtime_frame_end();
+    const ok = api.runtime_last_frame_ok?.() === 1;
+    const error = api.runtime_last_frame_error?.() ?? -1;
+    const afterCount = api.runtime_frame_count?.() ?? 0;
+    api.runtime_tick?.(performance.now());
+    const centerX = Math.floor(runtime.canvas.width / 2);
+    const centerY = Math.floor(runtime.canvas.height / 2);
+    const pixel = [
+      ...runtime.ctx.getImageData(centerX, centerY, 1, 1).data,
+    ];
+    return {
+      ok,
+      error,
+      frameDelta: afterCount - beforeCount,
+      pixel,
+      expected: [17, 34, 51, 255],
+    };
+  });
+  if (
+    !wordUpload ||
+    !wordUpload.ok ||
+    wordUpload.error !== 0 ||
+    wordUpload.frameDelta !== 1 ||
+    wordUpload.pixel.join(",") !== wordUpload.expected.join(",")
+  ) {
+    fail(
+      `${label}: typed word upload did not preserve the RGBA channel order: ` +
+        JSON.stringify(wordUpload),
+    );
+  }
   return {
     ...ui,
     currentTimeAfterPlay: afterPlay.currentTime,
     seekTarget,
+    wordUpload,
   };
 }
 

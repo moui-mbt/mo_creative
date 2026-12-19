@@ -142,6 +142,19 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Video Player now uploads 320×180 RGBA frames by viewing the Canvas2D
+  `ImageData` buffer as a `Uint32Array` and passing eight little-endian words
+  per `runtime_frame_chunk` call, replacing the per-byte `packWord` loop for
+  full chunks and padding the final partial chunk. `window.__videoPlayerPerfStats`
+  records sample count plus capture, upload, commit, and total timings; browser
+  smoke fails above a 25 ms average total during the initial frame and playback,
+  requires playback to advance `frameCount`, and sends a 31×2 synthetic frame
+  through the typed-word sequence to verify exact RGBA channel order and tail
+  padding. A local headless Chromium microbenchmark measured the 320×180 full
+  upload median at 1.24 ms before and 1.13 ms after (about 9% lower), with the
+  7,200-call chunk loop at 0.71 ms before and 0.62 ms after (about 13% lower).
+  Updated `docs/performance.md`, `docs/video.md`, and the example README. No
+  MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - `createWebmRecorder` now removes recorder listeners and stops capture stream
   tracks on every terminal stop path. Normal completion and empty-output
   failure previously settled `stop()` while leaving the canvas capture stream

@@ -50,7 +50,8 @@ PNG/WebM 导出复用
   `requestAnimationFrame`；
 - 视频帧先绘制到 320×180 的 offscreen Canvas2D，再读取 RGBA8；
 - 浏览器通过 `toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` 上传，
-  每 chunk 携带 32 字节（8 个小端 word）；
+  每 chunk 携带 32 字节（8 个小端 word），由 RGBA buffer 的 `Uint32Array`
+  视图直接读取而非逐字节打包，不足 8 word 的尾帧补零；
 - `toy_set_media_time` 传入浏览器媒体时钟；MoonBit 侧 `VideoPlayer` 保存
   最新 `p5.Image`、frame count、媒体时间与 FNV-1a digest；
 - 失败时保留旧帧并返回错误码，不崩溃。
@@ -89,8 +90,10 @@ moon test examples/video_player/sketch --target wasm-gc
 
 原生测试用合成 RGBA 帧验证尺寸/长度校验、`draw_image` 像素参数、失败时保留
 旧帧、媒体时钟归一化与 digest。浏览器 smoke 额外验证 `readyState >= 2`、
-播放推进 `currentTime`、seek、loop 与导出控件；perf/a11y 动态覆盖全部 14 个
-入口。
+播放推进 `currentTime` 与 `frameCount`、seek、loop 与导出控件，并把首帧和
+播放期间的 capture/upload/commit 平均耗时纳入 25 ms 预算；它还通过相同的
+32 位 word 上传序列发送 31×2 合成帧，检查尾部 padding 与 Canvas 像素保持
+`(17, 34, 51, 255)`。perf/a11y 动态覆盖全部 14 个入口。
 
 ## 限制
 

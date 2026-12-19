@@ -322,6 +322,38 @@ it, forces LRU eviction and partial-chunk writes into a recycled 2×2 buffer to
 require zero-filled unwritten pixels, and passes a ninth word to chunk 0 of the
 deterministic 640×360 upload to confirm pixel 8 stays intact.
 
+### 2026-12-20 video frame upload word view
+
+Video Player previously repacked each 320×180 RGBA `ImageData` buffer into
+32-byte chunks by calling `packWord` eight times per chunk—57,600 calls with
+four byte reads each per frame. `uploadDecodedFrame` now creates one
+`Uint32Array` view over the existing `Uint8ClampedArray` buffer (a little-endian
+browser host matching WebAssembly memory) and passes eight words directly to
+`runtime_frame_chunk`; the final partial chunk is padded when the word count is
+not divisible by eight. `window.__videoPlayerPerfStats` records sample count and
+capture/upload/commit/total timings, and browser smoke fails if the average
+total reaches 25 ms during the initial or playing upload, if playback does not
+advance `frameCount`, or if a 31×2 synthetic upload through the typed-word
+sequence fails to paint the exact `(17, 34, 51, 255)` center pixel. The synthetic
+probe covers a partial tail chunk.
+
+A local headless Chromium microbenchmark alternated the old `packWord` loop and
+the typed-word loop on the real runtime exports for 240 frames per
+implementation (8 samples × 30 frames) on the optimized build. Four runs gave:
+
+| Metric | Before median (run range) | After median (run range) | Change |
+| --- | ---: | ---: | ---: |
+| Full 320×180 upload (begin + chunks + end) | 1.24 ms (1.23–1.25 ms) | 1.13 ms (1.12–1.17 ms) | about 9% lower |
+| Chunk loop only (7,200 calls per frame) | 0.71 ms (0.71–0.74 ms) | 0.62 ms (0.61–0.62 ms) | about 13% lower |
+
+The baseline-built page run in the same harness showed the same median
+direction (full upload 1.25 ms → 1.18 ms; chunk loop 0.74 ms → 0.63 ms), though
+one baseline run had overlapping full-upload ranges, so the gain is modest and
+browser-dependent. During local playback the optimized page averaged 3.84–4.40
+ms capture + upload + commit per frame with a 7.9–9.0 ms worst sample. These are
+local diagnostics, not CI thresholds; the 25 ms smoke gate and the exact-pixel
+probe are CI checks.
+
 ### Running it locally
 
 ```sh
