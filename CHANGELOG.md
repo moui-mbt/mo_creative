@@ -142,6 +142,27 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Browser host export and runtime input handling now fail closed on invalid
+  transitions and values. `createWebmRecorder` clamps finite `fps` to `1..120`
+  and falls back to `30` for non-finite values; `stop()` rejects when
+  `recorder.stop()` throws, treats `MediaRecorder` errors as failed recordings
+  without downloading partial chunks, and `dispose()` is idempotent and
+  terminal—removing recorder listeners and capture tracks, rejecting pending
+  `stop()` promises, and suppressing queued final events so `pagehide` cannot
+  trigger a partial WebM download or leave a promise unsettled. The shared
+  Canvas2D runtime ignores invalid Unicode scalar values in `text_append`,
+  normalizes non-finite color channels to `0` instead of retaining stale
+  Canvas2D fill styles, uses the `1px` fallback for non-finite font sizes,
+  requires finite positive geometry for `draw_image`, and returns `null` from
+  `localPoint` for zero, negative, or non-finite canvas rectangles or client
+  coordinates so invalid pointerdowns are not captured and `NaN` is not
+  forwarded to MoonBit. `window.__moCreativeRuntime.localPoint` exposes the
+  mapping probe. Browser smoke adds deterministic fake-`MediaRecorder` probes
+  for normal stop/download, repeated recording chunk reset, fps clamping,
+  error/stop-throw recovery, disposal during active and pending stops, and
+  unsupported states, plus shared-runtime text, color, tint, `draw_image`, and
+  pointer-boundary probes. No MoonBit package symbol, `.mbti`, showcase URL,
+  state key, or Toy ABI changed.
 - `loadImageRgba` now applies an 8 MiB compressed-image budget before decoding
   and preserves the fetched Content-Type on the decoded Blob. Existing callers
   that need larger compressed images must pass `maxImageBytes` explicitly; the

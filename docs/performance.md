@@ -263,6 +263,28 @@ nine pixels across chunk boundaries and the final pixel against the expected
 pattern. This keeps the real 28,800-chunk path covered alongside the negative
 ABI checks.
 
+### 2026-12-20 host export and input boundary checks
+
+The frame-player smoke scenario also imports `export-tools.js` and injects a
+fake `MediaRecorder` to exercise recorder transitions without depending on the
+CI browser encoder. It verifies `fps` clamping (`Infinity`→30, `999`→120,
+`0`→1), chunk reset between recordings, stop bytes and download filenames,
+idle and pending-stop rejection, recorder-error and throwing-`stop()` recovery
+with no partial download, terminal idempotent disposal during active and
+pending recordings, and explicit unsupported reasons.
+
+The shared runtime probe uses `window.__moCreativeRuntime.imports` and the
+additive `window.__moCreativeRuntime.localPoint` mapping. It verifies that
+invalid Unicode code points (out-of-range values, surrogates, fractional and
+non-finite numbers) are ignored without throwing, valid code points still
+measure, non-finite font sizes use the 1px fallback, non-finite color channels
+normalize to `0` instead of retaining stale fill styles, non-finite tint
+channels do not inherit a previous tint, non-finite `draw_image` geometry paints
+nothing, and `localPoint` returns `null` for zero, negative, or non-finite
+canvas rectangles and client coordinates. A synthetic `pointerdown` on a
+zero-size canvas must not be captured or call `preventDefault`, while a valid
+pointerdown still consumes the event.
+
 ### Running it locally
 
 ```sh

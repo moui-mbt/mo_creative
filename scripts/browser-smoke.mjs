@@ -110,6 +110,19 @@ function fail(message) {
   throw new Error(message);
 }
 
+function bytesEqual(actual, expected) {
+  return (
+    actual.length === expected.length &&
+    expected.every((value, index) => actual[index] === value)
+  );
+}
+
+function repeatPixel(pixel, count) {
+  return Array.from({ length: count }, () => pixel).flat();
+}
+
+const backgroundPixel = [255, 0, 255, 255];
+
 const gameHintEntryIds = new Set([
   "moon-runner",
   "star-merge",
@@ -756,6 +769,864 @@ async function inspectFramePlayer(page, label) {
     );
   }
   return { ...ui, resize };
+}
+
+async function inspectExportTools(page, label) {
+  const probe = await page.evaluate(async () => {
+    const tools = await import(new URL("./export-tools.js", location.href).href);
+    const { createWebmRecorder, inspectExportSupport } = tools;
+    const originalMediaRecorder = window.MediaRecorder;
+    const originalAnchorClick = HTMLAnchorElement.prototype.click;
+    const downloads = [];
+    HTMLAnchorElement.prototype.click = function () {
+      downloads.push(this.download);
+    };
+
+    class FakeMediaRecorder extends EventTarget {
+      static supportedType = "video/webm;codecs=vp9";
+      static instances = [];
+      static isTypeSupported(type) {
+        return type === FakeMediaRecorder.supportedType;
+      }
+      constructor(stream, options = {}) {
+        super();
+        FakeMediaRecorder.instances.push(this);
+        this.stream = stream;
+        this.mimeType = options.mimeType ?? "";
+        this.state = "inactive";
+        this.startedTimes = [];
+        this.stopCalls = 0;
+        this.throwOnStop = false;
+      }
+      start(timeslice) {
+        if (this.state !== "inactive") {
+          throw new DOMException("already started", "InvalidStateError");
+        }
+        this.state = "recording";
+        this.startedTimes.push(timeslice);
+      }
+      stop() {
+        this.stopCalls += 1;
+        if (this.throwOnStop) {
+          throw new DOMException("stop failed", "InvalidStateError");
+        }
+        if (this.state === "inactive") {
+          throw new DOMException("not active", "InvalidStateError");
+        }
+        this.state = "inactive";
+      }
+      emitData(bytes) {
+        const event = new Event("dataavailable");
+        event.data = new Blob([new Uint8Array(bytes)], {
+          type: this.mimeType || "video/webm",
+        });
+        this.dispatchEvent(event);
+      }
+      emitStop(bytes = []) {
+        if (bytes.length > 0) {
+          this.emitData(bytes);
+        }
+        this.dispatchEvent(new Event("stop"));
+      }
+      emitError(message) {
+        const event = new Event("error");
+        event.error = new Error(message);
+        this.dispatchEvent(event);
+      }
+    }
+
+    const makeCanvas = () => {
+      const rates = [];
+      const track = {
+        stops: 0,
+        stop() {
+          this.stops += 1;
+        },
+      };
+      return {
+        canvas: {
+          toBlob(callback) {
+            callback(new Blob(["png"], { type: "image/png" }));
+          },
+          captureStream(fps) {
+            rates.push(fps);
+            return { getTracks: () => [track] };
+          },
+        },
+        rates,
+        track,
+      };
+    };
+    const outcome = async promise => {
+      try {
+        return { ok: true, value: await promise };
+      } catch (error) {
+        return { ok: false, message: error?.message ?? String(error) };
+      }
+    };
+
+    try {
+      FakeMediaRecorder.supportedType = "video/webm;codecs=vp9";
+      window.MediaRecorder = FakeMediaRecorder;
+
+      const support = inspectExportSupport(makeCanvas().canvas);
+      const canvasA = makeCanvas();
+      const recorderA = createWebmRecorder(canvasA.canvas, {
+        fps: Infinity,
+        filename: "probe-a.webm",
+      });
+      recorderA.start();
+      const fakeA = FakeMediaRecorder.instances.at(-1);
+      fakeA.emitData([1, 2, 3]);
+      const pendingA = recorderA.stop();
+      fakeA.emitData([4, 5]);
+      fakeA.emitStop();
+      const resultA = await pendingA;
+      recorderA.start();
+      fakeA.emitData([9]);
+      const pendingB = recorderA.stop();
+      fakeA.emitStop();
+      const resultB = await pendingB;
+      const idleStop = await outcome(recorderA.stop());
+
+      const canvasB = makeCanvas();
+      const recorderB = createWebmRecorder(canvasB.canvas, { fps: 999 });
+      recorderB.start();
+      const canvasC = makeCanvas();
+      const recorderC = createWebmRecorder(canvasC.canvas, { fps: 0 });
+      recorderC.start();
+
+      const canvasD = makeCanvas();
+      const recorderD = createWebmRecorder(canvasD.canvas, {
+        filename: "probe-dispose.webm",
+      });
+      recorderD.start();
+      const fakeD = FakeMediaRecorder.instances.at(-1);
+      fakeD.emitData([1, 2]);
+      const downloadsBeforeDispose = downloads.length;
+      recorderD.dispose();
+      recorderD.dispose();
+      const fakeDStateAfterDispose = recorderD.state;
+      const fakeDStopCallsAfterDispose = fakeD.stopCalls;
+      fakeD.emitData([3]);
+      fakeD.emitStop([4]);
+      const downloadsAfterDispose = downloads.length;
+      const disposeTrackStops = canvasD.track.stops;
+      let startAfterDispose = "";
+      try {
+        recorderD.start();
+      } catch (error) {
+        startAfterDispose = error?.message ?? String(error);
+      }
+      const stopAfterDispose = await outcome(recorderD.stop());
+
+      const canvasE = makeCanvas();
+      const recorderE = createWebmRecorder(canvasE.canvas, {
+        filename: "probe-pending-dispose.webm",
+      });
+      recorderE.start();
+      const fakeE = FakeMediaRecorder.instances.at(-1);
+      fakeE.emitData([7]);
+      const pendingE = recorderE.stop();
+      const downloadsBeforePendingDispose = downloads.length;
+      recorderE.dispose();
+      fakeE.emitData([8]);
+      fakeE.emitStop();
+      const pendingDisposeOutcome = await outcome(pendingE);
+      const downloadsAfterPendingDispose = downloads.length;
+
+      const canvasF = makeCanvas();
+      const recorderF = createWebmRecorder(canvasF.canvas, {
+        filename: "probe-error.webm",
+      });
+      recorderF.start();
+      const fakeF = FakeMediaRecorder.instances.at(-1);
+      fakeF.emitData([5]);
+      const pendingF = recorderF.stop();
+      const downloadsBeforeError = downloads.length;
+      fakeF.emitError("recorder boom");
+      fakeF.emitStop([6]);
+      const errorOutcome = await outcome(pendingF);
+      const stopAfterError = await outcome(recorderF.stop());
+      const downloadsAfterError = downloads.length;
+      const errorTrackStops = canvasF.track.stops;
+
+      const canvasG = makeCanvas();
+      const recorderG = createWebmRecorder(canvasG.canvas, {
+        filename: "probe-stop-throw.webm",
+      });
+      recorderG.start();
+      const fakeG = FakeMediaRecorder.instances.at(-1);
+      const downloadsBeforeThrow = downloads.length;
+      fakeG.throwOnStop = true;
+      const pendingG = recorderG.stop();
+      const throwOutcome = await outcome(pendingG);
+      const throwTrackStops = canvasG.track.stops;
+      recorderG.start();
+      const fakeGRetry = FakeMediaRecorder.instances.at(-1);
+      fakeGRetry.emitData([4]);
+      const retryPending = recorderG.stop();
+      fakeGRetry.emitStop();
+      const retryResult = await retryPending;
+      const downloadsAfterRetry = downloads.length;
+
+      FakeMediaRecorder.supportedType = "";
+      const canvasH = makeCanvas();
+      const unsupported = createWebmRecorder(canvasH.canvas, {
+        filename: "never.webm",
+      });
+      unsupported.start();
+      const unsupportedStop = await outcome(unsupported.stop());
+      unsupported.dispose();
+
+      return {
+        supported: support.webm,
+        mimeType: support.mimeType,
+        supportReason: support.reason,
+        supportedRecorder: recorderA.supported && recorderA.mimeType,
+        fpsInfinity: canvasA.rates[0],
+        fpsHuge: canvasB.rates[0],
+        fpsZero: canvasC.rates[0],
+        firstResult: resultA,
+        secondResult: resultB,
+        downloadFiles: downloads,
+        idleStop,
+        dispose: {
+          stateBeforeEvents: fakeDStateAfterDispose,
+          stopCallsBeforeEvents: fakeDStopCallsAfterDispose,
+          stopCallsAfterEvents: fakeD.stopCalls,
+          downloadsBefore: downloadsBeforeDispose,
+          downloadsAfter: downloadsAfterDispose,
+          trackStops: disposeTrackStops,
+          startError: startAfterDispose,
+          stopOutcome: stopAfterDispose,
+        },
+        pendingDispose: {
+          pendingOutcome: pendingDisposeOutcome,
+          downloadsBefore: downloadsBeforePendingDispose,
+          downloadsAfter: downloadsAfterPendingDispose,
+          trackStops: canvasE.track.stops,
+        },
+        error: {
+          pendingOutcome: errorOutcome,
+          stopOutcome: stopAfterError,
+          downloadsBefore: downloadsBeforeError,
+          downloadsAfter: downloadsAfterError,
+          trackStops: errorTrackStops,
+        },
+        stopThrow: {
+          pendingOutcome: throwOutcome,
+          trackStops: throwTrackStops,
+          downloadsBefore: downloadsBeforeThrow,
+          downloadsAfterRetry,
+          retryResult,
+        },
+        unsupported: {
+          supported: unsupported.supported,
+          reason: unsupported.reason,
+          captureCalls: canvasH.rates.length,
+          stopOutcome: unsupportedStop,
+        },
+      };
+    } finally {
+      window.MediaRecorder = originalMediaRecorder;
+      HTMLAnchorElement.prototype.click = originalAnchorClick;
+    }
+  });
+  if (!probe.supported || probe.mimeType !== "video/webm;codecs=vp9") {
+    fail(
+      `${label}: export-tools did not prefer VP9 WebM with injected MediaRecorder`,
+    );
+  }
+  if (probe.supportedRecorder !== "video/webm;codecs=vp9") {
+    fail(`${label}: createWebmRecorder did not expose its supported MIME type`);
+  }
+  if (probe.fpsInfinity !== 30 || probe.fpsHuge !== 120 || probe.fpsZero !== 1) {
+    fail(
+      `${label}: recorder fps sanitization failed: ` +
+        JSON.stringify({
+          infinity: probe.fpsInfinity,
+          huge: probe.fpsHuge,
+          zero: probe.fpsZero,
+        }),
+    );
+  }
+  if (
+    !probe.firstResult ||
+    probe.firstResult.bytes !== 5 ||
+    probe.firstResult.mimeType !== "video/webm;codecs=vp9"
+  ) {
+    fail(
+      `${label}: normal WebM stop did not resolve the final chunk set: ` +
+        JSON.stringify(probe.firstResult),
+    );
+  }
+  if (!probe.secondResult || probe.secondResult.bytes !== 1) {
+    fail(
+      `${label}: repeated WebM recording retained prior chunks: ` +
+        JSON.stringify(probe.secondResult),
+    );
+  }
+  if (
+    probe.downloadFiles.length !== 3 ||
+    probe.downloadFiles[0] !== "probe-a.webm" ||
+    probe.downloadFiles[1] !== "probe-a.webm" ||
+    probe.downloadFiles[2] !== "probe-stop-throw.webm"
+  ) {
+    fail(
+      `${label}: recorder downloaded unexpected files: ` +
+        JSON.stringify(probe.downloadFiles),
+    );
+  }
+  if (probe.idleStop.ok || !probe.idleStop.message.includes("No WebM recording is active")) {
+    fail(`${label}: stopping an idle recorder did not reject: ${JSON.stringify(probe.idleStop)}`);
+  }
+  if (
+    probe.dispose.stateBeforeEvents !== "inactive" ||
+    probe.dispose.stopCallsBeforeEvents !== 1 ||
+    probe.dispose.stopCallsAfterEvents !== 1 ||
+    probe.dispose.downloadsBefore !== probe.dispose.downloadsAfter ||
+    probe.dispose.trackStops !== 1 ||
+    !probe.dispose.startError.includes("disposed") ||
+    probe.dispose.stopOutcome.ok ||
+    !probe.dispose.stopOutcome.message.includes("disposed")
+  ) {
+    fail(
+      `${label}: dispose during recording did not fail closed: ` +
+        JSON.stringify(probe.dispose),
+    );
+  }
+  if (
+    probe.pendingDispose.pendingOutcome.ok ||
+    probe.pendingDispose.downloadsBefore !== probe.pendingDispose.downloadsAfter ||
+    probe.pendingDispose.trackStops !== 1 ||
+    !probe.pendingDispose.pendingOutcome.message.includes("disposed")
+  ) {
+    fail(
+      `${label}: dispose with a pending stop did not reject without downloading: ` +
+        JSON.stringify(probe.pendingDispose),
+    );
+  }
+  if (
+    probe.error.pendingOutcome.ok ||
+    probe.error.pendingOutcome.message !== "recorder boom" ||
+    probe.error.stopOutcome.ok ||
+    probe.error.stopOutcome.message !== "recorder boom" ||
+    probe.error.downloadsBefore !== probe.error.downloadsAfter ||
+    probe.error.trackStops !== 1
+  ) {
+    fail(
+      `${label}: MediaRecorder error handling leaked a partial download: ` +
+        JSON.stringify(probe.error),
+    );
+  }
+  if (
+    probe.stopThrow.pendingOutcome.ok ||
+    probe.stopThrow.pendingOutcome.message !== "stop failed" ||
+    probe.stopThrow.trackStops !== 1 ||
+    probe.stopThrow.downloadsBefore !== 2 ||
+    probe.stopThrow.downloadsAfterRetry !== 3 ||
+    !probe.stopThrow.retryResult ||
+    probe.stopThrow.retryResult.bytes !== 1
+  ) {
+    fail(
+      `${label}: a throwing recorder.stop could not be retried safely: ` +
+        JSON.stringify(probe.stopThrow),
+    );
+  }
+  if (
+    probe.unsupported.supported ||
+    !probe.unsupported.reason ||
+    probe.unsupported.captureCalls !== 0 ||
+    probe.unsupported.stopOutcome.ok ||
+    probe.unsupported.stopOutcome.message !== probe.unsupported.reason
+  ) {
+    fail(
+      `${label}: unsupported WebM state did not stay explicit: ` +
+        JSON.stringify(probe.unsupported),
+    );
+  }
+  return {
+    supportedMimeType: probe.mimeType,
+    downloads: probe.downloadFiles,
+    disposalCases: 3,
+    fpsCases: 3,
+  };
+}
+
+async function inspectRuntimeHostInputs(page, label) {
+  const result = await page.evaluate(() => {
+    const runtime = window.__moCreativeRuntime;
+    const imports = runtime?.imports;
+    const ctx = runtime?.ctx;
+    const canvas = runtime?.canvas;
+    if (!runtime || !imports || !ctx || !canvas) {
+      return { available: false };
+    }
+    const pack = (r, g, b, a) => r | (g << 8) | (b << 16) | (a << 24);
+    const bytesEqual = (actual, expected) =>
+      actual.length === expected.length &&
+      expected.every((value, index) => actual[index] === value);
+    const repeatPixel = (pixel, count) =>
+      Array.from({ length: count }, () => pixel).flat();
+    const backgroundPixel = [255, 0, 255, 255];
+    const runCanvasProbe = (width, height, paint) => {
+      const saved = ctx.getImageData(0, 0, width, height);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "#ff00ff";
+      ctx.fillRect(0, 0, width, height);
+      let error = null;
+      try {
+        paint();
+      } catch (caught) {
+        error = caught?.message ?? String(caught);
+      }
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      ctx.restore();
+      ctx.putImageData(saved, 0, 0);
+      return { pixels, error };
+    };
+
+    const textHandle = imports.begin_text();
+    const invalidCodePoints = [
+      0x110000,
+      -1,
+      0xd800,
+      0xdbff,
+      0xdc00,
+      0xdfff,
+      1.5,
+      NaN,
+      Infinity,
+      -Infinity,
+      "A",
+    ];
+    const invalidCodePointOutcomes = invalidCodePoints.map(codePoint => {
+      try {
+        imports.text_append(textHandle, codePoint);
+        return { value: String(codePoint), threw: false };
+      } catch (error) {
+        return {
+          value: String(codePoint),
+          threw: true,
+          message: error?.message ?? String(error),
+        };
+      }
+    });
+    let invalidHandleTextThrew = false;
+    try {
+      imports.text_append(999999999, 65);
+    } catch {
+      invalidHandleTextThrew = true;
+    }
+    const invalidOnlyWidth = imports.measure_text(
+      textHandle,
+      16,
+      400,
+      0,
+      0,
+      0,
+      0,
+    );
+    let validTextThrew = false;
+    try {
+      imports.text_append(textHandle, 65);
+      imports.text_append(textHandle, 0x4e2d);
+      imports.text_append(textHandle, 0x1f600);
+    } catch {
+      validTextThrew = true;
+    }
+    const validWidth = imports.measure_text(
+      textHandle,
+      16,
+      400,
+      0,
+      0,
+      0,
+      0,
+    );
+    const infinitySizeWidth = imports.measure_text(
+      textHandle,
+      Infinity,
+      400,
+      0,
+      0,
+      0,
+      0,
+    );
+    const unitSizeWidth = imports.measure_text(
+      textHandle,
+      1,
+      400,
+      0,
+      0,
+      0,
+      0,
+    );
+    const nanSizeWidth = imports.measure_text(
+      textHandle,
+      NaN,
+      400,
+      0,
+      0,
+      0,
+      0,
+    );
+    imports.end_text(textHandle);
+
+    const invalidColor = runCanvasProbe(2, 2, () => {
+      imports.fill_rect(0, 0, 2, 2, NaN, Infinity, -Infinity, 1);
+    });
+    const finiteColor = runCanvasProbe(2, 2, () => {
+      imports.fill_rect(0, 0, 2, 2, 2, 0.5, -1, 1);
+    });
+
+    const whiteWord = pack(255, 255, 255, 255);
+    const whiteHandle = imports.begin_image(2, 2);
+    imports.image_chunk(
+      whiteHandle,
+      0,
+      whiteWord,
+      whiteWord,
+      whiteWord,
+      whiteWord,
+      whiteWord,
+      whiteWord,
+      whiteWord,
+      whiteWord,
+    );
+    const invalidGeometryCases = [
+      [NaN, 0, 2, 2],
+      [0, Infinity, 2, 2],
+      [0, 0, NaN, 2],
+      [0, 0, 2, Infinity],
+      [0, 0, Infinity, 2],
+      [0, 0, 2, NaN],
+    ];
+    const invalidGeometry = runCanvasProbe(2, 2, () => {
+      for (const [x, y, width, height] of invalidGeometryCases) {
+        imports.draw_image(
+          whiteHandle,
+          x,
+          y,
+          width,
+          height,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+        );
+      }
+    });
+    const redTint = runCanvasProbe(2, 2, () => {
+      imports.draw_image(whiteHandle, 0, 0, 2, 2, 1, 1, 1, 0, 0, 1);
+    });
+    const invalidTint = runCanvasProbe(2, 2, () => {
+      imports.draw_image(
+        whiteHandle,
+        0,
+        0,
+        2,
+        2,
+        1,
+        1,
+        NaN,
+        Infinity,
+        -Infinity,
+        1,
+      );
+    });
+    imports.end_image(whiteHandle);
+
+    const localPointAvailable = typeof runtime.localPoint === "function";
+    const setRect = rect => {
+      canvas.getBoundingClientRect = () => rect;
+    };
+    const fullRect = { left: 0, top: 0, width: 960, height: 540 };
+    setRect(fullRect);
+    const pointResults = {
+      origin: runtime.localPoint({ clientX: 0, clientY: 0 }),
+      center: runtime.localPoint({ clientX: 480, clientY: 270 }),
+      corner: runtime.localPoint({ clientX: 960, clientY: 540 }),
+      outside: runtime.localPoint({ clientX: -96, clientY: -54 }),
+      nanClientX: runtime.localPoint({ clientX: NaN, clientY: 0 }),
+      infiniteClientY: runtime.localPoint({ clientX: 0, clientY: Infinity }),
+      missingEvent: runtime.localPoint(undefined),
+    };
+    const invalidRects = {
+      zeroWidth: { left: 0, top: 0, width: 0, height: 540 },
+      zeroHeight: { left: 0, top: 0, width: 960, height: 0 },
+      negativeWidth: { left: 0, top: 0, width: -960, height: 540 },
+      negativeHeight: { left: 0, top: 0, width: 960, height: -540 },
+      nanWidth: { left: 0, top: 0, width: NaN, height: 540 },
+      infiniteHeight: { left: 0, top: 0, width: 960, height: Infinity },
+      nanLeft: { left: NaN, top: 0, width: 960, height: 540 },
+      infiniteTop: { left: 0, top: Infinity, width: 960, height: 540 },
+      missingRect: null,
+    };
+    const invalidRectPointResults = {};
+    for (const [name, rect] of Object.entries(invalidRects)) {
+      setRect(rect);
+      invalidRectPointResults[name] = runtime.localPoint({
+        clientX: 480,
+        clientY: 270,
+      });
+    }
+
+    setRect({ left: 0, top: 0, width: 0, height: 540 });
+    const invalidPointerDownNotPrevented = canvas.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        pointerId: 77,
+        isPrimary: true,
+        button: 0,
+        clientX: 480,
+        clientY: 270,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent("pointerup", {
+        pointerId: 77,
+        isPrimary: true,
+        clientX: 480,
+        clientY: 270,
+        bubbles: true,
+      }),
+    );
+    setRect(fullRect);
+    const validPointerDownPrevented = !canvas.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        pointerId: 78,
+        isPrimary: true,
+        button: 0,
+        clientX: 480,
+        clientY: 270,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    window.dispatchEvent(
+      new PointerEvent("pointerup", {
+        pointerId: 78,
+        isPrimary: true,
+        clientX: 480,
+        clientY: 270,
+        bubbles: true,
+      }),
+    );
+    delete canvas.getBoundingClientRect;
+    const restoredRect = canvas.getBoundingClientRect();
+    const restoredPoint = runtime.localPoint({
+      clientX: restoredRect.left + restoredRect.width / 2,
+      clientY: restoredRect.top + restoredRect.height / 2,
+    });
+
+    return {
+      available: true,
+      text: {
+        invalidCodePointOutcomes,
+        invalidHandleTextThrew,
+        invalidOnlyWidth,
+        validTextThrew,
+        validWidth,
+        infinitySizeWidth,
+        unitSizeWidth,
+        nanSizeWidth,
+      },
+      colors: {
+        invalidColorPixels: Array.from(invalidColor.pixels),
+        invalidColorError: invalidColor.error,
+        finiteColorPixels: Array.from(finiteColor.pixels),
+        finiteColorError: finiteColor.error,
+      },
+      draw: {
+        invalidGeometryPixels: Array.from(invalidGeometry.pixels),
+        invalidGeometryError: invalidGeometry.error,
+        redTintPixels: Array.from(redTint.pixels),
+        redTintError: redTint.error,
+        invalidTintPixels: Array.from(invalidTint.pixels),
+        invalidTintError: invalidTint.error,
+      },
+      localPoint: {
+        available: localPointAvailable,
+        points: pointResults,
+        invalidRectPoints: invalidRectPointResults,
+        invalidPointerDownNotPrevented,
+        validPointerDownPrevented,
+        restoredRect: {
+          width: restoredRect.width,
+          height: restoredRect.height,
+        },
+        restoredPoint,
+      },
+    };
+  });
+  if (!result.available) {
+    fail(`${label}: shared runtime host imports are unavailable`);
+  }
+  const text = result.text;
+  const throwingCodePoints = text.invalidCodePointOutcomes.filter(
+    outcome => outcome.threw,
+  );
+  if (throwingCodePoints.length > 0) {
+    fail(
+      `${label}: text_append threw for invalid Unicode code points: ` +
+        JSON.stringify(throwingCodePoints),
+    );
+  }
+  if (text.invalidHandleTextThrew) {
+    fail(`${label}: text_append threw for an invalid handle`);
+  }
+  if (text.invalidOnlyWidth !== 0) {
+    fail(
+      `${label}: invalid Unicode code points changed the measured text: ${text.invalidOnlyWidth}`,
+    );
+  }
+  if (
+    text.validTextThrew ||
+    !Number.isFinite(text.validWidth) ||
+    text.validWidth <= 0
+  ) {
+    fail(
+      `${label}: valid Unicode text did not measure: ` +
+        JSON.stringify({
+          threw: text.validTextThrew,
+          width: text.validWidth,
+        }),
+    );
+  }
+  if (
+    !Number.isFinite(text.infinitySizeWidth) ||
+    Math.abs(text.infinitySizeWidth - text.unitSizeWidth) > 0.01 ||
+    !Number.isFinite(text.nanSizeWidth) ||
+    Math.abs(text.nanSizeWidth - text.unitSizeWidth) > 0.01
+  ) {
+    fail(
+      `${label}: non-finite font sizes did not use the 1px fallback: ` +
+        JSON.stringify({
+          infinity: text.infinitySizeWidth,
+          nan: text.nanSizeWidth,
+          unit: text.unitSizeWidth,
+        }),
+    );
+  }
+  const backgroundPixels = repeatPixel(backgroundPixel, 4);
+  const colors = result.colors;
+  if (
+    colors.invalidColorError !== null ||
+    !bytesEqual(colors.invalidColorPixels, repeatPixel([0, 0, 0, 255], 4))
+  ) {
+    fail(
+      `${label}: non-finite color channels did not normalize to black: ` +
+        JSON.stringify(colors),
+    );
+  }
+  if (
+    colors.finiteColorError !== null ||
+    !bytesEqual(colors.finiteColorPixels, repeatPixel([255, 128, 0, 255], 4))
+  ) {
+    fail(
+      `${label}: finite color channels changed their rendered pixels: ` +
+        JSON.stringify(colors),
+    );
+  }
+  const draw = result.draw;
+  if (
+    draw.invalidGeometryError !== null ||
+    !bytesEqual(draw.invalidGeometryPixels, backgroundPixels)
+  ) {
+    fail(
+      `${label}: draw_image with non-finite geometry painted pixels: ` +
+        JSON.stringify(draw),
+    );
+  }
+  if (
+    draw.redTintError !== null ||
+    !bytesEqual(draw.redTintPixels, repeatPixel([255, 0, 0, 255], 4)) ||
+    draw.invalidTintError !== null ||
+    !bytesEqual(draw.invalidTintPixels, repeatPixel([0, 0, 0, 255], 4))
+  ) {
+    fail(
+      `${label}: non-finite tint channels did not normalize to black: ` +
+        JSON.stringify(draw),
+    );
+  }
+  const local = result.localPoint;
+  if (!local.available) {
+    fail(`${label}: shared runtime did not expose its localPoint probe`);
+  }
+  const expectedPoints = [
+    ["origin", [0, 0]],
+    ["center", [480, 270]],
+    ["corner", [960, 540]],
+    ["outside", [-96, -54]],
+  ];
+  for (const [name, expected] of expectedPoints) {
+    const actual = local.points[name];
+    if (
+      !Array.isArray(actual) ||
+      !Number.isFinite(actual[0]) ||
+      !Number.isFinite(actual[1]) ||
+      Math.abs(actual[0] - expected[0]) > 0.01 ||
+      Math.abs(actual[1] - expected[1]) > 0.01
+    ) {
+      fail(
+        `${label}: localPoint mapping for ${name} was ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`,
+      );
+    }
+  }
+  for (const name of ["nanClientX", "infiniteClientY", "missingEvent"]) {
+    if (local.points[name] !== null) {
+      fail(
+        `${label}: localPoint accepted invalid client coordinates (${name}: ${JSON.stringify(local.points[name])})`,
+      );
+    }
+  }
+  for (const [name, value] of Object.entries(local.invalidRectPoints)) {
+    if (value !== null) {
+      fail(
+        `${label}: localPoint accepted invalid canvas rect ${name}: ${JSON.stringify(value)}`,
+      );
+    }
+  }
+  if (!local.invalidPointerDownNotPrevented) {
+    fail(
+      `${label}: pointerdown on a zero-size canvas was captured or prevented`,
+    );
+  }
+  if (!local.validPointerDownPrevented) {
+    fail(`${label}: pointerdown on a valid canvas was not handled`);
+  }
+  if (
+    !Number.isFinite(local.restoredRect.width) ||
+    !Number.isFinite(local.restoredRect.height) ||
+    local.restoredRect.width <= 0 ||
+    local.restoredRect.height <= 0 ||
+    !Array.isArray(local.restoredPoint) ||
+    !Number.isFinite(local.restoredPoint[0]) ||
+    !Number.isFinite(local.restoredPoint[1])
+  ) {
+    fail(
+      `${label}: restoring getBoundingClientRect broke pointer mapping: ` +
+        JSON.stringify({
+          rect: local.restoredRect,
+          point: local.restoredPoint,
+        }),
+    );
+  }
+  return {
+    invalidCodePoints: text.invalidCodePointOutcomes.length,
+    invalidRectsRejected: Object.keys(local.invalidRectPoints).length,
+    colorChannelsNormalized: true,
+    tintChannelsNormalized: true,
+  };
 }
 
 async function inspectVideoPlayer(page, label) {
@@ -5267,6 +6138,14 @@ window.toy = {
         );
         const frameUi =
           entry.id === "frame-player" ? await inspectFramePlayer(page, entry.title) : undefined;
+        const exportTools =
+          entry.id === "frame-player"
+            ? await inspectExportTools(page, entry.title)
+            : undefined;
+        const runtimeHostInputs =
+          entry.id === "frame-player"
+            ? await inspectRuntimeHostInputs(page, entry.title)
+            : undefined;
         const videoUi =
           entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
         const imageUi =
@@ -5304,6 +6183,8 @@ window.toy = {
           ...metrics,
           lifecycle,
           ...(frameUi ? { framePlayer: frameUi } : {}),
+          ...(exportTools ? { exportTools } : {}),
+          ...(runtimeHostInputs ? { runtimeHostInputs } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),

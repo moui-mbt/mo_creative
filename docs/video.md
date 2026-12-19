@@ -233,7 +233,18 @@ The helper uses `canvas.captureStream(fps)` plus `MediaRecorder`, preferring
 VP9 WebM, then VP8 WebM, then plain WebM. It reports unsupported environments
 with a readable reason, rejects empty output, and does not silently fail. Both
 the frame player and video player disable their WebM button and show the reason
-when support is missing.
+when support is missing. `fps` is clamped to `1..120` and non-finite values
+fall back to `30`. `stop()` resolves with `{ bytes, mimeType }` after triggering
+the download; it rejects when no recording is active, when output is empty, when
+`recorder.stop()` throws, or when the recorder emits an error. Recorder errors
+discard accumulated chunks and never download a partial file. `start()` refuses
+a new recording while a previous `stop()` is still pending. `dispose()` is
+idempotent and terminal: it removes recorder listeners, stops capture tracks,
+rejects any pending `stop()`, and suppresses the queued final
+`dataavailable`/`stop` events so `pagehide` cannot trigger a partial WebM
+download. After disposal, `start()` throws and `stop()` rejects with a disposed
+error. A failed recorder is torn down so the next `start()` creates a fresh
+stream.
 
 ## Browser compatibility and testing
 
@@ -246,7 +257,13 @@ when support is missing.
   advances `currentTime`, that seeking reaches the requested time, that the
   loop toggle works, and that export controls exist. It checks capability
   detection and control state, not whether a particular CI browser produces a
-  stable recording. Actual recording remains a manual/browser-dependent step.
+  stable recording. The frame-player scenario also injects a fake
+  `MediaRecorder` to probe the export helper deterministically: fps
+  sanitization, chunk reset across recordings, stop result bytes, pending/idle
+  stop rejection, recorder error and throwing `stop()` recovery, idempotent
+  terminal disposal during active and pending recordings without partial
+  downloads, and explicit unsupported reasons. Actual recording remains a
+  manual/browser-dependent step.
 - Performance smoke measures the video player with the same CI floor as other
   entries. Frame uploads follow the decoded video cadence, so the player may
   report about 30 FPS in headless Chromium rather than 60 FPS.

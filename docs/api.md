@@ -299,6 +299,16 @@ drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
 writes the live region, and handles page lifecycle. Game rules and coordinate
 hit testing stay in MoonBit.
 
+The shared runtime fails closed on invalid host inputs: `text_append` ignores
+non-integer, out-of-range, or surrogate Unicode values instead of throwing;
+non-finite color channels normalize to `0` instead of retaining a stale
+Canvas2D style; non-finite font sizes use the `1px` fallback; `draw_image`
+requires finite coordinates and positive finite dimensions; and pointer mapping
+returns `null` for zero, negative, or non-finite canvas rectangles or client
+coordinates, skipping capture and forwarding instead of sending `NaN` into
+MoonBit. `window.__moCreativeRuntime.localPoint` exposes that mapping to browser
+diagnostics.
+
 `examples/browser_canvas` is wasm-gc-only because its surface delegates to
 JavaScript imports. Its focused test checks that `new()` keeps 960×540 and that
 `new_sized` clamps explicit dimensions; the browser smoke exercises
