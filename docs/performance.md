@@ -70,8 +70,8 @@ GPU memory, or device memory. A browser that does not expose
 `performance.memory` is recorded as unavailable rather than being given
 invented data; the CDP heap sample remains the primary source.
 
-The 2026-12-19 home baseline was 156,326 decoded bytes across 8 requests:
-43,122 B of documents, 32,568 B of stylesheets, 36,541 B of scripts, and 44,095
+The 2026-12-19 home baseline was 158,673 decoded bytes across 8 requests:
+43,122 B of documents, 34,020 B of stylesheets, 37,436 B of scripts, and 44,095
 B of wasm fetched by the Generative Orbit hero. No poster image was requested
 before scroll. The 240 KiB ceiling leaves room for small improvements while
 catching accidental eager images or new runtime dependencies.
