@@ -448,6 +448,17 @@ policies are respected. It reads `muted` and an optional numeric `music_level`
 (`kind`, `started`, `level`, `gain`) as a browser diagnostic. Missing Web Audio
 or blocked autoplay leaves the score silent without failing the frame loop.
 
+Two optional page-chrome bindings are also opt-in. A `[data-command-deck]`
+toolbar containing `button[data-command]` elements forwards each clicked
+integer to the Toy's optional `runtime_command` export. Buttons with
+`data-screens` are shown only while the published game state's `screen` matches
+one of the space-separated values; buttons without the attribute stay visible.
+Game semantics and legality remain on the MoonBit side. The host exposes
+`window.__moCreativeCommandDeck` (`commands`, `last`, `visible`) as a browser
+diagnostic. A `[data-fullscreen-toggle]` button toggles the document's
+Fullscreen API, keeps `aria-pressed` in sync, and hides itself when Fullscreen
+is unavailable.
+
 ## Host clock
 
 Import the generic host clock with an alias such as `@host`:
