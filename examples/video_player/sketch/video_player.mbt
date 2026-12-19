@@ -30,6 +30,7 @@ pub fn VideoPlayer::new() -> VideoPlayer {
 /// Replaces the displayed frame with a copied RGBA8 frame and records the
 /// browser media timestamp. Invalid dimensions or lengths raise
 /// `ImageError`; the previous frame and timestamp remain current on failure.
+/// Non-finite timestamps normalize to `0.0` and negative values clamp to `0.0`.
 pub fn VideoPlayer::set_frame(
   self : VideoPlayer,
   width : Int32,
@@ -42,7 +43,7 @@ pub fn VideoPlayer::set_frame(
   self.width_ = width
   self.height_ = height
   self.frame_count_ = self.frame_count_ + 1
-  self.media_time_ms_ = if media_time_ms.is_nan() {
+  self.media_time_ms_ = if media_time_ms.is_nan() || media_time_ms.is_inf() {
     0.0
   } else {
     media_time_ms.max(0.0)
@@ -52,12 +53,13 @@ pub fn VideoPlayer::set_frame(
 
 ///|
 /// Updates the media clock without replacing the frame, for pause/seek
-/// bookkeeping and test evidence.
+/// bookkeeping and test evidence. Non-finite timestamps normalize to `0.0`
+/// and negative values clamp to `0.0`.
 pub fn VideoPlayer::set_media_time(
   self : VideoPlayer,
   media_time_ms : Double,
 ) -> Unit {
-  self.media_time_ms_ = if media_time_ms.is_nan() {
+  self.media_time_ms_ = if media_time_ms.is_nan() || media_time_ms.is_inf() {
     0.0
   } else {
     media_time_ms.max(0.0)

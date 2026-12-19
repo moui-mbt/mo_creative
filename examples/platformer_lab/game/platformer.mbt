@@ -299,6 +299,9 @@ pub fn PlatformerGame::restart(self : PlatformerGame) -> Unit {
 
 ///|
 pub fn PlatformerGame::advance(self : PlatformerGame, now_ms : Double) -> Unit {
+  if !now_ms.is_finite() {
+    return
+  }
   let delta = if self.started { (now_ms - self.last_ms).max(0.0) } else { 0.0 }
   self.started = true
   self.last_ms = now_ms

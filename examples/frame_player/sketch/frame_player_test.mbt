@@ -59,3 +59,24 @@ test "playback state advances only while playing and respects speed" {
   player.set_pattern(3)
   assert_eq(player.pattern(), 3)
 }
+
+///|
+test "non-finite playback deltas and speeds are ignored" {
+  let player = FramePlayer::new()
+  player.set_speed(2.0)
+  player.advance(16.0)
+  let before = player.time_ms()
+  assert_true((before - 32.0).abs() < 1.0e-9)
+  player.advance(1.0 / 0.0)
+  player.advance(-1.0 / 0.0)
+  player.advance(0.0 / 0.0)
+  assert_true((player.time_ms() - before).abs() < 1.0e-9)
+  player.set_speed(1.0 / 0.0)
+  assert_true((player.speed() - 2.0).abs() < 1.0e-9)
+  player.set_speed(-1.0 / 0.0)
+  assert_true((player.speed() - 2.0).abs() < 1.0e-9)
+  player.set_speed(0.0 / 0.0)
+  assert_true((player.speed() - 2.0).abs() < 1.0e-9)
+  player.advance(10.0)
+  assert_true((player.time_ms() - 52.0).abs() < 1.0e-9)
+}

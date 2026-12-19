@@ -99,9 +99,10 @@ pub fn FramePlayer::speed(self : FramePlayer) -> Double {
 }
 
 ///|
-/// Playback-rate multiplier used by `advance`; clamped to `0.1..=4.0`.
+/// Playback-rate multiplier used by `advance`. Non-finite rates are ignored;
+/// finite values are clamped to `0.1..=4.0`.
 pub fn FramePlayer::set_speed(self : FramePlayer, speed : Double) -> Unit {
-  if speed.is_nan() {
+  if !speed.is_finite() {
     return
   }
   self.speed_ = speed.max(0.1).min(4.0)
@@ -115,8 +116,9 @@ pub fn FramePlayer::time_ms(self : FramePlayer) -> Double {
 ///|
 /// Advances playback time only while playing. Hosts still own frame
 /// generation; this is the deterministic playback state used by tests.
+/// Non-finite or non-positive deltas are ignored.
 pub fn FramePlayer::advance(self : FramePlayer, delta_ms : Double) -> Unit {
-  if self.playing_ && delta_ms > 0.0 {
+  if self.playing_ && delta_ms.is_finite() && delta_ms > 0.0 {
     self.time_ms_ = self.time_ms_ + delta_ms * self.speed_
   }
 }

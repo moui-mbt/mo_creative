@@ -128,3 +128,18 @@ test "deterministic replay produces the same state" {
   assert_eq(left.body_y(), right.body_y())
   assert_eq(left.coins_collected(), right.coins_collected())
 }
+
+///|
+test "non-finite host timestamps do not poison the platformer clock" {
+  let game = PlatformerGame::new()
+  game.advance(1000.0)
+  assert_eq(game.ticks(), 0)
+  game.advance(1.0 / 0.0)
+  game.advance(0.0 / 0.0)
+  game.advance(-1.0 / 0.0)
+  assert_eq(game.ticks(), 0)
+  assert_true(game.time() == 0.0)
+  game.advance(1016.6666666667)
+  assert_eq(game.ticks(), 2)
+  assert_true(game.time() > 0.0)
+}

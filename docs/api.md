@@ -146,6 +146,9 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   matrix application.
 - **Sketch lifecycle:** `Sketch`, setup/draw callbacks, frame/delta/millis,
   loop/redraw control, pointer/touch/key/text state, and frame timing.
+  `Sketch::frame(now_ms)` returns `false` without starting or advancing state
+  for non-finite timestamps, and `Sketch::frame_rate` ignores non-finite or
+  non-positive values.
 - **Surfaces:** the host `Surface` trait, deterministic `Recorder`, and
   `NullSurface`.
 - **Images:** a CPU-backed RGBA8 `Image` pixel container with `new`,
@@ -408,7 +411,9 @@ RGBA frame in `p5.Image`, validates and copies it, tracks deterministic playback
 state, and draws it scaled to the sketch canvas. Its interface includes
 `set_frame`, `has_frame`, `width`, `height`, `frame_count`, `digest`,
 `is_playing`, `set_playing`, `toggle_playing`, `speed`, `set_speed`, `advance`,
-`pattern`, `set_pattern`, and `draw`.
+`pattern`, `set_pattern`, and `draw`. `set_speed` ignores non-finite rates and
+clamps finite values to `0.1..=4.0`; `advance` ignores non-finite or
+non-positive deltas.
 
 The Toy entry `examples/frame_player/toy_wasm/main.mbt` exports the staged
 `runtime_frame_begin` / `runtime_frame_chunk` / `runtime_frame_end` upload ABI
@@ -424,7 +429,9 @@ decoded by the browser’s hidden `<video>` element, validates and copies it int
 `p5.Image`, tracks `frame_count`, `media_time_ms`, and an FNV-1a digest, and
 draws it scaled to the sketch canvas. Its interface includes `set_frame`,
 `set_media_time`, `has_frame`, `width`, `height`, `frame_count`,
-`media_time_ms`, `digest`, and `draw`.
+`media_time_ms`, `digest`, and `draw`. `set_frame` and `set_media_time`
+normalize non-finite timestamps to `0.0` and clamp negative values to `0.0`;
+the Toy `runtime_set_media_time` bridge applies the same normalization.
 
 The Toy entry `examples/video_player/toy_wasm/main.mbt` exports the same staged
 `runtime_frame_begin` / `runtime_frame_chunk` / `runtime_frame_end` upload ABI

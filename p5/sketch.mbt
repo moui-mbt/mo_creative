@@ -216,8 +216,12 @@ pub fn Sketch::reset_sketch(self : Sketch) -> Unit {
 /// The first call runs `setup` and then `draw`. When the host repaints without
 /// advancing its clock, the frame counter is not advanced and `draw` only runs
 /// if a redraw was requested (so input remains responsive without double
-/// stepping time-based animation).
+/// stepping time-based animation). Non-finite timestamps return `false` without
+/// starting `setup`, drawing, or changing the frame clock.
 pub fn Sketch::frame(self : Sketch, now_ms : Double) -> Bool {
+  if !now_ms.is_finite() {
+    return false
+  }
   let first = !self.started
   if first {
     self.started = true
@@ -276,7 +280,7 @@ pub fn Sketch::redraw(self : Sketch, frames~ : Int32 = 1) -> Unit {
 
 ///|
 pub fn Sketch::frame_rate(self : Sketch, value : Double) -> Unit {
-  if value > 0.0 {
+  if value.is_finite() && value > 0.0 {
     self.target_frame_rate = value
   }
 }

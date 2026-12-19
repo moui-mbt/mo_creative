@@ -354,6 +354,21 @@ ms capture + upload + commit per frame with a 7.9–9.0 ms worst sample. These a
 local diagnostics, not CI thresholds; the 25 ms smoke gate and the exact-pixel
 probe are CI checks.
 
+### 2026-12-20 non-finite playback clock checks
+
+`Sketch::frame(now_ms)` now rejects non-finite timestamps before touching the
+lifecycle clock, and `Sketch::frame_rate`, `FramePlayer`, `VideoPlayer`, the
+Platformer Lab advance clock, and the Star Merge / Meteor Break / Moon Snake
+Toy clocks apply the same finite guard. Native tests exercise `Sketch::frame`,
+`Sketch::frame_rate`, `FramePlayer::set_speed` / `advance`,
+`VideoPlayer::set_frame` / `set_media_time`, and `PlatformerGame::advance` with
+`NaN` and `±Infinity`. Browser smoke drives the Video Player Toy's exposed
+`runtime_set_media_time` with `Infinity`, `-Infinity`, `NaN`, `-500`, and
+`321.5`, uploading a 1×1 frame each time and requiring the reported media clock
+to be `0`, `0`, `0`, `0`, and `321.5`. These direct probe uploads do not enter
+`window.__videoPlayerPerfStats`, so the 25 ms host-frame budget and upload
+benchmark results above are unchanged.
+
 ### Running it locally
 
 ```sh

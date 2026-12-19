@@ -89,11 +89,13 @@ moon test examples/video_player/sketch --target wasm-gc
 ```
 
 原生测试用合成 RGBA 帧验证尺寸/长度校验、`draw_image` 像素参数、失败时保留
-旧帧、媒体时钟归一化与 digest。浏览器 smoke 额外验证 `readyState >= 2`、
-播放推进 `currentTime` 与 `frameCount`、seek、loop 与导出控件，并把首帧和
-播放期间的 capture/upload/commit 平均耗时纳入 25 ms 预算；它还通过相同的
-32 位 word 上传序列发送 31×2 合成帧，检查尾部 padding 与 Canvas 像素保持
-`(17, 34, 51, 255)`。perf/a11y 动态覆盖全部 14 个入口。
+旧帧、媒体时钟归一化（包括 `NaN` 与 `±Infinity`）与 digest。浏览器 smoke
+额外验证 `readyState >= 2`、播放推进 `currentTime` 与 `frameCount`、seek、
+loop 与导出控件，并把首帧和播放期间的 capture/upload/commit 平均耗时纳入
+25 ms 预算；它还通过相同的 32 位 word 上传序列发送 31×2 合成帧，检查尾部
+padding 与 Canvas 像素保持 `(17, 34, 51, 255)`，并通过
+`runtime_set_media_time` 直接验证 `Infinity`、`-Infinity`、`NaN` 归一化为
+`0`、负值 clamp 为 `0`、有限值保留。perf/a11y 动态覆盖全部 14 个入口。
 
 ## 限制
 
