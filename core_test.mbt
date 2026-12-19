@@ -193,18 +193,81 @@ test "fixed step sanitizes non-finite configuration and deltas" {
   let zero_cap = FixedStep::new(max_frame_ms=0.0)
   assert_eq(zero_cap.push(1000.0), 0)
   assert_eq(zero_cap.accumulator_ms(), 0.0)
+  let negative_cap = FixedStep::new(max_frame_ms=-25.0)
+  assert_eq(negative_cap.push(1000.0), 0)
+  assert_eq(negative_cap.accumulator_ms(), 0.0)
 }
 
 ///|
-test "fixed step avoids int overflow for huge finite frame caps" {
-  let step = FixedStep::new(
+test "fixed step clamps finite frame caps to the adaptive ceiling" {
+  let at_limit = FixedStep::new(
+    steps_per_second=50.0,
+    max_frame_ms=1000.0,
+    max_steps=50,
+  )
+  assert_eq(at_limit.push(1.0e12), 50)
+  assert_eq(at_limit.accumulator_ms(), 0.0)
+  let capped = FixedStep::new(
+    steps_per_second=50.0,
+    max_frame_ms=1.0e12,
+    max_steps=50,
+  )
+  assert_eq(capped.push(1.0e12), 50)
+  assert_eq(capped.accumulator_ms(), 0.0)
+  assert_eq(capped.push(1.0e309), 50)
+  assert_eq(capped.accumulator_ms(), 0.0)
+  let low_rate = FixedStep::new(
     steps_per_second=1.0,
     max_frame_ms=1.0e12,
     max_steps=4,
   )
+  assert_eq(low_rate.push(1.0e12), 4)
+  assert_eq(low_rate.accumulator_ms(), 0.0)
+  let sub_step_cap = FixedStep::new(
+    steps_per_second=60.0,
+    max_frame_ms=5.0,
+    max_steps=4,
+  )
+  assert_eq(sub_step_cap.push(5.0), 0)
+  assert_eq(sub_step_cap.push(5.0), 0)
+  assert_eq(sub_step_cap.push(5.0), 0)
+  assert_eq(sub_step_cap.push(5.0), 1)
+  assert_eq(sub_step_cap.accumulator_ms(), 0.0)
+}
+
+///|
+test "fixed step drains bounded backlog after repeated pathological frames" {
+  let step = FixedStep::new(
+    steps_per_second=50.0,
+    max_frame_ms=1.0e12,
+    max_steps=4,
+  )
   assert_eq(step.push(1.0e12), 4)
-  assert_true(step.accumulator_ms().is_finite())
-  assert_true(step.accumulator_ms() > 9.0e11)
+  assert_eq(step.accumulator_ms(), 920.0)
+  assert_eq(step.push(1.0e12), 4)
+  assert_eq(step.accumulator_ms(), 920.0)
+  for _ in 0..<11 {
+    assert_eq(step.push(0.0), 4)
+  }
+  assert_eq(step.accumulator_ms(), 40.0)
+  assert_eq(step.push(0.0), 2)
+  assert_eq(step.accumulator_ms(), 0.0)
+  assert_eq(step.push(0.0), 0)
+}
+
+///|
+test "fixed step bounds retained backlog under repeated full-cap frames" {
+  let step = FixedStep::new(
+    steps_per_second=50.0,
+    max_frame_ms=100.0,
+    max_steps=4,
+  )
+  assert_eq(step.push(100.0), 4)
+  assert_eq(step.accumulator_ms(), 20.0)
+  assert_eq(step.push(100.0), 4)
+  assert_eq(step.accumulator_ms(), 20.0)
+  assert_eq(step.push(0.0), 1)
+  assert_eq(step.accumulator_ms(), 0.0)
 }
 
 ///|

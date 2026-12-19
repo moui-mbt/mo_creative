@@ -94,6 +94,20 @@ point containment must stop doing so.
 migration and hot-path reading, so no public symbol is removed or renamed and
 hosts do not need to migrate.
 
+The fixed-step backlog hardening changes only pathological or repeated-stall
+behavior: finite `max_frame_ms` values above
+`max(1000, max_steps * step_ms)` ms are clamped to that ceiling, and the
+retained accumulator is clamped to `max(max_frame_ms, step_ms)` after each
+push so repeated full-cap frames or extreme finite caps cannot grow unbounded
+backlog. Function names and signatures are unchanged, caps at or below the
+ceiling still clamp incoming deltas the same way, and a fresh push whose
+accumulated time stays within the backlog limit advances the same number of
+steps. When leftover time plus the next delta exceeds the limit, the excess
+catch-up debt is dropped, so a push taken after prior stalls can advance fewer
+steps than before. Hosts that intentionally configured caps above the ceiling
+must lower the cap, and hosts that relied on accumulating catch-up debt across
+frames must call `push` more often or raise `max_steps`.
+
 ## Breaking changes
 
 A change is breaking when it removes or renames a public symbol, changes a

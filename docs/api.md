@@ -73,8 +73,14 @@ The root public surface is grouped as follows. The exact signatures are in
 - `FixedStep` with retained accumulator time and host-stall clamping.
   Non-finite `steps_per_second` or `max_frame_ms` configuration falls back to
   the defaults (`60` Hz and `100` ms), `NaN` and negative deltas are ignored,
-  `+Infinity` accumulates one clamped frame, and huge finite or overflowing
-  frame time is clamped so the accumulator remains finite.
+  `+Infinity` accumulates one clamped frame, finite `max_frame_ms` is clamped
+  to `[0, max(1000, max_steps * step_ms)]` ms, where `step_ms` is
+  `1000 / steps_per_second` after rate clamping, and the retained accumulator
+  is clamped to `max(max_frame_ms, step_ms)` after every push. Huge finite or
+  overflowing frame time is therefore clamped so the accumulator remains
+  finite, and repeated full-cap frames or pathological caps cannot accumulate
+  unbounded backlog. Leftover time still drains on later pushes, and a cap
+  below one step still retains enough time to advance.
 - `Rng` with deterministic seeded ranges, integer ranges, and chance checks.
 - `ParticleSystem` and `ParticleKind::{Dust, Spark, Glow, Debris}`. `NaN`
   updates are ignored, `+Infinity` clears the pool, and non-finite emit
@@ -318,7 +324,7 @@ import {
 `now_ms` is an absolute host timestamp. The first call starts the clock and
 returns zero steps; later calls use the timestamp difference as the delta.
 Non-finite timestamps are ignored and do not start or count a frame; valid
-extreme deltas are handled by `FixedStep`.
+extreme deltas are handled by `FixedStep`'s cap ceiling and bounded backlog.
 
 Moon Runner's `Runner` and p5 paint functions are not in this package. They live
 in the Moon Runner example packages.

@@ -92,6 +92,18 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `FixedStep` now clamps finite `max_frame_ms` values to at most
+  `max(1000, max_steps * step_ms)` ms and bounds the retained accumulator to
+  `max(max_frame_ms, step_ms)` after every push. A 1.0e12 ms pathological cap
+  at 50 Hz/4 steps therefore contributes 920 ms instead of nearly 1.0e12 ms,
+  and repeated full-cap pushes keep the same bounded leftover instead of
+  growing catch-up debt without limit. Non-finite configuration still falls
+  back to the 100 ms default, leftover time still drains on later pushes, and
+  a cap below one step still accumulates enough time to advance. `core_test.mbt`
+  covers caps above the ceiling, low-rate configs, infinite and huge finite
+  deltas, repeated pathological pushes, full-cap backlog bounds, sub-step
+  caps, and drain; `sketch/clock_test.mbt` covers extreme finite timestamp
+  gaps. Function signatures and `pkg.generated.mbti` are unchanged.
 - `Aabb::new` and `Circle::new` now normalize invalid geometry inputs instead
   of storing them: non-finite coordinates fall back to `0.0`, negative or
   non-finite width, height, or radius become `0.0`, and finite extents whose

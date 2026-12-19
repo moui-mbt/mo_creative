@@ -447,7 +447,9 @@ The root package exposes:
 - `Aabb`, `Circle`, `Vec2`, `clamp`, `lerp`, `ease_out_cubic`, `smoothstep`,
   and `parallax_offset`;
 - `Camera` and its deterministic decaying shake;
-- `FixedStep`, including host-stall clamping and retained leftover time;
+- `FixedStep`, including host-stall clamping, an adaptive finite frame-cap
+  ceiling (at least 1000 ms), bounded retained leftover time, and
+  pathological-delta sanitization;
 - deterministic `Rng` and seeded `ParticleSystem`;
 - `ParticleKind::{Dust, Spark, Glow, Debris}`;
 - `InputEvent::{KeyDown, KeyUp, PointerDown, PointerUp}` with
