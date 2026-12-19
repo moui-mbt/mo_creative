@@ -82,6 +82,17 @@ limit while adding an 8 MiB compressed-image limit, `maxImageBytes`, `signal`,
 and stable `code`/`cause` fields. Callers that need to load compressed images
 above 8 MiB must raise `maxImageBytes` explicitly.
 
+The shared browser-host export and runtime input hardening changes only invalid
+or degenerate host behavior. `createWebmRecorder` clamps finite `fps` to
+`1..120`, falls back to `30` for non-finite values, rejects pending or active
+`stop()` calls when a recorder reports an error or throws, and makes `dispose()`
+idempotent and terminal without downloading partial chunks. The Canvas2D
+runtime ignores invalid Unicode scalar values in `text_append`, normalizes
+non-finite colors and font sizes, requires finite positive `draw_image`
+geometry, and returns `null` for invalid pointer rectangles instead of
+forwarding `NaN`. These are example-level host JS contracts; no MoonBit package
+symbol, signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
+
 No root or `p5/` public symbol is removed or renamed by this work. The game
 rules live in `examples/yiren_autochess/game`, and the paint layer lives in
 `examples/yiren_autochess/paint`; neither is part of the versioned library API.

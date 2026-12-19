@@ -291,8 +291,16 @@ function configureCanvas() {
   ctx.imageSmoothingQuality = "medium";
 }
 
+function colorChannel(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    return 0;
+  }
+  return Math.round(Math.max(0, Math.min(1, number)) * 255);
+}
+
 function colorChannels(r, g, b) {
-  return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+  return `rgb(${colorChannel(r)},${colorChannel(g)},${colorChannel(b)})`;
 }
 
 function alpha(value) {
@@ -309,11 +317,16 @@ function fontStackFor(familyCode) {
   return { name: "system", stack: SYSTEM_FONT_STACK };
 }
 
+function textSize(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(1, number) : 1;
+}
+
 function applyTextFont(fontSize, fontWeight, italic, familyCode) {
   const family = fontStackFor(familyCode);
   const style = Number(italic) ? "italic " : "";
   const weight = Math.max(100, Math.min(900, Number(fontWeight) || 400));
-  ctx.font = `${style}${weight} ${Math.max(1, Number(fontSize) || 1)}px ${family.stack}`;
+  ctx.font = `${style}${weight} ${textSize(fontSize)}px ${family.stack}`;
   hostTextMetricsState.fontStack = family.name;
   return family;
 }
@@ -348,7 +361,7 @@ function measureTextWidth(value, spacing) {
 
 function textMetricValues(fontSize) {
   const probe = ctx.measureText("Mg");
-  const size = Math.max(1, Number(fontSize) || 1);
+  const size = textSize(fontSize);
   const ascent = Math.max(
     0,
     Number.isFinite(probe.fontBoundingBoxAscent)
@@ -619,7 +632,19 @@ const canvasImports = {
 
   draw_image(handle, x, y, width, height, opacity, hasTint, tr, tg, tb, ta) {
     const entry = imageHandles.get(handle);
-    if (!entry || width <= 0 || height <= 0) {
+    const drawX = Number(x);
+    const drawY = Number(y);
+    const drawWidth = Number(width);
+    const drawHeight = Number(height);
+    if (
+      !entry ||
+      !Number.isFinite(drawX) ||
+      !Number.isFinite(drawY) ||
+      !Number.isFinite(drawWidth) ||
+      !Number.isFinite(drawHeight) ||
+      drawWidth <= 0 ||
+      drawHeight <= 0
+    ) {
       return;
     }
     let source = entry.ready ? entry.canvas : null;
@@ -646,7 +671,7 @@ const canvasImports = {
     }
     ctx.save();
     ctx.globalAlpha = alpha(opacity);
-    ctx.drawImage(source, x, y, width, height);
+    ctx.drawImage(source, drawX, drawY, drawWidth, drawHeight);
     ctx.restore();
   },
 
@@ -718,9 +743,17 @@ const canvasImports = {
 
   text_append(handle, codePoint) {
     const parts = textHandles.get(handle);
-    if (parts !== undefined) {
-      parts.push(String.fromCodePoint(Number(codePoint)));
+    const value = Number(codePoint);
+    if (
+      parts === undefined ||
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > 0x10ffff ||
+      (value >= 0xd800 && value <= 0xdfff)
+    ) {
+      return;
     }
+    parts.push(String.fromCodePoint(value));
   },
 
   measure_text(
@@ -833,10 +866,25 @@ const canvasImports = {
 
 function localPoint(event) {
   const rect = canvas.getBoundingClientRect();
-  return [
-    ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
-    ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
-  ];
+  if (
+    !rect ||
+    !Number.isFinite(rect.left) ||
+    !Number.isFinite(rect.top) ||
+    !Number.isFinite(rect.width) ||
+    !Number.isFinite(rect.height) ||
+    rect.width <= 0 ||
+    rect.height <= 0
+  ) {
+    return null;
+  }
+  const clientX = Number(event?.clientX);
+  const clientY = Number(event?.clientY);
+  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+    return null;
+  }
+  const x = ((clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+  const y = ((clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
 }
 
 function notifyInput() {
@@ -933,7 +981,11 @@ function bindInput() {
       ) {
         return;
       }
-      const [x, y] = localPoint(event);
+      const point = localPoint(event);
+      if (!point) {
+        return;
+      }
+      const [x, y] = point;
       instance?.exports.runtime_pointer_move?.(x, y);
       notifyInput();
     },
@@ -950,13 +1002,17 @@ function bindInput() {
       ) {
         return;
       }
+      const point = localPoint(event);
+      if (!point) {
+        return;
+      }
       activePointerId = event.pointerId;
       canvas.focus({ preventScroll: true });
       event.preventDefault();
       try {
         canvas.setPointerCapture?.(event.pointerId);
       } catch {}
-      const [x, y] = localPoint(event);
+      const [x, y] = point;
       instance?.exports.runtime_pointer_down?.(x, y);
       notifyInput();
     },
@@ -970,8 +1026,13 @@ function bindInput() {
         return;
       }
       activePointerId = null;
-      const [x, y] = localPoint(event);
-      instance?.exports.runtime_pointer_up?.(x, y);
+      const point = localPoint(event);
+      if (point) {
+        const [x, y] = point;
+        instance?.exports.runtime_pointer_up?.(x, y);
+      } else {
+        instance?.exports.runtime_pointer_cancel?.();
+      }
       notifyInput();
     },
     options,
@@ -1126,6 +1187,7 @@ async function boot() {
     canvas,
     ctx,
     imports: canvasImports,
+    localPoint,
     setState,
     setMotionPaused,
     startFrameLoop,

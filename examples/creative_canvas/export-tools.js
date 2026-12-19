@@ -100,7 +100,10 @@ export function createWebmRecorder(canvas, options = {}) {
       dispose() {},
     };
   }
-  const fps = Math.max(1, Number(options.fps) || 30);
+  const rawFps = Number(options.fps);
+  const fps = Number.isFinite(rawFps)
+    ? Math.min(120, Math.max(1, rawFps))
+    : 30;
   const filename = options.filename || "recording.webm";
   let recorder = null;
   let stream = null;
@@ -108,6 +111,11 @@ export function createWebmRecorder(canvas, options = {}) {
   let stopPromise = null;
   let stopResolve = null;
   let stopReject = null;
+  let recordingError = null;
+  let disposed = false;
+  let dataListener = null;
+  let errorListener = null;
+  let stopListener = null;
 
   function settleStop(error, result) {
     const resolve = stopResolve;
@@ -122,22 +130,72 @@ export function createWebmRecorder(canvas, options = {}) {
     }
   }
 
+  function removeRecorderListeners() {
+    if (!recorder) {
+      return;
+    }
+    if (dataListener) {
+      recorder.removeEventListener("dataavailable", dataListener);
+    }
+    if (errorListener) {
+      recorder.removeEventListener("error", errorListener);
+    }
+    if (stopListener) {
+      recorder.removeEventListener("stop", stopListener);
+    }
+    dataListener = null;
+    errorListener = null;
+    stopListener = null;
+  }
+
+  function teardownRecorder() {
+    removeRecorderListeners();
+    const activeRecorder = recorder;
+    const activeStream = stream;
+    recorder = null;
+    stream = null;
+    if (activeRecorder && activeRecorder.state !== "inactive") {
+      try {
+        activeRecorder.stop();
+      } catch {}
+    }
+    activeStream?.getTracks().forEach(track => track.stop());
+  }
+
   function ensureRecorder() {
+    if (disposed) {
+      throw new Error("WebM recorder has been disposed");
+    }
     if (recorder) {
       return recorder;
     }
     stream = canvas.captureStream(fps);
     recorder = new MediaRecorder(stream, { mimeType: support.mimeType });
-    recorder.addEventListener("dataavailable", event => {
-      if (event.data && event.data.size > 0) {
-        chunks.push(event.data);
+    dataListener = event => {
+      if (disposed || !event.data || event.data.size === 0) {
+        return;
       }
-    });
-    recorder.addEventListener("error", event => {
+      chunks.push(event.data);
+    };
+    errorListener = event => {
+      if (disposed) {
+        return;
+      }
       const message = event.error?.message || "MediaRecorder failed";
-      settleStop(new Error(message));
-    });
-    recorder.addEventListener("stop", () => {
+      recordingError = new Error(message);
+      settleStop(recordingError);
+      chunks = [];
+      teardownRecorder();
+    };
+    stopListener = () => {
+      if (disposed) {
+        return;
+      }
+      if (recordingError) {
+        chunks = [];
+        settleStop(recordingError);
+        return;
+      }
       const blob = new Blob(chunks, { type: support.mimeType });
       chunks = [];
       if (blob.size === 0) {
@@ -146,7 +204,10 @@ export function createWebmRecorder(canvas, options = {}) {
       }
       downloadBlob(blob, filename);
       settleStop(null, { bytes: blob.size, mimeType: support.mimeType });
-    });
+    };
+    recorder.addEventListener("dataavailable", dataListener);
+    recorder.addEventListener("error", errorListener);
+    recorder.addEventListener("stop", stopListener);
     return recorder;
   }
 
@@ -157,40 +218,56 @@ export function createWebmRecorder(canvas, options = {}) {
       return recorder?.state ?? "inactive";
     },
     start() {
+      if (disposed) {
+        throw new Error("WebM recorder has been disposed");
+      }
       if (stopPromise) {
         throw new Error("The previous WebM recording is still stopping");
       }
       ensureRecorder();
       if (recorder.state === "inactive") {
         chunks = [];
+        recordingError = null;
         recorder.start(100);
       }
     },
     stop() {
+      if (disposed) {
+        return Promise.reject(new Error("WebM recorder has been disposed"));
+      }
       if (stopPromise) {
         return stopPromise;
       }
       if (!recorder || recorder.state === "inactive") {
-        return Promise.reject(new Error("No WebM recording is active"));
+        return Promise.reject(
+          recordingError ?? new Error("No WebM recording is active"),
+        );
       }
-      stopPromise = new Promise((resolve, reject) => {
+      const pending = new Promise((resolve, reject) => {
         stopResolve = resolve;
         stopReject = reject;
       });
-      recorder.stop();
-      return stopPromise;
+      stopPromise = pending;
+      try {
+        recorder.stop();
+      } catch (error) {
+        settleStop(error);
+        teardownRecorder();
+      }
+      return pending;
     },
     dispose() {
-      stopPromise = null;
-      stopResolve = null;
-      stopReject = null;
-      chunks = [];
-      if (recorder && recorder.state !== "inactive") {
-        recorder.stop();
+      if (disposed) {
+        return;
       }
-      stream?.getTracks().forEach(track => track.stop());
-      recorder = null;
-      stream = null;
+      disposed = true;
+      chunks = [];
+      if (stopPromise) {
+        settleStop(
+          new Error("WebM recorder was disposed before recording completed"),
+        );
+      }
+      teardownRecorder();
     },
   };
 }
