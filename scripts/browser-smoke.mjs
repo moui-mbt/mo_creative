@@ -2582,7 +2582,18 @@ window.toy = {
     const posterHref = await posterRun.getAttribute("href");
     await posterRun.scrollIntoViewIfNeeded();
     await homePage.waitForFunction(
-      () => document.querySelector(".run-poster img[data-poster-src]")?.hasAttribute("src"),
+      () => {
+        const image = document.querySelector(".run-poster img[data-poster-src]");
+        const source = image
+          ?.closest("picture")
+          ?.querySelector('source[type="image/webp"][data-poster-src]');
+        return (
+          image?.hasAttribute("src") &&
+          source?.getAttribute("srcset")?.endsWith(".webp") &&
+          image.currentSrc.endsWith(".webp")
+        );
+      },
+      null,
       { timeout: 5_000 },
     );
     const posterFormat = await homePage.evaluate(() => {

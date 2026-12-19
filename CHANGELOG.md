@@ -63,6 +63,9 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Browser smoke now waits for Chromium to resolve the poster's WebP `currentSrc`
+  before asserting source selection, avoiding a race where `src` and `srcset`
+  were set before `currentSrc` became available.
 - The Yiren Autochess page publishes compact state at most 10 Hz on state
   version changes, exposes reduced motion to MoonBit, and freezes the
   presentation clock under reduced motion. Existing showcase URLs, ids,
