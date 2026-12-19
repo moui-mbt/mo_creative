@@ -60,8 +60,8 @@ MoonBit capabilities. No dates are promised.
   payload, fails above 240 KiB, if a deferred poster image is requested, or if
   the guarded hero fetches its iframe before activation. It also scrolls the
   home and requires nine WebP posters, no PNG poster requests, and at most
-  340 KiB of decoded poster payload. The 2026-12-19 mobile shell baseline was
-  86,195 B across 3 requests; all nine posters decoded from 255,984 B of WebP
+  340 KiB of decoded poster payload. The 2026-12-19 mobile shell baseline is
+  86,221 B across 3 requests; all nine posters decoded from 255,984 B of WebP
   instead of 1,597,945 B of PNG after scrolling.
 - The GitHub README gallery uses the WebP-first `<picture>` pattern for all
   fifteen screenshots, with PNG fallbacks and `npm run images:webp` for
