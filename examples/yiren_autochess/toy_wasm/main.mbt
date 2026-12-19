@@ -30,12 +30,19 @@ let publish_clock : PublishClock = { version: -1, last_ms: -1000.0, }
 ///|
 fn load_records() -> Unit {
   run.apply_difficulty(@game.difficulty_from_id(@canvas.storage_int(4, 1)))
+  let tiers : Array[Int32] = []
+  for index in 0..<12 {
+    tiers.push(@canvas.storage_int(5 + index, 0))
+  }
+  run.set_tier_records(tiers)
+  run.apply_achievements(@canvas.storage_int(17, 0))
   run.set_records(
     @canvas.storage_int(0, 0),
     @canvas.storage_int(1, 0),
     @canvas.storage_int(2, 0),
     @canvas.storage_int(3, 0),
   )
+  ignore(run.inherit_legacy_records())
 }
 
 ///|
@@ -44,6 +51,10 @@ fn save_records() -> Unit {
   @canvas.set_storage_int(1, run.best_hp())
   @canvas.set_storage_int(2, run.runs())
   @canvas.set_storage_int(3, run.wins())
+  for index in 0..<12 {
+    @canvas.set_storage_int(5 + index, run.tier_record_at(index))
+  }
+  @canvas.set_storage_int(17, run.achievements())
 }
 
 ///|

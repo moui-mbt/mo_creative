@@ -286,8 +286,9 @@ semantics and legality.
 Yiren Autochess also publishes the additive example-level `contract` screen
 value plus `pendingContract` and nullable `contractId` while a 异人委托 is open,
 and the `scout` screen value while the planning-only enemy-scouting overlay is
-open. These keys describe that game's state only; they are not part of the
-host ABI.
+open. Career persistence adds the example-level `tierBestRound`, `tierBestHp`,
+`tierRuns`, `tierWins`, `achievements`, and `achievementCount` state keys.
+These keys describe that game's state only; they are not part of the host ABI.
 
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
 drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
@@ -483,7 +484,12 @@ Yiren Autochess also has a p5-only presentation package at
 rules. `YirenRun::new(seed=...)`, `state_json`, `CombatSnapshot`,
 `auto_deploy`, `DragState`/`pointer_release_at`, `SoundEvent`/`sound_id`, and
 `command_action`/`runtime_command` for semantic HUD and touch commands, plus
-the career-record accessors, plus `Difficulty`/`difficulty_id`/
+the per-tier career accessors `tier_best_round`/`tier_best_hp`/`tier_runs`/
+`tier_wins`/`tier_record_at`/`set_tier_records`/`inherit_legacy_records`, the
+achievement helpers `achievement_name`/`achievement_detail`/`achievement_bit`/
+`achievement_has`/`achievement_count_in`/`evaluate_achievements` and
+`YirenRun::has_achievement`/`achievement_total`/`apply_achievements`, plus
+`Difficulty`/`difficulty_id`/
 `difficulty_from_id`/`difficulty_name`/`difficulty_start_hp`/
 `difficulty_enemy_scale`, `YirenRun::choose_difficulty`/`cycle_difficulty`, and
 `back_to_title` for the three difficulty tiers, plus

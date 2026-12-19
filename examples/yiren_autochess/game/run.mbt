@@ -792,7 +792,7 @@ pub fn help_page(run : YirenRun, delta : Int32) -> Unit {
   if run.screen != Help {
     return
   }
-  run.help_page = (run.help_page + delta).max(0).min(3)
+  run.help_page = (run.help_page + delta).max(0).min(4)
   run.bump("玩法说明第 \{run.help_page + 1} 页")
 }
 

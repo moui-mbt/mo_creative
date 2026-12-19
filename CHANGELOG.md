@@ -110,6 +110,15 @@ project follows the 0.x compatibility policy in
   layer, so boss and unit content stay at their authored numbers. The end panel
   also gains a 返回标题 button (or `Esc`) so players can switch tiers between
   runs. The focused seed-44 修行 run still wins with 26 HP.
+- Yiren Autochess splits career records by difficulty and adds eight persisted
+  achievements. Each tier records its own best round, best winning HP, runs,
+  and wins in additive `localStorage` slots 5–16; the old global record is
+  inherited into 修行 once on first load. Achievements cover first run, first
+  win, flawless 12-win clear, 绝境 clear, a 3-star unit, two 八奇技, a refined
+  artifact, and a low-HP clear, are stored as an additive slot-17 mask, and
+  never grant combat or economy bonuses. The title and end panel show career
+  and achievement progress, and help grows to five pages including a
+  records/achievements page.
 - The shared browser runtime gains opt-in `[data-command-deck]` support:
   `button[data-command]` with optional `data-screens` forwards semantic ids to
   an exported `runtime_command`, and entries without the toolbar keep their

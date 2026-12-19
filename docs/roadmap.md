@@ -355,6 +355,25 @@ MoonBit capabilities. No dates are promised.
 - Game tests grow to 37 and paint tests stay at 11 on both targets; the full
   suite is 253 native / 254 wasm-gc.
 
+### P4.10: Yiren Autochess career records and achievements
+
+- Career records are now per difficulty tier: each tier stores its own best
+  round, best winning HP, runs, and wins in additive `localStorage` slots
+  5–16. The title and end panel read the active tier, and the old global record
+  in slots 0–3 is inherited into 修行 once on first load.
+- Eight persisted achievements cover the first run, first win, a flawless
+  12-win clear, a 绝境 clear, a 3-star unit, two 八奇技, a refined artifact, and
+  a low-HP clear. They use one additive slot-17 mask, unlock at run completion,
+  are announced in the log/end panel, and never grant combat or economy
+  bonuses.
+- The browser state publishes `tierBestRound`/`tierBestHp`/`tierRuns`/
+  `tierWins`/`achievements`/`achievementCount` as additive example-level keys.
+  Help grows to five pages with a records/achievements page. The focused
+  deterministic seed-44 修行 run still wins with 26 HP, and boss content is
+  unchanged.
+- Game tests grow to 45 and paint tests to 12 on both targets; the full suite
+  is 262 native / 263 wasm-gc.
+
 ### P2.3: Unified browser runtime and MoonBit input
 
 - Renamed the former Toy Canvas example to `examples/browser_canvas/`, renamed

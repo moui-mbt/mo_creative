@@ -53,7 +53,7 @@ The zip and size report are written under `artifacts/`.
 | `X` | Sell the selected unit |
 | `D` | Cycle 入门 → 修行 → 绝境 on the title screen (or click a difficulty chip) |
 | `Esc` | Clear selection, close scouting/help, or return to the title from victory/defeat |
-| `H` | Open or close help |
+| `H` | Open or close the five-page help |
 
 Pointer play supports click-to-select and click-to-place plus drag-and-drop
 from bench to board or between board cells. A drag starts after an 8 px
@@ -189,11 +189,29 @@ screen.
   keep early opponents teachable and the boss fully equipped.
 - **Flow:** a 12-round state machine covering title, planning, scouting, combat,
   result, augment choice, victory, defeat, help, and restart. A completed run
-  updates
-  local career records (best round, best winning HP, runs, wins), shown on the
-  title and end screens. Each result also shows a top-three damage leaderboard;
-  the end screen adds a 12-round win/loss strip, total damage, and the run-wide
-  damage board.
+  updates the active difficulty's career record (best round, best winning HP,
+  runs, wins), shown on the title and end screens; legacy global records are
+  inherited into 修行 once. Eight persisted achievements record milestones
+  without granting bonuses. Each result also shows a top-three damage
+  leaderboard; the end screen adds a 12-round win/loss strip, total damage, the
+  run-wide damage board, and achievement progress.
+
+## Achievements
+
+Each achievement is one bit in an additive `localStorage` mask. They are
+evaluated once when a run completes; new unlocks appear in the run log and the
+end-screen announcement.
+
+| Id | Achievement | Condition |
+|---:|---|---|
+| 0 | 初入异人界 | Complete any run |
+| 1 | 首胜 | Win all 12 rounds for the first time |
+| 2 | 全胜通关 | Clear with a 12-win history |
+| 3 | 绝境通关 | Clear on 绝境 |
+| 4 | 三星异人 | Own a 3-star unit on the board or bench at settlement |
+| 5 | 双奇技 | Own two 八奇技 in the same run |
+| 6 | 炼器有成 | Own a refined `·精` artifact at settlement |
+| 7 | 残血通关 | Clear with 5 HP or less |
 
 ## Architecture
 
@@ -217,10 +235,10 @@ The game uses the additive 1280×720 host capabilities
 `set_storage_int`, plus the runtime `data-logical-width`,
 `data-logical-height`, `data-max-dpr`, and `data-game-state-key` attributes.
 Sound cues are synthesized by the browser host as short WebAudio tones and
-noise bursts; MoonBit only emits semantic `SoundEvent` ids. Career records use
-small namespaced integers in `localStorage`, and storage failure degrades to
-zeroed records. Toys that omit the new attributes keep the historical
-960×540 / DPR 2 behavior.
+noise bursts; MoonBit only emits semantic `SoundEvent` ids. Per-tier career
+records use namespaced integers in `localStorage` slots 5–16, achievements use
+slot 17, and storage failure degrades to zeroed records. Toys that omit the new
+attributes keep the historical 960×540 / DPR 2 behavior.
 
 ## Determinism and tests
 
@@ -258,14 +276,16 @@ economy and streaks, merges and refunds, synergy thresholds and snapshot
 effects, home-element bonuses and the expanded item/augment pool, combat
 determinism and finite bounds, statuses/time stop/boss outcomes, AI determinism
 and budgets, flow/restart, layout hit rectangles, deterministic auto-deploy,
-drag deployment, touch command dispatch, sound/mute events, career records,
-异人委托 tradeoffs and rejection paths, faction emblems and duplicate-id
-  counting, duplicate-item refinement and its combat stats, planning-only
-  scouting, and the seeded full run, including
-  per-round history, sorted damage aggregation, item drafts, and the round-11
-  reward queue. `paint_test.mbt` checks
+drag deployment, touch command dispatch, sound/mute events, per-tier career
+records and legacy inheritance, all eight achievements and mask sanitization,
+five-page help navigation, 异人委托 tradeoffs and rejection paths, faction
+emblems and duplicate-id counting, duplicate-item refinement and its combat
+stats, planning-only scouting, and the seeded full run, including per-round
+history, sorted damage aggregation, item drafts, and the round-11 reward queue.
+`paint_test.mbt` checks
 deterministic 1280×720 frames,
-reduced-motion stability, the planning HUD, the item-draft and 异人委托
+the per-tier career/achievement lines and fifth help page, reduced-motion
+stability, the planning HUD, the item-draft and 异人委托
 overlays, the scouting overlay with enemy units/items/synergies, the combat
 theater and boss stage, the refined-artifact label, and the end-panel recap.
 
@@ -292,8 +312,9 @@ hand-supplied asset.
 - Balance is proven for a focused deterministic roster and a 79-seed terminal
   sweep; broad seed-by-seed win-rate tuning and human playtesting remain
   follow-up work.
-- Career records are local-only and store four integers; there is no full
-  save/load, account, network play, leaderboard, or commerce.
+- Career records are local-only (twelve tier integers plus the achievement
+  mask); there is no full save/load, account, network play, leaderboard, or
+  commerce.
 - The renderer is deliberately Canvas2D. The current battle theater uses
   row-depth scaling, sorted actors, perspective stage lines, and event-driven
   projectiles; `CombatSnapshot` remains renderer-neutral for a future

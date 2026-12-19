@@ -19,6 +19,8 @@ test "title and planning frames are deterministic at 1280x720" {
   assert_true(left.any(event => event.contains("入门")))
   assert_true(left.any(event => event.contains("修行")))
   assert_true(left.any(event => event.contains("绝境")))
+  assert_true(left.any(event => event.contains("本档生涯")))
+  assert_true(left.any(event => event.contains("成就 0 / 8")))
 
   let right_recorder = @p5.Recorder::new()
   let right_sketch = @p5.Sketch::new(
@@ -234,7 +236,25 @@ test "end panel paints round history and the damage leaderboard" {
   assert_true(events.any(event => event.contains("总伤害 3152")))
   assert_true(events.any(event => event.contains("胜 2 · 负 0 · 平 0")))
   assert_true(events.any(event => event.contains("难度 修行")))
+  assert_true(events.any(event => event.contains("成就 0/8")))
   assert_true(events.any(event => event.contains("返回标题")))
+}
+
+///|
+test "help page five paints career records and achievements" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 1280.0, 720.0)
+  let run = YirenRun::new(seed=11U)
+  ignore(start_game(run))
+  run.screen = @game.Help
+  run.help_page = 4
+  @paint.draw_frame(sketch, run)
+  let events = recorder.snapshot()
+  assert_true(events.any(event => event.contains("生涯与成就")))
+  assert_true(events.any(event => event.contains("全胜通关")))
+  assert_true(events.any(event => event.contains("残血通关")))
+  assert_true(events.any(event => event.contains("第 5 / 5 页")))
+  assert_true(!events.any(event => event.contains("第 4 / 4 页")))
 }
 
 ///|

@@ -1690,8 +1690,252 @@ test "records count a completed victory once" {
   assert_eq(run.best_hp(), 31)
   assert_eq(run.runs(), 3)
   assert_eq(run.wins(), 1)
+  assert_eq(run.tier_best_round(@game.Adept), 12)
+  assert_eq(run.tier_best_hp(@game.Adept), 31)
+  assert_eq(run.tier_runs(@game.Adept), 1)
+  assert_eq(run.tier_wins(@game.Adept), 1)
+  assert_eq(run.tier_runs(@game.Initiate), 0)
+  assert_true(run.has_achievement(0))
+  assert_true(run.has_achievement(1))
+  assert_false(run.has_achievement(2))
+  assert_eq(run.achievement_total(), 2)
   assert_true(!run.complete_record())
   assert_eq(run.runs(), 3)
+}
+
+///|
+test "per-tier records update only the active difficulty" {
+  let nightmare = fresh_run(54U)
+  nightmare.apply_difficulty(@game.Nightmare)
+  nightmare.screen = @game.Victory
+  nightmare.round = 12
+  nightmare.hp = 17
+  assert_true(nightmare.complete_record())
+  assert_eq(nightmare.tier_best_round(@game.Nightmare), 12)
+  assert_eq(nightmare.tier_best_hp(@game.Nightmare), 17)
+  assert_eq(nightmare.tier_runs(@game.Nightmare), 1)
+  assert_eq(nightmare.tier_wins(@game.Nightmare), 1)
+  assert_eq(nightmare.tier_runs(@game.Initiate), 0)
+  assert_eq(nightmare.tier_runs(@game.Adept), 0)
+  assert_eq(nightmare.tier_best_round(@game.Adept), 0)
+
+  let initiate = fresh_run(55U)
+  initiate.apply_difficulty(@game.Initiate)
+  initiate.screen = @game.GameOver
+  initiate.round = 4
+  initiate.hp = 0
+  assert_true(initiate.complete_record())
+  assert_eq(initiate.tier_best_round(@game.Initiate), 4)
+  assert_eq(initiate.tier_best_hp(@game.Initiate), 0)
+  assert_eq(initiate.tier_runs(@game.Initiate), 1)
+  assert_eq(initiate.tier_wins(@game.Initiate), 0)
+  assert_eq(initiate.tier_runs(@game.Nightmare), 0)
+
+  let adept = fresh_run(56U)
+  adept.set_tier_records([0, 0, 0, 0, 0, 23, 3, 1, 0, 0, 0, 0])
+  adept.screen = @game.Victory
+  adept.round = 12
+  adept.hp = 18
+  assert_true(adept.complete_record())
+  assert_eq(adept.tier_best_round(@game.Adept), 12)
+  assert_eq(adept.tier_best_hp(@game.Adept), 23)
+  assert_eq(adept.tier_runs(@game.Adept), 4)
+  assert_eq(adept.tier_wins(@game.Adept), 2)
+}
+
+///|
+test "legacy global records inherit into the adept tier once" {
+  let run = YirenRun::new(seed=57U)
+  run.set_records(9, 27, 4, 2)
+  assert_true(run.tier_records_all_zero())
+  assert_true(run.inherit_legacy_records())
+  assert_eq(run.tier_best_round(@game.Adept), 9)
+  assert_eq(run.tier_best_hp(@game.Adept), 27)
+  assert_eq(run.tier_runs(@game.Adept), 4)
+  assert_eq(run.tier_wins(@game.Adept), 2)
+  assert_eq(run.tier_runs(@game.Initiate), 0)
+  assert_eq(run.tier_runs(@game.Nightmare), 0)
+  assert_false(run.inherit_legacy_records())
+
+  let empty = YirenRun::new(seed=58U)
+  empty.set_records(9, 27, 0, 0)
+  assert_false(empty.inherit_legacy_records())
+
+  let populated = YirenRun::new(seed=59U)
+  populated.set_tier_records([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  populated.set_records(9, 27, 4, 2)
+  assert_false(populated.inherit_legacy_records())
+  assert_eq(populated.tier_best_round(@game.Adept), 0)
+}
+
+///|
+test "set tier records clamps negatives and pads missing slots" {
+  let run = YirenRun::new(seed=60U)
+  run.set_tier_records([-5, 3])
+  assert_eq(run.tier_record_at(0), 0)
+  assert_eq(run.tier_record_at(1), 3)
+  assert_eq(run.tier_record_at(11), 0)
+  run.set_tier_records([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+  assert_eq(run.tier_record_at(11), 12)
+}
+
+///|
+test "achievement evaluation covers career and victory milestones" {
+  let run = YirenRun::new(seed=51U)
+  assert_eq(@game.evaluate_achievements(run), 0)
+  run.runs = 1
+  let first_run = @game.evaluate_achievements(run)
+  assert_true(@game.achievement_has(first_run, 0))
+  assert_false(@game.achievement_has(first_run, 1))
+  run.wins = 1
+  let first_win = @game.evaluate_achievements(run)
+  assert_true(@game.achievement_has(first_win, 1))
+
+  run.screen = @game.GameOver
+  run.hp = 3
+  assert_false(@game.achievement_has(@game.evaluate_achievements(run), 7))
+  run.screen = @game.Victory
+  assert_true(@game.achievement_has(@game.evaluate_achievements(run), 7))
+  run.hp = 6
+  assert_false(@game.achievement_has(@game.evaluate_achievements(run), 7))
+  run.difficulty = @game.Nightmare
+  assert_true(@game.achievement_has(@game.evaluate_achievements(run), 3))
+  run.difficulty = @game.Adept
+  assert_false(@game.achievement_has(@game.evaluate_achievements(run), 3))
+
+  for index in 0..<11 {
+    run.history.push({
+      round: index + 1,
+      win: true,
+      draw: false,
+      damage: 0,
+      hp_after: 40,
+      gold_after: 0,
+      player_alive: 1,
+      enemy_alive: 0,
+      total_damage: 0.0,
+      mvp_name: "test",
+    })
+  }
+  assert_false(@game.achievement_has(@game.evaluate_achievements(run), 2))
+  run.history.push({
+    round: 12,
+    win: true,
+    draw: false,
+    damage: 0,
+    hp_after: 40,
+    gold_after: 0,
+    player_alive: 1,
+    enemy_alive: 0,
+    total_damage: 0.0,
+    mvp_name: "test",
+  })
+  assert_true(@game.achievement_has(@game.evaluate_achievements(run), 2))
+  run.history[0] = {
+    round: 1,
+    win: false,
+    draw: true,
+    damage: 0,
+    hp_after: 40,
+    gold_after: 0,
+    player_alive: 1,
+    enemy_alive: 1,
+    total_damage: 0.0,
+    mvp_name: "test",
+  }
+  assert_false(@game.achievement_has(@game.evaluate_achievements(run), 2))
+}
+
+///|
+test "achievement evaluation reads roster, wonders, and refined items" {
+  let run = fresh_run(52U)
+  assert_eq(@game.evaluate_achievements(run), 0)
+  ignore(add_unit_for_test(run, 0, 3, true, 16))
+  assert_true(@game.achievement_has(@game.evaluate_achievements(run), 4))
+  assert_false(@game.achievement_has(@game.evaluate_achievements(run), 5))
+  assert_false(@game.achievement_has(@game.evaluate_achievements(run), 6))
+  run.augments = [30, 31]
+  assert_true(@game.achievement_has(@game.evaluate_achievements(run), 5))
+  run.board[0].items.push(@game.refined_item_id(0))
+  assert_true(@game.achievement_has(@game.evaluate_achievements(run), 6))
+
+  let bench = fresh_run(53U)
+  ignore(add_unit_for_test(bench, 1, 3, false, -1))
+  assert_true(@game.achievement_has(@game.evaluate_achievements(bench), 4))
+}
+
+///|
+test "achievement masks sanitize to eight bits and count correctly" {
+  assert_eq(@game.achievement_bit(-1), 0)
+  assert_eq(@game.achievement_bit(8), 0)
+  assert_eq(@game.achievement_mask_all(), 255)
+  assert_eq(@game.achievement_count_in(0), 0)
+  assert_eq(@game.achievement_count_in(0x0F), 4)
+  let run = YirenRun::new(seed=54U)
+  run.apply_achievements(0x1FF)
+  assert_eq(run.achievements(), 255)
+  assert_eq(run.achievement_total(), 8)
+  assert_true(run.has_achievement(7))
+  run.apply_achievements(-1)
+  assert_eq(run.achievements(), 255)
+  run.apply_achievements(0)
+  assert_eq(run.achievement_total(), 0)
+}
+
+///|
+test "complete_record unlocks all achievements once and announces them" {
+  let run = fresh_run(57U)
+  run.apply_difficulty(@game.Nightmare)
+  run.screen = @game.Victory
+  run.round = 12
+  run.hp = 5
+  for index in 0..<12 {
+    run.history.push({
+      round: index + 1,
+      win: true,
+      draw: false,
+      damage: 0,
+      hp_after: 40,
+      gold_after: 0,
+      player_alive: 3,
+      enemy_alive: 0,
+      total_damage: 0.0,
+      mvp_name: "test",
+    })
+  }
+  ignore(add_unit_for_test(run, 0, 3, true, 16))
+  run.augments = [30, 31]
+  run.board[0].items.push(@game.refined_item_id(0))
+  assert_eq(run.achievement_total(), 0)
+  assert_true(run.complete_record())
+  assert_eq(run.achievement_total(), 8)
+  for id in 0..<8 {
+    assert_true(run.has_achievement(id))
+  }
+  assert_true(run.take_announcement().contains("成就解锁"))
+  assert_false(run.complete_record())
+  assert_eq(run.achievement_total(), 8)
+  assert_eq(run.tier_runs(@game.Nightmare), 1)
+  assert_eq(run.tier_wins(@game.Nightmare), 1)
+  assert_eq(run.tier_best_hp(@game.Nightmare), 5)
+}
+
+///|
+test "help overlay has five pages and clamps navigation" {
+  let run = fresh_run(61U)
+  assert_true(command_action(run, 7))
+  assert_true(run.screen == @game.Help)
+  assert_eq(run.help_page, 0)
+  ignore(apply_hit(run, @game.HelpNextButton))
+  ignore(apply_hit(run, @game.HelpNextButton))
+  ignore(apply_hit(run, @game.HelpNextButton))
+  assert_eq(run.help_page, 3)
+  ignore(apply_hit(run, @game.HelpNextButton))
+  assert_eq(run.help_page, 4)
+  ignore(apply_hit(run, @game.HelpNextButton))
+  assert_eq(run.help_page, 4)
+  ignore(apply_hit(run, @game.HelpPrevButton))
+  assert_eq(run.help_page, 3)
 }
 
 ///|

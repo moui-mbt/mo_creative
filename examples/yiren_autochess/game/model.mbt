@@ -252,6 +252,8 @@ pub(all) struct YirenRun {
   mut best_hp : Int32
   mut runs : Int32
   mut wins : Int32
+  mut tier_records : Array[Int32]
+  mut achievements : Int32
   mut record_saved : Bool
   mut log : Array[String]
   mut last_round_start_at : Double
@@ -319,6 +321,8 @@ pub fn YirenRun::new(seed~ : UInt32 = 424242) -> YirenRun {
     best_hp: 0,
     runs: 0,
     wins: 0,
+    tier_records: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    achievements: 0,
     record_saved: false,
     log: ["异人棋局 · 一人之下"],
     last_round_start_at: 0.0,
@@ -667,6 +671,110 @@ pub fn YirenRun::set_records(
 }
 
 ///|
+fn tier_offset(difficulty : Difficulty) -> Int32 {
+  difficulty_id(difficulty) * 4
+}
+
+///|
+pub fn YirenRun::tier_record_at(self : YirenRun, index : Int32) -> Int32 {
+  if index < 0 || index >= self.tier_records.length() {
+    0
+  } else {
+    self.tier_records[index]
+  }
+}
+
+///|
+pub fn YirenRun::tier_best_round(
+  self : YirenRun,
+  difficulty : Difficulty,
+) -> Int32 {
+  self.tier_records[tier_offset(difficulty)]
+}
+
+///|
+pub fn YirenRun::tier_best_hp(
+  self : YirenRun,
+  difficulty : Difficulty,
+) -> Int32 {
+  self.tier_records[tier_offset(difficulty) + 1]
+}
+
+///|
+pub fn YirenRun::tier_runs(self : YirenRun, difficulty : Difficulty) -> Int32 {
+  self.tier_records[tier_offset(difficulty) + 2]
+}
+
+///|
+pub fn YirenRun::tier_wins(self : YirenRun, difficulty : Difficulty) -> Int32 {
+  self.tier_records[tier_offset(difficulty) + 3]
+}
+
+///|
+pub fn YirenRun::set_tier_records(
+  self : YirenRun,
+  records : Array[Int32],
+) -> Unit {
+  for index in 0..<12 {
+    self.tier_records[index] = if index < records.length() {
+      records[index].max(0)
+    } else {
+      0
+    }
+  }
+}
+
+///|
+pub fn YirenRun::tier_records_all_zero(self : YirenRun) -> Bool {
+  for value in self.tier_records {
+    if value != 0 {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Older builds stored one global record. Treat it as 修行 history the first
+/// time per-tier records are loaded.
+pub fn YirenRun::inherit_legacy_records(self : YirenRun) -> Bool {
+  if !self.tier_records_all_zero() || self.runs == 0 {
+    return false
+  }
+  let offset = tier_offset(Adept)
+  self.tier_records[offset] = self.best_round
+  self.tier_records[offset + 1] = self.best_hp
+  self.tier_records[offset + 2] = self.runs
+  self.tier_records[offset + 3] = self.wins
+  self.state_version = self.state_version + 1
+  true
+}
+
+///|
+pub fn YirenRun::achievements(self : YirenRun) -> Int32 {
+  self.achievements
+}
+
+///|
+pub fn YirenRun::achievement_total(self : YirenRun) -> Int32 {
+  achievement_count_in(self.achievements)
+}
+
+///|
+pub fn YirenRun::has_achievement(self : YirenRun, id : Int32) -> Bool {
+  achievement_has(self.achievements, id)
+}
+
+///|
+pub fn YirenRun::apply_achievements(self : YirenRun, mask : Int32) -> Unit {
+  let sanitized = mask & achievement_mask_all()
+  if self.achievements != sanitized {
+    self.achievements = sanitized
+    self.state_version = self.state_version + 1
+  }
+}
+
+///|
 pub fn YirenRun::complete_record(self : YirenRun) -> Bool {
   if self.record_saved {
     return false
@@ -676,14 +784,37 @@ pub fn YirenRun::complete_record(self : YirenRun) -> Bool {
   }
   self.record_saved = true
   self.runs = self.runs + 1
+  let offset = tier_offset(self.difficulty)
+  self.tier_records[offset + 2] = self.tier_records[offset + 2] + 1
   if self.screen == Victory {
     self.wins = self.wins + 1
+    self.tier_records[offset + 3] = self.tier_records[offset + 3] + 1
     self.best_round = 12
+    self.tier_records[offset] = 12
     if self.hp > self.best_hp {
       self.best_hp = self.hp
     }
+    if self.hp > self.tier_records[offset + 1] {
+      self.tier_records[offset + 1] = self.hp
+    }
   } else if self.round > self.best_round {
     self.best_round = self.round
+  }
+  if self.round > self.tier_records[offset] {
+    self.tier_records[offset] = self.round
+  }
+  let previous = self.achievements
+  let earned = evaluate_achievements(self)
+  self.achievements = self.achievements | earned
+  let unlocked : Array[String] = []
+  for id in 0..<ACHIEVEMENT_COUNT {
+    if achievement_has(earned, id) && !achievement_has(previous, id) {
+      unlocked.push(achievement_name(id))
+      self.push_log("成就解锁 · \{achievement_name(id)}")
+    }
+  }
+  if unlocked.length() > 0 {
+    self.bump("成就解锁 · \{unlocked.join("、")}")
   }
   self.state_version = self.state_version + 1
   true

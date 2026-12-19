@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub const ACHIEVEMENT_COUNT : Int32 = 8
+
 pub const BENCH_SIZE : Int32 = 9
 
 pub const BOARD_CELLS : Int32 = 28
@@ -54,6 +56,18 @@ pub const SHOP_SIZE : Int32 = 5
 pub const WONDER_AUGMENT_COUNT : Int32 = 8
 
 pub const WONDER_AUGMENT_START : Int32 = 30
+
+pub fn achievement_bit(Int32) -> Int32
+
+pub fn achievement_count_in(Int32) -> Int32
+
+pub fn achievement_detail(Int32) -> String
+
+pub fn achievement_has(Int32, Int32) -> Bool
+
+pub fn achievement_mask_all() -> Int32
+
+pub fn achievement_name(Int32) -> String
 
 pub fn activate_time_stop(YirenRun) -> Bool
 
@@ -158,6 +172,8 @@ pub fn enemy_cost_cap(Int32) -> Int32
 pub fn enemy_gold_budget(Int32) -> Int32
 
 pub fn equip_item(YirenRun, Int32, Int32) -> Bool
+
+pub fn evaluate_achievements(YirenRun) -> Int32
 
 pub fn faction_color(Faction) -> (Int32, Int32, Int32)
 
@@ -885,13 +901,18 @@ pub(all) struct YirenRun {
   mut best_hp : Int32
   mut runs : Int32
   mut wins : Int32
+  mut tier_records : Array[Int32]
+  mut achievements : Int32
   mut record_saved : Bool
   mut log : Array[String]
   mut last_round_start_at : Double
   mut history : Array[RoundRecord]
   mut damage_board : Array[DamageLine]
 }
+pub fn YirenRun::achievement_total(Self) -> Int32
+pub fn YirenRun::achievements(Self) -> Int32
 pub fn YirenRun::advance(Self, Double) -> Unit
+pub fn YirenRun::apply_achievements(Self, Int32) -> Unit
 pub fn YirenRun::apply_difficulty(Self, Difficulty) -> Unit
 pub fn YirenRun::augment_choices(Self) -> Array[Int32]
 pub fn YirenRun::augments(Self) -> Array[Int32]
@@ -916,11 +937,13 @@ pub fn YirenRun::drag(Self) -> DragState
 pub fn YirenRun::drag_active(Self) -> Bool
 pub fn YirenRun::enemy_preview(Self) -> Array[OwnedUnit]
 pub fn YirenRun::gold(Self) -> Int32
+pub fn YirenRun::has_achievement(Self, Int32) -> Bool
 pub fn YirenRun::has_bench_room(Self) -> Bool
 pub fn YirenRun::has_board_room(Self) -> Bool
 pub fn YirenRun::history(Self) -> Array[RoundRecord]
 pub fn YirenRun::hover(Self) -> HitTarget
 pub fn YirenRun::hp(Self) -> Int32
+pub fn YirenRun::inherit_legacy_records(Self) -> Bool
 pub fn YirenRun::is_finished(Self) -> Bool
 pub fn YirenRun::item_choices(Self) -> Array[Int32]
 pub fn YirenRun::item_count(Self) -> Int32
@@ -952,6 +975,7 @@ pub fn YirenRun::selection(Self) -> Selection
 pub fn YirenRun::set_muted(Self, Bool) -> Unit
 pub fn YirenRun::set_records(Self, Int32, Int32, Int32, Int32) -> Unit
 pub fn YirenRun::set_reduced_motion(Self, Bool) -> Unit
+pub fn YirenRun::set_tier_records(Self, Array[Int32]) -> Unit
 pub fn YirenRun::shop(Self) -> Array[ShopSlot]
 pub fn YirenRun::shop_locked(Self) -> Bool
 pub fn YirenRun::shop_slot(Self, Int32) -> ShopSlot?
@@ -963,6 +987,12 @@ pub fn YirenRun::streak(Self) -> Int32
 pub fn YirenRun::take_announcement(Self) -> String
 pub fn YirenRun::take_difficulty_dirty(Self) -> Bool
 pub fn YirenRun::take_sounds(Self) -> Array[SoundEvent]
+pub fn YirenRun::tier_best_hp(Self, Difficulty) -> Int32
+pub fn YirenRun::tier_best_round(Self, Difficulty) -> Int32
+pub fn YirenRun::tier_record_at(Self, Int32) -> Int32
+pub fn YirenRun::tier_records_all_zero(Self) -> Bool
+pub fn YirenRun::tier_runs(Self, Difficulty) -> Int32
+pub fn YirenRun::tier_wins(Self, Difficulty) -> Int32
 pub fn YirenRun::time_stop_active(Self) -> Bool
 pub fn YirenRun::time_stop_used(Self) -> Bool
 pub fn YirenRun::total_player_damage(Self) -> Double

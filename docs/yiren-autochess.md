@@ -23,7 +23,8 @@ browser smoke, performance/accessibility harnesses, CI, and the README gallery.
 
 The title screen is an attract-mode ink painting: layered mountains, moon,
 clouds, drifting talismans, a cinnabar seal, and six breathing unit silhouettes.
-It also shows local career records and three difficulty chips. `开始棋局`
+It also shows the active tier's career record, achievement progress, and three
+difficulty chips. `开始棋局`
 starts round 1. Planning exposes
 the shop, bench, board, synergy rail, item rail, and actions; bench and board
 units support click-to-place, drag-and-drop, and deterministic auto-deploy.
@@ -72,7 +73,8 @@ before any item draft or augment queued for that round.
 Keyboard: `Enter` starts/continues/restarts; `1–5` buys or picks a draft;
 `R` refreshes, `L` locks the shop, `E` buys XP, `A` auto-deploys, `Space`
 fights, `Q` arms time stop, `F` cycles speed, `X` sells, `Esc` clears or closes
-help, and `H` opens/closes help. `D` cycles difficulty on the title screen;
+help, and `H` opens/closes the five-page help. `D` cycles difficulty on the
+title screen;
 `Esc` returns to the title from victory/defeat. `S` opens and closes enemy
 scouting from planning; `Esc` also closes it. On a 异人委托, `1–3` picks a
 choice and `Enter`/`Space` accepts the first (risky) option.
@@ -147,9 +149,42 @@ shop.
 - Timeout/draw: remaining total HP percentage decides; a true draw counts as a
   small player loss for 2 HP and does not extend the streak.
 - Victory: win round 12. Defeat: HP reaches 0 or round 12 is lost.
-- Career records: completing a run stores the best round, best winning HP, run
-  count, and win count in namespaced `localStorage` integers. The title and end
-  screens show them; storage failure leaves zeroed records.
+- Career records are stored per difficulty tier; see
+  [Career records and achievements](#career-records-and-achievements).
+
+## Career records and achievements
+
+Each difficulty keeps its own career line: best round reached, best winning HP,
+runs, and wins. Completing a run updates only the active tier, so 入门's larger
+HP pool cannot inflate the 绝境 record. The title and end screens show the
+active tier's line; the end screen also shows the total achievement count.
+
+Tier records use the additive `localStorage` slots 5–16 (four integers per
+tier, in 入门/修行/绝境 order). Older builds stored one global record in slots
+0–3; those legacy slots are still written for inspection, but the first load
+with empty tier slots copies the old global record into 修行 once. Storage
+failure leaves zeroed records and never affects game rules.
+
+Achievements are one 8-bit mask in slot 17. They are evaluated when a run
+completes and only record milestones; they never grant combat, economy, or
+shop bonuses. New unlocks are appended to the run log and announced on the end
+screen. Help page 5 documents this system.
+
+| Bit | 成就 | 条件 |
+|---:|---|---|
+| 0 | 初入异人界 | 完成任意一局 |
+| 1 | 首胜 | 第一次通关十二回合 |
+| 2 | 全胜通关 | 以十二连胜通关 |
+| 3 | 绝境通关 | 在绝境难度通关 |
+| 4 | 三星异人 | 结算时棋盘或备战席拥有一名 3 星棋子 |
+| 5 | 双奇技 | 同一局同时拥有两门八奇技 |
+| 6 | 炼器有成 | 结算时拥有一件 `·精` 法器 |
+| 7 | 残血通关 | 以 5 点或更少命数通关 |
+
+The browser state publishes the additive example-level keys
+`tierBestRound`, `tierBestHp`, `tierRuns`, `tierWins`, `achievements`, and
+`achievementCount`. These describe presentation state only; the host ABI and
+the existing thirteen entries are unchanged.
 
 ## 异人委托 events
 
@@ -535,7 +570,11 @@ shop, economy, or combat rules.
 - screen-aware touch command dispatch for start, economy, shop lock, deploy,
   fight, sell, scouting, time stop, speed, help, and sound;
 - sound-event queueing, mute gating, and the start/buy cues;
-- career records updating once per completed run;
+- per-tier career records updating once per completed run and staying isolated
+  across tiers, including legacy global-record inheritance into 修行;
+- all eight achievement conditions, mask sanitization to eight bits, unlock
+  logging/announcements, and persistence through the additive browser state;
+- five-page help navigation clamping at page 5;
 - per-round history and run-wide damage aggregation, including sorted damage
   leaderboards;
 - item-draft choices, inventory insertion, distinct offers, numeric-key parity
@@ -548,12 +587,13 @@ shop, economy, or combat rules.
   张之维 with 26 HP.
 
 `paint` tests cover deterministic 1280×720 title/planning frames,
-the three difficulty chips and D hint, reduced-motion stability, the
+the three difficulty chips and D hint, the per-tier career and achievement
+lines, reduced-motion stability, the
 shop/bench/synergy HUD, the item-draft and
 异人委托 overlays, the rare 八奇技 augment treatment and free-reroll label, the
 refined-artifact label and description, the scouting overlay with enemy
 units/items/synergies, the combat theater and boss stage, and the end-panel
-recap with its difficulty line and 返回标题 control.
+recap with its difficulty line and 返回标题 control, plus the fifth help page.
 
 ## IP and asset policy
 
@@ -575,8 +615,7 @@ build and compatibility budget, so it is deferred.
 
 Other follow-ups: expand to 48+ units, 26+ items, 38+ augments, and 12+ 异人委托
 events; run seed-by-seed and per-difficulty balance with human playtests;
-split career records by tier so 入门's larger HP pool does not dominate the
-shared best-HP record; extend the touch deck
+expand achievements beyond the first eight milestones; extend the touch deck
 with a fully reflowed portrait board, long-press unit details, and drag-cancel
 animation; and add optional voice/sample-based audio only if the IP and asset
 policy allows it. The keyboard path and procedural fallback must stay intact.

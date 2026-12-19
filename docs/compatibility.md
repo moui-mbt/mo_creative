@@ -91,6 +91,12 @@ not part of the published `0.1.4` snapshot:
   `difficulty`/`difficultyId`/`maxHp` state keys. The enemy multiplier is
   applied inside the game's `create_combat`; the host ABI, shared runtime, and
   existing state keys are unchanged.
+- Per-tier career records and achievements are additive example-level state:
+  tier records use `localStorage` slots 5–16, the achievement mask uses slot 17,
+  and the game state gains `tierBestRound`/`tierBestHp`/`tierRuns`/`tierWins`/
+  `achievements`/`achievementCount`. Legacy slots 0–3 stay readable/writable
+  and are inherited into the 修行 tier once. No host ABI or shared runtime
+  behavior changes.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.

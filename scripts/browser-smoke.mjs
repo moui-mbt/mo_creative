@@ -1532,6 +1532,16 @@ async function inspectYirenAutochess(page, label) {
   ) {
     fail(`${label}: title did not publish the standard difficulty: ${JSON.stringify(title)}`);
   }
+  if (
+    title.tierBestRound !== 0 ||
+    title.tierBestHp !== 0 ||
+    title.tierRuns !== 0 ||
+    title.tierWins !== 0 ||
+    title.achievements !== 0 ||
+    title.achievementCount !== 0
+  ) {
+    fail(`${label}: fresh title did not publish empty career state: ${JSON.stringify(title)}`);
+  }
   const titleCanvas = await page.locator("#game").boundingBox();
   if (!titleCanvas) {
     fail(`${label}: canvas has no bounding box for difficulty selection`);
@@ -1590,6 +1600,43 @@ async function inspectYirenAutochess(page, label) {
     null,
     { timeout: 10_000 },
   );
+
+  await page.evaluate(() => {
+    const key = index => `moCreative:__yirenLifecycleState:${index}`;
+    window.localStorage.setItem(key(0), "8");
+    window.localStorage.setItem(key(1), "21");
+    window.localStorage.setItem(key(2), "3");
+    window.localStorage.setItem(key(3), "1");
+    for (let index = 5; index <= 16; index += 1) {
+      window.localStorage.removeItem(key(index));
+    }
+    window.localStorage.removeItem(key(17));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const inheritedTitle = await waitForScreen(["title"]);
+  if (
+    inheritedTitle.tierBestRound !== 8 ||
+    inheritedTitle.tierBestHp !== 21 ||
+    inheritedTitle.tierRuns !== 3 ||
+    inheritedTitle.tierWins !== 1 ||
+    inheritedTitle.achievementCount !== 0
+  ) {
+    fail(
+      `${label}: legacy global record did not inherit into 修行: ${JSON.stringify(inheritedTitle)}`,
+    );
+  }
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const inheritedAgain = await waitForScreen(["title"]);
+  if (
+    inheritedAgain.tierBestRound !== 8 ||
+    inheritedAgain.tierBestHp !== 21 ||
+    inheritedAgain.tierRuns !== 3 ||
+    inheritedAgain.tierWins !== 1
+  ) {
+    fail(
+      `${label}: inherited career record did not persist across reloads: ${JSON.stringify(inheritedAgain)}`,
+    );
+  }
 
   await page.keyboard.press("Enter");
   const planning = await waitForScreen(["planning"]);

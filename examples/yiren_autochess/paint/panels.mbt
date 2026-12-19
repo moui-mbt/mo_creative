@@ -539,12 +539,14 @@ fn draw_combat_bar(
 
 ///|
 fn record_line(run : @game.YirenRun) -> String {
-  if run.runs() == 0 {
-    "生涯：暂无记录 · 完成一局后在此留下最佳战绩"
-  } else if run.wins() == 0 {
-    "生涯：最高第 \{run.best_round()} 回合 · 对局 \{run.runs()} · 尚未通关"
+  let difficulty = run.difficulty()
+  let runs = run.tier_runs(difficulty)
+  if runs == 0 {
+    "本档生涯：暂无记录 · 完成一局后在此留下最佳战绩"
+  } else if run.tier_wins(difficulty) == 0 {
+    "本档生涯：最高第 \{run.tier_best_round(difficulty)} 回合 · 对局 \{runs} · 尚未通关"
   } else {
-    "生涯：最高第 \{run.best_round()} 回合 · 最佳命数 \{run.best_hp()} · 对局 \{run.runs()} · 通关 \{run.wins()}"
+    "本档生涯：最高第 \{run.tier_best_round(difficulty)} 回合 · 最佳命数 \{run.tier_best_hp(difficulty)} · 对局 \{runs} · 通关 \{run.tier_wins(difficulty)}"
   }
 }
 
@@ -620,6 +622,13 @@ pub fn draw_title(
   sketch.fill(gold.with_alpha(0.86))
   sketch.text_size(13.0)
   sketch.text(record_line(run), 72.0, 452.0, max_width=360.0)
+  sketch.fill(paper_dim)
+  sketch.text_size(12.0)
+  sketch.text(
+    "成就 \{run.achievement_total()} / \{@game.ACHIEVEMENT_COUNT} · H 查看生涯",
+    72.0,
+    478.0,
+  )
   sketch.fill(muted)
   sketch.text_size(11.0)
   sketch.text("棋局难度 · D 切换", 500.0, 390.0)
@@ -765,8 +774,17 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
       "S 侦查可看敌方完整阵容、法器与羁绊；对手不会读取你的棋盘。",
       "标题页 D 或点击难度块切换 入门/修行/绝境；结算页 Esc 返回标题。",
     ],
+    [
+      "生涯与成就", "每档难度独立记录最佳回合、最佳命数与胜场；旧版全局记录首次加载时归入修行。",
+      "成就只做记录，不提供战斗加成。完成一局或达成特殊阵容时自动解锁。",
+      "初入异人界 · 完成任意一局", "首胜 · 第一次通关十二回合",
+      "全胜通关 · 以十二连胜通关", "绝境通关 · 在绝境难度通关",
+      "三星异人 · 结算时拥有 3 星棋子", "双奇技 · 同一局拥有两门八奇技",
+      "炼器有成 · 结算时拥有·精法器", "残血通关 · 以 5 点或更少命数通关",
+      "标题页显示本档生涯与成就总数；结算页会播报新解锁成就。",
+    ],
   ]
-  let clamped = page.max(0).min(3)
+  let clamped = page.max(0).min(4)
   let lines = pages[clamped]
   sketch.no_stroke()
   sketch.fill(paper)
@@ -790,7 +808,7 @@ fn draw_help_page(sketch : @p5.Sketch, page : Int32) -> Unit {
   }
   sketch.fill(paper_dim)
   sketch.text_size(12.0)
-  sketch.text("第 \{clamped + 1} / 4 页", 640.0, 652.0)
+  sketch.text("第 \{clamped + 1} / 5 页", 640.0, 652.0)
 }
 
 ///|
@@ -814,7 +832,7 @@ pub fn draw_help(sketch : @p5.Sketch, run : @game.YirenRun) -> Unit {
     "下一页",
     "→",
     run.hover() == @game.HelpNextButton,
-    run.help_page < 3,
+    run.help_page < 4,
   )
   button(
     sketch,
@@ -1089,7 +1107,7 @@ pub fn draw_end_panel(
   sketch.text_style(@p5.TextStyle::Normal)
   sketch.text_size(14.0)
   sketch.text(
-    "难度 \{@game.difficulty_name(run.difficulty())} · 剩余命数 \{run.hp()} · 炁币 \{run.gold()} · 等级 \{run.level()}",
+    "难度 \{@game.difficulty_name(run.difficulty())} · 剩余命数 \{run.hp()} · 炁币 \{run.gold()} · 等级 \{run.level()} · 成就 \{run.achievement_total()}/\{@game.ACHIEVEMENT_COUNT}",
     640.0,
     270.0,
   )
