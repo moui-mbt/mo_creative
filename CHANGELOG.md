@@ -16,10 +16,10 @@ project follows the 0.x compatibility policy in
   now scrolls the home, requires every poster to load through WebP with no PNG
   poster requests, and fails above 340 KiB of scrolled poster payload.
 - The GitHub README gallery now uses `<picture>` with WebP sources and PNG
-  fallbacks for all fifteen screenshots; the Mooncakes README keeps plain PNG
-  Markdown because Mooncakes rejects raw HTML. The fifteen WebP files total
-  771,048 B, 83% smaller than the 4,421,335 B PNG originals, while the
-  full-page showcase screenshot alone drops from 2,218,931 B to 408,340 B. All
+  fallbacks for all fourteen screenshots; the Mooncakes README keeps plain PNG
+  Markdown because Mooncakes rejects raw HTML. The fourteen WebP files total
+  726,966 B, 84% smaller than the 4,432,419 B PNG originals, while the
+  full-page showcase screenshot alone drops from 2,494,645 B to 410,116 B. All
   PNG fallbacks remain committed. `npm run images:webp` encodes every PNG in
   `docs/images/`; `npm run posters:webp` remains an alias. Link smoke verifies
   the GitHub picture sources, PNG fallbacks, alt text, and files, plus complete
@@ -28,33 +28,28 @@ project follows the 0.x compatibility policy in
   entry loop, records decoded response sizes by resource type, and fails above
   240 KiB, if any deferred poster image is requested, or if the guarded mobile
   hero fetches `/sketches/generative-orbit/` before activation. With the hero
-  deferred and poster fallbacks in place, the 2026-12-19 baseline is 86,221 B
-  across 3 requests with zero hero or poster resources; the previous
+  deferred and poster fallbacks in place, the 2026-12-19 cleanup baseline is
+  85,279 B across 3 requests with zero hero or poster resources; the previous
   eager-hero payload was 158,673 B across 8 requests.
-- Skip links on the showcase home and all fourteen entries now target
+- Skip links on the showcase home and all thirteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
   landmark instead of only scrolling. The shared runtime forwards game keys
   only when focus is on the canvas or page body, preserving native Enter,
   Space, and arrow behavior on links, buttons, inputs, and selects. The
   accessibility smoke presses Enter on every skip link and verifies the focus
   move.
-- **P4.1: Yiren Autochess vertical slice.** `examples/yiren_autochess` is the
-  fourteenth showcase entry: a 12-round single-player autochess with 18
-  purchasable units plus 张之维, five factions and five roles, finite shop pools,
-  merging, items, eight augments, deterministic AI, fixed-tick combat, one
-  time stop, a boss round, and victory/defeat/restart. Rules, economy, input
-  semantics, combat, and AI live in `examples/yiren_autochess/game`; p5 paint
-  lives in `examples/yiren_autochess/paint`; the browser entry is at
-  `_site/games/yiren-autochess/index.html`.
+- **Yiren Autochess moved to a separate private repository.** The public
+  showcase keeps the 0.1.4 thirteen-entry contract; the fan-made
+  《异人棋局·一人之下》 autochess now lives at `wzzc-dev/yiren-autochess`, with
+  MoCreative vendored as a `moon.work` submodule and upstream changes proposed
+  as PRs. Generic browser-host capabilities added for the game stay here.
 - Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
   `publish_state`, `announce`, and `prefers_reduced_motion`. The shared runtime
   accepts optional `data-logical-width`, `data-logical-height`, `data-max-dpr`,
   and `data-game-state-key`; the game-state key is separate from the lifecycle
   key. Existing Toys keep the 960×540 / DPR 2 defaults.
-- Showcase, packaging, browser smoke, performance/accessibility harnesses, and
-  CI now include the fourteenth entry. `docs/yiren-autochess.md`,
-  `examples/yiren_autochess/README.md`, and the `docs/images/yiren-autochess.png`
-  screenshot document the MVP and its fan-work/IP boundary.
+- Showcase, packaging, browser smoke, performance/accessibility harnesses, link
+  smoke, and CI cover the thirteen public entries.
 - `p5.Image::content_digest()` returns a lazily computed 64-bit fingerprint of
   the current RGBA pixels. Its low 32 bits match the existing frame, video, and
   image-playground FNV-1a digests, while hosts can use the full value as an
@@ -66,10 +61,10 @@ project follows the 0.x compatibility policy in
 - Browser smoke now waits for Chromium to resolve the poster's WebP `currentSrc`
   before asserting source selection, avoiding a race where `src` and `srcset`
   were set before `currentSrc` became available.
-- The Yiren Autochess page publishes compact state at most 10 Hz on state
-  version changes, exposes reduced motion to MoonBit, and freezes the
-  presentation clock under reduced motion. Existing showcase URLs, ids,
-  titles, and lifecycle behavior remain unchanged.
+- The shared runtime supports compact state publishing, exposes reduced motion
+  to MoonBit, and can freeze presentation clocks under reduced motion for pages
+  that opt in. Existing showcase URLs, ids, titles, and lifecycle behavior
+  remain unchanged.
 - Refreshed the showcase with a responsive six-column bento gallery, sticky
   desktop navigation, share-image metadata, and a wrapping mobile navigation
   that scrolls away instead of covering content. The desktop gallery no longer
@@ -88,7 +83,8 @@ project follows the 0.x compatibility policy in
 - The shared Canvas2D host now accepts pointer actions only from the primary
   button and the active pointer. Right-clicks and secondary touch points no
   longer trigger game actions or release an in-progress pointer; browser smoke
-  covers a right-click on the Yiren Autochess title action.
+  dispatches both rejected pointerdown variants on every entry canvas and
+  checks they are not consumed.
 - Activating a showcase poster now shows a `正在载入演示…` status overlay and
   marks the stage `aria-busy` until the iframe loads. Closing a demo also
   clears the loading state; browser smoke observes the transient status,
@@ -102,7 +98,7 @@ project follows the 0.x compatibility policy in
   brand, primary navigation, hero secondary action, and frame fullscreen/open
   links while keeping the frame bars compact. The card `全屏运行` and `源码`
   links also keep a 44 px touch height, and browser smoke measures them at
-  390 px. The playable section copy now correctly says six games and introduces
+  390 px. The playable section copy now correctly says five games and introduces
   Moon Runner separately.
 - On coarse pointers and mobile widths, the live hero demo starts behind a
   scroll-safe `点按互动` guard so swiping over it scrolls the page instead of
@@ -130,22 +126,22 @@ project follows the 0.x compatibility policy in
 - Interactive controls on the entry pages now meet the 24×24 minimum target
   size: the frame, video, image, typography, and audio sliders reserve 24 px of
   height, and the video loop checkbox is 24×24. Browser smoke checks every
-  visible input, select, and button on all fourteen entries.
+  visible input, select, and button on all thirteen entries.
 - Mobile game hints now use a 12 px minimum size, at least 1.5 line height, and
-  normal wrapping instead of a 10 px no-wrap label. At 390 px the five compact
-  hints fit on one line and the longer Yiren Autochess hint wraps to two lines
-  without horizontal overflow. Browser smoke checks the font size, line height,
-  element scroll width, and document width for all six game entries.
+  normal wrapping instead of a 10 px no-wrap label. At 390 px all five compact
+  hints fit on one line without horizontal overflow. Browser smoke checks the
+  font size, line height, element scroll width, and document width for all five
+  game entries.
 - At 360 px and below, the home navigation uses a 13 px label with tighter
   spacing and the hero copy uses compact padding and line spacing. At 320×667
   the five nav links now fit in two rows instead of three, keep their 44 px
   targets and full-width visibility, and expose 79 px of the guarded hero demo
   above the fold instead of none. Browser smoke gates the row count, target
   height, overflow, visible hero area, and guard state at that viewport.
-- All fourteen entry pages now have an explicit 320×667 layout gate. Browser
+- All thirteen entry pages now have an explicit 320×667 layout gate. Browser
   smoke requires no horizontal page overflow, a canvas of at least 280×160 with
   at least 160 px visible above the fold, visible inputs/selects/buttons at the
-  24×24 floor, and the six game hints at a 12 px minimum with healthy line
+  24×24 floor, and the five game hints at a 12 px minimum with healthy line
   height and no clipped text.
 - On short landscape screens between 480 and 960 px wide, the home switches the
   hero to a compact two-column layout with a single-row navigation, 44 px touch
@@ -160,9 +156,9 @@ project follows the 0.x compatibility policy in
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
   poster assets in addition to PNG.
 - `npm run a11y` now scans the showcase home page at desktop and mobile widths
-  in addition to the fourteen entry pages.
+  in addition to the thirteen entry pages.
 - `npm run links` checks every local link and page anchor across the home page
-  and fourteen entries, writes `artifacts/link-smoke.json`, and runs in the
+  and thirteen entries, writes `artifacts/link-smoke.json`, and runs in the
   browser quality job.
 - The shared Canvas2D host now caches uploaded images by content digest, with
   an eight-entry / 32 MiB LRU bound, and draws committed entries from dedicated

@@ -52,7 +52,7 @@ MoonBit capabilities. No dates are promised.
   seven showcase pages.
 - Added the axe serious/critical gate and structural accessibility assertions,
   with `artifacts/a11y-smoke.json` uploaded by CI.
-- Skip links on the showcase home and all fourteen entries now move focus to
+- Skip links on the showcase home and all thirteen entries now move focus to
   `main#main-content` instead of only scrolling, and the shared runtime leaves
   Enter/Space/arrow keys to native controls when focus is on a link, button,
   input, or select.
@@ -60,15 +60,16 @@ MoonBit capabilities. No dates are promised.
   payload, fails above 240 KiB, if a deferred poster image is requested, or if
   the guarded hero fetches its iframe before activation. It also scrolls the
   home and requires nine WebP posters, no PNG poster requests, and at most
-  340 KiB of decoded poster payload. The 2026-12-19 mobile shell baseline is
-  86,221 B across 3 requests; all nine posters decoded from 255,984 B of WebP
+  340 KiB of decoded poster payload. The 2026-12-19 cleanup mobile shell
+  baseline is 85,279 B across 3 requests; all nine posters decoded from 255,984
+  B of WebP
   instead of 1,597,945 B of PNG after scrolling.
 - The GitHub README gallery uses the WebP-first `<picture>` pattern for all
-  fifteen screenshots, with PNG fallbacks and `npm run images:webp` for
+  fourteen screenshots, with PNG fallbacks and `npm run images:webp` for
   regeneration. The Mooncakes README stays on plain PNG Markdown because
-  Mooncakes rejects raw HTML. The fifteen WebP files total 771,048 B, 83% smaller
-  than the 4,421,335 B PNG originals; the full-page showcase screenshot drops
-  from 2,218,931 B to 408,340 B. PNG fallbacks remain committed. Link smoke
+  Mooncakes rejects raw HTML. The fourteen WebP files total 726,966 B, 84%
+  smaller than the 4,432,419 B PNG originals; the full-page showcase screenshot
+  drops from 2,494,645 B to 410,116 B. PNG fallbacks remain committed. Link smoke
   validates each GitHub picture's WebP source, PNG fallback, alt text, and
   files, plus Mooncakes Markdown image coverage.
 - Documented the methodology and limits in [`performance.md`](performance.md)
@@ -193,25 +194,21 @@ MoonBit capabilities. No dates are promised.
   commit and the generic-motion-only boundary. No MoEngine assets, levels, RPG
   rules, `.pak` cartridges, Python generators, or `vendor/MoUI` were copied.
 
-### P4.1: Yiren Autochess vertical slice
+### P4.1: Yiren Autochess moved to a private repository
 
-- Added the fourteenth showcase entry, `yiren-autochess`, at
-  `_site/games/yiren-autochess/index.html` without changing the existing
-  thirteen URLs, ids, titles, state keys, or default behavior.
-- Implemented a 12-round single-player autochess in pure MoonBit: finite shop
-  pools and odds, economy/XP/streak, star merging, five factions and five roles,
-  six items, eight augments, deterministic AI, fixed-tick combat with statuses,
-  one time stop, a boss round, and victory/defeat/restart.
-- Added the renderer-neutral `CombatSnapshot`/event log, a deterministic full-run
-  test (seed 424242, victory with 31 HP), and 1280×720 layout/hit tests.
-- Added additive 1280×720 host capabilities (`new_sized`, `publish_state`,
-  `announce`, `prefers_reduced_motion`, runtime size/state attributes), compact
-  10 Hz state publishing, reduced-motion freezing, and a procedural ink/talisman
-  p5 visual system.
-- Integrated the entry into packaging, showcase manifest, browser smoke,
-  performance/accessibility harnesses, CI, README/README.mbt, API docs,
-  compatibility/changelog, screenshot generation, and
-  [`yiren-autochess.md`](yiren-autochess.md).
+- The fan-made 《异人棋局·一人之下》 autochess moved out of the public showcase
+  into the separate private repository `wzzc-dev/yiren-autochess`, which
+  vendors MoCreative as a `moon.work` submodule and proposes reusable upstream
+  changes as PRs.
+- The public showcase and `_site/` restored the thirteen 0.1.4 URLs, ids,
+  titles, state keys, and default behavior.
+- Additive browser-host capabilities used during the game experiment
+  (`new_sized`, `publish_state`, `announce`, `prefers_reduced_motion`, runtime
+  size/state attributes) remain in this repository for opt-in pages.
+- Packaging, showcase manifest, browser smoke, performance/accessibility/link
+  harnesses, CI, README/README.mbt, API docs, compatibility/changelog, and
+  screenshots cover the thirteen public entries; the game's rules, paint,
+  content, balance, and roadmap live in the private repository.
 
 ### P2.3: Unified browser runtime and MoonBit input
 
@@ -294,15 +291,15 @@ MoonBit capabilities. No dates are promised.
 - Mobile controls keep 44 px touch targets across the header, navigation, hero,
   frame bars, and card links. Entry-page inputs, selects, and buttons meet the
   24×24 floor; browser smoke measures both sets at 390 px and on every entry.
-- The six game control hints use a 12 px minimum, a 1.5 line-height floor, and
-  normal wrapping at 390 px. Five fit on one line and Yiren Autochess wraps to
-  two without horizontal overflow; browser smoke gates font size, line height,
-  element scroll width, and document width.
+- The five game control hints use a 12 px minimum, a 1.5 line-height floor, and
+  normal wrapping at 390 px; all five fit on one line without horizontal
+  overflow. Browser smoke gates font size, line height, element scroll width,
+  and document width.
 - At 360 px and below, the home navigation compacts to a 13 px label and the
   hero copy tightens its padding and line spacing. At 320×667 all five nav links
   fit in two rows, retain 44 px targets, avoid horizontal overflow, and leave
   79 px of the guarded hero above the fold. Browser smoke gates those states.
-- All fourteen entries have a 320×667 layout gate. Browser smoke requires no
+- All thirteen entries have a 320×667 layout gate. Browser smoke requires no
   horizontal overflow, a canvas of at least 280×160 with 160 px visible, the
   24×24 control floor, and readable game hints through the existing 12 px and
   1.4 line-height checks.
@@ -330,7 +327,7 @@ MoonBit capabilities. No dates are promised.
   357 / 0 / 352 px before, during, and after interaction and 335 px after the
   guard returns on resize.
 - `npm run links` checks every local URL and page anchor across the home page
-  and fourteen entries and runs in the browser quality CI job. The same job
+  and thirteen entries and runs in the browser quality CI job. The same job
   still runs browser, performance, and accessibility smoke and uploads all four
   reports.
 
@@ -370,15 +367,11 @@ MoonBit capabilities. No dates are promised.
 
 These items are candidates, not commitments. Their order is indicative.
 
-### Yiren Autochess follow-ups
+### Yiren Autochess follow-ups (private)
 
-- Expand content from 18 purchasable units, 6 items, and 8 augments toward 30+
-  units, 20+ items, and 20+ augments after the current rules prove stable.
-- Run seed-by-seed balance and human playtests beyond the deterministic focused
-  roster; tune economy and encounter pressure without weakening determinism.
-- Add audio cues, richer skill animation, drag/touch polish, and a
-  `moui_3d`/WebGPU battle theater that consumes the existing combat snapshot
-  and event log while keeping Canvas2D as the fallback.
+- Game content expansion, seed balance, audio, touch polish, and the
+  `moui_3d`/WebGPU battle theatre are tracked in the private
+  `wzzc-dev/yiren-autochess` repository rather than this public roadmap.
 
 ### Remaining host work
 

@@ -27,7 +27,6 @@ const expectedEntries = [
   ["typography-playground", "./demos/typography-playground/index.html"],
   ["audio-reactive-visualizer", "./demos/audio-reactive-visualizer/index.html"],
   ["platformer-lab", "./games/platformer-lab/index.html"],
-  ["yiren-autochess", "./games/yiren-autochess/index.html"],
 ];
 
 function readManifestEntries() {
@@ -111,7 +110,6 @@ const gameHintEntryIds = new Set([
   "meteor-break",
   "moon-snake",
   "platformer-lab",
-  "yiren-autochess",
 ]);
 
 async function touchSwipe(cdp, { x, y, distance = 280, steps = 12 }) {
@@ -634,7 +632,54 @@ async function inspectPage(page, url, label, stateKey) {
   if (failedRequests.length > 0) {
     fail(`${label}: failed request: ${failedRequests.join("; ")}`);
   }
-  return { ...metrics, controlTargets };
+  const pointerFiltering = await inspectPointerFiltering(page, label);
+  return { ...metrics, controlTargets, pointerFiltering };
+}
+
+async function inspectPointerFiltering(page, label) {
+  const result = await page.evaluate(() => {
+    const canvas = document.querySelector("#game");
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      return { error: "game canvas is missing" };
+    }
+    const rect = canvas.getBoundingClientRect();
+    const dispatch = eventInit => {
+      const event = new PointerEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+        ...eventInit,
+      });
+      canvas.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    return {
+      rightClickConsumed: dispatch({
+        pointerId: 7919,
+        pointerType: "mouse",
+        isPrimary: true,
+        button: 2,
+        buttons: 2,
+      }),
+      secondaryTouchConsumed: dispatch({
+        pointerId: 7920,
+        pointerType: "touch",
+        isPrimary: false,
+        button: 0,
+        buttons: 1,
+      }),
+    };
+  });
+  if (result.error) {
+    fail(`${label}: ${result.error}`);
+  }
+  if (result.rightClickConsumed || result.secondaryTouchConsumed) {
+    fail(
+      `${label}: non-primary pointer was consumed: ${JSON.stringify(result)}`,
+    );
+  }
+  return result;
 }
 
 async function inspectRuntimeLifecycle(page, label) {
@@ -1766,185 +1811,6 @@ async function inspectAudioVisualizer(page, label) {
   };
 }
 
-async function inspectYirenAutochess(page, label) {
-  const pageErrors = [];
-  const consoleErrors = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
-  page.on("console", message => {
-    if (message.type() === "error") {
-      consoleErrors.push(message.text());
-    }
-  });
-
-  const readState = async () =>
-    page.evaluate(() => {
-      const state = window.__yirenAutochessState;
-      return state && typeof state === "object" ? state : null;
-    });
-  const waitForScreen = async (screens, timeout = 10_000) => {
-    await page.waitForFunction(
-      wanted => {
-        const state = window.__yirenAutochessState;
-        return state && wanted.includes(state.screen);
-      },
-      screens,
-      { timeout },
-    );
-    return readState();
-  };
-
-  const title = await waitForScreen(["title"]);
-  if (!title || title.round !== 1 || !Array.isArray(title.shop)) {
-    fail(`${label}: title state did not expose round/shop state: ${JSON.stringify(title)}`);
-  }
-
-  const canvasBox = await page.locator("#game").boundingBox();
-  if (!canvasBox) {
-    fail(`${label}: game canvas has no layout box`);
-  }
-  await page.mouse.move(
-    canvasBox.x + canvasBox.width * (640 / 1280),
-    canvasBox.y + canvasBox.height * (526 / 720),
-  );
-  await page.mouse.down({ button: "right" });
-  await page.mouse.up({ button: "right" });
-  await page.waitForTimeout(150);
-  const afterRightClick = await readState();
-  if (afterRightClick?.screen !== "title") {
-    fail(
-      `${label}: a non-primary pointer started the game: ${JSON.stringify(afterRightClick)}`,
-    );
-  }
-  const secondaryConsumed = await page.evaluate(() => {
-    const canvas = document.querySelector("#game");
-    const rect = canvas.getBoundingClientRect();
-    const event = new PointerEvent("pointerdown", {
-      bubbles: true,
-      cancelable: true,
-      pointerId: 7919,
-      pointerType: "touch",
-      isPrimary: false,
-      button: 0,
-      buttons: 1,
-      clientX: rect.left + rect.width * (640 / 1280),
-      clientY: rect.top + rect.height * (526 / 720),
-    });
-    canvas.dispatchEvent(event);
-    return event.defaultPrevented;
-  });
-  await page.waitForTimeout(50);
-  const afterSecondaryTouch = await readState();
-  if (secondaryConsumed || afterSecondaryTouch?.screen !== "title") {
-    fail(
-      `${label}: a secondary touch point started the game: ${JSON.stringify(afterSecondaryTouch)}`,
-    );
-  }
-
-  await page.keyboard.press("Enter");
-  const planning = await waitForScreen(["planning"]);
-  if (planning.round !== 1 || planning.phase !== "prepare") {
-    fail(`${label}: Enter did not enter round-1 planning: ${JSON.stringify(planning)}`);
-  }
-  if (!Array.isArray(planning.shop) || planning.shop.length < 1) {
-    fail(`${label}: round-1 shop is empty`);
-  }
-
-  const goldBeforeBuy = planning.gold;
-  await page.keyboard.press("1");
-  await page.waitForFunction(
-    () => {
-      const state = window.__yirenAutochessState;
-      return state && state.screen === "planning" && state.bench >= 1;
-    },
-    null,
-    { timeout: 10_000 },
-  );
-  const bought = await readState();
-  if (bought.gold >= goldBeforeBuy) {
-    fail(`${label}: buying the first card did not spend gold`);
-  }
-  if (bought.bench < 1) {
-    fail(`${label}: bought unit did not reach the bench`);
-  }
-
-  await page.keyboard.press("A");
-  await page.waitForFunction(
-    () => {
-      const state = window.__yirenAutochessState;
-      return state && state.screen === "planning" && state.board >= 1;
-    },
-    null,
-    { timeout: 10_000 },
-  );
-  const deployed = await readState();
-  if (deployed.board < 1 || deployed.board > deployed.deployCap) {
-    fail(`${label}: auto deploy violated the board cap: ${JSON.stringify(deployed)}`);
-  }
-
-  await page.keyboard.press("Space");
-  const combat = await waitForScreen(["combat"]);
-  if (combat.phase !== "fight") {
-    fail(`${label}: Space did not start the fight phase: ${JSON.stringify(combat)}`);
-  }
-  const goldBeforeFight = combat.gold;
-  const hpBeforeFight = combat.hp;
-
-  await page.keyboard.press("F");
-  await page.keyboard.press("F");
-  await page.waitForFunction(
-    () => window.__yirenAutochessState?.speed === 4,
-    null,
-    { timeout: 10_000 },
-  );
-  const speedState = await readState();
-  if (speedState.speed !== 4) {
-    fail(`${label}: F did not reach 4x speed`);
-  }
-
-  const result = await waitForScreen(["result"], 45_000);
-  if (!result.result || typeof result.result.win !== "boolean") {
-    fail(`${label}: result screen has no result payload: ${JSON.stringify(result)}`);
-  }
-  if (result.round !== 1 || result.phase !== "prepare") {
-    fail(`${label}: unexpected result state: ${JSON.stringify(result)}`);
-  }
-  if (result.gold === goldBeforeFight) {
-    fail(`${label}: combat settlement did not change gold`);
-  }
-  if (result.result.win) {
-    if (result.hp !== hpBeforeFight) {
-      fail(`${label}: a win unexpectedly changed HP`);
-    }
-  } else if (result.hp >= hpBeforeFight) {
-    fail(`${label}: a non-win did not reduce HP: ${JSON.stringify(result)}`);
-  }
-
-  await page.keyboard.press("Enter");
-  const nextRound = await waitForScreen(["planning"], 10_000);
-  if (nextRound.round !== 2) {
-    fail(`${label}: result continue did not advance to round 2: ${JSON.stringify(nextRound)}`);
-  }
-  if (pageErrors.length > 0) {
-    fail(`${label}: uncaught page error during play: ${pageErrors.join("; ")}`);
-  }
-  if (consoleErrors.length > 0) {
-    fail(`${label}: console error during play: ${consoleErrors.join("; ")}`);
-  }
-
-  return {
-    title,
-    planning,
-    bought,
-    deployed,
-    combat,
-    speedState,
-    result,
-    nextRound,
-    pageErrors,
-    consoleErrors,
-  };
-}
-
 async function captureShowcaseScreenshot(context, origin) {
   const page = await context.newPage();
   const pageErrors = [];
@@ -2378,8 +2244,8 @@ window.toy = {
       "Moon Runner",
       "Host Frame Player",
       "Video Player",
-      "14 RUNNABLE EXAMPLES",
-      "六个游戏",
+      "13 RUNNABLE EXAMPLES",
+      "五个游戏",
     ]) {
       if (!homeText.toLowerCase().includes(phrase.toLowerCase())) {
         fail(`showcase index is missing expected text: ${phrase}`);
@@ -3411,10 +3277,6 @@ window.toy = {
           entry.id === "audio-reactive-visualizer"
             ? await inspectAudioVisualizer(page, entry.title)
             : undefined;
-        const yirenUi =
-          entry.id === "yiren-autochess"
-            ? await inspectYirenAutochess(page, entry.title)
-            : undefined;
         const lifecycle = await inspectRuntimeLifecycle(page, entry.title);
         results[entry.id] = {
           status: 200,
@@ -3427,7 +3289,6 @@ window.toy = {
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
           ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),
-          ...(yirenUi ? { yirenAutochess: yirenUi } : {}),
         };
         if (withScreenshots) {
           mkdirSync(screenshotsDir, { recursive: true });

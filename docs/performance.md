@@ -1,6 +1,6 @@
 # Performance and soak quality gates
 
-This page documents the repeatable performance checks for the fourteen showcase
+This page documents the repeatable performance checks for the thirteen showcase
 entries and the deterministic native/wasm-gc soak checks for the reusable core.
 The checks are regression gates, not a claim that every device or host reaches a
 particular frame rate.
@@ -37,7 +37,7 @@ For each entry the script:
    them;
 3. records 120 measured frame intervals and reports average FPS, p50, p95, and
    the longest interval;
-4. for `frame-player`, `particle-type`, and `yiren-autochess`, runs an
+4. for `frame-player` and `particle-type`, runs an
    additional 600 target frames as a short sustained soak;
 5. for `image-playground`, cycles Invert, Threshold, Blur, and Grayscale at
    about 120 ms intervals during the measured run, so filter switching and
@@ -72,7 +72,7 @@ shared, and occasionally noisy.
 | Average FPS | ≥ 20 |
 | p95 frame interval | ≤ 100 ms |
 | Longest frame interval | ≤ 500 ms |
-| Sustained JS heap growth (`frame-player`, `particle-type`, `yiren-autochess`) | ≤ 24 MiB |
+| Sustained JS heap growth (`frame-player`, `particle-type`) | ≤ 24 MiB |
 | Mobile home initial decoded payload | ≤ 240 KiB; zero deferred posters; zero guarded-hero requests |
 | Scrolled mobile home posters | nine WebP images, zero PNG posters, ≤ 340 KiB |
 
@@ -82,12 +82,14 @@ GPU memory, or device memory. A browser that does not expose
 `performance.memory` is recorded as unavailable rather than being given
 invented data; the CDP heap sample remains the primary source.
 
-The 2026-12-19 mobile shell baseline is 86,221 decoded bytes across 3 requests:
-43,460 B of documents, 32,735 B of stylesheets, and 10,026 B of scripts. No
+The 2026-12-19 cleanup mobile shell baseline is 85,279 decoded bytes across 3
+requests: 42,518 B of documents, 32,735 B of stylesheets, and 10,026 B of
+scripts. No
 Generative Orbit resource or poster image was requested before activation. The
 WebP `<picture>` markup added 2,547 B to the earlier 83,648 B shell, and the P5
-Playground mobile alignment fix added 26 B, while scrolling to all nine posters
-drops from 1,597,945 B of PNG to 255,984 B of WebP. The previous mobile sample,
+Playground mobile alignment fix added 26 B; removing the public Yiren Autochess
+card trimmed 942 B from the 86,221 B shell. Scrolling to all nine posters drops
+from 1,597,945 B of PNG to 255,984 B of WebP. The previous mobile sample,
 when the guarded hero loaded eagerly, was 158,673 B across 8 requests,
 including 44,095 B of hero wasm. The 240 KiB ceiling leaves room for small
 improvements while catching accidental eager images, hero loading, or new
@@ -99,9 +101,9 @@ The nine poster WebP files are encoded with libwebp at quality 84 and
 compression level 6. After regenerating screenshots, run `npm run images:webp`
 to refresh the siblings (including the GitHub README gallery); the build copies
 both the WebP sources and PNG fallbacks from `docs/images/` and fails if either
-is missing. The fifteen README WebP files total 771,048 B, 83% smaller than the
-4,421,335 B PNG originals; the full-page showcase screenshot alone drops from
-2,218,931 B to 408,340 B.
+is missing. The fourteen README WebP files total 726,966 B, 84% smaller than the
+4,432,419 B PNG originals; the full-page showcase screenshot alone drops from
+2,494,645 B to 410,116 B.
 
 ## Local 60 FPS target
 
