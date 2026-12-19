@@ -63,6 +63,9 @@ not part of the published `0.1.4` snapshot:
 - The runtime recognizes optional `data-logical-width`, `data-logical-height`,
   `data-max-dpr`, and `data-game-state-key` attributes. Missing attributes
   default to 960×540, DPR 2, and the historical lifecycle/game-state keys.
+- The runtime's optional `[data-command-deck]` and
+  `[data-fullscreen-toggle]` bindings only act on pages that include those
+  attributes; pages without them keep their previous chrome and behavior.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
   `_site/games/`.
