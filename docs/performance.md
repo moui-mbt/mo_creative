@@ -285,6 +285,39 @@ canvas rectangles and client coordinates. A synthetic `pointerdown` on a
 zero-size canvas must not be captured or call `preventDefault`, while a valid
 pointerdown still consumes the event.
 
+### 2026-12-20 image chunk ABI and cache bounds
+
+`examples/browser_canvas/runtime.js::image_chunk` again binds the fixed
+ten-parameter `moon_game_canvas` signature (handle, chunk, and eight little-
+endian words) instead of collecting a rest array on every call. Full chunks
+issue eight direct `setInt32` writes; only the final partial chunk builds a
+word list for the bounds-filtered loop. Extra arguments beyond the eighth word
+are ignored, so a malformed call cannot overwrite the next chunk. A local
+browser microbenchmark of 28,800 calls did not isolate a stable wall-clock
+gain (direct-argument medians were about 4.4–4.5 ms before and after), so this
+restores the documented implementation and removes allocation risk in less
+optimized engines rather than claiming a measured throughput improvement.
+
+The upload cache now enforces its documented eight-entry / 32 MiB bound even
+when a single image exceeds 32 MiB. Such images use one transient staging entry
+(up to the 64 MiB host limit) and are never inserted into the persistent digest
+cache; `examples/browser_canvas/host.mbt::draw_image` releases transient handles
+through `host_release_image`, backed by the additive `release_image` runtime
+import. `end_image` keeps its disposal semantics: cached handles remain ready
+after `release_image` and are removed from the digest LRU cache by `end_image`.
+When LRU eviction recycles a staging buffer from the free list, its bytes are
+cleared before the new handle begins, preserving zero-filled partial-chunk
+semantics.
+
+`npm run smoke` now verifies that a 2048×4097 image (33,562,624 RGBA bytes, just
+above the cache cap) receives a valid handle while persistent cache statistics
+stay unchanged, reports not-ready and releases its handle through
+`release_image`, and gets a fresh handle on a same-digest retry. It also
+verifies that `release_image` retains a cached handle while `end_image` disposes
+it, forces LRU eviction and partial-chunk writes into a recycled 2×2 buffer to
+require zero-filled unwritten pixels, and passes a ninth word to chunk 0 of the
+deterministic 640×360 upload to confirm pixel 8 stays intact.
+
 ### Running it locally
 
 ```sh

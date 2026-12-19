@@ -218,6 +218,10 @@ function acquireImageEntry(width, height) {
     if (entry.width === width && entry.height === height) {
       imageFreeList.splice(index, 1);
       freeImageBytes -= entry.length;
+      entry.data.fill(0);
+      entry.ready = false;
+      entry.key = "";
+      entry.handle = 0;
       syncImageCacheStats();
       return entry;
     }
@@ -525,6 +529,8 @@ const canvasImports = {
     }
     if (entry) {
       entry.data.fill(0);
+      entry.ready = false;
+      entry.key = "";
     } else {
       let imageData;
       try {
@@ -570,6 +576,30 @@ const canvasImports = {
       imageCacheStats.hits += 1;
       return cached.handle;
     }
+    if (byteLength > MAX_CACHED_IMAGE_BYTES) {
+      let entry = reusableImage;
+      reusableImage = null;
+      if (
+        entry?.width !== imageWidth ||
+        entry?.height !== imageHeight ||
+        !entry.imageData ||
+        !entry.context
+      ) {
+        entry = createImageEntry(imageWidth, imageHeight);
+      } else {
+        entry.data.fill(0);
+      }
+      if (!entry) {
+        return 0;
+      }
+      const handle = nextImageHandle++;
+      entry.handle = handle;
+      entry.lastUsed = ++imageUseClock;
+      entry.ready = false;
+      entry.key = "";
+      imageHandles.set(handle, entry);
+      return handle;
+    }
     const entry = acquireImageEntry(imageWidth, imageHeight);
     if (!entry) {
       return 0;
@@ -606,7 +636,7 @@ const canvasImports = {
     }
   },
 
-  image_chunk(handle, chunk, ...words) {
+  image_chunk(handle, chunk, w0, w1, w2, w3, w4, w5, w6, w7) {
     const entry = imageHandles.get(handle);
     if (!entry) {
       return;
@@ -622,10 +652,22 @@ const canvasImports = {
       return;
     }
     const view = entry.view;
-    for (let index = 0; index < words.length; index += 1) {
-      const offset = base + index * 4;
-      if (offset + 4 <= entry.length) {
-        view.setInt32(offset, words[index] | 0, true);
+    if (base + 32 <= entry.length) {
+      view.setInt32(base, w0 | 0, true);
+      view.setInt32(base + 4, w1 | 0, true);
+      view.setInt32(base + 8, w2 | 0, true);
+      view.setInt32(base + 12, w3 | 0, true);
+      view.setInt32(base + 16, w4 | 0, true);
+      view.setInt32(base + 20, w5 | 0, true);
+      view.setInt32(base + 24, w6 | 0, true);
+      view.setInt32(base + 28, w7 | 0, true);
+    } else {
+      const words = [w0, w1, w2, w3, w4, w5, w6, w7];
+      for (let index = 0; index < words.length; index += 1) {
+        const offset = base + index * 4;
+        if (offset + 4 <= entry.length) {
+          view.setInt32(offset, words[index] | 0, true);
+        }
       }
     }
   },
@@ -688,6 +730,16 @@ const canvasImports = {
       entry.ready = false;
       syncImageCacheStats();
     }
+    reusableImage = entry;
+  },
+
+  release_image(handle) {
+    const entry = imageHandles.get(handle);
+    if (!entry || entry.key) {
+      return;
+    }
+    imageHandles.delete(handle);
+    entry.ready = false;
     reusableImage = entry;
   },
 
