@@ -90,9 +90,12 @@ GPU memory, or device memory. A browser that does not expose
 `performance.memory` is recorded as unavailable rather than being given
 invented data; the CDP heap sample remains the primary source.
 
-The 2026-12-19 mobile shell baseline is 88,279 decoded bytes across 3 requests:
-44,883 B of documents, 32,735 B of stylesheets, and 10,661 B of scripts. No
-Generative Orbit resource or poster image was requested before activation. The
+The 2026-12-19 mobile shell baseline was 88,279 decoded bytes across 3 requests:
+44,883 B of documents, 32,735 B of stylesheets, and 10,661 B of scripts. The
+2026-12-20 measurement after the Audio Reactive Visualizer source-selector
+markup is 88,472 B across 3 requests (45,076 B of documents, 32,735 B of
+stylesheets, and 10,661 B of scripts), 193 B above that baseline. No Generative
+Orbit resource or poster image was requested before activation. The
 WebP `<picture>` markup added 2,547 B to the earlier 83,648 B shell, and the P5
 Playground mobile alignment fix added 26 B. Responsive poster candidates then
 added 1,423 B to the document and 635 B to the script, raising the 86,221 B

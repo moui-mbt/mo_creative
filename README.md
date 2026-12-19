@@ -26,6 +26,7 @@ RGBA 像素、音频数值特征或文本度量并用 p5 绘制/布局。
 [host 图片与滤镜](docs/image.md) ·
 [host 文本度量与布局](docs/typography.md) ·
 [host 音频特征与 ABI](docs/audio.md) ·
+[host 资源加载与预算](docs/assets.md) ·
 [p5 绘制层与迁移](docs/p5.md) ·
 [异人棋局设计](docs/yiren-autochess.md) ·
 [变更记录](CHANGELOG.md)
@@ -301,17 +302,19 @@ browser <video> decode → drawImage(video) → RGBA8 chunks → p5.Image
 ```
 
 视频文件加载、codec 支持、自动播放限制与 seek 都在浏览器；MoonBit 不读取
-WebM，也没有播放时钟或 codec 句柄。完整的 host 帧、图片、文本与音频边界
-分别见 [`docs/video.md`](docs/video.md)、[`docs/image.md`](docs/image.md)、
-[`docs/typography.md`](docs/typography.md) 与 [`docs/audio.md`](docs/audio.md)。
+WebM，也没有播放时钟或 codec 句柄。完整的 host 帧、图片、文本、音频与资源
+加载/预算边界分别见 [`docs/video.md`](docs/video.md)、
+[`docs/image.md`](docs/image.md)、[`docs/typography.md`](docs/typography.md)、
+[`docs/audio.md`](docs/audio.md) 与 [`docs/assets.md`](docs/assets.md)。
 
 ### Host image + filters / Host 图片解码与滤镜
 
 image playground 使用 `examples/creative_canvas/image-loader.js` 的
-`loadImageRgba(url)`：浏览器 `fetch` 图片，优先用 `createImageBitmap`、
-必要时回退到 `<img>` + `decode()`，再通过 Canvas2D `getImageData` 取出
-straight RGBA8。像素经 `toy_frame_begin/chunk/end` 上传，MoonBit 用
-`p5.Image::from_rgba` 接收并执行 CPU 滤镜：
+`loadImageRgba(url)`：通过 `asset-loader.js` 的共享预算加载器 `fetch` 图片
+（默认 8 MiB 压缩预算，保留响应 Content-Type，错误带稳定 `code`），优先用
+`createImageBitmap`、必要时回退到 `<img>` + `decode()`，再通过 Canvas2D
+`getImageData` 取出 straight RGBA8。像素经 `toy_frame_begin/chunk/end`
+上传，MoonBit 用 `p5.Image::from_rgba` 接收并执行 CPU 滤镜：
 
 ```moonbit
 let gray = image.grayscale()
@@ -524,8 +527,10 @@ CI 结构：
   字号/对齐变化后的画布差异、空文本状态与 PNG 导出控件，并运行
   audio visualizer 的 synthetic fallback、32-bin FFT、用户手势启用
   Web Audio、启用前懒加载 WAV 夹具、`decodeAudioData` 与循环诊断/特征、
-  缓存切换、静音与恢复循环、强度/配色与暂停控件，
-  `npm run perf` 与 `npm run a11y`；三类 JSON 报告作为
+  缓存切换、静音与恢复循环、强度/配色与暂停控件、HTTP 404/损坏 WAV 夹具
+  失败与 synthetic 恢复，以及共享 `asset-loader.js` 的预算、错误码、
+  Content-Length 预检、流式溢出取消与图片压缩预算；随后运行
+  `npm run perf`、`npm run a11y` 与 `npm run links`，四类 JSON 报告作为
   `browser-quality-evidence` artifact 上传；
 - `platform-matrix`：Ubuntu 与 macOS 跑 check、native 测试与打包；
 - `windows`：Windows 上执行 `moon check` 与全部 Toy 的 wasm-gc 编译/打包，
@@ -537,8 +542,10 @@ CI 结构：
   sketch/游戏/Toy，以及 PR 规则。
 - [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
   可用的举报方式。
-- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P4.1 与后续候选方向，
+- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P3.7/P4.1 与后续候选方向，
   不承诺日期。
+- [资源加载与预算](docs/assets.md)：浏览器 host 的图片/音频加载器、字节
+  预算、稳定错误码与打包资产元数据。
 - [黑客松提交说明](docs/hackathon-submission.md)：MoonBit Hackathon 2026
   当前六条验收映射、registry 事实、AI 使用说明与提交前检查。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
@@ -559,13 +566,15 @@ CI 结构：
 - PNG/WebM 导出只在浏览器 host 侧实现；原生 target 没有编码器。WebM 依赖
   `MediaRecorder`、`canvas.captureStream` 与受支持的 MIME 类型，不支持时会
   明确报告原因。
-- image playground 的 PNG/JPEG 加载与解码由浏览器 host 完成，MoonBit 只
-  接收 RGBA 并执行已实现的滤镜，仍没有 `loadImage` 或文件/URL 访问。
+- image playground 的 PNG/JPEG 加载与解码由浏览器 host 完成，并通过共享
+  `asset-loader.js` 施加 8 MiB 压缩预算（解码后的 RGBA 另有 64 MiB 上限）；
+  MoonBit 只接收 RGBA 并执行已实现的滤镜，仍没有 `loadImage` 或文件/URL
+  访问。
 - audio visualizer 的音频生成、`AudioContext`、FFT 与 0..1 特征提取全在
-  浏览器 host；MoonBit 没有音频解码器、音频资源加载、麦克风处理或原生
-  音频后端。唯一的音频文件是仓库自生成、默认不加载的确定性
-  `assets/sample.wav` 夹具，由浏览器 `decodeAudioData` 解码；没有 CDN 或
-  外部音源。
+  浏览器 host；MoonBit 没有音频解码器、MoonBit 侧音频资源加载、麦克风
+  处理或原生音频后端。唯一的音频文件是仓库自生成、默认不加载的确定性
+  `assets/sample.wav` 夹具，由浏览器通过共享 `loadAudioBuffer`（2 MiB
+  预算）`decodeAudioData` 解码；没有 CDN 或外部音源。
 - **文本度量不是 MoonBit 内置能力**：typography playground 由浏览器
   Canvas2D `measureText` 提供宽度、ascent、descent 与 line gap，MoonBit
   只做简单行布局。当前不支持字体解码、复杂 shaping（Arabic/Indic 连写）、
@@ -588,8 +597,11 @@ CI 结构：
 路径，P3.3 的浏览器 `measureText` + MoonBit 文本布局进入 p5 文本路径，
 P3.4 的 Web Audio 0..1 特征进入 MoonBit 状态与 p5 绘制路径；导出、
 音频生成/分析以及自生成 WAV 夹具的浏览器 `decodeAudioData` 解码留在
-浏览器。仍未实现的是 MoonBit 内的解码/编码、字体解码与复杂 shaping、
-原生导出、MoonBit 侧音频解码、资源加载与 `loadImage`。
+浏览器；浏览器 host 的共享资源加载、字节预算与打包资产元数据由 P3.7 的
+`asset-loader.js` / `asset-contract.mjs` 契约覆盖，详见
+[`docs/assets.md`](docs/assets.md)。仍未实现的是 MoonBit 内的解码/编码、
+字体解码与复杂 shaping、原生导出、MoonBit 侧音频解码、MoonBit 侧资源加载
+与 `loadImage`。
 
 ## License
 

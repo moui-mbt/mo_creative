@@ -30,3 +30,8 @@ The drawing commands are deterministic, but the generated file is a binary
 artifact whose byte-for-byte output can vary if the browser rasterizer,
 font fallback, or platform text rendering changes. The SHA-256 above identifies
 the committed asset rather than a cross-platform byte-stability promise.
+
+Image Playground fetches this file through `loadImageRgba`, which uses the
+shared `asset-loader.js` contract: an 8 MiB compressed-image budget, a 64 MiB
+decoded RGBA cap, preserved response Content-Type, and stable error codes. See
+[`docs/assets.md`](../../../docs/assets.md).

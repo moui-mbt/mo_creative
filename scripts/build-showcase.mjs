@@ -14,6 +14,10 @@ import {
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { ASSET_BUDGETS, assetContractForPath } from "./asset-contract.mjs";
+import {
+  ASSET_BUDGETS as BROWSER_ASSET_BUDGETS,
+} from "../examples/creative_canvas/asset-loader.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const showcaseDir = join(repoRoot, "showcase");
@@ -141,6 +145,7 @@ const demos = [
     tags: ["host PNG decode", "p5.Image", "filters", "PNG export"],
     extraFiles: [
       "export-tools.js",
+      "asset-loader.js",
       "image-loader.js",
       "assets/sample.png",
     ],
@@ -168,7 +173,7 @@ const demos = [
       "feature ABI",
       "no MoonBit decoder",
     ],
-    extraFiles: ["assets/sample.wav"],
+    extraFiles: ["asset-loader.js", "assets/sample.wav"],
   },
 ];
 const allowedExtensions = new Set([
@@ -207,6 +212,21 @@ const forbiddenSegments = new Set([".git", "node_modules"]);
 
 function fail(message) {
   throw new Error(message);
+}
+
+function validateAssetBudgetParity() {
+  for (const [kind, expected] of Object.entries(ASSET_BUDGETS)) {
+    if (BROWSER_ASSET_BUDGETS[kind] !== expected) {
+      fail(
+        `asset budget mismatch for ${kind}: package contract ${expected}, browser loader ${BROWSER_ASSET_BUDGETS[kind]}`,
+      );
+    }
+  }
+  for (const kind of Object.keys(BROWSER_ASSET_BUDGETS)) {
+    if (!(kind in ASSET_BUDGETS)) {
+      fail(`browser asset loader defines unexpected budget kind ${kind}`);
+    }
+  }
 }
 
 function runNode(script, label) {
@@ -367,6 +387,15 @@ function validateAssets(dir, allowExternal) {
     if (!allowedExtensions.has(extension) || extension === ".map") {
       fail(`extension is not allowed in site: ${relativePath}`);
     }
+    const contract = assetContractForPath(file);
+    if (contract) {
+      const bytes = statSync(file).size;
+      if (bytes > contract.maxBytes) {
+        fail(
+          `${relativePath} is ${bytes} B; the ${contract.kind} asset limit is ${contract.maxBytes} B`,
+        );
+      }
+    }
     if (extension === ".html") {
       validateHtml(file, allowExternal);
     } else if (extension === ".css") {
@@ -467,35 +496,41 @@ function writeManifest(gameReports, sketchReports, demoReports) {
   return manifestPath;
 }
 
+function readPackageReport(reportPath, title) {
+  if (!existsSync(reportPath)) {
+    fail(`${title} package report was not written`);
+  }
+  const packageReport = JSON.parse(readFileSync(reportPath, "utf8"));
+  if (!Array.isArray(packageReport.assets)) {
+    fail(`${title} package report is missing asset metadata`);
+  }
+  if (packageReport.verified?.assetBudgets !== true) {
+    fail(`${title} package report did not verify asset budgets`);
+  }
+  return packageReport;
+}
+
 function main() {
+  validateAssetBudgetParity();
   const gameReports = {};
   for (const game of games) {
     runNode(game.packageScript, `${game.title} packager`);
     const reportPath = join(artifactsDir, game.report);
-    if (!existsSync(reportPath)) {
-      fail(`${game.title} package report was not written`);
-    }
-    const packageReport = JSON.parse(readFileSync(reportPath, "utf8"));
+    const packageReport = readPackageReport(reportPath, game.title);
     gameReports[game.id] = packageReport;
   }
   const sketchReports = {};
   for (const sketch of sketches) {
     runNode(sketch.packageScript, `${sketch.title} packager`);
     const reportPath = join(artifactsDir, sketch.report);
-    if (!existsSync(reportPath)) {
-      fail(`${sketch.title} package report was not written`);
-    }
-    const packageReport = JSON.parse(readFileSync(reportPath, "utf8"));
+    const packageReport = readPackageReport(reportPath, sketch.title);
     sketchReports[sketch.id] = packageReport;
   }
   const demoReports = {};
   for (const demo of demos) {
     runNode(demo.packageScript, `${demo.title} packager`);
     const packageReportPath = join(artifactsDir, demo.report);
-    if (!existsSync(packageReportPath)) {
-      fail(`${demo.title} package report was not written`);
-    }
-    demoReports[demo.id] = JSON.parse(readFileSync(packageReportPath, "utf8"));
+    demoReports[demo.id] = readPackageReport(packageReportPath, demo.title);
   }
 
   copyShowcase();
@@ -524,12 +559,19 @@ function main() {
       const files = walk(entryDir);
       const zipPath = join(artifactsDir, `${item.id}-toy.zip`);
       const packageReport = reports[item.id];
+      const assets = packageReport.assets ?? [];
+      for (const asset of assets) {
+        if (!existsSync(join(entryDir, asset.path))) {
+          fail(`${item.title} staged entry is missing reported asset ${asset.path}`);
+        }
+      }
       evidence[item.id] = {
         directory: relative(repoRoot, entryDir),
         entry: `https://moui-mbt.github.io/mo_creative/${kind}/${item.id}/index.html`,
         entryBytes: statSync(join(entryDir, "index.html")).size,
         totalBytes: totalBytes(files),
         files: files.map(file => relative(entryDir, file)).sort(),
+        assets,
         zip: relative(repoRoot, zipPath),
         zipBytes: statSync(zipPath).size,
         zipSha256: sha256(zipPath),
@@ -561,6 +603,7 @@ function main() {
     limits: {
       entryBytes: maxEntryBytes,
       packageBytes: maxPackageBytes,
+      assetBudgets: ASSET_BUDGETS,
     },
   };
   mkdirSync(dirname(reportPath), { recursive: true });

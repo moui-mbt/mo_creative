@@ -996,6 +996,11 @@ async function inspectImagePlayground(page, label) {
   if (ui.state.width !== 640 || ui.state.height !== 360) {
     fail(`${label}: unexpected decoded image size ${ui.state.width}x${ui.state.height}`);
   }
+  if (ui.state.sourceType !== "image/png") {
+    fail(
+      `${label}: host image content type was not preserved: ${ui.state.sourceType}`,
+    );
+  }
   if (ui.state.frameCount < 1) {
     fail(`${label}: no host RGBA frame reached MoonBit`);
   }
@@ -1538,6 +1543,552 @@ async function inspectImageHostAbi(page, label) {
   };
 }
 
+async function inspectAssetLoader(page, label) {
+  const probe = await page.evaluate(async () => {
+    const loader = await import(new URL("./asset-loader.js", location.href).href);
+    const imageLoader = await import(
+      new URL("./image-loader.js", location.href).href
+    );
+    const {
+      AssetLoadError,
+      ASSET_BUDGETS,
+      ASSET_ERROR_CODES,
+      fetchAssetBytes,
+      loadAudioBuffer,
+    } = loader;
+    const { loadImageRgba } = imageLoader;
+    const originalFetch = window.fetch.bind(window);
+
+    const errorSummary = error => ({
+      name: error?.name ?? "",
+      code: error?.code ?? "",
+      message: error?.message ?? String(error),
+      isAssetLoadError: error instanceof AssetLoadError,
+      status: error?.status ?? null,
+      maxBytes: error?.maxBytes ?? null,
+      actualBytes: error?.actualBytes ?? null,
+      declaredBytes: error?.declaredBytes ?? null,
+      causeName: error?.cause?.name ?? "",
+      causeCode: error?.cause?.code ?? "",
+      causeStatus: error?.cause?.status ?? null,
+      causeMessage: error?.cause?.message ?? "",
+    });
+    const valueSummary = value => {
+      if (value && typeof value === "object" && value.bytes instanceof Uint8Array) {
+        return {
+          url: value.url ?? "",
+          byteLength: value.byteLength ?? value.bytes.byteLength,
+          contentType: value.contentType ?? "",
+          bytes: Array.from(value.bytes),
+          buffer: value.buffer
+            ? {
+                numberOfChannels: value.buffer.numberOfChannels,
+                sampleRate: value.buffer.sampleRate,
+                duration: value.buffer.duration,
+              }
+            : null,
+        };
+      }
+      return value;
+    };
+    const outcome = async (fakeFetch, action) => {
+      const previousFetch = window.fetch;
+      window.fetch = fakeFetch;
+      try {
+        const value = await action();
+        return { ok: true, value: valueSummary(value) };
+      } catch (error) {
+        return { ok: false, error: errorSummary(error) };
+      } finally {
+        window.fetch = previousFetch;
+      }
+    };
+    const streamedResponse = (
+      chunks,
+      headers,
+      { close = true, onCancel = () => {} } = {},
+    ) => {
+      const stream = new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) {
+            controller.enqueue(chunk);
+          }
+          if (close) {
+            controller.close();
+          }
+        },
+        cancel() {
+          onCancel();
+        },
+      });
+      return new Response(stream, { headers });
+    };
+
+    let invalidUrlFetches = 0;
+    const invalidUrl = await outcome(
+      async () => {
+        invalidUrlFetches += 1;
+        throw new Error("unexpected fetch");
+      },
+      () => fetchAssetBytes(""),
+    );
+    let invalidLimitFetches = 0;
+    const invalidLimit = await outcome(
+      async () => {
+        invalidLimitFetches += 1;
+        throw new Error("unexpected fetch");
+      },
+      () => fetchAssetBytes("./ok", { maxBytes: 0 }),
+    );
+    const httpFailure = await outcome(
+      () => new Response("missing", { status: 404, statusText: "Not Found" }),
+      () => fetchAssetBytes("./missing", { maxBytes: 16 }),
+    );
+    const fetchFailure = await outcome(
+      () => {
+        throw new Error("network down");
+      },
+      () => fetchAssetBytes("./offline"),
+    );
+    const abortFailure = await outcome(
+      () => {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      },
+      () => fetchAssetBytes("./slow"),
+    );
+
+    let contentLengthCancelled = false;
+    const declaredTooLarge = await outcome(
+      () =>
+        streamedResponse([new Uint8Array([1, 2, 3])], {
+          "content-length": "10",
+          "content-type": "application/octet-stream",
+        }, {
+          close: false,
+          onCancel: () => {
+            contentLengthCancelled = true;
+          },
+        }),
+      () => fetchAssetBytes("./declared", { maxBytes: 4 }),
+    );
+
+    let streamOverflowCancelled = false;
+    const streamOverflow = await outcome(
+      () =>
+        streamedResponse(
+          [new Uint8Array([1, 2, 3]), new Uint8Array([4, 5, 6])],
+          { "content-type": "application/octet-stream" },
+          {
+            close: false,
+            onCancel: () => {
+              streamOverflowCancelled = true;
+            },
+          },
+        ),
+      () => fetchAssetBytes("./overflow", { maxBytes: 4 }),
+    );
+    const exactLimit = await outcome(
+      () =>
+        streamedResponse([new Uint8Array([9, 8, 7, 6])], {
+          "content-type": "audio/wav",
+        }),
+      () => fetchAssetBytes("./exact", { maxBytes: 4 }),
+    );
+    const emptyResponse = await outcome(
+      () =>
+        streamedResponse([], {
+          "content-type": "application/octet-stream",
+        }),
+      () => fetchAssetBytes("./empty", { maxBytes: 4 }),
+    );
+
+    let invalidContextFetches = 0;
+    const invalidAudioContext = await outcome(
+      async () => {
+        invalidContextFetches += 1;
+        throw new Error("unexpected fetch");
+      },
+      () => loadAudioBuffer("./audio", {}),
+    );
+    let audioLimitCancelled = false;
+    const audioDefaultLimit = await outcome(
+      () =>
+        streamedResponse(
+          [new Uint8Array([1])],
+          {
+            "content-length": String(ASSET_BUDGETS.audio + 1),
+            "content-type": "audio/wav",
+          },
+          {
+            close: false,
+            onCancel: () => {
+              audioLimitCancelled = true;
+            },
+          },
+        ),
+      () =>
+        loadAudioBuffer("./audio-over", {
+          decodeAudioData: async () => ({
+            numberOfChannels: 1,
+            sampleRate: 44100,
+            duration: 1,
+          }),
+        }),
+    );
+
+    let audioDecodeInputBytes = null;
+    const audioSuccessContext = {
+      decodeAudioData: async input => {
+        audioDecodeInputBytes = input.byteLength;
+        return {
+          numberOfChannels: 2,
+          sampleRate: 48000,
+          duration: 1.5,
+        };
+      },
+    };
+    const audioSuccess = await outcome(
+      () =>
+        streamedResponse([new Uint8Array([1, 2, 3])], {
+          "content-type": "audio/wav",
+        }),
+      () => loadAudioBuffer("./assets/ok.wav", audioSuccessContext),
+    );
+    const audioDecodeFailure = await outcome(
+      () =>
+        streamedResponse([new Uint8Array([1, 2, 3])], {
+          "content-type": "audio/wav",
+        }),
+      () =>
+        loadAudioBuffer("./audio-broken", {
+          decodeAudioData: async () => {
+            throw new Error("bad wav payload");
+          },
+        }),
+    );
+    const audioInvalidBuffer = await outcome(
+      () =>
+        streamedResponse([new Uint8Array([1, 2, 3])], {
+          "content-type": "audio/wav",
+        }),
+      () =>
+        loadAudioBuffer("./audio-empty-buffer", {
+          decodeAudioData: async () => ({
+            numberOfChannels: 0,
+            sampleRate: 0,
+            duration: 0,
+          }),
+        }),
+    );
+
+    let imageInvalidUrlFetches = 0;
+    const imageInvalidUrl = await outcome(
+      async () => {
+        imageInvalidUrlFetches += 1;
+        throw new Error("unexpected fetch");
+      },
+      () => loadImageRgba("   "),
+    );
+    let imageInvalidLimitFetches = 0;
+    const imageInvalidLimit = await outcome(
+      async () => {
+        imageInvalidLimitFetches += 1;
+        throw new Error("unexpected fetch");
+      },
+      () => loadImageRgba("./assets/sample.png", { maxRgbaBytes: 0 }),
+    );
+    let imageInvalidCompressedLimitFetches = 0;
+    const imageInvalidCompressedLimit = await outcome(
+      async () => {
+        imageInvalidCompressedLimitFetches += 1;
+        throw new Error("unexpected fetch");
+      },
+      () => loadImageRgba("./assets/sample.png", { maxImageBytes: 0 }),
+    );
+    let imageHttpFetches = 0;
+    const imageHttpFailure = await outcome(
+      () => {
+        imageHttpFetches += 1;
+        return new Response("broken", {
+          status: 500,
+          statusText: "Internal Server Error",
+        });
+      },
+      () => loadImageRgba("./missing.png"),
+    );
+    const imageTooLarge = await outcome(
+      originalFetch,
+      () => loadImageRgba("./assets/sample.png", { maxImageBytes: 1024 }),
+    );
+    const imageEmpty = await outcome(
+      () => streamedResponse([], { "content-type": "image/png" }),
+      () => loadImageRgba("./empty.png", { maxImageBytes: 4 }),
+    );
+
+    return {
+      budgets: { ...ASSET_BUDGETS },
+      errorCodes: [...ASSET_ERROR_CODES],
+      invalidUrl,
+      invalidUrlFetches,
+      invalidLimit,
+      invalidLimitFetches,
+      httpFailure,
+      fetchFailure,
+      abortFailure,
+      declaredTooLarge,
+      contentLengthCancelled,
+      streamOverflow,
+      streamOverflowCancelled,
+      exactLimit,
+      emptyResponse,
+      invalidAudioContext,
+      invalidContextFetches,
+      audioDefaultLimit,
+      audioLimitCancelled,
+      audioSuccess,
+      audioDecodeInputBytes,
+      audioDecodeFailure,
+      audioInvalidBuffer,
+      imageInvalidUrl,
+      imageInvalidUrlFetches,
+      imageInvalidLimit,
+      imageInvalidLimitFetches,
+      imageInvalidCompressedLimit,
+      imageInvalidCompressedLimitFetches,
+      imageHttpFailure,
+      imageHttpFetches,
+      imageTooLarge,
+      imageEmpty,
+    };
+  });
+
+  const expectedBudgets = {
+    image: 8 * 1024 * 1024,
+    audio: 2 * 1024 * 1024,
+    video: 8 * 1024 * 1024,
+    generic: 8 * 1024 * 1024,
+  };
+  if (JSON.stringify(probe.budgets) !== JSON.stringify(expectedBudgets)) {
+    fail(
+      `${label}: asset budgets are unexpected: ${JSON.stringify(probe.budgets)}`,
+    );
+  }
+  const expectedCodes = [
+    "invalid-url",
+    "invalid-limit",
+    "fetch-failed",
+    "http-error",
+    "too-large",
+    "empty",
+    "decode-failed",
+    "aborted",
+  ];
+  if (JSON.stringify(probe.errorCodes) !== JSON.stringify(expectedCodes)) {
+    fail(
+      `${label}: asset error codes are unexpected: ${JSON.stringify(probe.errorCodes)}`,
+    );
+  }
+  const requireFailure = (name, outcome, code, checks = {}) => {
+    if (!outcome || outcome.ok !== false || !outcome.error) {
+      fail(
+        `${label}: asset loader ${name} did not fail: ${JSON.stringify(outcome)}`,
+      );
+    }
+    const error = outcome.error;
+    if (error.code !== code) {
+      fail(
+        `${label}: asset loader ${name} expected code ${code}, got ` +
+          `${JSON.stringify(error)}`,
+      );
+    }
+    if (checks.prefix && !error.message.startsWith(checks.prefix)) {
+      fail(
+        `${label}: asset loader ${name} error did not start with ${checks.prefix}: ${error.message}`,
+      );
+    }
+    for (const text of checks.includes ?? []) {
+      if (!error.message.includes(text)) {
+        fail(
+          `${label}: asset loader ${name} error message is missing ${JSON.stringify(text)}: ${error.message}`,
+        );
+      }
+    }
+    for (const [field, expected] of Object.entries(checks.fields ?? {})) {
+      if (error[field] !== expected) {
+        fail(
+          `${label}: asset loader ${name} field ${field} expected ${JSON.stringify(expected)}, got ${JSON.stringify(error[field])}`,
+        );
+      }
+    }
+    return error;
+  };
+  const requireSuccess = (name, outcome) => {
+    if (!outcome || outcome.ok !== true) {
+      fail(
+        `${label}: asset loader ${name} did not succeed: ${JSON.stringify(outcome)}`,
+      );
+    }
+    return outcome.value;
+  };
+
+  const invalidUrl = requireFailure("invalid URL", probe.invalidUrl, "invalid-url", {
+    fields: { isAssetLoadError: true, causeName: "" },
+  });
+  if (probe.invalidUrlFetches !== 0) {
+    fail(`${label}: invalid URL triggered a fetch`);
+  }
+  requireFailure("invalid limit", probe.invalidLimit, "invalid-limit", {
+    fields: { isAssetLoadError: true },
+  });
+  if (probe.invalidLimitFetches !== 0) {
+    fail(`${label}: invalid maxBytes triggered a fetch`);
+  }
+  requireFailure("HTTP error", probe.httpFailure, "http-error", {
+    includes: ["HTTP 404"],
+    fields: { isAssetLoadError: true, status: 404 },
+  });
+  requireFailure("network failure", probe.fetchFailure, "fetch-failed", {
+    includes: ["network down"],
+    fields: { isAssetLoadError: true },
+  });
+  requireFailure("abort", probe.abortFailure, "aborted", {
+    fields: { isAssetLoadError: true },
+  });
+  requireFailure("declared oversized asset", probe.declaredTooLarge, "too-large", {
+    includes: ["declares 10 bytes", "limit is 4 bytes"],
+    fields: {
+      isAssetLoadError: true,
+      declaredBytes: 10,
+      maxBytes: 4,
+    },
+  });
+  if (!probe.contentLengthCancelled) {
+    fail(`${label}: declared oversized asset did not cancel its response body`);
+  }
+  requireFailure("streaming oversized asset", probe.streamOverflow, "too-large", {
+    includes: ["is 6 bytes", "limit is 4 bytes"],
+    fields: {
+      isAssetLoadError: true,
+      actualBytes: 6,
+      maxBytes: 4,
+    },
+  });
+  if (!probe.streamOverflowCancelled) {
+    fail(`${label}: streaming oversized asset did not cancel its reader`);
+  }
+  const exact = requireSuccess("exact-limit asset", probe.exactLimit);
+  if (
+    exact.byteLength !== 4 ||
+    exact.contentType !== "audio/wav" ||
+    JSON.stringify(exact.bytes) !== JSON.stringify([9, 8, 7, 6])
+  ) {
+    fail(
+      `${label}: exact-limit asset returned unexpected bytes: ${JSON.stringify(exact)}`,
+    );
+  }
+  requireFailure("empty asset", probe.emptyResponse, "empty", {
+    fields: { isAssetLoadError: true },
+  });
+
+  requireFailure("missing audio context", probe.invalidAudioContext, "decode-failed", {
+    includes: ["decodeAudioData is unavailable"],
+    fields: { isAssetLoadError: true },
+  });
+  if (probe.invalidContextFetches !== 0) {
+    fail(`${label}: missing decodeAudioData still triggered a fetch`);
+  }
+  requireFailure("audio default limit", probe.audioDefaultLimit, "too-large", {
+    includes: [String(expectedBudgets.audio + 1)],
+    fields: {
+      isAssetLoadError: true,
+      maxBytes: expectedBudgets.audio,
+      declaredBytes: expectedBudgets.audio + 1,
+    },
+  });
+  if (!probe.audioLimitCancelled) {
+    fail(`${label}: oversized audio asset did not cancel its response body`);
+  }
+  const audio = requireSuccess("decoded audio asset", probe.audioSuccess);
+  if (
+    audio.byteLength !== 3 ||
+    audio.contentType !== "audio/wav" ||
+    JSON.stringify(audio.bytes) !== JSON.stringify([1, 2, 3]) ||
+    audio.buffer?.numberOfChannels !== 2 ||
+    audio.buffer?.sampleRate !== 48000 ||
+    audio.buffer?.duration !== 1.5 ||
+    probe.audioDecodeInputBytes !== 3
+  ) {
+    fail(
+      `${label}: decoded audio asset returned unexpected metadata: ${JSON.stringify({ audio, decodeInputBytes: probe.audioDecodeInputBytes })}`,
+    );
+  }
+  requireFailure("audio decode rejection", probe.audioDecodeFailure, "decode-failed", {
+    includes: ["bad wav payload"],
+    fields: { isAssetLoadError: true, actualBytes: 3, causeName: "Error" },
+  });
+  requireFailure("invalid decoded AudioBuffer", probe.audioInvalidBuffer, "decode-failed", {
+    includes: ["invalid AudioBuffer"],
+    fields: { isAssetLoadError: true, actualBytes: 3 },
+  });
+
+  requireFailure("image invalid URL", probe.imageInvalidUrl, "invalid-url", {
+    prefix: "loadImageRgba:",
+    fields: { causeName: "" },
+  });
+  if (probe.imageInvalidUrlFetches !== 0) {
+    fail(`${label}: invalid image URL triggered a fetch`);
+  }
+  requireFailure("image invalid limit", probe.imageInvalidLimit, "invalid-limit", {
+    prefix: "loadImageRgba:",
+  });
+  if (probe.imageInvalidLimitFetches !== 0) {
+    fail(`${label}: invalid maxRgbaBytes triggered a fetch`);
+  }
+  requireFailure(
+    "image invalid compressed limit",
+    probe.imageInvalidCompressedLimit,
+    "invalid-limit",
+    {
+      prefix: "loadImageRgba:",
+      fields: { causeName: "" },
+    },
+  );
+  if (probe.imageInvalidCompressedLimitFetches !== 0) {
+    fail(`${label}: invalid maxImageBytes triggered a fetch`);
+  }
+  requireFailure("image HTTP error", probe.imageHttpFailure, "http-error", {
+    prefix: "loadImageRgba:",
+    includes: ["HTTP 500"],
+    fields: { causeName: "AssetLoadError", causeCode: "http-error", causeStatus: 500 },
+  });
+  if (probe.imageHttpFetches !== 1) {
+    fail(`${label}: image HTTP probe made ${probe.imageHttpFetches} fetches`);
+  }
+  requireFailure("image compressed budget", probe.imageTooLarge, "too-large", {
+    prefix: "loadImageRgba:",
+    includes: ["21845 bytes", "limit is 1024 bytes"],
+    fields: { causeName: "AssetLoadError", causeCode: "too-large" },
+  });
+  requireFailure("image empty response", probe.imageEmpty, "empty", {
+    prefix: "loadImageRgba:",
+    includes: ["empty asset response"],
+    fields: { causeName: "AssetLoadError", causeCode: "empty" },
+  });
+
+  return {
+    budgets: probe.budgets,
+    errorCodes: probe.errorCodes,
+    contentLengthPrecheck: probe.declaredTooLarge.error.code,
+    streamingCap: probe.streamOverflow.error.code,
+    exactLimitAccepted: exact.byteLength === 4,
+    audioDefaultLimit: probe.audioDefaultLimit.error.maxBytes,
+    audioDecoded: audio.buffer.numberOfChannels === 2,
+    imageCompressedLimit: probe.imageTooLarge.error.code,
+    imageEmptyResponse: probe.imageEmpty.error.code,
+    invalidUrl,
+  };
+}
+
 async function inspectTypographyPlayground(page, label) {
   const ui = await page.evaluate(() => {
     const state = window.__typographyPlaygroundState ?? null;
@@ -2017,6 +2568,252 @@ async function inspectP5Playground(page, label) {
     canvas: { before, afterButton, afterKeyboard },
     motionToggleSupported: true,
   };
+}
+
+async function inspectAudioFixtureFailure(context, origin) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  const urlPattern =
+    /\/demos\/audio-reactive-visualizer\/assets\/sample\.wav(?:\?.*)?$/;
+  const invalidFixtureBody = "not a valid wav payload";
+  let mode = "missing";
+  let requests = 0;
+  const readUi = () =>
+    page.evaluate(() => {
+      const status = document.querySelector("#audio-status");
+      const toggle = document.querySelector("#audio-toggle");
+      return {
+        state: window.__audioReactiveInfo ?? null,
+        audioStatus:
+          status?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+        audioStatusState: status?.dataset.state ?? "",
+        audioToggle: toggle
+          ? {
+              text: toggle.textContent?.trim() ?? "",
+              pressed: toggle.getAttribute("aria-pressed"),
+            }
+          : null,
+      };
+    });
+  try {
+    await page.route(urlPattern, route => {
+      requests += 1;
+      if (mode === "missing") {
+        return route.fulfill({
+          status: 404,
+          contentType: "text/plain; charset=utf-8",
+          body: "missing fixture",
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: "audio/wav",
+        body: invalidFixtureBody,
+      });
+    });
+    const response = await page.goto(
+      `${origin}/demos/audio-reactive-visualizer/index.html`,
+      { waitUntil: "domcontentloaded", timeout: 30_000 },
+    );
+    if (!response || response.status() !== 200) {
+      fail(
+        `audio fixture failure: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForFunction(
+      () => window.__audioReactiveInfo?.ready === true,
+      null,
+      { timeout: 10_000 },
+    );
+    await page.locator("#audio-source").selectOption("fixture");
+    await page.waitForFunction(
+      () => window.__audioReactiveInfo?.audioSource === "fixture",
+      null,
+      { timeout: 5_000 },
+    );
+    await page.locator("#audio-toggle").click();
+    await page.waitForFunction(
+      () => {
+        const state = window.__audioReactiveInfo;
+        return (
+          state?.audioEnabled === false &&
+          state?.fixtureState === "error" &&
+          state?.fixtureErrorCode === "http-error" &&
+          state?.fixtureFetches === 1 &&
+          state?.lastFeature?.source === "synthetic fallback"
+        );
+      },
+      null,
+      { timeout: 8_000 },
+    );
+    const fetchFailureUi = await readUi();
+    const fetchFailure = fetchFailureUi.state;
+    if (
+      fetchFailure.audioMode !== "synthetic" ||
+      fetchFailure.audioSource !== "fixture" ||
+      fetchFailure.audioError?.includes("HTTP 404") !== true ||
+      fetchFailure.fixtureDecoded !== false ||
+      fetchFailure.fixtureBytes !== 0 ||
+      fetchFailure.fixturePlaying !== false ||
+      fetchFailure.fixtureLoop !== false ||
+      fetchFailure.fixtureError?.includes("HTTP 404") !== true ||
+      fetchFailureUi.audioToggle?.pressed !== "false" ||
+      fetchFailureUi.audioToggle?.text !== "启用声音" ||
+      fetchFailureUi.audioStatusState !== "error" ||
+      !fetchFailureUi.audioStatus.includes("HTTP 404")
+    ) {
+      fail(
+        `audio fixture failure: missing fixture did not surface an HTTP error cleanly: ` +
+          JSON.stringify(fetchFailureUi),
+      );
+    }
+
+    await page.locator("#audio-source").selectOption("synth");
+    await page.waitForFunction(
+      () => window.__audioReactiveInfo?.audioSource === "synth",
+      null,
+      { timeout: 5_000 },
+    );
+    mode = "invalid-body";
+    await page.locator("#audio-source").selectOption("fixture");
+    await page.waitForFunction(
+      () => {
+        const state = window.__audioReactiveInfo;
+        return (
+          state?.audioSource === "fixture" &&
+          state.fixtureState === "idle" &&
+          state.fixtureErrorCode === ""
+        );
+      },
+      null,
+      { timeout: 5_000 },
+    );
+    await page.locator("#audio-toggle").click();
+    await page.waitForFunction(
+      () => {
+        const state = window.__audioReactiveInfo;
+        return (
+          state?.audioEnabled === false &&
+          state?.fixtureState === "error" &&
+          state?.fixtureErrorCode === "decode-failed" &&
+          state?.fixtureFetches === 2 &&
+          state?.lastFeature?.source === "synthetic fallback"
+        );
+      },
+      null,
+      { timeout: 8_000 },
+    );
+    const decodeFailureUi = await readUi();
+    const decodeFailure = decodeFailureUi.state;
+    if (
+      decodeFailure.audioMode !== "synthetic" ||
+      decodeFailure.audioSource !== "fixture" ||
+      decodeFailure.audioError?.includes("decodeAudioData") !== true ||
+      decodeFailure.fixtureError?.includes("decodeAudioData") !== true ||
+      decodeFailure.fixtureDecoded !== false ||
+      decodeFailure.fixtureBytes !== invalidFixtureBody.length ||
+      decodeFailure.fixturePlaying !== false ||
+      decodeFailure.fixtureLoop !== false ||
+      decodeFailureUi.audioToggle?.pressed !== "false" ||
+      decodeFailureUi.audioStatusState !== "error" ||
+      !decodeFailureUi.audioStatus.includes("decodeAudioData")
+    ) {
+      fail(
+        `audio fixture failure: invalid WAV did not surface a decode error cleanly: ` +
+          JSON.stringify(decodeFailureUi),
+      );
+    }
+
+    await page.locator("#audio-source").selectOption("synth");
+    await page.waitForFunction(
+      () => window.__audioReactiveInfo?.audioSource === "synth",
+      null,
+      { timeout: 5_000 },
+    );
+    await page.locator("#audio-toggle").click();
+    await page.waitForFunction(
+      () => {
+        const state = window.__audioReactiveInfo;
+        return (
+          state?.audioEnabled === true &&
+          state?.audioMode === "web-audio" &&
+          state?.audioSource === "synth" &&
+          state?.lastFeature?.source === "Web Audio AnalyserNode" &&
+          Number.isFinite(state?.lastFeature?.rms)
+        );
+      },
+      null,
+      { timeout: 8_000 },
+    );
+    const recoveryUi = await readUi();
+    const recovery = recoveryUi.state;
+    if (
+      recovery.audioEnabled !== true ||
+      recovery.audioMode !== "web-audio" ||
+      recovery.contextState !== "running" ||
+      recovery.audioError !== "" ||
+      recovery.audioSource !== "synth" ||
+      recovery.lastFeature.source !== "Web Audio AnalyserNode" ||
+      recovery.lastFeature.rms < 0 ||
+      recovery.lastFeature.rms > 1 ||
+      recoveryUi.audioToggle?.pressed !== "true" ||
+      recoveryUi.audioToggle?.text !== "静音" ||
+      !recoveryUi.audioStatus.toLowerCase().includes("oscillator + seeded noise")
+    ) {
+      fail(
+        `audio fixture failure: synthetic audio did not recover after fixture errors: ` +
+          JSON.stringify(recoveryUi),
+      );
+    }
+    if (pageErrors.length > 0) {
+      fail(
+        `audio fixture failure: uncaught page errors: ${pageErrors.join("; ")}`,
+      );
+    }
+    if (requests !== 2) {
+      fail(
+        `audio fixture failure: expected 2 fixture requests, got ${requests}`,
+      );
+    }
+    return {
+      fetchFailure: {
+        audioEnabled: fetchFailure.audioEnabled,
+        audioMode: fetchFailure.audioMode,
+        fixtureState: fetchFailure.fixtureState,
+        fixtureErrorCode: fetchFailure.fixtureErrorCode,
+        fixtureBytes: fetchFailure.fixtureBytes,
+        fixtureFetches: fetchFailure.fixtureFetches,
+        audioError: fetchFailure.audioError,
+        fixtureError: fetchFailure.fixtureError,
+        lastFeatureSource: fetchFailure.lastFeature?.source ?? "",
+      },
+      decodeFailure: {
+        audioEnabled: decodeFailure.audioEnabled,
+        audioMode: decodeFailure.audioMode,
+        fixtureState: decodeFailure.fixtureState,
+        fixtureErrorCode: decodeFailure.fixtureErrorCode,
+        fixtureBytes: decodeFailure.fixtureBytes,
+        fixtureFetches: decodeFailure.fixtureFetches,
+        audioError: decodeFailure.audioError,
+        fixtureError: decodeFailure.fixtureError,
+        lastFeatureSource: decodeFailure.lastFeature?.source ?? "",
+      },
+      recovery: {
+        audioEnabled: recovery.audioEnabled,
+        audioMode: recovery.audioMode,
+        contextState: recovery.contextState,
+        audioSource: recovery.audioSource,
+        lastFeatureSource: recovery.lastFeature.source,
+        rms: recovery.lastFeature.rms,
+      },
+      requests,
+      pageErrors,
+    };
+  } finally {
+    await page.unroute(urlPattern).catch(() => {});
+    await page.close();
+  }
 }
 
 async function inspectAudioVisualizer(page, label) {
@@ -4480,6 +5277,10 @@ window.toy = {
           entry.id === "image-playground"
             ? await inspectImageHostAbi(page, entry.title)
             : undefined;
+        const assetLoader =
+          entry.id === "image-playground"
+            ? await inspectAssetLoader(page, entry.title)
+            : undefined;
         const typographyUi =
           entry.id === "typography-playground"
             ? await inspectTypographyPlayground(page, entry.title)
@@ -4506,6 +5307,7 @@ window.toy = {
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),
+          ...(assetLoader ? { assetLoader } : {}),
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
           ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),
@@ -4532,6 +5334,11 @@ window.toy = {
         await page.close();
       }
     }
+
+    results["audio-fixture-failure"] = await inspectAudioFixtureFailure(
+      context,
+      origin,
+    );
 
     const toyHostPage = await context.newPage();
     try {

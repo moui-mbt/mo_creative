@@ -1,7 +1,8 @@
 # Audio Reactive Visualizer
 
 一个不使用 MoonBit 音频解码器的实时视觉示例。浏览器用 Web Audio 生成
-oscillator 与 seeded noise，或 `fetch` 并用 `decodeAudioData` 解码仓库内
+oscillator 与 seeded noise，或通过共享 `asset-loader.js` 的
+`loadAudioBuffer`（2 MiB 音频预算）fetch 并用 `decodeAudioData` 解码仓库内
 自生成的确定性 WAV 夹具 `assets/sample.wav` 后循环播放；
 `AnalyserNode` 从两种信号中提取 RMS、peak、低频/中频/高频、频谱质心与
 32 个 FFT bin。数值特征通过 Toy ABI 每帧送入 MoonBit。MoonBit 只负责平滑、
@@ -37,7 +38,8 @@ npm run serve
   `AudioBufferSourceNode`；
 - 未启用声音、Web Audio 不可用或启用解码失败时，使用确定性的 synthetic
   fallback，画面仍会随动画时间推进；已启用后切换 WAV 解码失败时会继续
-  oscillator/noise 信号并显示错误状态。
+  oscillator/noise 信号并显示错误状态；夹具错误会记录稳定
+  `fixtureErrorCode`（如 `http-error`、`decode-failed`、`too-large`）。
 
 启用声音后，浏览器每帧分析当前信号源并把特征包送入 MoonBit；分析状态行
 显示 `Web Audio AnalyserNode` 或 `Web Audio AnalyserNode · assets/sample.wav loop`。
@@ -63,14 +65,15 @@ bin 时成功。失败包不会替换上一帧状态。其他导出包括强度/
 
 `window.__audioReactiveInfo` 还暴露音源与夹具诊断：`audioSource`、
 `fixtureUrl`、`fixtureState`、`fixtureDecoded`、`fixtureBytes`、
-`fixtureSampleRate`、`fixtureChannels`、`fixtureDuration`、`fixtureLoop`、
-`fixturePlaying`、`fixtureFetches`、`fixtureError`，以及上下文采样率
+`fixtureErrorCode`、`fixtureSampleRate`、`fixtureChannels`、`fixtureDuration`、
+`fixtureLoop`、`fixturePlaying`、`fixtureFetches`、`fixtureError`，以及上下文采样率
 `contextSampleRate`。`fixtureSampleRate` 是解码后的 `AudioBuffer` 采样率，
 通常等于 `AudioContext.sampleRate`；WAV 文件本身为 44,100 Hz，浏览器可能在
 `decodeAudioData` 时重采样。
 
 完整契约、归一化和 fallback 说明见
-[`docs/audio.md`](../../docs/audio.md)。
+[`docs/audio.md`](../../docs/audio.md)；共享加载器预算与错误码见
+[`docs/assets.md`](../../docs/assets.md)。
 
 ## 音频夹具
 
@@ -95,12 +98,14 @@ pulse/energy 历史；强度/配色 clamp；空特征下仍产生非空确定性
 fallback、启用前选择夹具不走 fetch/decode、首次启用后真实
 `decodeAudioData` + 循环播放的字节/采样率/声道/时长与归一化特征、缓存后
 切换与恢复、切回 oscillator/noise 停止 loop、静音停止 loop 并回到
-fallback、控件与 Web Audio 启用状态。
+fallback、控件与 Web Audio 启用状态，以及路由 HTTP 404 / 损坏 WAV 夹具
+后的错误 UI、`fixtureErrorCode`、synthetic fallback 与切回 synth 后的恢复。
 
 ## 限制
 
-MoonBit 内没有音频解码、音频资源加载、麦克风权限处理或原生音频后端。
-WAV 夹具由浏览器 `decodeAudioData` 解码并循环播放；不支持的格式、损坏文件
-或缺失资产会有明确错误状态，不会由 MoonBit 尝试解码。浏览器 Web Audio API、
+MoonBit 内没有音频解码、MoonBit 侧音频资源加载、麦克风权限处理或原生音频
+后端。WAV 夹具由浏览器 host 的共享 `loadAudioBuffer` 获取并用
+`decodeAudioData` 解码后循环播放；不支持的格式、损坏文件或缺失资产会返回
+明确错误码与错误状态，不会由 MoonBit 尝试解码。浏览器 Web Audio API、
 自动播放策略、采样率与设备音频路径因平台而异；该示例只读取分析后的
 0..1 数值特征。

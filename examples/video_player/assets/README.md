@@ -33,3 +33,8 @@ partial responses; Python's `http.server` does not.
 
 License: self-generated content, no third-party assets. It is distributed with
 the repository under the project's Apache-2.0 license.
+
+The Video Player loads this file through a browser `<video>` element. Packaging
+and showcase validation classify `.webm` as a video asset under the shared
+8 MiB video budget, recorded in package asset metadata; see
+[`docs/assets.md`](../../../docs/assets.md).

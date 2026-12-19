@@ -214,6 +214,37 @@ MoonBit capabilities. No dates are promised.
   commit and the generic-motion-only boundary. No MoEngine assets, levels, RPG
   rules, `.pak` cartridges, Python generators, or `vendor/MoUI` were copied.
 
+### P3.7: Host asset contract, budgets, and failure handling
+
+- Added `examples/creative_canvas/asset-loader.js` with shared browser
+  `fetchAssetBytes` and `loadAudioBuffer` helpers, `ASSET_BUDGETS`,
+  `ASSET_ERROR_CODES`, and `AssetLoadError`. URL and limit validation happens
+  before fetch; numeric `Content-Length` is checked before reading; readable
+  response streams are capped and cancelled on overflow; empty bodies and
+  invalid decoded `AudioBuffer`s are rejected; errors carry stable codes and
+  size/status metadata.
+- Added `scripts/asset-contract.mjs` with image 8 MiB, audio 2 MiB, video
+  8 MiB, and generic 8 MiB budgets mapped by media extension. Packaging
+  validates assets against these budgets and records per-asset `path`, `bytes`,
+  `sha256`, `kind`, `mediaType`, and `maxBytes` plus `limits.assetBudgets` and
+  `verified.assetBudgets`; showcase build validates staged assets, records
+  `assets` in build evidence, and fails if the Node and browser budgets diverge.
+- `loadImageRgba` fetches through the shared helper, adds `maxImageBytes`
+  (8 MiB default) and `signal`, preserves the response `Content-Type`, keeps
+  the `loadImageRgba:` prefix and 64 MiB RGBA bound, and attaches stable error
+  codes and causes. Audio fixture loading uses `loadAudioBuffer` with the
+  shared 2 MiB budget and publishes `fixtureErrorCode`.
+- Browser smoke probes the loader's budgets, URL/limit prechecks, HTTP,
+  network, and abort failures, streaming cancellation, exact-limit acceptance,
+  empty responses, audio decode failures, and image compressed limits. It also
+  routes HTTP 404 and invalid WAV fixture responses to verify error UI,
+  diagnostics, synthetic fallback, and recovery.
+- Image Playground and Audio Reactive Visualizer Toys stage `asset-loader.js`;
+  showcase build validates per-asset budgets and package report metadata.
+  [`assets.md`](assets.md) records the helper contract, error codes, packaging
+  metadata, and limitations. No MoonBit decoder or asset loader, `.mbti`,
+  showcase URL, state key, or Toy ABI changed.
+
 ### P4.1: Yiren Autochess vertical slice
 
 - Added the fourteenth showcase entry, `yiren-autochess`, at
@@ -415,7 +446,6 @@ These items are candidates, not commitments. Their order is indicative.
   contract.
 - Add native allocator/RSS instrumentation before making native memory claims;
   the current performance gate only measures the browser JS heap.
-- Add a host resource-loading/asset-pack contract.
 - Add native export design and dedicated H.264/other-container fixtures only if
   owner review decides the asset-size and browser-support tradeoff is worth it.
 - Keep image/video decoding optional and outside the root simulation API;
@@ -423,9 +453,11 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Audio and assets
 
-- Build a reusable host resource-loading/asset-pack contract; the audio fixture
-  decoding and feature contract currently live at the example level in
-  `docs/audio.md`.
+- Extend the shared host asset contract to additional formats, decoded-buffer
+  budgets, or richer asset-pack metadata only when browser-support and
+  asset-size tradeoffs justify it; loader, image, audio, and packaging contracts
+  now live in `docs/assets.md`, `docs/image.md`, `docs/audio.md`, and
+  `docs/video.md`.
 - The audio example now ships a deterministic self-generated WAV fixture
   decoded by the browser host and looped through `AnalyserNode`, with browser
   and native coverage beyond the synthetic fallback; extend fixtures to other
