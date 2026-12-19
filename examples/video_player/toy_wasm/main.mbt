@@ -117,9 +117,10 @@ pub fn frame_chunk(
 
 ///|
 /// Records the browser media clock for the frame currently being uploaded.
+/// Non-finite clocks fall back to `0.0`; negative values clamp to `0.0`.
 #export_name("runtime_set_media_time")
 pub fn set_media_time(media_time_ms : Double) -> Unit {
-  bridge.media_time_ms = if media_time_ms.is_nan() {
+  bridge.media_time_ms = if media_time_ms.is_nan() || media_time_ms.is_inf() {
     0.0
   } else {
     media_time_ms.max(0.0)

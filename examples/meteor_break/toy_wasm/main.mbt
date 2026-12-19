@@ -25,6 +25,9 @@ fn ToyClock::new() -> ToyClock {
 
 ///|
 fn ToyClock::steps(self : ToyClock, now_ms : Double) -> Int32 {
+  if !now_ms.is_finite() {
+    return 0
+  }
   let delta = if self.started { (now_ms - self.last_ms).max(0.0) } else { 0.0 }
   self.started = true
   self.last_ms = now_ms

@@ -126,7 +126,9 @@ intact and report failure to the host.
 The video player calls `runtime_set_media_time` before `runtime_frame_begin`, so
 MoonBit records the browser's current media clock without decoding anything.
 `runtime_tick` redraws the latest `p5.Image` when playback pauses or the browser
-seeks to a new decoded frame.
+seeks to a new decoded frame. Non-finite media timestamps (`NaN` and `±Infinity`)
+normalize to `0.0`, and negative timestamps clamp to `0.0`. `runtime_tick` uses
+the same finite-timestamp guard as `Sketch::frame`.
 
 Both frame Toys import `examples/browser_canvas/runtime.js`. The shared runtime
 owns wasm instantiation, Canvas2D imports, the rAF id, page lifecycle cleanup,
@@ -266,9 +268,13 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   `window.__videoPlayerPerfStats`, and smoke fails if their average total
   reaches 25 ms for the initial frame or during playback. Smoke also sends a
   31×2 synthetic frame through the typed-word upload sequence to check partial
-  tail padding and exact `(17, 34, 51, 255)` Canvas channel order. It checks
-  capability detection and control state, not whether a particular CI browser
-  produces a stable recording. The frame-player scenario also injects a fake
+  tail padding and exact `(17, 34, 51, 255)` Canvas channel order. Smoke also
+  drives
+  `runtime_set_media_time` with `Infinity`, `-Infinity`, `NaN`, `-500`, and
+  `321.5` through 1×1 frame uploads and requires the normalized media clock
+  (`0`, `0`, `0`, `0`, `321.5`). It checks capability detection and control
+  state, not whether a particular CI browser produces a stable recording. The
+  frame-player scenario also injects a fake
   `MediaRecorder` to probe the export helper deterministically: fps
   sanitization, chunk reset across recordings, stop result bytes, capture-track
   teardown and fresh stream/recorder creation after normal and empty-output

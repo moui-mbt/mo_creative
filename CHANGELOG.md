@@ -386,6 +386,26 @@ project follows the 0.x compatibility policy in
   quality, enforces a 25 ms host-frame generation/upload budget, and exercises
   runtime frame-size changes.
 
+### Fixed
+
+- Non-finite playback clocks no longer poison sketch or player state.
+  `Sketch::frame(now_ms)` returns `false` without starting `setup`, drawing, or
+  advancing frame/millis/delta state for `NaN` or `±Infinity`, and
+  `Sketch::frame_rate` ignores non-finite or non-positive values.
+  `FramePlayer::advance` ignores non-finite and non-positive deltas, while
+  `FramePlayer::set_speed` ignores non-finite rates and still clamps finite
+  values to `0.1..=4.0`. `VideoPlayer::set_frame` and
+  `VideoPlayer::set_media_time`, plus the Video Player Toy's
+  `runtime_set_media_time` bridge, normalize non-finite media timestamps to
+  `0.0` and clamp negative values to `0.0`. The Platformer Lab advance clock
+  and the Star Merge, Meteor Break, and Moon Snake Toy clocks ignore non-finite
+  host timestamps instead of recording them as their last sample. Native tests
+  cover the p5 sketch, both players, and the platformer clock; browser smoke
+  drives `runtime_set_media_time` through `Infinity`, `-Infinity`, `NaN`, a
+  negative value, and `321.5` in the Video Player Toy and requires the
+  normalized media clock. No public MoonBit signature, `.mbti`, showcase URL,
+  state key, or Toy ABI changed.
+
 ## [0.1.4] - 2026-12-18
 
 `0.1.4` was released from `main` on 2026-12-18. The annotated `v0.1.4` tag

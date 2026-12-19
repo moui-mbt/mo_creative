@@ -1899,6 +1899,41 @@ async function inspectVideoPlayer(page, label) {
     seekTarget,
     { timeout: 5_000 },
   );
+  const mediaClockGuard = await page.evaluate(() => {
+    const api = window.__moCreativeRuntime?.exports;
+    if (!api?.runtime_set_media_time || !api?.runtime_frame_begin) {
+      return null;
+    }
+    const probe = value => {
+      api.runtime_set_media_time(value);
+      api.runtime_frame_begin(1, 1);
+      api.runtime_frame_chunk(0, 0xff0000ff, 0, 0, 0, 0, 0, 0, 0);
+      api.runtime_frame_end();
+      return api.runtime_media_time_ms?.();
+    };
+    return {
+      positiveInfinity: probe(Number.POSITIVE_INFINITY),
+      negativeInfinity: probe(Number.NEGATIVE_INFINITY),
+      nan: probe(Number.NaN),
+      negative: probe(-500),
+      finite: probe(321.5),
+      lastFrameOk: api.runtime_last_frame_ok?.() ?? -1,
+    };
+  });
+  if (
+    !mediaClockGuard ||
+    mediaClockGuard.positiveInfinity !== 0 ||
+    mediaClockGuard.negativeInfinity !== 0 ||
+    mediaClockGuard.nan !== 0 ||
+    mediaClockGuard.negative !== 0 ||
+    mediaClockGuard.finite !== 321.5 ||
+    mediaClockGuard.lastFrameOk !== 1
+  ) {
+    fail(
+      `${label}: non-finite media clock guard failed: ` +
+        JSON.stringify(mediaClockGuard),
+    );
+  }
   const wordUpload = await page.evaluate(() => {
     const runtime = window.__moCreativeRuntime;
     const api = runtime?.exports;
@@ -1982,6 +2017,7 @@ async function inspectVideoPlayer(page, label) {
     ...ui,
     currentTimeAfterPlay: afterPlay.currentTime,
     seekTarget,
+    mediaClockGuard,
     wordUpload,
   };
 }

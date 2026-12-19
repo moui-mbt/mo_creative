@@ -23,6 +23,48 @@ test "frame lifecycle runs setup once and advances frame time" {
 }
 
 ///|
+test "non-finite host timestamps and frame rates are ignored" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 320.0, 180.0)
+  let mut setup_count = 0
+  let mut draw_count = 0
+  sketch.setup(fn(_) { setup_count = setup_count + 1 })
+  sketch.draw(fn(_) { draw_count = draw_count + 1 })
+  assert_false(sketch.frame(1.0 / 0.0))
+  assert_false(sketch.frame(-1.0 / 0.0))
+  assert_false(sketch.frame(0.0 / 0.0))
+  assert_eq(setup_count, 0)
+  assert_eq(draw_count, 0)
+  assert_eq(sketch.frame_count, 0)
+  assert_true(sketch.millis() == 0.0)
+  assert_true(sketch.frame(1000.0))
+  assert_eq(setup_count, 1)
+  assert_eq(draw_count, 1)
+  assert_eq(sketch.frame_count, 1)
+  assert_false(sketch.frame(1.0 / 0.0))
+  assert_false(sketch.frame(-1.0 / 0.0))
+  assert_false(sketch.frame(0.0 / 0.0))
+  assert_eq(setup_count, 1)
+  assert_eq(draw_count, 1)
+  assert_eq(sketch.frame_count, 1)
+  assert_true(sketch.millis() == 0.0)
+  assert_true(sketch.delta_time == 0.0)
+  assert_true(sketch.frame(1016.0))
+  assert_eq(sketch.frame_count, 2)
+  assert_true(close(sketch.delta_time, 16.0))
+  assert_true(close(sketch.millis(), 16.0))
+  assert_true(close(sketch.get_frame_rate(), 60.0))
+  sketch.frame_rate(30.0)
+  assert_true(close(sketch.get_frame_rate(), 30.0))
+  sketch.frame_rate(1.0 / 0.0)
+  sketch.frame_rate(-1.0 / 0.0)
+  sketch.frame_rate(0.0 / 0.0)
+  sketch.frame_rate(0.0)
+  sketch.frame_rate(-15.0)
+  assert_true(close(sketch.get_frame_rate(), 30.0))
+}
+
+///|
 test "no_loop and request_redraw control draw scheduling" {
   let recorder = @p5.Recorder::new()
   let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 100.0, 100.0)

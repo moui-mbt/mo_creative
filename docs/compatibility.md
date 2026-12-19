@@ -118,6 +118,19 @@ keep their previous overlap behavior, and hosts do not need to migrate. Callers
 that relied on negative dimensions producing reversed bounds or on zero-radius
 point containment must stop doing so.
 
+The playback-clock hardening changes only invalid or degenerate host behavior:
+`Sketch::frame(now_ms)` ignores non-finite timestamps without starting `setup`
+or advancing frame/millis/delta state, `Sketch::frame_rate` ignores non-finite
+or non-positive values, `FramePlayer::advance` ignores non-finite deltas,
+`FramePlayer::set_speed` ignores non-finite rates, and
+`VideoPlayer::set_frame`/`set_media_time` plus the Toy
+`runtime_set_media_time` bridge normalize non-finite media timestamps to `0.0`.
+The Platformer Lab advance clock and the Star Merge, Meteor Break, and Moon
+Snake Toy clocks ignore non-finite host timestamps in the same way `FrameClock`
+already does. Finite timestamps, rates, clamped speeds, frame scheduling,
+rendering, function names, signatures, `.mbti`, showcase URLs, state keys, and
+the Toy ABI are unchanged; hosts do not need to migrate.
+
 `ParticleSystem::particles_copy()` is an additive snapshot accessor.
 `ParticleSystem::particles()` retains its existing internal-array behavior for
 migration and hot-path reading, so no public symbol is removed or renamed and

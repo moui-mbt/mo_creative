@@ -48,6 +48,31 @@ test "media clock updates and normalizes non-finite input" {
   assert_true((player.media_time_ms() - 2400.0).abs() < 1.0e-9)
   player.set_media_time(-20.0)
   assert_eq(player.media_time_ms(), 0.0)
+  player.set_media_time(2400.0)
   player.set_media_time(0.0 / 0.0)
   assert_eq(player.media_time_ms(), 0.0)
+  player.set_media_time(2400.0)
+  player.set_media_time(1.0 / 0.0)
+  assert_eq(player.media_time_ms(), 0.0)
+  player.set_media_time(2400.0)
+  player.set_media_time(-1.0 / 0.0)
+  assert_eq(player.media_time_ms(), 0.0)
+}
+
+///|
+test "non-finite frame timestamps normalize to zero and keep frame updates" {
+  let player = VideoPlayer::new()
+  player.set_frame(1, 1, b"\x01\x02\x03\x04", 1.0 / 0.0)
+  assert_eq(player.media_time_ms(), 0.0)
+  assert_eq(player.frame_count(), 1)
+  assert_true(player.has_frame())
+  player.set_frame(1, 1, b"\x05\x06\x07\x08", 0.0 / 0.0)
+  assert_eq(player.media_time_ms(), 0.0)
+  assert_eq(player.frame_count(), 2)
+  player.set_frame(1, 1, b"\x09\x0A\x0B\x0C", -1.0 / 0.0)
+  assert_eq(player.media_time_ms(), 0.0)
+  assert_eq(player.frame_count(), 3)
+  player.set_frame(1, 1, b"\x0D\x0E\x0F\x10", 777.5)
+  assert_true((player.media_time_ms() - 777.5).abs() < 1.0e-9)
+  assert_eq(player.frame_count(), 4)
 }
