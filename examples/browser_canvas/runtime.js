@@ -598,8 +598,14 @@ const canvasImports = {
     if (!entry) {
       return;
     }
-    const base = Number(chunk) * 32;
-    if (!Number.isSafeInteger(base) || base < 0 || base >= entry.length) {
+    const chunkIndex = Number(chunk);
+    const base = chunkIndex * 32;
+    if (
+      !Number.isSafeInteger(chunkIndex) ||
+      chunkIndex < 0 ||
+      !Number.isSafeInteger(base) ||
+      base >= entry.length
+    ) {
       return;
     }
     const view = entry.view;
@@ -1119,6 +1125,7 @@ async function boot() {
     instance,
     canvas,
     ctx,
+    imports: canvasImports,
     setState,
     setMotionPaused,
     startFrameLoop,
