@@ -142,6 +142,14 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- The showcase hero guard now unloads the iframe when a desktop viewport
+  resizes back into the guarded mobile or coarse-pointer state, removing `src`,
+  `is-hero-loaded`, and `aria-busy` and resetting activation state instead of
+  leaving a loaded wasm demo animating behind the inert overlay. Browser smoke's
+  390 → 1280 → 390 resize round trip asserts the source and loaded marker are
+  cleared after the guard returns, alongside the existing scroll, hit-target,
+  and inert checks. No MoonBit package symbol, `.mbti`, showcase URL, state
+  key, or Toy ABI changed.
 - Shared Canvas2D image uploads again bind the fixed eight-word `image_chunk`
   signature for full chunks, with a word-list fallback only for the final
   partial chunk. Full-chunk calls therefore avoid a rest-parameter array and

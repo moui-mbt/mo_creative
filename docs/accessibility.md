@@ -89,6 +89,10 @@ swipes and requires more than 200 px of page scroll before activation,
 near-zero page scroll while the demo intentionally captures touch, and
 restored scrolling after the guard returns. The 2026-12-19 run measured
 357 / 0 / 352 px, then 335 px after a 390 → 1280 → 390 px resize round trip.
+Returning to the guarded state also unloads the iframe again—removing `src`,
+the loaded marker, and `aria-busy`—so a hero loaded at desktop width cannot keep
+animating wasm behind the inert mobile overlay; smoke asserts that cleanup in
+the same resize round trip.
 
 Activated posters also expose a polite `正在载入演示…` status and mark their
 stage `aria-busy` until the iframe load event or the close control clears it;

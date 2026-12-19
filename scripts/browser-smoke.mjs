@@ -6124,6 +6124,10 @@ window.toy = {
             ? getComputedStyle(iframe).pointerEvents
             : null,
           iframeInert: iframe?.inert ?? null,
+          iframeSrc: iframe?.getAttribute("src") ?? null,
+          iframeHasSrc: iframe?.hasAttribute("src") ?? null,
+          heroLoaded: frame?.classList.contains("is-hero-loaded") ?? false,
+          ariaBusy: frame?.getAttribute("aria-busy"),
         };
       });
       if (
@@ -6135,10 +6139,14 @@ window.toy = {
         !mobileResizeGuard.overlayVisible ||
         !mobileResizeGuard.centerHitsOverlay ||
         mobileResizeGuard.iframePointerEvents !== "none" ||
-        mobileResizeGuard.iframeInert !== true
+        mobileResizeGuard.iframeInert !== true ||
+        mobileResizeGuard.iframeSrc !== null ||
+        mobileResizeGuard.iframeHasSrc !== false ||
+        mobileResizeGuard.heroLoaded !== false ||
+        mobileResizeGuard.ariaBusy !== null
       ) {
         fail(
-          `showcase index: resizing the hero back to mobile must restore the touch guard: ${JSON.stringify(mobileResizeGuard)}`,
+          `showcase index: resizing the hero back to mobile must restore the touch guard and unload the iframe: ${JSON.stringify(mobileResizeGuard)}`,
         );
       }
       await resetScroll();

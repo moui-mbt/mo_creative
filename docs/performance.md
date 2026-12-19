@@ -21,7 +21,9 @@ rather than the Generative Orbit runtime. The initial payload must stay within
 `/sketches/generative-orbit/` resource before activation. Desktop, where the
 touch guard is absent, still loads the live hero immediately. Decoded sizes are
 used so the gate does not depend on the static server's compression settings;
-production GitHub Pages transfer is smaller.
+production GitHub Pages transfer is smaller. Crossing back into the guarded
+width or coarse-pointer state unloads the hero iframe again, so the wasm demo
+does not keep animating behind the mobile overlay.
 
 The same browser page then scrolls through the home until all nine poster
 runners report `data-poster-loaded`. This second sample records the decoded
