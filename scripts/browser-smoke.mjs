@@ -1984,7 +1984,28 @@ async function captureShowcaseScreenshot(context, origin) {
             .closest("picture")
             ?.querySelector("source[data-poster-src]");
           if (source && !source.hasAttribute("srcset")) {
-            source.srcset = source.dataset.posterSrc;
+            if (source.dataset.posterSrcset) {
+              const poster = image.closest(".run-poster");
+              const rect = poster?.getBoundingClientRect();
+              const intrinsicWidth =
+                Number(image.getAttribute("width")) || 1280;
+              const intrinsicHeight =
+                Number(image.getAttribute("height")) || 720;
+              const coverWidth = rect
+                ? Math.max(
+                    rect.width,
+                    rect.height > 0
+                      ? (rect.height * intrinsicWidth) / intrinsicHeight
+                      : 0,
+                  )
+                : intrinsicWidth;
+              source.sizes = `${Math.ceil(
+                coverWidth > 0 ? coverWidth : intrinsicWidth,
+              )}px`;
+              source.srcset = source.dataset.posterSrcset;
+            } else {
+              source.srcset = source.dataset.posterSrc;
+            }
           }
           if (!image.hasAttribute("src")) {
             image.src = image.dataset.posterSrc;
@@ -2304,6 +2325,178 @@ async function inspectDemoLoadRecovery(context, origin) {
   }
 }
 
+async function inspectResponsivePosters(
+  browser,
+  origin,
+  deviceScaleFactor,
+  viewport = { width: 390, height: 844 },
+) {
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor,
+  });
+  const page = await context.newPage();
+  const pageErrors = [];
+  const imageRequests = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("request", request => {
+    if (request.resourceType() !== "image") {
+      return;
+    }
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.includes("/images/")) {
+      imageRequests.push(pathname.split("/").pop() ?? "");
+    }
+  });
+  try {
+    const response = await page.goto(`${origin}/`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `showcase posters DPR ${deviceScaleFactor}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector(".run-poster");
+    await page.waitForTimeout(150);
+    const initial = await page.evaluate(() => {
+      const images = [...document.querySelectorAll("img[data-poster-src]")];
+      const sources = [
+        ...document.querySelectorAll("source[data-poster-src]"),
+      ];
+      return {
+        imagesWithSrc: images.filter(image => image.hasAttribute("src"))
+          .length,
+        sourcesWithSrcset: sources.filter(source =>
+          source.hasAttribute("srcset"),
+        ).length,
+        sourcesWithSizes: sources.filter(source =>
+          source.hasAttribute("sizes"),
+        ).length,
+      };
+    });
+    if (
+      initial.imagesWithSrc !== 0 ||
+      initial.sourcesWithSrcset !== 0 ||
+      initial.sourcesWithSizes !== 0 ||
+      imageRequests.length !== 0
+    ) {
+      fail(
+        `showcase posters DPR ${deviceScaleFactor}: responsive sources loaded before scroll: ${JSON.stringify({ initial, imageRequests })}`,
+      );
+    }
+    await page.evaluate(async () => {
+      const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const step = Math.max(240, Math.round(window.innerHeight * 0.75));
+      const height = document.documentElement.scrollHeight;
+      for (let y = 0; y < height; y += step) {
+        window.scrollTo(0, y);
+        await delay(60);
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll(".run-poster").length > 0 &&
+        document.querySelectorAll(".run-poster[data-poster-loaded]").length ===
+          document.querySelectorAll(".run-poster").length,
+      null,
+      { timeout: 10_000 },
+    );
+    await page.waitForTimeout(150);
+    const selections = await page.evaluate(() =>
+      [...document.querySelectorAll(".run-poster img[data-poster-src]")].map(
+        image => {
+          const poster = image.closest(".run-poster");
+          const source = image
+            .closest("picture")
+            ?.querySelector('source[type="image/webp"][data-poster-src]');
+          const rect = poster?.getBoundingClientRect();
+          const intrinsicWidth = Number(image.getAttribute("width")) || 1280;
+          const intrinsicHeight = Number(image.getAttribute("height")) || 720;
+          const coverWidth = rect
+            ? Math.max(
+                rect.width,
+                rect.height > 0
+                  ? (rect.height * intrinsicWidth) / intrinsicHeight
+                  : 0,
+              )
+            : intrinsicWidth;
+          return {
+            currentSrc: image.currentSrc,
+            naturalWidth: image.naturalWidth,
+            sizes: source?.getAttribute("sizes") ?? "",
+            posterWidth: rect ? Math.round(rect.width) : 0,
+            expectedSizes: `${Math.max(1, Math.ceil(coverWidth))}px`,
+            baseSrc: source?.dataset.posterSrc ?? "",
+          };
+        },
+      ),
+    );
+    if (selections.length !== 9) {
+      fail(
+        `showcase posters DPR ${deviceScaleFactor}: expected nine poster images, got ${selections.length}`,
+      );
+    }
+    if (
+      imageRequests.length !== selections.length ||
+      imageRequests.some(name => !name.endsWith(".webp"))
+    ) {
+      fail(
+        `showcase posters DPR ${deviceScaleFactor}: expected one WebP request per poster, got ${JSON.stringify(imageRequests)}`,
+      );
+    }
+    const expected = selections.map(selection => {
+      const cssWidth = Number.parseFloat(selection.expectedSizes);
+      const requiredWidth = cssWidth * deviceScaleFactor;
+      const expectedWidth =
+        requiredWidth <= 640 ? 640 : requiredWidth <= 960 ? 960 : 1280;
+      const basePath = selection.baseSrc.replace(/^\.\//, "");
+      const expectedPath =
+        expectedWidth === 1280
+          ? basePath
+          : basePath.replace(/\.webp$/, `-${expectedWidth}.webp`);
+      return { expectedWidth, expectedPath, requiredWidth };
+    });
+    for (const [index, selection] of selections.entries()) {
+      const target = expected[index];
+      if (
+        selection.sizes !== selection.expectedSizes ||
+        selection.naturalWidth <= 0 ||
+        !selection.currentSrc.endsWith(target.expectedPath)
+      ) {
+        fail(
+          `showcase posters DPR ${deviceScaleFactor}: poster ${index} did not pick a sharp responsive candidate: ${JSON.stringify({
+            selection,
+            target,
+          })}`,
+        );
+      }
+    }
+    if (pageErrors.length > 0) {
+      fail(
+        `showcase posters DPR ${deviceScaleFactor}: page error: ${pageErrors.join("; ")}`,
+      );
+    }
+    return {
+      viewport,
+      deviceScaleFactor,
+      posterCount: selections.length,
+      requestedImages: imageRequests,
+      selections: selections.map((selection, index) => ({
+        filename: selection.currentSrc.split("/").pop() ?? "",
+        naturalWidth: selection.naturalWidth,
+        posterWidth: selection.posterWidth,
+        sizes: selection.sizes,
+        expectedWidth: expected[index].expectedWidth,
+      })),
+    };
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   if (!existsSync(join(siteDir, "index.html"))) {
     fail("_site/index.html is missing; run node scripts/build-showcase.mjs first");
@@ -2417,7 +2610,23 @@ window.toy = {
           const source = image
             .closest("picture")
             ?.querySelector('source[type="image/webp"][data-poster-src]');
-          return Boolean(source) && !source.hasAttribute("srcset");
+          return (
+            Boolean(source?.dataset.posterSrcset) &&
+            !source.hasAttribute("srcset") &&
+            !source.hasAttribute("sizes")
+          );
+        }).length,
+        posterSourceCandidates: posterImages.filter(image => {
+          const source = image
+            .closest("picture")
+            ?.querySelector('source[type="image/webp"][data-poster-src]');
+          const parts = (source?.dataset.posterSrcset ?? "")
+            .split(",")
+            .map(part => part.trim());
+          return (
+            parts.length === 3 &&
+            parts.every(part => /\.webp (?:640|960|1280)w$/.test(part))
+          );
         }).length,
         posterImagesLoaded: document.querySelectorAll(
           ".run-poster[data-poster-loaded]",
@@ -2568,6 +2777,7 @@ window.toy = {
     if (
       homeStructure.posterImagesWithSrc !== 0 ||
       homeStructure.posterWebpSources !== homeStructure.posterImages ||
+      homeStructure.posterSourceCandidates !== homeStructure.posterImages ||
       homeStructure.posterImagesLoaded !== 0
     ) {
       fail(
@@ -2608,7 +2818,8 @@ window.toy = {
           ?.querySelector('source[type="image/webp"][data-poster-src]');
         return (
           image?.hasAttribute("src") &&
-          source?.getAttribute("srcset")?.endsWith(".webp") &&
+          source?.hasAttribute("srcset") &&
+          source?.hasAttribute("sizes") &&
           image.currentSrc.endsWith(".webp")
         );
       },
@@ -2617,20 +2828,74 @@ window.toy = {
     );
     const posterFormat = await homePage.evaluate(() => {
       const image = document.querySelector(".run-poster img[data-poster-src]");
+      const poster = image?.closest(".run-poster");
       const source = image
         ?.closest("picture")
         ?.querySelector('source[type="image/webp"][data-poster-src]');
+      const rect = poster?.getBoundingClientRect();
+      const intrinsicWidth = Number(image?.getAttribute("width")) || 1280;
+      const intrinsicHeight = Number(image?.getAttribute("height")) || 720;
+      const coverWidth = rect
+        ? Math.max(
+            rect.width,
+            rect.height > 0
+              ? (rect.height * intrinsicWidth) / intrinsicHeight
+              : 0,
+          )
+        : intrinsicWidth;
       return {
         currentSrc: image?.currentSrc ?? "",
         sourceSrcset: source?.getAttribute("srcset") ?? "",
+        sizes: source?.getAttribute("sizes") ?? "",
+        naturalWidth: image?.naturalWidth ?? 0,
+        posterWidth: rect ? Math.round(rect.width) : 0,
+        posterHeight: rect ? Math.round(rect.height) : 0,
+        expectedSizes: `${Math.max(1, Math.ceil(coverWidth))}px`,
+        baseSrc: source?.dataset.posterSrc ?? "",
       };
     });
+    const candidateParts = posterFormat.sourceSrcset
+      .split(",")
+      .map(part => part.trim().split(/\s+/));
+    const candidateDescriptors = candidateParts.map(part => part[1]);
+    const candidateWidth = Number.parseFloat(posterFormat.expectedSizes);
+    const expectedCandidateWidth =
+      candidateWidth <= 640 ? 640 : candidateWidth <= 960 ? 960 : 1280;
+    const basePath = posterFormat.baseSrc.replace(/^\.\//, "");
+    const expectedCandidatePath =
+      expectedCandidateWidth === 1280
+        ? basePath
+        : basePath.replace(
+            /\.webp$/,
+            `-${expectedCandidateWidth}.webp`,
+          );
+    const expectedSrcsetEntry =
+      expectedCandidateWidth === 1280
+        ? `${posterFormat.baseSrc} 1280w`
+        : `${posterFormat.baseSrc.replace(
+            /\.webp$/,
+            `-${expectedCandidateWidth}.webp`,
+          )} ${expectedCandidateWidth}w`;
     if (
       !posterFormat.currentSrc.endsWith(".webp") ||
-      !posterFormat.sourceSrcset.endsWith(".webp")
+      candidateParts.length !== 3 ||
+      candidateDescriptors.join(",") !== "640w,960w,1280w" ||
+      candidateParts.some(
+        part => part.length !== 2 || !part[0].endsWith(".webp"),
+      ) ||
+      candidateParts[2][0] !== posterFormat.baseSrc ||
+      !posterFormat.sourceSrcset.includes(expectedSrcsetEntry) ||
+      posterFormat.sizes !== posterFormat.expectedSizes ||
+      posterFormat.naturalWidth <= 0 ||
+      !posterFormat.currentSrc.endsWith(expectedCandidatePath)
     ) {
       fail(
-        `showcase index: poster did not select its WebP source: ${JSON.stringify(posterFormat)}`,
+        `showcase index: poster did not select its responsive WebP candidate: ${JSON.stringify({
+          ...posterFormat,
+          candidateParts,
+          expectedCandidateWidth,
+          expectedCandidatePath,
+        })}`,
       );
     }
     await homePage.evaluate(() => {
@@ -2989,6 +3254,9 @@ window.toy = {
           posterImagesWithSrc: document.querySelectorAll(
             "img[data-poster-src][src]",
           ).length,
+          posterSourcesWithSrcset: document.querySelectorAll(
+            "source[data-poster-src][srcset]",
+          ).length,
           posterImagesLoaded: document.querySelectorAll(
             ".run-poster[data-poster-loaded]",
           ).length,
@@ -3199,6 +3467,7 @@ window.toy = {
       await resetScroll();
       if (
         mobileHero.posterImagesWithSrc !== 0 ||
+        mobileHero.posterSourcesWithSrcset !== 0 ||
         mobileHero.posterImagesLoaded !== 0
       ) {
         fail("showcase index: mobile posters must not load before scroll");
@@ -3376,6 +3645,14 @@ window.toy = {
     } finally {
       await mobilePage.close();
     }
+    results.home.posterResponsive = {
+      desktop: await inspectResponsivePosters(browser, origin, 1, {
+        width: 1280,
+        height: 720,
+      }),
+      dpr2: await inspectResponsivePosters(browser, origin, 2),
+      dpr3: await inspectResponsivePosters(browser, origin, 3),
+    };
 
     for (const entry of entries) {
       const page = await context.newPage();

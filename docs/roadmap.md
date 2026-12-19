@@ -60,9 +60,13 @@ MoonBit capabilities. No dates are promised.
   payload, fails above 240 KiB, if a deferred poster image is requested, or if
   the guarded hero fetches its iframe before activation. It also scrolls the
   home and requires nine WebP posters, no PNG poster requests, and at most
-  340 KiB of decoded poster payload. The 2026-12-19 mobile shell baseline is
-  86,221 B across 3 requests; all nine posters decoded from 255,984 B of WebP
-  instead of 1,597,945 B of PNG after scrolling.
+  160 KiB of decoded poster payload, with one responsive candidate requested
+  per poster. The 2026-12-19 mobile shell baseline is 88,279 B across 3
+  requests; all nine posters decoded 102,750 B of 640w WebP at 390×844 DPR1
+  instead of 255,984 B of full-size WebP or 1,597,945 B of PNG after scrolling.
+  Browser smoke verifies 1280×720 DPR1 desktop candidate mixing (128,128 B) and
+  mobile DPR2/DPR3 selection of 960w and 1280w; link smoke parses all 27 poster
+  WebP headers against their width descriptors.
 - The GitHub README gallery uses the WebP-first `<picture>` pattern for all
   fifteen screenshots, with PNG fallbacks and `npm run images:webp` for
   regeneration. The Mooncakes README stays on plain PNG Markdown because

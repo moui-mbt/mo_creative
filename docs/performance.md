@@ -26,9 +26,16 @@ production GitHub Pages transfer is smaller.
 The same browser page then scrolls through the home until all nine poster
 runners report `data-poster-loaded`. This second sample records the decoded
 image responses, requires every poster to be served from its WebP source,
-rejects any PNG poster request, and fails above 340 KiB. The PNG files remain
-committed as the `<picture>` fallback and as the documented screenshots; the
-gate measures the WebP path that current Chromium selects.
+rejects any PNG poster request, requires one responsive WebP candidate per
+poster, and fails above 160 KiB. It also checks the selected `currentSrc`
+against the candidate implied by the dynamic `sizes` value and device pixel
+ratio. At 390×844 DPR1 all nine posters select their 640w variants and decode
+102,750 B instead of 255,984 B of full-size WebP. Browser smoke separately
+scrolls the home at 1280×720 DPR1 and at 390×844 DPR2/DPR3 to cover the
+640w/960w/1280w branches, verifying the expected candidate file and one request
+per poster. The PNG files remain committed as the `<picture>` fallback and as
+the documented screenshots; the gate measures the WebP path that current
+Chromium selects.
 
 For each entry the script:
 
@@ -74,7 +81,7 @@ shared, and occasionally noisy.
 | Longest frame interval | ≤ 500 ms |
 | Sustained JS heap growth (`frame-player`, `particle-type`, `yiren-autochess`) | ≤ 24 MiB |
 | Mobile home initial decoded payload | ≤ 240 KiB; zero deferred posters; zero guarded-hero requests |
-| Scrolled mobile home posters | nine WebP images, zero PNG posters, ≤ 340 KiB |
+| Scrolled mobile home posters | nine WebP images, one candidate per poster, zero PNG posters, ≤ 160 KiB |
 
 The heap figure is the change in the post-GC JavaScript heap between the start
 and end of the 600-frame run. It is not wasm linear memory, native allocation,
@@ -82,26 +89,34 @@ GPU memory, or device memory. A browser that does not expose
 `performance.memory` is recorded as unavailable rather than being given
 invented data; the CDP heap sample remains the primary source.
 
-The 2026-12-19 mobile shell baseline is 86,221 decoded bytes across 3 requests:
-43,460 B of documents, 32,735 B of stylesheets, and 10,026 B of scripts. No
+The 2026-12-19 mobile shell baseline is 88,279 decoded bytes across 3 requests:
+44,883 B of documents, 32,735 B of stylesheets, and 10,661 B of scripts. No
 Generative Orbit resource or poster image was requested before activation. The
 WebP `<picture>` markup added 2,547 B to the earlier 83,648 B shell, and the P5
-Playground mobile alignment fix added 26 B, while scrolling to all nine posters
-drops from 1,597,945 B of PNG to 255,984 B of WebP. The previous mobile sample,
-when the guarded hero loaded eagerly, was 158,673 B across 8 requests,
-including 44,095 B of hero wasm. The 240 KiB ceiling leaves room for small
-improvements while catching accidental eager images, hero loading, or new
-runtime dependencies. Tapping the mobile guard loads the same live hero
-payload on demand; closing it removes the iframe source so the wasm animation
-stops.
+Playground mobile alignment fix added 26 B. Responsive poster candidates then
+added 1,423 B to the document and 635 B to the script, raising the 86,221 B
+shell to 88,279 B. Scrolling to all nine posters drops from 1,597,945 B of PNG
+and 255,984 B of full-size WebP to 102,750 B of 640w WebP at 390×844 DPR1.
+At 1280×720 DPR1 the desktop gallery selects seven 640w, one 960w, and one
+1280w poster for 128,128 B; mobile DPR2 selects nine 960w (174,390 B), and
+mobile DPR3 selects nine 1280w (255,984 B). The previous mobile sample, when
+the guarded hero loaded eagerly, was 158,673 B across 8 requests, including
+44,095 B of hero wasm. The 240 KiB ceiling leaves room for small improvements
+while catching accidental eager images, hero loading, or new runtime
+dependencies. Tapping the mobile guard loads the same live hero payload on
+demand; closing it removes the iframe source so the wasm animation stops.
 
-The nine poster WebP files are encoded with libwebp at quality 84 and
-compression level 6. After regenerating screenshots, run `npm run images:webp`
-to refresh the siblings (including the GitHub README gallery); the build copies
-both the WebP sources and PNG fallbacks from `docs/images/` and fails if either
-is missing. The fifteen README WebP files total 771,048 B, 83% smaller than the
-4,421,335 B PNG originals; the full-page showcase screenshot alone drops from
-2,218,931 B to 408,340 B.
+The nine full-size poster WebP files and their 640w/960w variants are encoded
+with libwebp at quality 84 and compression level 6; the variants use Lanczos
+downscaling. After regenerating screenshots, run `npm run images:webp` to
+refresh the siblings (including the GitHub README gallery) and the 18 poster
+variants. The build copies every responsive candidate, WebP source, and PNG
+fallback referenced by the showcase from `docs/images/` and fails if any file is
+missing. Link smoke parses the WebP headers to verify all 27 poster candidates
+match their width descriptors. Variant storage totals 102,750 B for 640w and
+174,390 B for 960w. The fifteen README WebP files total 771,048 B, 83% smaller
+than the 4,421,335 B PNG originals; the full-page showcase screenshot alone
+drops from 2,218,931 B to 408,340 B.
 
 ## Local 60 FPS target
 

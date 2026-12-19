@@ -10,11 +10,23 @@ project follows the 0.x compatibility policy in
 ### Added
 
 - Showcase posters now ship committed WebP siblings and use `<picture>` with a
-  PNG fallback, so nine deferred previews decode from 255,984 B instead of
-  1,597,945 B (84% smaller) when the home is scrolled. `npm run images:webp`
+  PNG fallback, so nine deferred previews decode from 255,984 B of full-size
+  WebP instead of 1,597,945 B of PNG (84% smaller). `npm run images:webp`
   regenerates the WebP files after screenshots change. The performance smoke
-  now scrolls the home, requires every poster to load through WebP with no PNG
-  poster requests, and fails above 340 KiB of scrolled poster payload.
+  scrolls the home, requires every poster to load through one WebP candidate
+  with no PNG poster requests, and fails above 160 KiB of scrolled poster
+  payload.
+- Showcase posters now expose deferred responsive WebP candidates at 640w,
+  960w, and 1280w through `data-poster-srcset`; when a poster approaches the
+  viewport, the loader sets `sizes` from the rendered cover width before
+  assigning `srcset`. At 390×844 DPR1 all nine posters select 640w and decode
+  102,750 B (60% smaller than full-size WebP); mobile DPR2 selects nine 960w
+  (174,390 B), mobile DPR3 selects nine 1280w (255,984 B), and 1280×720 DPR1
+  selects seven 640w, one 960w, and one 1280w (128,128 B). Browser smoke covers
+  those branches, the dynamic `sizes` value, and one request per poster; link
+  smoke parses WebP headers to verify all 27 candidates match their width
+  descriptors. `npm run images:webp` emits 18 poster variants with Lanczos
+  downscaling (102,750 B for 640w and 174,390 B for 960w).
 - The GitHub README gallery now uses `<picture>` with WebP sources and PNG
   fallbacks for all fifteen screenshots; the Mooncakes README keeps plain PNG
   Markdown because Mooncakes rejects raw HTML. The fifteen WebP files total
@@ -28,9 +40,11 @@ project follows the 0.x compatibility policy in
   entry loop, records decoded response sizes by resource type, and fails above
   240 KiB, if any deferred poster image is requested, or if the guarded mobile
   hero fetches `/sketches/generative-orbit/` before activation. With the hero
-  deferred and poster fallbacks in place, the 2026-12-19 baseline is 86,221 B
-  across 3 requests with zero hero or poster resources; the previous
-  eager-hero payload was 158,673 B across 8 requests.
+  deferred, responsive poster candidates, and poster fallbacks in place, the
+  2026-12-19 baseline is 88,279 B across 3 requests (44,883 B documents,
+  32,735 B stylesheets, 10,661 B scripts) with zero hero or poster resources;
+  the responsive markup and loader added 2,058 B over the previous 86,221 B
+  shell, and the previous eager-hero payload was 158,673 B across 8 requests.
 - Skip links on the showcase home and all fourteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
   landmark instead of only scrolling. The shared runtime forwards game keys

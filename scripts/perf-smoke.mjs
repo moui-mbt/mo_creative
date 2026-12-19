@@ -30,7 +30,7 @@ const THRESHOLDS = {
   maxFrameMsMax: 500,
   soakMemoryGrowthBytesMax: 24 * 1024 * 1024,
   homeInitialBytesMax: 240 * 1024,
-  homePosterBytesMax: 340 * 1024,
+  homePosterBytesMax: 160 * 1024,
 };
 
 function writeReport(report) {
@@ -321,6 +321,46 @@ function validateHome(home) {
       `scrolled home loaded ${home.posterPayload.pngRequests} PNG poster(s) alongside WebP`,
     );
   }
+  const selections = home.posterSelections ?? [];
+  if (
+    selections.length === 0 ||
+    selections.length !== home.posterPayload?.count
+  ) {
+    failures.push(
+      `scrolled home poster selections (${selections.length}) do not match image requests (${home.posterPayload?.count})`,
+    );
+  }
+  for (const selection of selections) {
+    const pathname = selection.currentSrc
+      ? new URL(selection.currentSrc).pathname
+      : "";
+    const sizesWidth = Number.parseFloat(selection.sizes);
+    const requiredWidth = sizesWidth * selection.devicePixelRatio;
+    const expectedCandidateWidth =
+      requiredWidth <= 640 ? 640 : requiredWidth <= 960 ? 960 : 1280;
+    const basePath = selection.baseSrc.replace(/^\.\//, "");
+    const expectedCandidatePath =
+      expectedCandidateWidth === 1280
+        ? basePath
+        : basePath.replace(/\.webp$/, `-${expectedCandidateWidth}.webp`);
+    if (
+      !selection.loaded ||
+      !pathname.endsWith(".webp") ||
+      !Number.isFinite(sizesWidth) ||
+      !Number.isFinite(selection.devicePixelRatio) ||
+      selection.naturalWidth <= 0 ||
+      !pathname.endsWith(expectedCandidatePath)
+    ) {
+      failures.push(
+        `scrolled home poster did not pick a sharp responsive WebP candidate: ${JSON.stringify({
+          ...selection,
+          expectedCandidateWidth,
+          expectedCandidatePath,
+        })}`,
+      );
+      break;
+    }
+  }
   if (
     home.posterPayload &&
     home.posterPayload.bytes > THRESHOLDS.homePosterBytesMax
@@ -434,6 +474,28 @@ async function measureHomePayload(context, origin) {
         new URL(resource.url).pathname.endsWith(".png"),
       ).length,
     };
+    const posterSelections = await page.evaluate(() =>
+      [...document.querySelectorAll(".run-poster img[data-poster-src]")].map(
+        image => {
+          const poster = image.closest(".run-poster");
+          const source = image
+            .closest("picture")
+            ?.querySelector('source[type="image/webp"][data-poster-src]');
+          return {
+            filename: image.currentSrc.split("/").pop() ?? "",
+            currentSrc: image.currentSrc,
+            naturalWidth: image.naturalWidth,
+            sizes: source?.getAttribute("sizes") ?? "",
+            baseSrc: source?.dataset.posterSrc ?? "",
+            devicePixelRatio: window.devicePixelRatio,
+            posterWidth: poster
+              ? Math.round(poster.getBoundingClientRect().width)
+              : 0,
+            loaded: poster?.hasAttribute("data-poster-loaded") ?? false,
+          };
+        },
+      ),
+    );
     const result = {
       viewport: { width: 390, height: 844 },
       totalBytes,
@@ -442,6 +504,7 @@ async function measureHomePayload(context, origin) {
       heroRequests,
       nonOkResponses,
       posterPayload,
+      posterSelections,
       requestCount: initialResources.length,
       resources: initialResources,
       pageErrors,
@@ -581,11 +644,23 @@ async function main() {
       );
       console.error(`  FAIL: ${report.home.failures.join("; ")}`);
     } else {
+      const variants = report.home.posterSelections.reduce((counts, item) => {
+        const label = item.filename.endsWith("-640.webp")
+          ? "640w"
+          : item.filename.endsWith("-960.webp")
+            ? "960w"
+            : "1280w";
+        counts[label] = (counts[label] ?? 0) + 1;
+        return counts;
+      }, {});
       console.log(
         `  ${report.home.totalBytes} B decoded across ${report.home.requestCount} requests, ` +
           `posters=${report.home.posterImages}, ` +
           `scrolled posters=${report.home.posterPayload.bytes} B ` +
-          `(${report.home.posterPayload.webpRequests} WebP)`,
+            `(${report.home.posterPayload.webpRequests} WebP: ` +
+            `${Object.entries(variants)
+              .map(([label, count]) => `${label} x${count}`)
+              .join(", ")})`,
       );
     }
     for (const entry of entries) {

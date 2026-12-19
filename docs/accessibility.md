@@ -41,10 +41,13 @@ rows, the page must not scroll horizontally, at least 64 px of the guarded hero
 demo must remain above the fold, and the iframe must stay inert.
 
 Each poster runner keeps one `<img>` with a descriptive `alt` text inside a
-`<picture>` element; a WebP `<source>` provides the smaller image and the PNG
-`src` remains the fallback when WebP is unavailable. Browser smoke verifies
-that both paths are present, the WebP source is selected in Chromium, and no
-PNG poster is fetched alongside it.
+`<picture>` element; the WebP `<source>` declares deferred 640w, 960w, and
+1280w candidates, and the PNG `src` remains the fallback when WebP is
+unavailable. When a poster nears the viewport, the loader assigns a dynamic
+`sizes` value and the responsive `srcset`; browser smoke verifies both paths,
+deferred loading, the selected WebP candidate at desktop and mobile DPRs, and
+that no PNG poster is fetched alongside it. Link smoke checks all 27 candidate
+files and their width descriptors.
 
 The six game entries keep their control hint at a 12 px minimum with at least
 1.5 line height and normal wrapping. At 390 px, five hints fit on one line,

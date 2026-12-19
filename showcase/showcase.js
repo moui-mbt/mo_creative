@@ -4,6 +4,16 @@
   const posterSourceSelector = "source[data-poster-src]";
   const closeLabel = "关闭演示";
   const loadTimeoutMs = 12_000;
+  const posterSourceSizes = (poster, image) => {
+    const rect = poster.getBoundingClientRect();
+    const intrinsicWidth = Number(image.getAttribute("width")) || 1280;
+    const intrinsicHeight = Number(image.getAttribute("height")) || 720;
+    const coverWidth = Math.max(
+      rect.width,
+      rect.height > 0 ? (rect.height * intrinsicWidth) / intrinsicHeight : 0,
+    );
+    return `${Math.ceil(coverWidth > 0 ? coverWidth : intrinsicWidth)}px`;
+  };
   const markPosterLoaded = image => {
     image.classList.add("is-loaded");
     image.closest(".run-poster")?.setAttribute("data-poster-loaded", "");
@@ -17,7 +27,12 @@
       .closest("picture")
       ?.querySelector(posterSourceSelector);
     if (source && !source.hasAttribute("srcset")) {
-      source.srcset = source.dataset.posterSrc;
+      if (source.dataset.posterSrcset) {
+        source.sizes = posterSourceSizes(poster, image);
+        source.srcset = source.dataset.posterSrcset;
+      } else {
+        source.srcset = source.dataset.posterSrc;
+      }
     }
     image.addEventListener("load", () => markPosterLoaded(image), {
       once: true,
