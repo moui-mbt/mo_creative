@@ -36,66 +36,67 @@ playground，再加一个由浏览器 Web Audio 提取 FFT 特征、MoonBit 完�
 
 | Generative Orbit | Particle Type |
 |---|---|
-| ![Generative Orbit 生成式轨道](docs/images/generative-orbit.png) | ![Particle Type 粒子文字](docs/images/particle-type.png) |
+| <picture><source srcset="docs/images/generative-orbit.webp" type="image/webp" /><img src="docs/images/generative-orbit.png" alt="Generative Orbit 生成式轨道" /></picture> | <picture><source srcset="docs/images/particle-type.webp" type="image/webp" /><img src="docs/images/particle-type.png" alt="Particle Type 粒子文字" /></picture> |
 | 种子驱动的 noise 轨道、HSB 色相与逐帧变换 | 指针排斥粒子文字，弹簧力重新聚合 |
 
 | P5 Playground |
 |---|
-| ![P5 Playground](docs/images/p5-playground.png) |
+| <picture><source srcset="docs/images/p5-playground.webp" type="image/webp" /><img src="docs/images/p5-playground.png" alt="P5 Playground" /></picture> |
 | 四个可切换的 p5 风格 sketch：Shapes 的指针轨迹与离屏 image/graphics 徽章、Flow 的 300 粒子流场、Bouncing Balls 的重力碰撞与指针斥力、Introduction 的 20 秒循环；浏览器只执行 Canvas2D Surface 指令 |
 
 ### Host frames / Host 帧与视频解码
 
 | Host Frame Player | Video Player |
 |---|---|
-| ![Host Frame Player](docs/images/frame-player.png) | ![Video Player](docs/images/video-player.png) |
+| <picture><source srcset="docs/images/frame-player.webp" type="image/webp" /><img src="docs/images/frame-player.png" alt="Host Frame Player" /></picture> | <picture><source srcset="docs/images/video-player.webp" type="image/webp" /><img src="docs/images/video-player.png" alt="Video Player" /></picture> |
 | 浏览器逐帧生成 RGBA，MoonBit 用 `p5.Image` + `Surface.draw_image` 绘制；PNG / WebM 导出在浏览器 host 侧完成 | 浏览器 `<video>` 解码本地 VP9 WebM，取帧为 RGBA 后交给同一 `p5.Image` 绘制路径；支持播放、seek、loop 与导出 |
 
 ### Host images / Host 图片解码与滤镜
 
 | Image Playground |
 |---|
-| ![Image Playground](docs/images/image-playground.png) |
+| <picture><source srcset="docs/images/image-playground.webp" type="image/webp" /><img src="docs/images/image-playground.png" alt="Image Playground" /></picture> |
 | 浏览器 `fetch` + `createImageBitmap` 解码自生成 PNG 为 RGBA8，MoonBit `p5.Image` 执行灰度、反相、阈值与盒状模糊；支持重置与 PNG 导出 |
 
 ### Host typography / Host 文本度量与布局
 
 | Typography Playground |
 |---|
-| ![Typography Playground](docs/images/typography-playground.png) |
+| <picture><source srcset="docs/images/typography-playground.webp" type="image/webp" /><img src="docs/images/typography-playground.png" alt="Typography Playground" /></picture> |
 | 浏览器 Canvas2D `measureText` 返回真实字体度量，MoonBit 用 p5 文本 API 换行、对齐、行高与字距布局；浏览器负责系统字体栈绘制与 PNG 导出，标注 `host font metrics, no MoonBit shaping` |
 
 ### Host audio / Web Audio 特征与状态
 
 | Audio Reactive Visualizer |
 |---|
-| ![Audio Reactive Visualizer](docs/images/audio-reactive-visualizer.png) |
+| <picture><source srcset="docs/images/audio-reactive-visualizer.webp" type="image/webp" /><img src="docs/images/audio-reactive-visualizer.png" alt="Audio Reactive Visualizer" /></picture> |
 | 浏览器 Web Audio 生成 oscillator + seeded noise，`AnalyserNode` 提取 RMS、peak、频段、频谱质心与 32-bin FFT；MoonBit 只接收 0..1 数值特征，做平滑、低频瞬态检测、能量历史与 p5 绘制，不包含音频解码器 |
 
 ### Playable examples / 可玩示例
 
 | Moon Runner | Star Merge |
 |---|---|
-| ![Moon Runner](docs/images/moon-runner.png) | ![Star Merge](docs/images/star-merge.png) |
+| <picture><source srcset="docs/images/moon-runner.webp" type="image/webp" /><img src="docs/images/moon-runner.png" alt="Moon Runner" /></picture> | <picture><source srcset="docs/images/star-merge.webp" type="image/webp" /><img src="docs/images/star-merge.png" alt="Star Merge" /></picture> |
 | 单指月球跑酷，固定步长与种子关卡 | 4×4 星核合成，计分与重开 |
 
 | Meteor Break | Moon Snake |
 |---|---|
-| ![Meteor Break](docs/images/meteor-break.png) | ![Moon Snake](docs/images/moon-snake.png) |
+| <picture><source srcset="docs/images/meteor-break.webp" type="image/webp" /><img src="docs/images/meteor-break.png" alt="Meteor Break" /></picture> | <picture><source srcset="docs/images/moon-snake.webp" type="image/webp" /><img src="docs/images/moon-snake.png" alt="Moon Snake" /></picture> |
 | 挡板、陨石、砖块、生命与波次 | 网格贪吃蛇，食物成长与碰撞 |
 
 | Platformer Lab |
 |---|
-| ![Platformer Lab](docs/images/platformer-lab.png) |
+| <picture><source srcset="docs/images/platformer-lab.webp" type="image/webp" /><img src="docs/images/platformer-lab.png" alt="Platformer Lab" /></picture> |
 | 固定 120 Hz 平台跳跃运动内核：重力、逐轴 swept AABB、coyote time、jump buffer、可变跳跃高度；示例自带金币、坠落重生与终点 |
 
 | Yiren Autochess / 异人棋局 · 一人之下 |
 |---|
-| ![Yiren Autochess 异人棋局](docs/images/yiren-autochess.png) |
+| <picture><source srcset="docs/images/yiren-autochess.webp" type="image/webp" /><img src="docs/images/yiren-autochess.png" alt="Yiren Autochess 异人棋局" /></picture> |
 | 水墨 + 符箓 + 炁光的 12 回合单机自走棋：买棋、合成、羁绊、法器、卦象、奇门时停、自动战斗与张之维 Boss；全部规则在 MoonBit，画面由 p5 程序化绘制 |
 
 截图由 `npm run smoke:screenshots` 从构建后的 `_site/` 自动生成，写入
-`docs/images/`，不是手工放置的封面图。
+`docs/images/`，不是手工放置的封面图。Gallery 使用 WebP 优先、PNG 回退；
+刷新截图后运行 `npm run images:webp` 同步 WebP siblings。
 
 ## 分层
 
@@ -380,7 +381,10 @@ docs/                         迁移文档、提交文档、自动生成截图
 
 ## Showcase 与 Toy
 
-![Mo Creative Showcase](docs/images/showcase.png)
+<picture>
+  <source srcset="docs/images/showcase.webp" type="image/webp" />
+  <img src="docs/images/showcase.png" alt="Mo Creative Showcase" />
+</picture>
 
 `node scripts/build-showcase.mjs` 会先打包十四个 Toy，然后复制到：
 
