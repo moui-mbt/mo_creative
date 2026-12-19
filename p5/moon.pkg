@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/math" @cmath,
+  "moonbitlang/core/ref",
 }
 
 import {

@@ -174,3 +174,108 @@ test "graphics clip replay closes every opened clip" {
   assert_true(log.contains("clip_end"))
   assert_true(log.contains("fill rgb(0,0,0) M0,0 L5,0 L5,5 L0,5 Z"))
 }
+
+///|
+test "graphics image snapshots survive source mutation and resize" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 64.0, 64.0)
+  let graphics = sketch.create_graphics(2, 1)
+  let source = @p5.Image::new(2, 1)
+  source.set(0, 0, @p5.Rgba::new(255, 0, 0, a=255))
+  source.set(1, 0, @p5.Rgba::new(0, 0, 255, a=255))
+  let expected = source.copy()
+  let original_digest = expected.content_digest().to_uint()
+  graphics.image(source, 0.0, 0.0)
+  graphics.image(source, 1.0, 0.0)
+  let twin = source
+  twin.set(0, 0, @p5.Rgba::new(0, 255, 0, a=255))
+  try! source.set_pixel(1, 0, @p5.Rgba::new(255, 255, 0, a=255))
+  source.filter_in_place(@p5.Filter::Invert)
+  source.resize(1, 1)
+  let changed_digest = source.content_digest().to_uint()
+  graphics.image(source, 2.0, 0.0)
+  sketch.image(graphics, 0.0, 0.0)
+  let log = recorder.take().join("\n")
+  assert_true(
+    log.contains(
+      "image 2x1 at 0,0 size=2x1 opacity=1 tint=none pixels=\{original_digest} first=255,0,0,255",
+    ),
+  )
+  assert_true(
+    log.contains(
+      "image 2x1 at 1,0 size=2x1 opacity=1 tint=none pixels=\{original_digest} first=255,0,0,255",
+    ),
+  )
+  assert_true(
+    log.contains(
+      "image 1x1 at 2,0 size=1x1 opacity=1 tint=none pixels=\{changed_digest} first=0,0,0,0",
+    ),
+  )
+}
+
+///|
+test "graphics image snapshots survive nested replay" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 64.0, 64.0)
+  let inner = sketch.create_graphics(1, 1)
+  let outer = sketch.create_graphics(1, 1)
+  let source = @p5.Image::new(1, 1)
+  source.set(0, 0, @p5.Rgba::new(255, 64, 0, a=255))
+  let expected = source.copy()
+  let original_digest = expected.content_digest().to_uint()
+  inner.image(source, 0.0, 0.0)
+  outer.image(inner, 0.0, 0.0)
+  source.set(0, 0, @p5.Rgba::new(0, 0, 255, a=255))
+  sketch.image(outer, 0.0, 0.0)
+  let log = recorder.take().join("\n")
+  assert_true(
+    log.contains(
+      "image 1x1 at 0,0 size=1x1 opacity=1 tint=none pixels=\{original_digest} first=255,64,0,255",
+    ),
+  )
+  assert_eq(source.get(0, 0), @p5.Rgba::new(0, 0, 255, a=255))
+}
+
+///|
+test "graphics image snapshots survive every in-place filter" {
+  let pixels = b"\xFF\x20\x10\x80\x10\xFF\x20\xFF\x20\x10\xFF\xC0\x80\x40\x20\x40"
+  let filters : Array[@p5.Filter] = [
+    @p5.Filter::Threshold(0.5),
+    @p5.Filter::Gray,
+    @p5.Filter::Opaque,
+    @p5.Filter::Invert,
+    @p5.Filter::Posterize(4),
+    @p5.Filter::Blur(1.0),
+    @p5.Filter::Erode,
+    @p5.Filter::Dilate,
+  ]
+  for filter in filters {
+    let recorder = @p5.Recorder::new()
+    let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 64.0, 64.0)
+    let graphics = sketch.create_graphics(2, 2)
+    let source = @p5.Image::new(2, 2)
+    for index in 0..<4 {
+      source.set(
+        index % 2,
+        index / 2,
+        @p5.Rgba::new(
+          pixels[index * 4].to_int(),
+          pixels[index * 4 + 1].to_int(),
+          pixels[index * 4 + 2].to_int(),
+          a=pixels[index * 4 + 3].to_int(),
+        ),
+      )
+    }
+    let expected = source.copy()
+    let original_digest = expected.content_digest().to_uint()
+    graphics.image(source, 0.0, 0.0)
+    try! source.filter_in_place(filter)
+    sketch.image(graphics, 0.0, 0.0)
+    let log = recorder.take().join("\n")
+    assert_true(
+      log.contains(
+        "image 2x2 at 0,0 size=2x2 opacity=1 tint=none pixels=\{original_digest} first=255,32,16,128",
+      ),
+    )
+  }
+}

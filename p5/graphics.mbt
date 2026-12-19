@@ -179,7 +179,7 @@ impl Surface for RecordingSurface with fn draw_image(
   opacity,
   tint,
 ) {
-  self.push_op(DrawImage(image.copy(), x, y, width, height, opacity, tint))
+  self.push_op(DrawImage(image.snapshot(), x, y, width, height, opacity, tint))
 }
 
 ///|

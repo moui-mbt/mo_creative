@@ -9,12 +9,16 @@
 /// Pixel channels are stored as four bytes per pixel in RGBA order. All
 /// exported pixel data is copied, so callers cannot mutate the image through a
 /// returned `Bytes` value, and `copy` always produces an independent buffer.
+/// Recording an image into `create_graphics` captures the pixels at record
+/// time; unchanged sources share that snapshot until a later pixel write,
+/// resize, or in-place filter copies the buffer before mutating it.
 pub struct Image {
   priv mut width_ : Int32
   priv mut height_ : Int32
   priv mut data_ : FixedArray[Byte]
   priv mut digest_ : UInt64
   priv mut digest_valid_ : Bool
+  priv mut frozen_ : @ref.Ref[Bool]
 }
 
 ///|
@@ -114,6 +118,7 @@ pub fn Image::new(width : Int32, height : Int32) -> Image {
     data_: FixedArray::make(length, b'\x00'),
     digest_: 0UL,
     digest_valid_: false,
+    frozen_: @ref.Ref(false),
   }
 }
 
@@ -143,6 +148,7 @@ pub fn Image::from_rgba(
     data_: data,
     digest_: image_digest_64(data),
     digest_valid_: true,
+    frozen_: @ref.Ref(false),
   }
 }
 
@@ -201,6 +207,28 @@ pub fn Image::copy(self : Image) -> Image {
     data_: self.data_.copy(),
     digest_: self.digest_,
     digest_valid_: self.digest_valid_,
+    frozen_: @ref.Ref(false),
+  }
+}
+
+///|
+fn Image::ensure_unique(self : Image) -> Unit {
+  if self.frozen_.val {
+    self.data_ = self.data_.copy()
+    self.frozen_ = @ref.Ref(false)
+  }
+}
+
+///|
+fn Image::snapshot(self : Image) -> Image {
+  self.frozen_.val = true
+  {
+    width_: self.width_,
+    height_: self.height_,
+    data_: self.data_,
+    digest_: self.digest_,
+    digest_valid_: self.digest_valid_,
+    frozen_: self.frozen_,
   }
 }
 
@@ -242,6 +270,7 @@ pub fn Image::set_pixel(
   pixel : Rgba,
 ) -> Unit raise ImageError {
   let offset = self.pixel_offset(x, y)
+  self.ensure_unique()
   self.data_[offset] = pixel.r.max(0).min(255).to_byte()
   self.data_[offset + 1] = pixel.g.max(0).min(255).to_byte()
   self.data_[offset + 2] = pixel.b.max(0).min(255).to_byte()
@@ -273,6 +302,7 @@ pub fn Image::set(self : Image, x : Int32, y : Int32, pixel : Rgba) -> Unit {
     return
   }
   let offset = (y * self.width_ + x) * 4
+  self.ensure_unique()
   self.data_[offset] = pixel.r.max(0).min(255).to_byte()
   self.data_[offset + 1] = pixel.g.max(0).min(255).to_byte()
   self.data_[offset + 2] = pixel.b.max(0).min(255).to_byte()
@@ -308,6 +338,7 @@ pub fn Image::resize(self : Image, width : Int32, height : Int32) -> Unit {
   self.width_ = width
   self.height_ = height
   self.data_ = FixedArray::make(length, b'\x00')
+  self.frozen_ = @ref.Ref(false)
   self.digest_valid_ = false
 }
 
@@ -548,6 +579,7 @@ pub fn Image::filter_in_place(
           "Threshold level must be finite and between 0.0 and 1.0",
         )
       }
+      self.ensure_unique()
       let cutoff = level * 255.0
       for pixel in 0..<(self.width_ * self.height_) {
         let offset = pixel * 4
@@ -562,7 +594,8 @@ pub fn Image::filter_in_place(
         self.data_[offset + 2] = output.to_byte()
       }
     }
-    Gray =>
+    Gray => {
+      self.ensure_unique()
       for pixel in 0..<(self.width_ * self.height_) {
         let offset = pixel * 4
         let value = luma_601(
@@ -574,21 +607,27 @@ pub fn Image::filter_in_place(
         self.data_[offset + 1] = value.to_byte()
         self.data_[offset + 2] = value.to_byte()
       }
-    Opaque =>
+    }
+    Opaque => {
+      self.ensure_unique()
       for pixel in 0..<(self.width_ * self.height_) {
         self.data_[pixel * 4 + 3] = b'\xFF'
       }
-    Invert =>
+    }
+    Invert => {
+      self.ensure_unique()
       for pixel in 0..<(self.width_ * self.height_) {
         let offset = pixel * 4
         self.data_[offset] = (255 - self.data_[offset].to_int()).to_byte()
         self.data_[offset + 1] = (255 - self.data_[offset + 1].to_int()).to_byte()
         self.data_[offset + 2] = (255 - self.data_[offset + 2].to_int()).to_byte()
       }
+    }
     Posterize(levels) => {
       if levels < 2 || levels > 255 {
         raise InvalidFilter("Posterize levels must be between 2 and 255")
       }
+      self.ensure_unique()
       for pixel in 0..<(self.width_ * self.height_) {
         let offset = pixel * 4
         self.data_[offset] = posterize_channel(
@@ -611,10 +650,20 @@ pub fn Image::filter_in_place(
           "Blur radius must be finite and between 0.0 and 32.0 pixels",
         )
       }
-      self.apply_blur(radius.round().to_int())
+      let rounded = radius.round().to_int()
+      if rounded != 0 {
+        self.ensure_unique()
+        self.apply_blur(rounded)
+      }
     }
-    Erode => self.apply_morphology(true)
-    Dilate => self.apply_morphology(false)
+    Erode => {
+      self.ensure_unique()
+      self.apply_morphology(true)
+    }
+    Dilate => {
+      self.ensure_unique()
+      self.apply_morphology(false)
+    }
   }
 }
 

@@ -138,6 +138,10 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   `get_pixel`/`set_pixel` keep their `ImageError::OutOfBounds` contract;
   tolerant p5 accessors return transparent or ignore out-of-bounds writes.
   `copy` and `to_rgba` return independent data.
+  Recording an image into `create_graphics` captures its pixels at record time;
+  repeated draws of an unchanged source share one frozen snapshot, and later
+  `set`/`set_pixel`, `resize`, or `filter_in_place` writes detach the mutable
+  image through copy-on-write before changing pixels.
 - **Image content digest:** `Image::content_digest` returns a 64-bit fingerprint
   of the current RGBA bytes. Its low 32 bits match the public frame/video/image
   playground FNV-1a digests, while hosts can use the full value to cache
@@ -148,7 +152,9 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   `Sketch::create_graphics`, the `ImageSource` trait, and
   `Sketch::image`. Offscreen graphics record vector operations and replay them
   through the parent transform, clip, blend, tint, and opacity state. No PNG
-  codec is involved.
+  codec is involved. Recorded pixel-image ops snapshot the source at record
+  time and share the frozen buffer across nested replay until the source is
+  mutated.
 - **Image tint:** `Sketch::tint`/`no_tint`/`get_tint`; `Sketch::image`
   forwards the composed tint to `Surface::draw_image`, with an explicit
   `tint=` argument taking precedence.
