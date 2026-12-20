@@ -145,10 +145,7 @@ pub fn Game::handle(self : Game, action : RunnerAction) -> Unit {
     Press => self.press()
     Release => self.release()
     Dash => if self.phase == Playing { ignore(self.start_dash()) }
-    Restart =>
-      if self.phase == GameOver || self.phase == Attract {
-        self.begin_run()
-      }
+    Restart => self.begin_run()
     Pause =>
       match self.phase {
         Playing => {

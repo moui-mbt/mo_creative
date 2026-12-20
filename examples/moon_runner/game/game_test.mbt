@@ -134,6 +134,25 @@ test "pause freezes simulation" {
 }
 
 ///|
+test "restart resets an active run and resumes from pause" {
+  let game = Game::new()
+  game.handle(Press)
+  for _ in 0..<40 {
+    game.update(1.0 / 60.0)
+  }
+  assert_eq(game.phase(), Playing)
+  assert_true(game.distance_px() > 0.0)
+  game.handle(Restart)
+  assert_eq(game.phase(), Playing)
+  assert_eq(game.distance_px(), 0.0)
+  assert_eq(game.player().y, game.config().ground_y)
+  game.handle(Pause)
+  assert_eq(game.phase(), Paused)
+  game.handle(Restart)
+  assert_eq(game.phase(), Playing)
+}
+
+///|
 test "attract mode is a headless multi-frame smoke run" {
   let game = Game::new()
   let before = game.distance_px()

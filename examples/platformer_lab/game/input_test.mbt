@@ -23,3 +23,36 @@ test "pointer thirds drive the one-pointer fallback" {
   assert_false(pointer.is_active())
   @game.clear_platformer_input(game)
 }
+
+///|
+test "center tap restarts a won run without jumping" {
+  let game = @game.PlatformerGame::new()
+  game.advance_ms(1000.0 / 120.0)
+  game.teleport(game.level().goal_x + 18.0, game.level().goal_y)
+  game.advance_ms(1000.0 / 120.0)
+  assert_true(game.phase() == @game.Won)
+  let pointer = @game.PlatformerPointer::new()
+  pointer.down(game, 480.0)
+  assert_true(game.phase() == @game.Playing)
+  assert_eq(game.coins_collected(), 0)
+  assert_eq(game.jumps(), 0)
+  pointer.pointer_move(game, 500.0)
+  pointer.up(game, 500.0)
+  assert_eq(game.jumps(), 0)
+  assert_false(pointer.is_active())
+}
+
+///|
+test "side tap does not restart a won run" {
+  let game = @game.PlatformerGame::new()
+  game.advance_ms(1000.0 / 120.0)
+  game.teleport(game.level().goal_x + 18.0, game.level().goal_y)
+  game.advance_ms(1000.0 / 120.0)
+  assert_true(game.phase() == @game.Won)
+  let pointer = @game.PlatformerPointer::new()
+  pointer.down(game, 100.0)
+  assert_true(game.phase() == @game.Won)
+  pointer.up(game, 100.0)
+  pointer.down(game, 480.0)
+  assert_true(game.phase() == @game.Playing)
+}

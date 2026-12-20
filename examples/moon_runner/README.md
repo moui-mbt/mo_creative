@@ -2,7 +2,7 @@
 
 Moon Runner is the playable Bilibili S2 Toy demo for Mo Creative. It is a
 one-thumb endless runner on the moon: auto-run, jump, air-dash, collect
-crystals, build a combo, and restart after a crash.
+crystals, build a combo, and restart the run.
 
 This directory is a package inside the repository's root `moui-mbt/mo_creative`
 module:
@@ -32,7 +32,7 @@ server, network API, or external runtime dependency.
 | hold primary for 0.16 s | hold dash |
 | `D`, `Shift`, `ArrowDown` | dash |
 | `P`, `Escape` | pause/resume |
-| `R` | restart after a crash |
+| `R` | restart the run |
 
 The logical canvas is `960 x 540` (16:9). The page scales to phone and desktop
 viewports and caps device pixel ratio at 2.

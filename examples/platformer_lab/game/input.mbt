@@ -51,11 +51,19 @@ pub fn PlatformerPointer::new() -> PlatformerPointer {
 }
 
 ///|
+/// On a fresh pointer down after victory, a tap in the middle third restarts the
+/// run without also jumping. Pointer movement and release for that tap are
+/// ignored so the restarted run waits for the next deliberate press.
 pub fn PlatformerPointer::down(
   self : PlatformerPointer,
   game : PlatformerGame,
   x : Double,
 ) -> Unit {
+  if game.phase() == Won && x >= 320.0 && x <= 640.0 {
+    self.active = false
+    game.restart()
+    return
+  }
   self.active = true
   game.handle_pointer(x, true)
 }
