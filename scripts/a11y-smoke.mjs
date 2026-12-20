@@ -321,10 +321,10 @@ function structureFailures(entry, structure, focus, skipLink) {
   const categoryLabel = entry.category === "games" ? "可玩示例" : "创意示例";
   if (
     chrome.brandSmall?.text !== categoryLabel ||
-    chrome.brandSmall.fontSize < 11
+    chrome.brandSmall.fontSize < 12
   ) {
     failures.push(
-      `visible brand category label must read "${categoryLabel}" at 11px or larger: ${JSON.stringify(chrome.brandSmall)}`,
+      `visible brand category label must read "${categoryLabel}" at 12px or larger: ${JSON.stringify(chrome.brandSmall)}`,
     );
   }
   if (

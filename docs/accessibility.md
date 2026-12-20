@@ -33,6 +33,14 @@ hero iframe.
 Browser smoke also requires the header brand, five primary nav links, hero
 secondary action, frame fullscreen/open links, and card `全屏运行`/`源码` links
 to stay at least 44 px high at 390 px.
+Browser smoke audits the home at 1280×720, 1440–390 responsive widths, 390×844,
+320×667, 568×320, and 844×390. Every visible enabled link, button, input,
+select, textarea, or tabbable element must measure at least 24×24, and every
+visible text node outside `aria-hidden` decorations and `.sr-only` content must
+render at 12 px or larger. The desktop frame `全屏试玩` and `在独立标签页打开`
+links carry a 24 px minimum height, while 44 px remains the mobile floor; the
+2026-12-21 run measured 50 visible home targets with zero undersized targets or
+small text at 1280×720 and both frame links at 24 px.
 
 At 360 px and below, the home navigation uses a 13 px label with tighter
 spacing, but keeps every link inside the viewport and at least 44 px high.
@@ -64,12 +72,13 @@ with at least 1.4 line height and no clipped text.
 Browser smoke also gates the visible entry chrome and readable labels at
 1280×720, a height-limited 1280×560 desktop, 390×844, 320×667, and 568×320.
 Every entry must show a header at least 36 px high with a 24 px favicon mark,
-`Mo Creative` brand text, the `可玩示例` or `创意示例` category subtitle, and an
-unclipped `h1` matching the page title at 16 px or larger; the footer must name
-the entry at 12 px or larger outside short landscape. Header, stage, and footer
-widths must align, the document scroll width must not exceed the viewport, and
-visible host labels, status lines, hints, buttons, selects, inputs, textareas,
-and footers must stay at least 12 px. The sketch hints now join the game hints
+`Mo Creative` brand text at 13 px or larger, the `可玩示例` or `创意示例`
+category subtitle at 12 px or larger, and an unclipped `h1` matching the page
+title at 16 px or larger; the footer must name the entry at 12 px or larger
+outside short landscape. Header, stage, and footer widths must align, the
+document scroll width must not exceed the viewport, and visible host labels,
+status lines, hints, buttons, selects, inputs, textareas, and footers must stay
+at least 12 px. The sketch hints now join the game hints
 in the 12 px / 1.4-line-height / no-clip gate. Six panel-bearing entries must
 place `.entry-panel` right of the canvas shell at 861 px and wider and below it at
 860 px and narrower with zero overlap and all panel bounds inside `.stage`;
@@ -78,9 +87,10 @@ records the visible header, brand, title, footer, and label-font geometry in
 `structure.chrome` at 1280×720 and fails if landmarks are screen-reader-only,
 the `h1` is clipped or below 16 px, the footer is missing or below 12 px,
 header/stage/footer widths misalign, or visible labels fall below 12 px. The
-2026-12-20 run measured header 48 px at desktop, 41.6–61.2 px across the other
-widths, title 25 px desktop / 18 px mobile / 17 px landscape, minimum label
-12 px, zero horizontal overflow, and zero panel overlap across all 14 entries.
+2026-12-21 run measured header 48 px at desktop, 42.7–61.2 px across the other
+widths, title 25 px desktop / 18 px mobile / 17 px landscape, category subtitle
+12 px across all views, minimum label 12 px, zero horizontal overflow, and zero
+panel overlap across all 14 entries.
 
 Short landscape viewports between 480 and 960 px wide and at most 480 px tall
 use a compact two-column hero with a single-row navigation. Browser smoke opens
@@ -186,8 +196,9 @@ The showcase home and all fourteen entry pages now provide:
 - a focusable canvas with `role="img"`, a concise `aria-label`, and a longer
   `aria-describedby` description that explains what the visual contains;
 - visible hint text and a hidden description that gives the keyboard path;
-- a 12 px minimum for visible controls, host labels, status lines, hints, and
-  footers, with 24×24 interactive targets;
+- a 12 px minimum for visible text, including the `可玩示例`/`创意示例` category
+  line, controls, host labels, status lines, hints, and footers, with 24×24
+  interactive targets on the home and every entry;
 - a 3 px high-contrast `:focus-visible` treatment for controls, with an inset
   cyan ring for the canvas;
 - no positive `tabindex`;

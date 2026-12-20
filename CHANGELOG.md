@@ -183,6 +183,43 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- All fourteen entry pages now render the `可玩示例`/`创意示例` category subtitle
+  at 12 px instead of 11 px, matching the 12 px readable-label floor; browser
+  smoke and accessibility smoke now reject subtitles below 12 px rather than
+  11 px. The home frame `全屏试玩` and `在独立标签页打开` links gain a 24 px
+  minimum height through inline-flex, while the 44 px mobile floor remains.
+  Browser smoke adds an `inspectHomeReadability` gate requiring every visible
+  enabled link, button, input, select, textarea, or tabbable element to measure
+  at least 24×24 and every visible text node outside `aria-hidden` decorations
+  and `.sr-only` to render at 12 px or larger across 1280×720, the 1440–390
+  responsive widths, 390×844, 320×667, 568×320, and 844×390. The 2026-12-21
+  run measured 50 visible home targets at 1280×720 with zero undersized targets
+  or small text, both frame links at 24 px, and a 12 px category subtitle on all
+  fourteen entries with headers still 48 px at desktop and 42.7–61.2 px across
+  mobile, compact, and landscape.
+- Refreshed the fifteen screenshots and eighteen responsive poster WebP variants
+  after the subtitle and link changes. Current totals are 129,504 B for nine
+  640w posters, 227,224 B for 960w, 330,138 B for full-size poster WebPs,
+  161,878 B for the 1280×720 DPR1 mixed selection, 2,469,397 B for the nine
+  poster PNGs, 905,104 B for all fifteen README WebPs (85% smaller than the
+  6,255,952 B PNG originals), and 455,466 B for `showcase.webp` (down from
+  2,885,461 B PNG); `_site` totals 5,137,920 B and the mobile home shell is
+  88,542 B across 3 requests (45,076 B documents, 32,869 B stylesheets, 10,597 B
+  scripts). All fourteen Toys repackaged reproducibly with two byte-identical
+  runs; the entry stylesheet change produced Moon Runner 41,511 B
+  (`4228b9be…`), Star Merge 34,961 B (`0006e509…`), Meteor Break 36,191 B
+  (`5ba4584a…`), Moon Snake 34,991 B (`b8c67755…`), Platformer Lab 37,065 B
+  (`a8c96c88…`), Yiren Autochess 76,307 B (`a794b3c7…`), Generative Orbit
+  33,127 B (`60d18e6e…`), Particle Type 33,426 B (`cfe90230…`), P5 Playground
+  46,078 B (`8a70ea92…`), Host Frame Player 30,057 B (`59cc3586…`), Video
+  Player 67,571 B (`425d183e…`), Image Playground 57,906 B (`bd8160a3…`),
+  Typography Playground 44,546 B (`fe68de79…`), and Audio Reactive Visualizer
+  218,495 B (`de251e34…`). Browser smoke (14 entries plus the real Typography
+  host), accessibility smoke (axe serious/critical=0), performance smoke (local
+  averages 59.8–60 fps), link smoke (15 pages, 14 local links, 15 GitHub README
+  pictures, 15 Mooncakes README images, 27 poster candidates),
+  `moon fmt --check`, and `moon check` pass. No MoonBit package symbol, `.mbti`,
+  showcase URL, state key, or Toy ABI changed.
 - All fourteen entry pages now share a visible dark grid/glow chrome instead of
   screen-reader-only headings and footers, while preserving each entry's accent
   palette and Yiren Autochess's ink/talisman theme. Each `page-header` shows the
