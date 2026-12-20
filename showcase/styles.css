@@ -1134,7 +1134,10 @@ main {
 }
 
 .frame-fullscreen {
+  display: inline-flex;
+  align-items: center;
   margin-left: auto;
+  min-height: 24px;
   color: var(--accent);
   font-size: 13px;
   font-weight: 700;
@@ -1157,6 +1160,9 @@ main {
 }
 
 .frame-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--muted-strong);
 }
 

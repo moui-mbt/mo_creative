@@ -350,6 +350,100 @@ async function inspectControlTargets(page, label) {
   return targets.length;
 }
 
+async function inspectHomeReadability(page, label) {
+  const audit = await page.evaluate(() => {
+    const isVisible = element => {
+      if (
+        !element ||
+        element.closest(".sr-only") ||
+        element.closest('[aria-hidden="true"]')
+      ) {
+        return false;
+      }
+      const style = getComputedStyle(element);
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        Number.parseFloat(style.opacity) <= 0
+      ) {
+        return false;
+      }
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    const directText = element => {
+      let text = "";
+      for (const node of element.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          text += node.textContent;
+        }
+      }
+      return text.replace(/\s+/g, " ").trim();
+    };
+    const interactiveSelector =
+      "a[href], button, input:not([type='hidden']), select, textarea, " +
+      "[tabindex]:not([tabindex='-1'])";
+    const targets = [...document.querySelectorAll(interactiveSelector)];
+    const visibleTargets = targets.filter(
+      element => element.disabled !== true && isVisible(element),
+    );
+    const undersizedTargets = [];
+    for (const element of visibleTargets) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width < 24 || rect.height < 24) {
+        undersizedTargets.push({
+          tag: element.tagName.toLowerCase(),
+          id: element.id || "",
+          className: element.className || "",
+          name:
+            (element.getAttribute("aria-label") || element.textContent || "")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 40),
+          width: Math.round(rect.width * 10) / 10,
+          height: Math.round(rect.height * 10) / 10,
+        });
+      }
+    }
+    const smallText = [];
+    for (const element of document.querySelectorAll("body *")) {
+      if (element.namespaceURI !== "http://www.w3.org/1999/xhtml") {
+        continue;
+      }
+      const text = directText(element);
+      if (!text || !isVisible(element)) {
+        continue;
+      }
+      const fontSize = Number.parseFloat(getComputedStyle(element).fontSize);
+      if (!Number.isFinite(fontSize) || fontSize < 12) {
+        smallText.push({
+          tag: element.tagName.toLowerCase(),
+          id: element.id || "",
+          className: element.className || "",
+          text: text.slice(0, 40),
+          fontSize,
+        });
+      }
+    }
+    return {
+      visibleTargetCount: visibleTargets.length,
+      undersizedTargets,
+      smallText,
+    };
+  });
+  if (audit.undersizedTargets.length > 0) {
+    fail(
+      `${label}: home interactive targets must be at least 24x24: ${JSON.stringify(audit.undersizedTargets)}`,
+    );
+  }
+  if (audit.smallText.length > 0) {
+    fail(
+      `${label}: home visible text must be at least 12px: ${JSON.stringify(audit.smallText)}`,
+    );
+  }
+  return audit;
+}
+
 async function inspectEntryChrome(page, label, options) {
   const {
     expectPanel,
@@ -528,10 +622,10 @@ async function inspectEntryChrome(page, label, options) {
     const categoryLabel = isGame ? "可玩示例" : "创意示例";
     if (
       chrome.brandSmall?.text !== categoryLabel ||
-      chrome.brandSmall.fontSize < 11
+      chrome.brandSmall.fontSize < 12
     ) {
       fail(
-        `${at}: brand category label must read "${categoryLabel}" at 11px or larger: ${JSON.stringify(chrome.brandSmall)}`,
+        `${at}: brand category label must read "${categoryLabel}" at 12px or larger: ${JSON.stringify(chrome.brandSmall)}`,
       );
     }
     if (
@@ -889,6 +983,10 @@ async function inspectLandscapeHome(browser, origin) {
           iframeInert: iframe?.inert ?? null,
         };
       });
+      landscape.readability = await inspectHomeReadability(
+        page,
+        `showcase landscape ${viewport.width}x${viewport.height}`,
+      );
       if (
         landscape.navLinkCount !== 5 ||
         landscape.navRows > 1 ||
@@ -7248,6 +7346,10 @@ async function inspectResponsiveHome(context, origin) {
             ),
         };
       });
+      layout.readability = await inspectHomeReadability(
+        page,
+        `showcase responsive ${width}px`,
+      );
       if (layout.error) {
         fail(`showcase responsive: ${layout.error}`);
       }
@@ -7788,6 +7890,10 @@ window.toy = {
         },
       };
     });
+    const homeReadability = await inspectHomeReadability(
+      homePage,
+      "showcase index desktop 1280x720",
+    );
     if (homeStructure.iframes > 1) {
       fail(
         `showcase index: expected at most one iframe before activation, got ${homeStructure.iframes}`,
@@ -8215,6 +8321,7 @@ window.toy = {
       clearedLoading,
       restoredPoster,
       singleRun,
+      readability: homeReadability,
       errors: homeErrors,
     };
     results.home.responsive = await inspectResponsiveHome(context, origin);
@@ -8356,6 +8463,10 @@ window.toy = {
           ),
         };
       });
+      mobileHero.readability = await inspectHomeReadability(
+        mobilePage,
+        "showcase index mobile 390x844",
+      );
       if (!mobileHero.h1BeforeDemo) {
         fail("showcase index: mobile hero h1 must come before the demo");
       }
@@ -8713,6 +8824,10 @@ window.toy = {
           iframeInert: iframe?.inert ?? null,
         };
       });
+      compactHero.readability = await inspectHomeReadability(
+        mobilePage,
+        "showcase index compact 320x667",
+      );
       if (
         compactHero.navLinkCount !== 5 ||
         compactHero.navRows > 2 ||

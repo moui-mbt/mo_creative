@@ -32,7 +32,7 @@ rejects any PNG poster request, requires one responsive WebP candidate per
 poster, and fails above 160 KiB. It also checks the selected `currentSrc`
 against the candidate implied by the dynamic `sizes` value and device pixel
 ratio. At 390×844 DPR1 all nine posters select their 640w variants and decode
-129,162 B instead of 330,390 B of full-size WebP. Browser smoke separately
+129,504 B instead of 330,138 B of full-size WebP. Browser smoke separately
 scrolls the home at 1280×720 DPR1 and at 390×844 DPR2/DPR3 to cover the
 640w/960w/1280w branches, verifying the expected candidate file and one request
 per poster. The PNG files remain committed as the `<picture>` fallback and as
@@ -98,26 +98,30 @@ unavailable instead of inferring it from the V8 heap.
 
 The 2026-12-19 mobile shell baseline was 88,279 decoded bytes across 3 requests:
 44,883 B of documents, 32,735 B of stylesheets, and 10,661 B of scripts. The
-2026-12-20 current build measures 88,408 B across 3 requests (45,076 B of
-documents, 32,735 B of stylesheets, and 10,597 B of scripts): the Audio
-Reactive Visualizer source-selector markup added 193 B to documents, while the
-guard-resize cleanup reduced the script by 64 B. No Generative Orbit resource
-or poster image was requested before activation. The
-WebP `<picture>` markup added 2,547 B to the earlier 83,648 B shell, and the P5
-Playground mobile alignment fix added 26 B. Responsive poster candidates then
+WebP `<picture>` markup added 2,547 B to the earlier 83,648 B shell, the P5
+Playground mobile alignment fix added 26 B, and responsive poster candidates
 added 1,423 B to the document and 635 B to the script, raising the 86,221 B
-shell to 88,279 B. After refreshing the fifteen screenshots and eighteen
-poster variants for the entry-page chrome work, scrolling to all nine posters
-at 390×844 DPR1 decodes 129,162 B of 640w WebP across 9 WebP requests and 0 PNG
-requests, down from 2,467,656 B of PNG and 330,390 B of full-size WebP. At
-1280×720 DPR1 the desktop gallery selects seven 640w, one 960w, and one 1280w
-poster for 161,828 B; mobile DPR2 selects nine 960w (227,226 B), and mobile
-DPR3 selects nine 1280w (330,390 B). The previous mobile sample, when
-the guarded hero loaded eagerly, was 158,673 B across 8 requests, including
-44,095 B of hero wasm. The 240 KiB ceiling leaves room for small improvements
-while catching accidental eager images, hero loading, or new runtime
-dependencies. Tapping the mobile guard loads the same live hero payload on
-demand; closing it removes the iframe source so the wasm animation stops.
+shell to 88,279 B. The Audio Reactive Visualizer source-selector markup then
+added 193 B to documents, while the guard-resize cleanup reduced the script by
+64 B, producing 88,408 B across 3 requests (45,076 B of documents, 32,735 B of
+stylesheets, and 10,597 B of scripts). The 2026-12-21 build measures 88,542 B
+across 3 requests (45,076 B of documents, 32,869 B of stylesheets, and 10,597 B
+of scripts): entry category labels at 12 px change entry stylesheets rather
+than the home shell, while the home frame links gain 24 px height and add 134 B
+to the shared home stylesheet. No Generative Orbit resource or poster image
+was requested before activation. After the entry-page chrome refresh, scrolling
+to all nine posters at 390×844 DPR1 decoded 129,162 B of 640w WebP across 9
+WebP requests and 0 PNG requests, down from 2,467,656 B of PNG and 330,390 B of
+full-size WebP; the 2026-12-21 refresh decodes 129,504 B, down from 2,469,397 B
+of PNG and 330,138 B of full-size WebP. At 1280×720 DPR1 the desktop gallery
+selects seven 640w, one 960w, and one 1280w poster for 161,878 B; mobile DPR2
+selects nine 960w (227,224 B), and mobile DPR3 selects nine 1280w (330,138 B).
+The previous mobile sample, when the guarded hero loaded eagerly, was 158,673 B
+across 8 requests, including 44,095 B of hero wasm. The 240 KiB ceiling leaves
+room for small improvements while catching accidental eager images, hero
+loading, or new runtime dependencies. Tapping the mobile guard loads the same
+live hero payload on demand; closing it removes the iframe source so the wasm
+animation stops.
 
 The nine full-size poster WebP files and their 640w/960w variants are encoded
 with libwebp at quality 84 and compression level 6; the variants use Lanczos
@@ -126,13 +130,13 @@ refresh the siblings (including the GitHub README gallery) and the 18 poster
 variants. The build copies every responsive candidate, WebP source, and PNG
 fallback referenced by the showcase from `docs/images/` and fails if any file is
 missing. Link smoke parses the WebP headers to verify all 27 poster candidates
-match their width descriptors. Variant storage totals 129,162 B for 640w and
-227,226 B for 960w. The fifteen README WebP files total 882,446 B, 85% smaller
-than the 6,076,584 B PNG originals; the full-page showcase screenshot alone
-drops from 2,708,228 B to 431,990 B. The refreshed `_site` directory totals
-5,135,957 B: the 45,076 B showcase document and 88,408 B mobile home shell are
-unchanged, and the growth is the refreshed screenshot and WebP assets staged
-under `_site/images/`.
+match their width descriptors. Variant storage totals 129,504 B for 640w and
+227,224 B for 960w. The fifteen README WebP files total 905,104 B, 85% smaller
+than the 6,255,952 B PNG originals; the full-page showcase screenshot alone
+drops from 2,885,461 B to 455,466 B. The refreshed `_site` directory totals
+5,137,920 B: the 45,076 B showcase document is unchanged, the mobile home shell
+grows 134 B to 88,542 B with the 24 px frame links, and the remaining 1,829 B
+is the refreshed poster PNG and WebP assets staged under `_site/images/`.
 
 ## Local 60 FPS target
 

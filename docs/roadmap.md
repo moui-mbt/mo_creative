@@ -430,6 +430,36 @@ MoonBit capabilities. No dates are promised.
   `moon check` pass. No MoonBit package symbol, `.mbti`, showcase URL, state
   key, or Toy ABI changed.
 
+### P2.9: 12 px entry subtitles and 24 px home links
+
+- Raised the `可玩示例`/`创意示例` category subtitle from 11 px to 12 px across
+  all thirteen entry CSS sources (the twelve per-entry stylesheets plus the
+  shared `creative_canvas/style.css` used by Generative Orbit and Particle
+  Type), and tightened browser smoke and accessibility smoke to reject
+  subtitles below 12 px. Entry headers remain 48 px at desktop and measure
+  42.7–61.2 px across mobile, compact, and landscape in the 2026-12-21 run.
+- Gave the home frame `全屏试玩` and `在独立标签页打开` links an inline-flex
+  24 px minimum height while keeping the 44 px mobile floor. Browser smoke adds
+  `inspectHomeReadability`: every visible enabled link, button, input, select,
+  textarea, or tabbable element must measure at least 24×24, and every visible
+  text node outside `aria-hidden` decorations and `.sr-only` must render at
+  12 px or larger, across 1280×720, the 1440–390 responsive widths, 390×844,
+  320×667, 568×320, and 844×390. The 2026-12-21 run measured 50 visible home
+  targets at 1280×720 with zero undersized targets or small text.
+- Refreshed the fifteen screenshots and eighteen poster WebP variants after the
+  subtitle and link changes. Current totals: 129,504 B for nine 640w posters,
+  227,224 B for 960w, 330,138 B for 1280w, 161,878 B for the 1280×720 DPR1
+  mixed selection, 2,469,397 B for the nine poster PNGs, 905,104 B for all
+  fifteen README WebPs (85% smaller than 6,255,952 B PNG), `showcase.webp`
+  455,466 B (down from 2,885,461 B PNG), and `_site` 5,137,920 B with the
+  88,542 B mobile home shell across 3 requests.
+- All fourteen Toys repackaged byte-identically across two runs after the
+  stylesheet change; ZIPs span 30,057–218,495 B. Browser smoke (14 entries and
+  the real Typography host), accessibility smoke (axe serious/critical=0),
+  performance smoke (local averages 59.8–60 fps), link smoke (15 pages, 27
+  poster candidates), `moon fmt --check`, and `moon check` pass. No MoonBit
+  package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
+
 ## Release
 
 ### P1: Publish 0.1.2
