@@ -369,6 +369,20 @@ to be `0`, `0`, `0`, `0`, and `321.5`. These direct probe uploads do not enter
 `window.__videoPlayerPerfStats`, so the 25 ms host-frame budget and upload
 benchmark results above are unchanged.
 
+### 2026-12-20 audio background lifecycle check
+
+The Audio Reactive Visualizer Toy now suspends its `AudioContext`, clears its
+220 ms synth pattern interval, and stops any looping fixture source when the
+document becomes hidden or `pagehide` fires. Returning to a visible page or a
+persisted `pageshow` resumes the context when sound is enabled, reapplies
+master gain and source routing, and restarts the cached fixture loop and timer
+without another WAV fetch. Browser smoke verifies that runtime ticks, audio
+packets, feature packets, and `patternStep` stay frozen while hidden and
+resume when visible; the generic shared-runtime `pagehide` tick stop check
+still runs after the audio probe. Muted audio also stays suspended across
+visibility changes until an explicit re-enable. This is a
+resource/lifecycle guard rather than a new FPS gate.
+
 ### Running it locally
 
 ```sh

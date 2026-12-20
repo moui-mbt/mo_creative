@@ -29,13 +29,18 @@ npm run serve
 - 暂停/继续（按钮，或 canvas 聚焦时 Space/P）；
 - 音源选择：`Oscillator + seeded noise`（默认）或 `assets/sample.wav loop`；
 - 启用声音/静音：首次启用才创建 `AudioContext`；静音会停止 fixture loop
-  并把主增益降到 0；
+  并清除 synth pattern timer，把主增益降到 0；
 - 强度滑杆 `0.25..=2.5`；
 - 配色 Aurora / Ember / Ice；
 - 声音关闭（包括静音）时选择 WAV 只更新选择状态，不 fetch、不解码；启用或
   恢复声音时执行 `fetch + decodeAudioData + loop`，成功解码的缓冲会缓存，
   切换音源或静音/恢复不会重复 fetch，每次恢复会创建新的循环
   `AudioBufferSourceNode`；
+- 页面隐藏（`visibilitychange`）或 `pagehide` 时会清除 synth pattern
+  timer、停止 fixture loop，并 suspend 正在运行的 `AudioContext`；重新可见或
+  persisted `pageshow` 时，若声音已启用则 resume 上下文、恢复路由与主增益并
+  重启缓存的 fixture loop 与 timer（不重复 fetch）；静音状态不会因页面可见性
+  自动 resume，下次点击启用时再恢复；
 - 未启用声音、Web Audio 不可用或启用解码失败时，使用确定性的 synthetic
   fallback，画面仍会随动画时间推进；已启用后切换 WAV 解码失败时会继续
   oscillator/noise 信号并显示错误状态；夹具错误会记录稳定
@@ -66,8 +71,10 @@ bin 时成功。失败包不会替换上一帧状态。其他导出包括强度/
 `window.__audioReactiveInfo` 还暴露音源与夹具诊断：`audioSource`、
 `fixtureUrl`、`fixtureState`、`fixtureDecoded`、`fixtureBytes`、
 `fixtureErrorCode`、`fixtureSampleRate`、`fixtureChannels`、`fixtureDuration`、
-`fixtureLoop`、`fixturePlaying`、`fixtureFetches`、`fixtureError`，以及上下文采样率
-`contextSampleRate`。`fixtureSampleRate` 是解码后的 `AudioBuffer` 采样率，
+`fixtureLoop`、`fixturePlaying`、`fixtureFetches`、`fixtureError`、上下文采样率
+`contextSampleRate`，以及生命周期诊断 `lifecycleHidden`、
+`patternTimerActive`、`patternStep`。`fixtureSampleRate` 是解码后的
+`AudioBuffer` 采样率，
 通常等于 `AudioContext.sampleRate`；WAV 文件本身为 44,100 Hz，浏览器可能在
 `decodeAudioData` 时重采样。
 
@@ -98,8 +105,11 @@ pulse/energy 历史；强度/配色 clamp；空特征下仍产生非空确定性
 fallback、启用前选择夹具不走 fetch/decode、首次启用后真实
 `decodeAudioData` + 循环播放的字节/采样率/声道/时长与归一化特征、缓存后
 切换与恢复、切回 oscillator/noise 停止 loop、静音停止 loop 并回到
-fallback、控件与 Web Audio 启用状态，以及路由 HTTP 404 / 损坏 WAV 夹具
-后的错误 UI、`fixtureErrorCode`、synthetic fallback 与切回 synth 后的恢复。
+fallback、控件与 Web Audio 启用状态、隐藏页面时 suspend 上下文并冻结 runtime
+ticks / audio packets / `patternStep`、重新可见后不重复 fetch 地恢复缓存 loop 与
+timer、persisted `pagehide`/`pageshow` 的暂停/恢复一致性、静音状态经隐藏/恢复
+仍保持挂起并在显式启用后恢复，以及路由 HTTP 404 / 损坏 WAV 夹具后的错误 UI、
+`fixtureErrorCode`、synthetic fallback 与切回 synth 后的恢复。
 
 ## 限制
 

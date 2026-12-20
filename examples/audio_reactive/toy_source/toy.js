@@ -8,6 +8,8 @@ const FIXTURE_URL = `./${FIXTURE_PATH}`;
 const MAX_FIXTURE_BYTES = ASSET_BUDGETS.audio;
 const WEB_AUDIO_SOURCE = "Web Audio AnalyserNode";
 const FIXTURE_SOURCE_LABEL = `${WEB_AUDIO_SOURCE} · ${FIXTURE_PATH} loop`;
+const SYNTH_NOTES = [220, 277.18, 329.63, 392, 440];
+const PATTERN_INTERVAL_MS = 220;
 
 const playToggle = document.querySelector("#play-toggle");
 const audioToggle = document.querySelector("#audio-toggle");
@@ -35,6 +37,7 @@ let midVoice = null;
 let highVoice = null;
 let noiseGain = null;
 let patternTimer = null;
+let patternStep = 0;
 let audioEnabled = false;
 let audioMode = "synthetic";
 let audioSource = "synth";
@@ -50,9 +53,16 @@ let audioPackets = 0;
 let lastFeaturePacket = null;
 let timeData = null;
 let frequencyData = null;
+let visibilityHidden = Boolean(document.hidden);
+let pageHideSuspended = false;
+let lifecycleQueue = Promise.resolve();
 
 function api() {
   return instance?.exports;
+}
+
+function isLifecycleHidden() {
+  return visibilityHidden || pageHideSuspended;
 }
 
 function setStatus(element, message, state = "idle") {
@@ -112,7 +122,10 @@ function syncAudioButton() {
   let state;
   if (audioEnabled) {
     let sourceText;
-    if (audioSource === "fixture" && fixtureSource) {
+    if (
+      audioSource === "fixture" &&
+      (fixtureSource || (fixtureState === "decoded" && fixtureBuffer))
+    ) {
       sourceText = `${FIXTURE_PATH} loop（${fixtureSummary()}）`;
     } else if (audioSource === "fixture" && fixtureState === "loading") {
       sourceText = `${fixtureSummary()}，当前继续 oscillator + seeded noise`;
@@ -121,10 +134,20 @@ function syncAudioButton() {
     } else {
       sourceText = "oscillator + seeded noise";
     }
-    message =
-      `Web Audio 运行中 · ${audioContext?.state ?? "unknown"} · ${sourceText}`;
-    state =
-      audioSource === "fixture" && fixtureState === "error"
+    const contextState = audioContext?.state ?? "unknown";
+    const contextStatus =
+      contextState === "running"
+        ? "Web Audio 运行中"
+        : contextState === "suspended"
+          ? isLifecycleHidden()
+            ? "Web Audio 已挂起（页面隐藏）"
+            : "Web Audio 已暂停"
+          : "Web Audio 未运行";
+    const errorSuffix = audioError ? ` · ${audioError}` : "";
+    message = `${contextStatus} · ${contextState} · ${sourceText}${errorSuffix}`;
+    state = audioError
+      ? "error"
+      : audioSource === "fixture" && fixtureState === "error"
         ? "error"
         : audioSource === "fixture" && fixtureState === "loading"
           ? "busy"
@@ -168,6 +191,9 @@ function publishState() {
     audioEnabled,
     audioMode,
     audioError,
+    lifecycleHidden: isLifecycleHidden(),
+    patternTimerActive: patternTimer !== null,
+    patternStep,
     contextState: audioContext?.state ?? "none",
     contextSampleRate: audioContext?.sampleRate ?? 0,
     fixtureUrl: FIXTURE_URL,
@@ -284,7 +310,12 @@ async function ensureFixtureDecoded() {
 }
 
 function startFixtureLoop() {
-  if (!audioContext || !fixtureGain || !fixtureBuffer) {
+  if (
+    !audioContext ||
+    !fixtureGain ||
+    !fixtureBuffer ||
+    isLifecycleHidden()
+  ) {
     return false;
   }
   if (fixtureSource) {
@@ -310,6 +341,146 @@ function stopFixtureLoop() {
   } catch {}
   fixtureSource.disconnect();
   fixtureSource = null;
+}
+
+function synthPatternTick() {
+  if (
+    !audioEnabled ||
+    !audioContext ||
+    audioContext.state !== "running" ||
+    isLifecycleHidden() ||
+    !bassVoice ||
+    !bassOctaveVoice ||
+    !midVoice ||
+    !highVoice ||
+    !noiseGain
+  ) {
+    return;
+  }
+  const now = audioContext.currentTime;
+  midVoice.source.frequency.setTargetAtTime(
+    SYNTH_NOTES[patternStep % SYNTH_NOTES.length],
+    now,
+    0.025,
+  );
+  bassVoice.source.frequency.setTargetAtTime(
+    patternStep % 4 === 0 ? 55 : 82.41,
+    now,
+    0.03,
+  );
+  bassOctaveVoice.source.frequency.setTargetAtTime(
+    patternStep % 4 === 0 ? 82.41 : 110,
+    now,
+    0.035,
+  );
+  highVoice.gain.gain.setTargetAtTime(
+    patternStep % 3 === 0 ? 0.032 : 0.012,
+    now,
+    0.05,
+  );
+  noiseGain.gainNode.gain.setTargetAtTime(
+    0.010 + (patternStep % 2) * 0.012,
+    now,
+    0.08,
+  );
+  patternStep += 1;
+}
+
+function ensurePatternTimer() {
+  if (patternTimer !== null) {
+    return;
+  }
+  if (
+    !audioEnabled ||
+    !audioContext ||
+    audioContext.state !== "running" ||
+    isLifecycleHidden() ||
+    audioMode === "web-audio-muted"
+  ) {
+    return;
+  }
+  patternTimer = setInterval(synthPatternTick, PATTERN_INTERVAL_MS);
+}
+
+function stopPatternTimer() {
+  if (patternTimer === null) {
+    return;
+  }
+  clearInterval(patternTimer);
+  patternTimer = null;
+}
+
+function restoreAudioGraph() {
+  if (
+    !audioContext ||
+    !audioEnabled ||
+    audioContext.state !== "running" ||
+    isLifecycleHidden()
+  ) {
+    return;
+  }
+  if (audioSource === "fixture" && fixtureBuffer) {
+    startFixtureLoop();
+  } else {
+    stopFixtureLoop();
+  }
+  applyAudioSourceRouting();
+  const targetGain = audioSource === "fixture" && fixtureSource ? 0.24 : 0.16;
+  masterGain?.gain.setTargetAtTime(targetGain, audioContext.currentTime, 0.04);
+  ensurePatternTimer();
+}
+
+async function applyAudioLifecycle() {
+  if (isLifecycleHidden()) {
+    stopPatternTimer();
+    stopFixtureLoop();
+    if (audioContext && audioContext.state === "running") {
+      try {
+        await audioContext.suspend();
+      } catch (error) {
+        audioError = `挂起 Web Audio 失败：${error?.message ?? String(error)}`;
+      }
+    }
+    syncAudioButton();
+    publishState();
+    return;
+  }
+
+  if (audioEnabled && audioContext) {
+    if (audioContext.state === "suspended") {
+      try {
+        await audioContext.resume();
+        if (audioContext.state !== "running") {
+          audioError = `AudioContext 恢复后仍为 ${audioContext.state}`;
+        }
+      } catch (error) {
+        audioError = `恢复 Web Audio 失败：${error?.message ?? String(error)}`;
+      }
+    }
+    if (isLifecycleHidden()) {
+      return;
+    }
+    if (audioContext.state === "running") {
+      audioError = "";
+      restoreAudioGraph();
+    } else {
+      stopPatternTimer();
+      stopFixtureLoop();
+    }
+  }
+  syncAudioButton();
+  publishState();
+}
+
+function scheduleAudioLifecycle() {
+  lifecycleQueue = lifecycleQueue
+    .then(() => applyAudioLifecycle())
+    .catch(error => {
+      audioError = `音频生命周期更新失败：${error?.message ?? String(error)}`;
+      syncAudioButton();
+      publishState();
+    });
+  return lifecycleQueue;
 }
 
 function ensureAudioGraph() {
@@ -368,43 +539,8 @@ function ensureAudioGraph() {
   noiseGainNode.gain.value = 0.012;
   band.connect(noiseGainNode);
   noiseGainNode.connect(synthBus);
-  noiseGain = { source: noise, gain: noiseGainNode, filter: band };
+  noiseGain = { source: noise, gainNode: noiseGainNode, filter: band };
   noise.start();
-
-  const notes = [220, 277.18, 329.63, 392, 440];
-  let step = 0;
-  patternTimer = setInterval(() => {
-    if (!audioContext || audioContext.state !== "running") {
-      return;
-    }
-    const now = audioContext.currentTime;
-    midVoice.source.frequency.setTargetAtTime(
-      notes[step % notes.length],
-      now,
-      0.025,
-    );
-    bassVoice.source.frequency.setTargetAtTime(
-      step % 4 === 0 ? 55 : 82.41,
-      now,
-      0.03,
-    );
-    bassOctaveVoice.source.frequency.setTargetAtTime(
-      step % 4 === 0 ? 82.41 : 110,
-      now,
-      0.035,
-    );
-    highVoice.gain.gain.setTargetAtTime(
-      step % 3 === 0 ? 0.032 : 0.012,
-      now,
-      0.05,
-    );
-    noiseGain.gain.setTargetAtTime(
-      0.010 + (step % 2) * 0.012,
-      now,
-      0.08,
-    );
-    step += 1;
-  }, 220);
 }
 
 async function toggleAudio() {
@@ -417,25 +553,17 @@ async function toggleAudio() {
     }
     if (audioSource === "fixture") {
       await ensureFixtureDecoded();
-      if (audioSource === "fixture") {
-        startFixtureLoop();
-      } else {
-        stopFixtureLoop();
-      }
-    } else {
-      stopFixtureLoop();
     }
-    applyAudioSourceRouting();
     audioEnabled = true;
     audioMode = "web-audio";
     audioError = "";
-    const targetGain = audioSource === "fixture" && fixtureSource ? 0.24 : 0.16;
-    masterGain.gain.setTargetAtTime(targetGain, audioContext.currentTime, 0.04);
+    restoreAudioGraph();
   } else {
     audioEnabled = false;
     audioMode = "web-audio-muted";
     masterGain?.gain.setTargetAtTime(0, audioContext.currentTime, 0.04);
     stopFixtureLoop();
+    stopPatternTimer();
     applyAudioSourceRouting();
   }
   syncAudioButton();
@@ -658,6 +786,7 @@ audioToggle?.addEventListener("click", () => {
       audioMode = "synthetic";
       audioEnabled = false;
       stopFixtureLoop();
+      stopPatternTimer();
       syncAudioButton();
       setStatus(audioStatus, `Web Audio 无法启动：${error.message}`, "error");
       publishState();
@@ -691,6 +820,32 @@ paletteSelect?.addEventListener("change", () => {
 
 window.addEventListener("mo-creative-input", () => {
   publishState();
+});
+
+document.addEventListener("visibilitychange", () => {
+  visibilityHidden = Boolean(document.hidden);
+  if (isLifecycleHidden()) {
+    stopPatternTimer();
+    stopFixtureLoop();
+  }
+  scheduleAudioLifecycle();
+});
+
+window.addEventListener("pagehide", () => {
+  pageHideSuspended = true;
+  visibilityHidden = Boolean(document.hidden);
+  stopPatternTimer();
+  stopFixtureLoop();
+  scheduleAudioLifecycle();
+});
+
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) {
+    return;
+  }
+  pageHideSuspended = false;
+  visibilityHidden = Boolean(document.hidden);
+  scheduleAudioLifecycle();
 });
 
 reduceMotionMedia?.addEventListener?.("change", () => {

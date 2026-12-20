@@ -399,8 +399,12 @@ still animates without autoplay. Selecting the fixture while sound is disabled
 stays silent and does not fetch; enabling decodes and loops the WAV, a decoded
 buffer is cached across source switches and mute/unmute, and a decode failure
 reports an error with a stable `fixtureErrorCode` without replacing the running
-oscillator/noise signal. See [`docs/audio.md`](docs/audio.md) for the analyser
-mapping, packet contract, fixture boundary, fallback, and control behavior, and
+oscillator/noise signal. When the page becomes hidden or fires `pagehide`, the
+Toy clears its synth pattern timer, stops any fixture loop, and suspends a
+running `AudioContext`; visible and persisted `pageshow` transitions resume
+enabled audio and restart the cached loop without another fetch. See
+[`docs/audio.md`](docs/audio.md) for the analyser mapping, packet contract,
+fixture boundary, page lifecycle, fallback, and control behavior, and
 [`docs/assets.md`](docs/assets.md) for the shared loader contract.
 
 ## Playable examples
@@ -681,9 +685,12 @@ CI jobs:
   audio visualizer checks the synthetic fallback, 32 FFT bins, the
   user-gesture Web Audio start, lazy fixture selection, `decodeAudioData` and
   looping fixture diagnostics and features, cached source switching, mute and
-  re-enable loop behavior, intensity/palette controls, and pause state, plus
-  routed HTTP 404/invalid WAV fixture failures, error UI, synthetic fallback,
-  and recovery;
+  re-enable loop behavior, hidden-page `AudioContext` suspension and frozen
+  timer/fixture/runtime ticks, visible resume without refetch, persisted
+  `pagehide`/`pageshow` parity, muted visibility staying suspended until
+  explicit re-enable, intensity/palette controls, and pause state, plus routed
+  HTTP 404/invalid WAV fixture failures, error UI, synthetic fallback, and
+  recovery;
   Yiren Autochess checks the title state, Enter start, first-card purchase,
   auto-deploy, fight, 4× speed, result, and round-2 transition;
   then the job runs `npm run perf`, `npm run a11y`, and `npm run links` and

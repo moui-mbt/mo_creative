@@ -4876,6 +4876,8 @@ async function inspectAudioFixtureFailure(context, origin) {
 
 async function inspectAudioVisualizer(page, label) {
   const fixtureSourceLabel = "Web Audio AnalyserNode · assets/sample.wav loop";
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
   const expectedFixtureBytes = statSync(
     join(
       siteDir,
@@ -4960,6 +4962,15 @@ async function inspectAudioVisualizer(page, label) {
   }
   if (ui.state.featurePackets < 1 || ui.state.audioPackets < 1) {
     fail(`${label}: no audio feature packet reached MoonBit`);
+  }
+  if (ui.state.patternTimerActive !== false || ui.state.lifecycleHidden !== false) {
+    fail(
+      `${label}: audio lifecycle diagnostics should start idle: ` +
+        JSON.stringify({
+          patternTimerActive: ui.state.patternTimerActive,
+          lifecycleHidden: ui.state.lifecycleHidden,
+        }),
+    );
   }
   if (!ui.state.lastFeature || ui.state.lastFeature.source !== "synthetic fallback") {
     fail(`${label}: synthetic fallback was not active before enabling audio`);
@@ -5095,6 +5106,8 @@ async function inspectAudioVisualizer(page, label) {
   if (
     enabled.audioMode !== "web-audio" ||
     enabled.contextState !== "running" ||
+    enabled.lifecycleHidden !== false ||
+    enabled.patternTimerActive !== true ||
     enabled.audioSource !== "fixture" ||
     enabled.fixtureState !== "decoded" ||
     enabled.fixtureDecoded !== true ||
@@ -5303,6 +5316,7 @@ async function inspectAudioVisualizer(page, label) {
     mutedUi.state.fixtureFetches !== 1 ||
     mutedUi.state.fixturePlaying !== false ||
     mutedUi.state.fixtureLoop !== false ||
+    mutedUi.state.patternTimerActive !== false ||
     mutedUi.state.lastFeature?.source !== "synthetic fallback" ||
     mutedUi.audioToggle?.pressed !== "false" ||
     mutedUi.audioToggle?.text !== "启用声音" ||
@@ -5333,6 +5347,7 @@ async function inspectAudioVisualizer(page, label) {
   if (
     resumedUi.state.audioMode !== "web-audio" ||
     resumedUi.state.contextState !== "running" ||
+    resumedUi.state.patternTimerActive !== true ||
     resumedUi.state.audioSource !== "fixture" ||
     resumedUi.state.fixtureFetches !== 1 ||
     resumedUi.state.fixtureBytes !== expectedFixtureBytes ||
@@ -5346,6 +5361,425 @@ async function inspectAudioVisualizer(page, label) {
       `${label}: re-enabling audio did not restart the cached fixture loop: ` +
         JSON.stringify(resumedUi),
     );
+  }
+
+  const mockVisibility = hidden =>
+    page.evaluate(hiddenValue => {
+      window.__audioLifecycleVisibilityDescriptors ??= {
+        hidden: Object.getOwnPropertyDescriptor(document, "hidden"),
+        visibilityState: Object.getOwnPropertyDescriptor(
+          document,
+          "visibilityState",
+        ),
+      };
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => hiddenValue,
+      });
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (hiddenValue ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  const restoreVisibility = () =>
+    page.evaluate(() => {
+      const descriptors = window.__audioLifecycleVisibilityDescriptors;
+      for (const key of ["hidden", "visibilityState"]) {
+        const descriptor = descriptors?.[key];
+        if (descriptor) {
+          Object.defineProperty(document, key, descriptor);
+        } else {
+          delete document[key];
+        }
+      }
+      delete window.__audioLifecycleVisibilityDescriptors;
+      document.dispatchEvent(new Event("visibilitychange"));
+      return {
+        hidden: document.hidden,
+        visibilityState: document.visibilityState,
+      };
+    });
+
+  await mockVisibility(true);
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioEnabled === true &&
+        state.audioMode === "web-audio" &&
+        state.contextState === "suspended" &&
+        state.lifecycleHidden === true &&
+        state.patternTimerActive === false &&
+        state.fixturePlaying === false &&
+        state.fixtureLoop === false &&
+        state.fixtureFetches === 1 &&
+        state.audioSource === "fixture"
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const hiddenUi = await readAudioUi();
+  if (
+    hiddenUi.state.audioEnabled !== true ||
+    hiddenUi.state.audioMode !== "web-audio" ||
+    hiddenUi.state.contextState !== "suspended" ||
+    hiddenUi.state.lifecycleHidden !== true ||
+    hiddenUi.state.patternTimerActive !== false ||
+    hiddenUi.state.fixturePlaying !== false ||
+    hiddenUi.state.fixtureLoop !== false ||
+    hiddenUi.state.fixtureState !== "decoded" ||
+    hiddenUi.state.fixtureDecoded !== true ||
+    hiddenUi.state.fixtureBytes !== expectedFixtureBytes ||
+    hiddenUi.state.fixtureFetches !== 1 ||
+    hiddenUi.state.audioError !== "" ||
+    hiddenUi.state.lastFeature?.source !== fixtureSourceLabel ||
+    hiddenUi.audioToggle?.pressed !== "true" ||
+    hiddenUi.audioToggle?.text !== "静音" ||
+    !hiddenUi.audioStatus.includes("已挂起") ||
+    !hiddenUi.audioStatus.includes("suspended") ||
+    hiddenUi.audioStatus.includes("运行中") ||
+    !hiddenUi.audioStatus.toLowerCase().includes("assets/sample.wav loop")
+  ) {
+    fail(
+      `${label}: hiding the page did not suspend Web Audio or stop playback: ` +
+        JSON.stringify(hiddenUi),
+    );
+  }
+  const hiddenCounts = await page.evaluate(() => ({
+    ticks: window.__moCreativeRuntimeTickCount,
+    audioPackets: window.__audioReactiveInfo?.audioPackets ?? 0,
+    featurePackets: window.__audioReactiveInfo?.featurePackets ?? 0,
+    patternStep: window.__audioReactiveInfo?.patternStep ?? 0,
+  }));
+  await page.waitForTimeout(350);
+  const hiddenAfterWaitUi = await readAudioUi();
+  const hiddenAfterWaitTicks = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount,
+  );
+  if (
+    hiddenAfterWaitUi.state.patternTimerActive !== false ||
+    hiddenAfterWaitUi.state.fixturePlaying !== false ||
+    hiddenAfterWaitUi.state.audioPackets !== hiddenCounts.audioPackets ||
+    hiddenAfterWaitUi.state.featurePackets !== hiddenCounts.featurePackets ||
+    hiddenAfterWaitUi.state.patternStep !== hiddenCounts.patternStep ||
+    hiddenAfterWaitTicks !== hiddenCounts.ticks
+  ) {
+    fail(
+      `${label}: hidden audio lifecycle kept ticking: ` +
+        JSON.stringify({
+          hiddenCounts,
+          after: {
+            audioPackets: hiddenAfterWaitUi.state.audioPackets,
+            featurePackets: hiddenAfterWaitUi.state.featurePackets,
+            patternStep: hiddenAfterWaitUi.state.patternStep,
+            ticks: hiddenAfterWaitTicks,
+          },
+        }),
+    );
+  }
+
+  const restoredVisibility = await restoreVisibility();
+  if (
+    restoredVisibility.hidden !== false ||
+    restoredVisibility.visibilityState !== "visible"
+  ) {
+    fail(
+      `${label}: visibility mock did not restore document state: ` +
+        JSON.stringify(restoredVisibility),
+    );
+  }
+  await page.waitForFunction(
+    counts => {
+      const state = window.__audioReactiveInfo;
+      const feature = state?.lastFeature;
+      return (
+        state?.audioEnabled === true &&
+        state.audioMode === "web-audio" &&
+        state.contextState === "running" &&
+        state.lifecycleHidden === false &&
+        state.patternTimerActive === true &&
+        state.fixturePlaying === true &&
+        state.fixtureLoop === true &&
+        state.fixtureFetches === 1 &&
+        state.audioPackets > counts.audioPackets &&
+        state.featurePackets > counts.featurePackets &&
+        state.patternStep > counts.patternStep &&
+        feature?.source === "Web Audio AnalyserNode · assets/sample.wav loop" &&
+        Number.isFinite(feature.rms) &&
+        feature.rms > 0.01 &&
+        feature.bass > 0.01 &&
+        feature.mid > 0.005 &&
+        feature.treble > 0.001
+      );
+    },
+    hiddenCounts,
+    { timeout: 8_000 },
+  );
+  const visibleUi = await readAudioUi();
+  const visibleTicks = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount,
+  );
+  if (
+    visibleUi.state.audioEnabled !== true ||
+    visibleUi.state.audioMode !== "web-audio" ||
+    visibleUi.state.contextState !== "running" ||
+    visibleUi.state.lifecycleHidden !== false ||
+    visibleUi.state.patternTimerActive !== true ||
+    visibleUi.state.fixturePlaying !== true ||
+    visibleUi.state.fixtureLoop !== true ||
+    visibleUi.state.fixtureState !== "decoded" ||
+    visibleUi.state.fixtureBytes !== expectedFixtureBytes ||
+    visibleUi.state.fixtureFetches !== 1 ||
+    visibleUi.state.audioError !== "" ||
+    visibleUi.audioToggle?.pressed !== "true" ||
+    visibleUi.audioToggle?.text !== "静音" ||
+    visibleUi.state.lastFeature?.source !== fixtureSourceLabel ||
+    visibleTicks <= hiddenCounts.ticks ||
+    !visibleUi.audioStatus.includes("运行中") ||
+    !visibleUi.audioStatus.includes("running") ||
+    !visibleUi.audioStatus.toLowerCase().includes("assets/sample.wav loop") ||
+    !visibleUi.audioStatus.toLowerCase().includes("decoded")
+  ) {
+    fail(
+      `${label}: showing the page again did not resume audio cleanly: ` +
+        JSON.stringify({ visibleUi, visibleTicks, hiddenCounts }),
+    );
+  }
+
+  const persistedHiddenCounts = await page.evaluate(() => {
+    const state = window.__audioReactiveInfo;
+    const counts = {
+      ticks: window.__moCreativeRuntimeTickCount,
+      audioPackets: state?.audioPackets ?? 0,
+      featurePackets: state?.featurePackets ?? 0,
+      patternStep: state?.patternStep ?? 0,
+    };
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    return counts;
+  });
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioEnabled === true &&
+        state.contextState === "suspended" &&
+        state.lifecycleHidden === true &&
+        state.patternTimerActive === false &&
+        state.fixturePlaying === false &&
+        state.fixtureLoop === false &&
+        state.fixtureFetches === 1
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const persistedHiddenUi = await readAudioUi();
+  await page.waitForTimeout(350);
+  const persistedAfterWaitUi = await readAudioUi();
+  const persistedAfterWaitTicks = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount,
+  );
+  if (
+    persistedHiddenUi.state.contextState !== "suspended" ||
+    persistedHiddenUi.state.lifecycleHidden !== true ||
+    persistedHiddenUi.state.patternTimerActive !== false ||
+    persistedHiddenUi.state.fixturePlaying !== false ||
+    persistedHiddenUi.state.fixtureLoop !== false ||
+    !persistedHiddenUi.audioStatus.includes("已挂起") ||
+    persistedAfterWaitUi.state.patternTimerActive !== false ||
+    persistedAfterWaitUi.state.fixturePlaying !== false ||
+    persistedAfterWaitUi.state.audioPackets !== persistedHiddenCounts.audioPackets ||
+    persistedAfterWaitUi.state.featurePackets !==
+      persistedHiddenCounts.featurePackets ||
+    persistedAfterWaitUi.state.patternStep !== persistedHiddenCounts.patternStep ||
+    persistedAfterWaitTicks !== persistedHiddenCounts.ticks
+  ) {
+    fail(
+      `${label}: persisted pagehide did not suspend audio or stop ticking: ` +
+        JSON.stringify({
+          persistedHiddenCounts,
+          persistedHiddenUi,
+          after: {
+            audioPackets: persistedAfterWaitUi.state.audioPackets,
+            featurePackets: persistedAfterWaitUi.state.featurePackets,
+            patternStep: persistedAfterWaitUi.state.patternStep,
+            ticks: persistedAfterWaitTicks,
+          },
+        }),
+    );
+  }
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await page.waitForFunction(
+    counts => {
+      const state = window.__audioReactiveInfo;
+      const feature = state?.lastFeature;
+      return (
+        state?.audioEnabled === true &&
+        state.audioMode === "web-audio" &&
+        state.contextState === "running" &&
+        state.lifecycleHidden === false &&
+        state.patternTimerActive === true &&
+        state.fixturePlaying === true &&
+        state.fixtureLoop === true &&
+        state.fixtureFetches === 1 &&
+        state.audioPackets > counts.audioPackets &&
+        state.featurePackets > counts.featurePackets &&
+        state.patternStep > counts.patternStep &&
+        feature?.source === "Web Audio AnalyserNode · assets/sample.wav loop" &&
+        Number.isFinite(feature.rms) &&
+        feature.rms > 0.01 &&
+        feature.bass > 0.01 &&
+        feature.mid > 0.005 &&
+        feature.treble > 0.001
+      );
+    },
+    persistedHiddenCounts,
+    { timeout: 8_000 },
+  );
+  const persistedVisibleUi = await readAudioUi();
+  const persistedVisibleTicks = await page.evaluate(
+    () => window.__moCreativeRuntimeTickCount,
+  );
+  if (
+    persistedVisibleUi.state.audioEnabled !== true ||
+    persistedVisibleUi.state.audioMode !== "web-audio" ||
+    persistedVisibleUi.state.contextState !== "running" ||
+    persistedVisibleUi.state.lifecycleHidden !== false ||
+    persistedVisibleUi.state.patternTimerActive !== true ||
+    persistedVisibleUi.state.fixturePlaying !== true ||
+    persistedVisibleUi.state.fixtureLoop !== true ||
+    persistedVisibleUi.state.fixtureState !== "decoded" ||
+    persistedVisibleUi.state.fixtureBytes !== expectedFixtureBytes ||
+    persistedVisibleUi.state.fixtureFetches !== 1 ||
+    persistedVisibleUi.state.audioError !== "" ||
+    persistedVisibleUi.audioToggle?.pressed !== "true" ||
+    persistedVisibleUi.audioToggle?.text !== "静音" ||
+    persistedVisibleUi.state.lastFeature?.source !== fixtureSourceLabel ||
+    persistedVisibleTicks <= persistedHiddenCounts.ticks ||
+    !persistedVisibleUi.audioStatus.includes("运行中") ||
+    !persistedVisibleUi.audioStatus.includes("running") ||
+    !persistedVisibleUi.audioStatus.toLowerCase().includes("decoded")
+  ) {
+    fail(
+      `${label}: persisted pageshow did not resume cached fixture audio: ` +
+        JSON.stringify({
+          persistedVisibleUi,
+          persistedVisibleTicks,
+          persistedHiddenCounts,
+        }),
+    );
+  }
+
+  await page.locator("#audio-toggle").click();
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioEnabled === false &&
+        state.audioMode === "web-audio-muted" &&
+        state.contextState === "running" &&
+        state.patternTimerActive === false &&
+        state.fixturePlaying === false &&
+        state.lastFeature?.source === "synthetic fallback"
+      );
+    },
+    null,
+    { timeout: 5_000 },
+  );
+  await mockVisibility(true);
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      return (
+        state?.audioEnabled === false &&
+        state.audioMode === "web-audio-muted" &&
+        state.contextState === "suspended" &&
+        state.lifecycleHidden === true &&
+        state.patternTimerActive === false &&
+        state.fixturePlaying === false &&
+        state.fixtureFetches === 1
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  await restoreVisibility();
+  await page.waitForFunction(
+    () => window.__audioReactiveInfo?.lifecycleHidden === false,
+    null,
+    { timeout: 5_000 },
+  );
+  await page.waitForTimeout(150);
+  const mutedVisibleUi = await readAudioUi();
+  if (
+    mutedVisibleUi.state.audioEnabled !== false ||
+    mutedVisibleUi.state.audioMode !== "web-audio-muted" ||
+    mutedVisibleUi.state.contextState !== "suspended" ||
+    mutedVisibleUi.state.lifecycleHidden !== false ||
+    mutedVisibleUi.state.patternTimerActive !== false ||
+    mutedVisibleUi.state.fixturePlaying !== false ||
+    mutedVisibleUi.state.fixtureLoop !== false ||
+    mutedVisibleUi.state.fixtureFetches !== 1 ||
+    mutedVisibleUi.state.audioError !== ""
+  ) {
+    fail(
+      `${label}: muted audio resumed on visibility change instead of staying suspended: ` +
+        JSON.stringify(mutedVisibleUi),
+    );
+  }
+  await page.locator("#audio-toggle").click();
+  await page.waitForFunction(
+    () => {
+      const state = window.__audioReactiveInfo;
+      const feature = state?.lastFeature;
+      return (
+        state?.audioEnabled === true &&
+        state.audioMode === "web-audio" &&
+        state.contextState === "running" &&
+        state.lifecycleHidden === false &&
+        state.patternTimerActive === true &&
+        state.fixturePlaying === true &&
+        state.fixtureLoop === true &&
+        state.fixtureFetches === 1 &&
+        feature?.source === "Web Audio AnalyserNode · assets/sample.wav loop" &&
+        Number.isFinite(feature.rms) &&
+        feature.rms > 0.01 &&
+        feature.bass > 0.01
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const mutedReenabledUi = await readAudioUi();
+  if (
+    mutedReenabledUi.state.audioEnabled !== true ||
+    mutedReenabledUi.state.audioMode !== "web-audio" ||
+    mutedReenabledUi.state.contextState !== "running" ||
+    mutedReenabledUi.state.lifecycleHidden !== false ||
+    mutedReenabledUi.state.patternTimerActive !== true ||
+    mutedReenabledUi.state.fixturePlaying !== true ||
+    mutedReenabledUi.state.fixtureLoop !== true ||
+    mutedReenabledUi.state.fixtureFetches !== 1 ||
+    mutedReenabledUi.state.fixtureBytes !== expectedFixtureBytes ||
+    mutedReenabledUi.state.audioError !== "" ||
+    mutedReenabledUi.audioToggle?.pressed !== "true" ||
+    mutedReenabledUi.audioToggle?.text !== "静音" ||
+    !mutedReenabledUi.audioStatus.includes("运行中") ||
+    !mutedReenabledUi.audioStatus.includes("running") ||
+    !mutedReenabledUi.audioStatus.toLowerCase().includes("assets/sample.wav loop")
+  ) {
+    fail(
+      `${label}: explicit re-enable did not resume muted audio after visibility: ` +
+        JSON.stringify(mutedReenabledUi),
+    );
+  }
+  if (pageErrors.length > 0) {
+    fail(`${label}: audio visualizer page error: ${pageErrors.join("; ")}`);
   }
 
   return {
@@ -5414,6 +5848,56 @@ async function inspectAudioVisualizer(page, label) {
         fixtureFetches: resumedUi.state.fixtureFetches,
         lastFeatureSource: resumedUi.state.lastFeature?.source ?? "",
         audioToggle: resumedUi.audioToggle,
+      },
+    },
+    lifecycle: {
+      hiddenVisibility: {
+        contextState: hiddenUi.state.contextState,
+        lifecycleHidden: hiddenUi.state.lifecycleHidden,
+        patternTimerActive: hiddenUi.state.patternTimerActive,
+        fixturePlaying: hiddenUi.state.fixturePlaying,
+        patternStep: hiddenUi.state.patternStep,
+        audioPackets: hiddenUi.state.audioPackets,
+      },
+      visibleAfterHide: {
+        contextState: visibleUi.state.contextState,
+        lifecycleHidden: visibleUi.state.lifecycleHidden,
+        patternTimerActive: visibleUi.state.patternTimerActive,
+        fixturePlaying: visibleUi.state.fixturePlaying,
+        fixtureLoop: visibleUi.state.fixtureLoop,
+        fixtureFetches: visibleUi.state.fixtureFetches,
+        patternStep: visibleUi.state.patternStep,
+        audioPackets: visibleUi.state.audioPackets,
+      },
+      pagehidePersisted: {
+        contextState: persistedHiddenUi.state.contextState,
+        lifecycleHidden: persistedHiddenUi.state.lifecycleHidden,
+        patternTimerActive: persistedHiddenUi.state.patternTimerActive,
+        fixturePlaying: persistedHiddenUi.state.fixturePlaying,
+      },
+      pageshowPersisted: {
+        contextState: persistedVisibleUi.state.contextState,
+        lifecycleHidden: persistedVisibleUi.state.lifecycleHidden,
+        patternTimerActive: persistedVisibleUi.state.patternTimerActive,
+        fixturePlaying: persistedVisibleUi.state.fixturePlaying,
+        fixtureLoop: persistedVisibleUi.state.fixtureLoop,
+        fixtureFetches: persistedVisibleUi.state.fixtureFetches,
+        patternStep: persistedVisibleUi.state.patternStep,
+        audioPackets: persistedVisibleUi.state.audioPackets,
+      },
+      mutedVisibility: {
+        audioEnabled: mutedVisibleUi.state.audioEnabled,
+        contextState: mutedVisibleUi.state.contextState,
+        lifecycleHidden: mutedVisibleUi.state.lifecycleHidden,
+        patternTimerActive: mutedVisibleUi.state.patternTimerActive,
+        fixturePlaying: mutedVisibleUi.state.fixturePlaying,
+      },
+      mutedReenabled: {
+        audioEnabled: mutedReenabledUi.state.audioEnabled,
+        contextState: mutedReenabledUi.state.contextState,
+        patternTimerActive: mutedReenabledUi.state.patternTimerActive,
+        fixturePlaying: mutedReenabledUi.state.fixturePlaying,
+        fixtureFetches: mutedReenabledUi.state.fixtureFetches,
       },
     },
     intensityCanvasChanged: afterIntensity.hash !== frozenFrame.hash,

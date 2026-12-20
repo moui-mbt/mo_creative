@@ -388,6 +388,29 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Audio Reactive Visualizer now stops background Web Audio when the page is
+  hidden or unloaded, and resumes cleanly when visible again.
+  `visibilitychange` hidden and `pagehide` clear the 220 ms synth pattern
+  timer, stop any looping `AudioBufferSourceNode`, and suspend a running
+  `AudioContext`; visible transitions and persisted `pageshow` resume the
+  context when sound is enabled, reapply source routing and master gain, and
+  restart the cached fixture loop and pattern timer without refetching the
+  WAV. Muted contexts remain suspended until the next explicit enable.
+  Lifecycle transitions are serialized so rapid hide/show events cannot leave
+  stale timers or loops, and suspend/resume failures are caught and published
+  through `audioError` instead of becoming uncaught page errors. The synth
+  pattern tick also now targets the noise gain node's `AudioParam` instead of
+  calling `setTargetAtTime` on the node itself, so the timer advances
+  `patternStep` instead of throwing every tick. Status wording distinguishes
+  suspended/hidden audio from `Web Audio 运行中 · suspended`, and diagnostics add
+  `lifecycleHidden`, `patternTimerActive`, and `patternStep`. Browser smoke
+  covers hidden suspension and frozen runtime ticks/audio packets/pattern
+  steps, visible resume without refetch, persisted `pagehide`/`pageshow`
+  parity, mute clearing the timer, muted visibility staying suspended until
+  explicit re-enable, and zero page errors. Updated
+  `docs/audio.md`, `docs/compatibility.md`, `docs/performance.md`,
+  `examples/audio_reactive/README.md`, and `README.mbt.md`. No public MoonBit
+  symbol, signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - p5 sketch lifecycle and state are now reset and sanitized consistently.
   `Sketch::reset_sketch` reruns `setup` on the next frame and restores default
   drawing, loop, frame-rate, surface transform/blend/smoothing, timing, and
