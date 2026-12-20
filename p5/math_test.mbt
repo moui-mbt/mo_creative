@@ -37,12 +37,46 @@ test "distance, magnitude, squares, and fractional parts are numeric" {
 }
 
 ///|
+test "dist3 stays finite for extreme and non-finite coordinates" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  let diagonal = @p5.dist3(-max, -max, -max, max, max, max)
+  assert_true(diagonal.is_finite())
+  assert_true(diagonal > 0.0)
+  assert_true(diagonal <= max)
+  let invalid = @p5.dist3(nan, 0.0, 0.0, 0.0, 0.0, 0.0)
+  assert_true(invalid.is_finite())
+  let infinite = @p5.dist3(infinity, 0.0, 0.0, 0.0, 0.0, 0.0)
+  assert_true(infinite.is_finite())
+  let same_infinite = @p5.dist3(
+    infinity, infinity, infinity, infinity, infinity, infinity,
+  )
+  assert_true(same_infinite.is_finite())
+}
+
+///|
 test "rounding follows JavaScript tie and decimal behavior" {
   assert_true(close(@p5.js_round(0.5), 1.0))
   assert_true(close(@p5.js_round(-0.5), 0.0))
   assert_true(close(@p5.js_round(-1.5), -1.0))
   assert_true(close(@p5.round(1.23456, decimals=2), 1.23))
   assert_true(close(@p5.round(1.235, decimals=2), 1.24))
+}
+
+///|
+test "round stays finite for overflow and extreme decimal counts" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  assert_eq(@p5.round(max, decimals=3), max)
+  assert_eq(@p5.round(-max, decimals=3), -max)
+  assert_eq(@p5.round(1.23456, decimals=400), 1.23456)
+  assert_eq(@p5.round(1.23456, decimals=-400), 1.23456)
+  assert_eq(@p5.round(max, decimals=400), max)
+  assert_eq(@p5.round(max, decimals=-400), max)
+  assert_true(@p5.round(nan, decimals=2).is_nan())
+  assert_true(@p5.round(infinity, decimals=2).is_inf())
 }
 
 ///|

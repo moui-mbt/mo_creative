@@ -186,3 +186,123 @@ test "recorder color formatting normalizes raw non-finite fields" {
   let events = recorder.snapshot()
   assert_true(events[0].contains("fill_rect rgba(0,255,0,0)"))
 }
+
+///|
+fn surface_event_is_finite(event : String) -> Bool {
+  !(event.contains("NaN") ||
+  event.contains("nan") ||
+  event.contains("Inf") ||
+  event.contains("inf"))
+}
+
+///|
+test "recorder sanitizes raw non-finite transforms paths and drawing values" {
+  let recorder = @p5.Recorder::new()
+  let surface = recorder as &@p5.Surface
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let raw_matrix : @p5.Matrix = {
+    a: nan,
+    b: infinity,
+    c: -infinity,
+    d: nan,
+    tx: infinity,
+    ty: -infinity,
+  }
+  surface.set_transform(raw_matrix)
+  let raw_path = @p5.Path::new()
+  raw_path.commands().push(@p5.MoveTo(infinity, nan))
+  raw_path.commands().push(@p5.LineTo(-infinity, infinity))
+  raw_path
+  .commands()
+  .push(@p5.CubicTo(nan, infinity, -infinity, nan, infinity, -infinity))
+  surface.fill_path(raw_path, @p5.Color::white())
+  surface.stroke_path(
+    raw_path,
+    @p5.Color::black(),
+    infinity,
+    @p5.StrokeCap::Round,
+    @p5.StrokeJoin::Miter,
+  )
+  surface.fill_rect(nan, infinity, -infinity, nan, @p5.Color::black())
+  surface.fill_rounded_rect(
+    nan,
+    infinity,
+    -infinity,
+    nan,
+    infinity,
+    @p5.Color::black(),
+  )
+  surface.stroke_rounded_rect(
+    nan,
+    infinity,
+    -infinity,
+    nan,
+    infinity,
+    @p5.Color::white(),
+    nan,
+  )
+  surface.clear_rect(nan, infinity, -infinity, nan)
+  surface.draw_image(
+    @p5.Image::new(2, 2),
+    nan,
+    infinity,
+    -infinity,
+    nan,
+    infinity,
+    None,
+  )
+  surface.clip_path(raw_path)
+  surface.fill_text(
+    "x",
+    nan,
+    infinity,
+    @p5.Color::white(),
+    None,
+    infinity,
+    @p5.FontSpec::new(size=nan),
+    @p5.HAlign::Left,
+    @p5.VAlign::Top,
+  )
+  let events = recorder.snapshot()
+  assert_eq(events.length(), 10)
+  for event in events {
+    assert_true(surface_event_is_finite(event))
+  }
+  assert_eq(events[0], "transform 0 0 0 0 0 0")
+  assert_true(
+    events[1].contains("fill rgb(255,255,255) M0,0 L0,0 C0,0 0,0 0,0"),
+  )
+  assert_true(
+    events[2].contains("stroke rgb(0,0,0) w=0 M0,0 L0,0 C0,0 0,0 0,0"),
+  )
+  assert_true(events[3].contains("fill_rect rgb(0,0,0) 0,0,0,0"))
+  assert_true(events[4].contains("rrect rgb(0,0,0) 0,0,0,0 r=0"))
+  assert_true(events[5].contains("srrect rgb(255,255,255) w=0 0,0,0,0 r=0"))
+  assert_eq(events[6], "clear_rect 0,0,0,0")
+  assert_true(events[7].contains("image 2x2 at 0,0 size=0x0 opacity=0"))
+  assert_true(events[8].contains("clip M0,0 L0,0 C0,0 0,0 0,0"))
+  assert_true(events[9].contains("text rgb(255,255,255) x at 0,0 size=0"))
+}
+
+///|
+test "recorder saturates huge transform values and fallback text metrics" {
+  let recorder = @p5.Recorder::new()
+  let surface = recorder as &@p5.Surface
+  let max = 1.7976931348623157e308
+  surface.set_transform(@p5.Matrix::translation(max, -max))
+  let transform_events = recorder.take()
+  assert_eq(transform_events.length(), 1)
+  assert_true(surface_event_is_finite(transform_events[0]))
+  assert_true(transform_events[0].contains("transform 1 0 0 1 "))
+  let huge = @p5.FontSpec::new(size=max, letter_spacing=max)
+  let metrics = recorder.text_metrics(huge)
+  assert_true(metrics.height.is_finite())
+  assert_true(metrics.height > 0.0)
+  assert_true(metrics.ascent.is_finite())
+  assert_true(metrics.descent.is_finite())
+  assert_true(metrics.line_gap.is_finite())
+  let advance = recorder.measure_width("abcd", huge)
+  assert_true(advance.is_finite())
+  assert_true(advance > 0.0)
+}

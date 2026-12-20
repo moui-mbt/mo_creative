@@ -85,10 +85,7 @@ pub fn dist3(
   y2 : Double,
   z2 : Double,
 ) -> Double {
-  let dx = x2 - x1
-  let dy = y2 - y1
-  let dz = z2 - z1
-  (dx * dx + dy * dy + dz * dz).sqrt()
+  hypot3(x2 - x1, y2 - y1, z2 - z1)
 }
 
 ///|
@@ -122,8 +119,27 @@ pub fn round(value : Double, decimals~ : Int32 = 0) -> Double {
   if decimals == 0 {
     return js_round(value)
   }
+  if !value.is_finite() {
+    return value
+  }
   let factor = @cmath.pow(10.0, decimals.to_double())
-  js_round(value * factor) / factor
+  if !factor.is_finite() || factor == 0.0 {
+    return value
+  }
+  let scaled = value * factor
+  if !scaled.is_finite() {
+    return value
+  }
+  let rounded = js_round(scaled)
+  if !rounded.is_finite() {
+    return value
+  }
+  let result = rounded / factor
+  if result.is_finite() {
+    result
+  } else {
+    value
+  }
 }
 
 // ==== 2D affine transforms ====
@@ -570,6 +586,21 @@ fn saturate_finite(value : Double) -> Double {
   } else {
     -MAX_FINITE_DOUBLE
   }
+}
+
+///|
+fn safe_add(a : Double, b : Double) -> Double {
+  saturate_finite(finite_or_zero(a) + finite_or_zero(b))
+}
+
+///|
+fn safe_sub(a : Double, b : Double) -> Double {
+  saturate_finite(finite_or_zero(a) - finite_or_zero(b))
+}
+
+///|
+fn safe_mul(a : Double, b : Double) -> Double {
+  saturate_finite(finite_or_zero(a) * finite_or_zero(b))
 }
 
 ///|

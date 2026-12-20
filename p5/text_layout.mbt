@@ -270,14 +270,22 @@ pub fn layout_text(
   } else {
     font.size.max(0.0)
   }
-  let metrics_height = safe_positive(metrics.height, size * 1.2)
+  let metrics_height = safe_positive(
+    metrics.height,
+    saturate_finite(size * 1.2),
+  )
   let line_height = safe_positive(font.leading, metrics_height)
   let allowed = if max_height.is_nan() ||
     max_height.is_inf() ||
     max_height <= 0.0 {
     raw_lines.length()
   } else {
-    (max_height / line_height).floor().to_int().max(1).min(raw_lines.length())
+    let fit = max_height / line_height
+    if !fit.is_finite() || fit >= raw_lines.length().to_double() {
+      raw_lines.length()
+    } else {
+      fit.floor().to_int().max(1).min(raw_lines.length())
+    }
   }
   let truncated = allowed < raw_lines.length()
   let line_count = if raw_lines.is_empty() { 0 } else { allowed }
@@ -306,14 +314,14 @@ pub fn layout_text(
   let safe_metrics = TextMetrics::new(
     width=maximum,
     height=metrics_height,
-    ascent=safe_positive(metrics.ascent, size * 0.8),
-    descent=safe_positive(metrics.descent, size * 0.2),
+    ascent=safe_positive(metrics.ascent, saturate_finite(size * 0.8)),
+    descent=safe_positive(metrics.descent, saturate_finite(size * 0.2)),
     line_gap=safe_positive(metrics.line_gap, 0.0),
   )
   {
     lines,
     width: maximum,
-    height: line_height * line_count.to_double(),
+    height: saturate_finite(line_height * line_count.to_double()),
     line_height,
     metrics: safe_metrics,
     align,

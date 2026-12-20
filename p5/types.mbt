@@ -165,6 +165,8 @@ pub fn Touch::new(
   id~ : Int32,
   pressure~ : Double = 1.0,
 ) -> Touch {
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
   let pressure = if pressure.is_nan() {
     1.0
   } else {

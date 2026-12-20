@@ -53,12 +53,12 @@ pub fn Path::copy(self : Path) -> Path {
 
 ///|
 pub fn Path::move_to(self : Path, x : Double, y : Double) -> Unit {
-  self.commands.push(MoveTo(x, y))
+  self.commands.push(MoveTo(finite_or_zero(x), finite_or_zero(y)))
 }
 
 ///|
 pub fn Path::line_to(self : Path, x : Double, y : Double) -> Unit {
-  self.commands.push(LineTo(x, y))
+  self.commands.push(LineTo(finite_or_zero(x), finite_or_zero(y)))
 }
 
 ///|
@@ -69,7 +69,14 @@ pub fn Path::quad_to(
   x : Double,
   y : Double,
 ) -> Unit {
-  self.commands.push(QuadTo(cx, cy, x, y))
+  self.commands.push(
+    QuadTo(
+      finite_or_zero(cx),
+      finite_or_zero(cy),
+      finite_or_zero(x),
+      finite_or_zero(y),
+    ),
+  )
 }
 
 ///|
@@ -82,7 +89,16 @@ pub fn Path::cubic_to(
   x : Double,
   y : Double,
 ) -> Unit {
-  self.commands.push(CubicTo(c1x, c1y, c2x, c2y, x, y))
+  self.commands.push(
+    CubicTo(
+      finite_or_zero(c1x),
+      finite_or_zero(c1y),
+      finite_or_zero(c2x),
+      finite_or_zero(c2y),
+      finite_or_zero(x),
+      finite_or_zero(y),
+    ),
+  )
 }
 
 ///|
@@ -121,12 +137,50 @@ pub fn Path::ellipse_at(
   rx : Double,
   ry : Double,
 ) -> Unit {
+  let cx = finite_or_zero(cx)
+  let cy = finite_or_zero(cy)
+  let rx = finite_or_zero(rx)
+  let ry = finite_or_zero(ry)
   let k = kappa()
-  self.move_to(cx + rx, cy)
-  self.cubic_to(cx + rx, cy + ry * k, cx + rx * k, cy + ry, cx, cy + ry)
-  self.cubic_to(cx - rx * k, cy + ry, cx - rx, cy + ry * k, cx - rx, cy)
-  self.cubic_to(cx - rx, cy - ry * k, cx - rx * k, cy - ry, cx, cy - ry)
-  self.cubic_to(cx + rx * k, cy - ry, cx + rx, cy - ry * k, cx + rx, cy)
+  let x_plus_rx = safe_add(cx, rx)
+  let x_minus_rx = safe_sub(cx, rx)
+  let y_plus_ry = safe_add(cy, ry)
+  let y_minus_ry = safe_sub(cy, ry)
+  let rx_k = safe_mul(rx, k)
+  let ry_k = safe_mul(ry, k)
+  self.move_to(x_plus_rx, cy)
+  self.cubic_to(
+    x_plus_rx,
+    safe_add(cy, ry_k),
+    safe_add(cx, rx_k),
+    y_plus_ry,
+    cx,
+    y_plus_ry,
+  )
+  self.cubic_to(
+    safe_sub(cx, rx_k),
+    y_plus_ry,
+    x_minus_rx,
+    safe_add(cy, ry_k),
+    x_minus_rx,
+    cy,
+  )
+  self.cubic_to(
+    x_minus_rx,
+    safe_sub(cy, ry_k),
+    safe_sub(cx, rx_k),
+    y_minus_ry,
+    cx,
+    y_minus_ry,
+  )
+  self.cubic_to(
+    safe_add(cx, rx_k),
+    y_minus_ry,
+    x_plus_rx,
+    safe_sub(cy, ry_k),
+    x_plus_rx,
+    cy,
+  )
   self.close()
 }
 
@@ -139,10 +193,16 @@ pub fn Path::rect_at(
   width : Double,
   height : Double,
 ) -> Unit {
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let width = finite_or_zero(width)
+  let height = finite_or_zero(height)
+  let right = safe_add(x, width)
+  let bottom = safe_add(y, height)
   self.move_to(x, y)
-  self.line_to(x + width, y)
-  self.line_to(x + width, y + height)
-  self.line_to(x, y + height)
+  self.line_to(right, y)
+  self.line_to(right, bottom)
+  self.line_to(x, bottom)
   self.close()
 }
 
@@ -159,49 +219,73 @@ pub fn Path::rounded_rect_at(
   br : Double,
   bl : Double,
 ) -> Unit {
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let width = finite_or_zero(width)
+  let height = finite_or_zero(height)
+  let tl = finite_or_zero(tl)
+  let tr = finite_or_zero(tr)
+  let br = finite_or_zero(br)
+  let bl = finite_or_zero(bl)
   let maximum = width.min(height) / 2.0
   let tl = constrain(tl, 0.0, maximum)
   let tr = constrain(tr, 0.0, maximum)
   let br = constrain(br, 0.0, maximum)
   let bl = constrain(bl, 0.0, maximum)
   let k = kappa()
-  self.move_to(x + tl, y)
-  self.line_to(x + width - tr, y)
+  let right = safe_add(x, width)
+  let bottom = safe_add(y, height)
+  let x_tl = safe_add(x, tl)
+  let x_right_minus_tr = safe_sub(right, tr)
+  let x_right_minus_br = safe_sub(right, br)
+  let x_bl = safe_add(x, bl)
+  let y_tl = safe_add(y, tl)
+  let y_bottom_minus_br = safe_sub(bottom, br)
+  let y_bottom_minus_bl = safe_sub(bottom, bl)
+  self.move_to(x_tl, y)
+  self.line_to(x_right_minus_tr, y)
   if tr > 0.0 {
     self.cubic_to(
-      x + width - tr + tr * k,
+      safe_add(x_right_minus_tr, safe_mul(tr, k)),
       y,
-      x + width,
-      y + tr - tr * k,
-      x + width,
-      y + tr,
+      right,
+      safe_sub(y_tl, safe_mul(tr, k)),
+      right,
+      y_tl,
     )
   }
-  self.line_to(x + width, y + height - br)
+  self.line_to(right, y_bottom_minus_br)
   if br > 0.0 {
     self.cubic_to(
-      x + width,
-      y + height - br + br * k,
-      x + width - br + br * k,
-      y + height,
-      x + width - br,
-      y + height,
+      right,
+      safe_add(y_bottom_minus_br, safe_mul(br, k)),
+      safe_add(x_right_minus_br, safe_mul(br, k)),
+      bottom,
+      x_right_minus_br,
+      bottom,
     )
   }
-  self.line_to(x + bl, y + height)
+  self.line_to(x_bl, bottom)
   if bl > 0.0 {
     self.cubic_to(
-      x + bl - bl * k,
-      y + height,
+      safe_sub(x_bl, safe_mul(bl, k)),
+      bottom,
       x,
-      y + height - bl + bl * k,
+      safe_add(y_bottom_minus_bl, safe_mul(bl, k)),
       x,
-      y + height - bl,
+      y_bottom_minus_bl,
     )
   }
-  self.line_to(x, y + tl)
+  self.line_to(x, y_tl)
   if tl > 0.0 {
-    self.cubic_to(x, y + tl - tl * k, x + tl - tl * k, y, x + tl, y)
+    self.cubic_to(
+      x,
+      safe_sub(y_tl, safe_mul(tl, k)),
+      safe_sub(x_tl, safe_mul(tl, k)),
+      y,
+      x_tl,
+      y,
+    )
   }
   self.close()
 }
@@ -219,7 +303,14 @@ pub fn Path::arc_at(
   stop_angle : Double,
   mode : ArcMode,
 ) -> Unit {
-  let mut delta = stop_angle - start_angle
+  let cx = finite_or_zero(cx)
+  let cy = finite_or_zero(cy)
+  let rx = finite_or_zero(rx)
+  let ry = finite_or_zero(ry)
+  let start_angle = finite_or_zero(start_angle)
+  let stop_angle = finite_or_zero(stop_angle)
+  let raw_delta = stop_angle - start_angle
+  let mut delta = if raw_delta.is_finite() { raw_delta } else { TAU }
   if delta < 0.0 {
     delta = delta + TAU
   }
@@ -230,25 +321,31 @@ pub fn Path::arc_at(
   let segments = (delta / HALF_PI).ceil().to_int().max(1)
   let step = delta / segments.to_double()
   let point = fn(angle : Double) {
-    (cx + rx * @cmath.cos(angle), cy + ry * @cmath.sin(angle))
+    let cos_angle = finite_or(@cmath.cos(angle), 1.0)
+    let sin_angle = finite_or(@cmath.sin(angle), 0.0)
+    (
+      safe_add(cx, safe_mul(rx, cos_angle)),
+      safe_add(cy, safe_mul(ry, sin_angle)),
+    )
   }
   let start = point(start_angle)
   self.move_to(start.0, start.1)
   let mut angle = start_angle
   for _ in 0..<segments {
-    let next_angle = angle + step
+    let next_angle = safe_add(angle, step)
     let p0 = point(angle)
     let p1 = point(next_angle)
-    let k = 4.0 / 3.0 * @cmath.tan(step / 4.0)
-    let c1 = (
-      p0.0 - rx * @cmath.sin(angle) * k,
-      p0.1 + ry * @cmath.cos(angle) * k,
-    )
-    let c2 = (
-      p1.0 + rx * @cmath.sin(next_angle) * k,
-      p1.1 - ry * @cmath.cos(next_angle) * k,
-    )
-    self.cubic_to(c1.0, c1.1, c2.0, c2.1, p1.0, p1.1)
+    let cos_angle = finite_or(@cmath.cos(angle), 1.0)
+    let sin_angle = finite_or(@cmath.sin(angle), 0.0)
+    let cos_next = finite_or(@cmath.cos(next_angle), 1.0)
+    let sin_next = finite_or(@cmath.sin(next_angle), 0.0)
+    let tan_step = finite_or(@cmath.tan(step / 4.0), 1.0)
+    let k = safe_mul(4.0 / 3.0, tan_step)
+    let c1_x = safe_sub(p0.0, safe_mul(safe_mul(rx, sin_angle), k))
+    let c1_y = safe_add(p0.1, safe_mul(safe_mul(ry, cos_angle), k))
+    let c2_x = safe_add(p1.0, safe_mul(safe_mul(rx, sin_next), k))
+    let c2_y = safe_sub(p1.1, safe_mul(safe_mul(ry, cos_next), k))
+    self.cubic_to(c1_x, c1_y, c2_x, c2_y, p1.0, p1.1)
     angle = next_angle
   }
   match mode {
@@ -287,6 +384,8 @@ pub fn Path::bounds(self : Path) -> (Double, Double, Double, Double) {
   let mut max_y = 0.0
   let mut has_point = false
   let update = fn(x : Double, y : Double) {
+    let x = finite_or_zero(x)
+    let y = finite_or_zero(y)
     if !has_point {
       min_x = x
       min_y = y
@@ -315,7 +414,7 @@ pub fn Path::bounds(self : Path) -> (Double, Double, Double, Double) {
       Close => ()
     }
   }
-  (min_x, min_y, max_x - min_x, max_y - min_y)
+  (min_x, min_y, saturate_finite(max_x - min_x), saturate_finite(max_y - min_y))
 }
 
 ///|

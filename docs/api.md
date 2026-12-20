@@ -180,20 +180,40 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   methods ignore non-finite scalars, component overflows retain the previous
   finite value, `mag_sq`/`dot`/`cross` saturate to finite bounds, and
   `mag`/`dist`/`normalize`/`limit`/`angle_between` stay finite for extreme
-  scales.
+  scales. `dist3` uses overflow-safe hypot math so extreme coordinates stay
+  finite; `round` returns a finite input unchanged when its decimal factor,
+  scaled value, rounded value, or quotient overflows or becomes non-finite,
+  while non-finite inputs retain their prior non-finite result.
 - **Paths:** move/line/quadratic/cubic commands, close, polygons, rectangles,
-  rounded rectangles, ellipses, arcs, Bézier curves, and bounds.
+  rounded rectangles, ellipses, arcs, Bézier curves, and bounds. Command
+  builders sanitize non-finite coordinates to `0.0`; rectangle, ellipse,
+  rounded rectangle, and arc geometry sanitizes inputs and saturates derived
+  coordinates; a non-finite or overflowing arc angle delta falls back to a
+  full `TAU` sweep; and `bounds` sanitizes raw command coordinates while
+  saturating width/height.
 - **Transforms:** `push`/`pop`, `translate`, `rotate`, `scale`, `shear`, and
   matrix application. `translate`, `rotate`, `scale`, `shear_x`/`shear_y`, and
   `apply_matrix` keep the active `Matrix` finite for non-finite arguments and
-  overflowing composition.
+  overflowing composition. Scoped `Sketch::clip` records the active transform
+  before the clip path, matching `clip_path_begin`, so both clip entry points
+  use the same coordinate space.
 - **Sketch lifecycle:** `Sketch`, setup/draw callbacks, frame/delta/millis,
   loop/redraw control, pointer/touch/key/text state, and frame timing.
   `Sketch::frame(now_ms)` returns `false` without starting or advancing state
   for non-finite timestamps, and `Sketch::frame_rate` ignores non-finite or
-  non-positive values.
+  non-positive values. `Sketch::new` sanitizes canvas dimensions (non-finite
+  axes become `0.0`), and `resize_canvas` updates only finite axes;
+  `background`/`clear` forward finite dimensions. `stroke_weight` and spline
+  tightness setters ignore non-finite values and retain previous state;
+  rectangle/ellipse frames, corner radii, circle fast paths, curves, splines,
+  and pushed spline vertices sanitize or saturate geometry. Pointer, click,
+  double-click, and wheel inputs sanitize non-finite coordinates or deltas, and
+  moved deltas use safe subtraction.
 - **Surfaces:** the host `Surface` trait, deterministic `Recorder`, and
-  `NullSurface`.
+  `NullSurface`. `Recorder::set_transform` sanitizes raw matrices, numeric log
+  fields format non-finite inputs as `0`, and `Recorder`/`NullSurface`
+  fallback font metrics and equal-advance measurements sanitize invalid font
+  spacing and saturate products to finite bounds.
 - **Images:** a CPU-backed RGBA8 `Image` pixel container with `new`,
   `from_rgba`, `copy`, `width`, `height`, `to_rgba`, `content_digest`,
   `get_pixel`, `set_pixel`, p5-style `get`/`set`, `load_pixels`/`update_pixels`,
@@ -233,20 +253,30 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   or `loadImage`; the browser host decodes files into RGBA through the shared
   budgeted helper documented in [`assets.md`](assets.md).
 - **Image drawing:** `Sketch::image(image, x, y, ...)` defaults its size to the
-  image dimensions, applies the current transform/blend mode, clamps opacity,
-  and forwards an optional tint to `Surface::draw_image`. Backends scale actual
-  pixel data using their smoothing setting.
+  image dimensions when width/height are negative or non-finite, applies the
+  current transform/blend mode, clamps opacity, and forwards an optional tint
+  to `Surface::draw_image`. Non-finite anchors sanitize to `0.0`. Backends
+  scale actual pixel data using their smoothing setting.
 - **Text and layout:** `FontSpec` stores family, size, weight, italic, leading,
   and letter spacing; `TextMetrics` stores width, height, ascent, descent, and
   line gap. `Sketch::measure_text`, `text_width`, `text_metrics`, `text_height`,
   and `text_line_gap` query the active surface, while `Sketch::layout_text`
   wraps by word or character, preserves explicit newlines, applies
   left/center/right alignment and line height, and returns `TextLayout` with
-  anchor-relative `TextLine` offsets. `Sketch::text` uses the same layout path.
-  The browser host can implement `Surface::measure_width` and
-  `Surface::text_metrics` with Canvas2D `measureText`; `Recorder` and
-  `NullSurface` use a deterministic equal-advance fallback that is not real
-  font measurement. There is no font decoder or complex shaping.
+  anchor-relative `TextLine` offsets. `Sketch::text` uses the same layout path,
+  sanitizes anchors, and computes top/baseline/line offsets with safe
+  arithmetic. `Sketch::text_size` ignores non-finite sizes and saturates its
+  derived leading, `Sketch::text_leading` ignores non-finite values,
+  `Sketch::text_font` accepts only finite positive sizes, and
+  `text_letter_spacing` maps invalid spacing to `0.0`; `Sketch::text_height`
+  uses finite positive leading, finite positive metrics height, or a saturated
+  `1.2 * size` fallback. Fallback metrics and advances are finite and
+  saturated, layout total height saturates, and a non-finite or oversized
+  `max_height / line_height` quotient retains all lines. The browser host can
+  implement `Surface::measure_width` and `Surface::text_metrics` with Canvas2D
+  `measureText`; `Recorder` and `NullSurface` use a deterministic
+  equal-advance fallback that is not real font measurement. There is no font
+  decoder or complex shaping.
 
 Minimal image construction and drawing:
 

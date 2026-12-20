@@ -279,3 +279,242 @@ test "invalid colors and transforms keep sketch state finite" {
   let second_draw = second_events[second_events.length() - 1]
   assert_true(second_draw.contains("tint=rgba(0,255,0,0)"))
 }
+
+///|
+fn sketch_event_is_finite(event : String) -> Bool {
+  !(event.contains("NaN") ||
+  event.contains("nan") ||
+  event.contains("Inf") ||
+  event.contains("inf"))
+}
+
+///|
+test "sketch numeric style canvas and text setters ignore non-finite values" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 100.0)
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  sketch.text_size(16.0)
+  assert_true(close(sketch.get_text_size(), 16.0))
+  assert_true(close(sketch.get_text_leading(), 19.2))
+  sketch.text_size(nan)
+  sketch.text_size(infinity)
+  assert_true(close(sketch.get_text_size(), 16.0))
+  assert_true(close(sketch.get_text_leading(), 19.2))
+  sketch.text_leading(22.0)
+  sketch.text_leading(nan)
+  sketch.text_leading(infinity)
+  assert_true(close(sketch.get_text_leading(), 22.0))
+  sketch.text_font("serif", size=infinity)
+  sketch.text_font("serif", size=nan)
+  assert_true(close(sketch.get_text_size(), 16.0))
+  sketch.text_letter_spacing(2.0)
+  assert_true(close(sketch.get_text_letter_spacing(), 2.0))
+  sketch.text_letter_spacing(nan)
+  assert_true(close(sketch.get_text_letter_spacing(), 0.0))
+  sketch.text_size(max)
+  assert_true(sketch.get_text_size().is_finite())
+  assert_true(sketch.get_text_leading().is_finite())
+  assert_true(sketch.text_height().is_finite())
+
+  sketch.stroke_weight(3.0)
+  sketch.stroke_weight(nan)
+  sketch.stroke_weight(infinity)
+  sketch.line(0.0, 0.0, 10.0, 10.0)
+  let line_event = recorder.snapshot()[recorder.snapshot().length() - 1]
+  assert_true(line_event.contains("stroke rgb(0,0,0) w=3"))
+  assert_true(sketch_event_is_finite(line_event))
+
+  sketch.resize_canvas(320.0, 180.0)
+  sketch.resize_canvas(nan, infinity)
+  sketch.resize_canvas(400.0, nan)
+  assert_true(close(sketch.width, 400.0))
+  assert_true(close(sketch.height, 180.0))
+
+  let invalid_recorder = @p5.Recorder::new()
+  let invalid_canvas = @p5.Sketch::new(
+    invalid_recorder as &@p5.Surface,
+    nan,
+    infinity,
+  )
+  assert_true(invalid_canvas.width.is_finite())
+  assert_true(invalid_canvas.height.is_finite())
+  invalid_canvas.background(@p5.Color::white())
+  let background_events = invalid_recorder.snapshot()
+  assert_true(
+    background_events[background_events.length() - 1].contains(
+      "fill_rect rgb(255,255,255) 0,0,0,0",
+    ),
+  )
+
+  let mutated_recorder = @p5.Recorder::new()
+  let mutated = @p5.Sketch::new(mutated_recorder as &@p5.Surface, 10.0, 10.0)
+  mutated.resize_canvas(nan, infinity)
+  mutated.background(@p5.Color::white())
+  mutated.clear()
+  let mutated_events = mutated_recorder.snapshot()
+  assert_eq(mutated_events.length(), 4)
+  assert_true(
+    mutated_events[1].contains("fill_rect rgb(255,255,255) 0,0,10,10"),
+  )
+  assert_eq(mutated_events[3], "clear_rect 0,0,10,10")
+}
+
+///|
+test "sketch geometry saturates non-finite and overflowing coordinates" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 200.0)
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  sketch.point(nan, infinity)
+  sketch.line(nan, infinity, -infinity, nan)
+  sketch.rect(nan, infinity, -infinity, nan)
+  sketch.rect(
+    0.0,
+    0.0,
+    20.0,
+    10.0,
+    tl=infinity,
+    tr=infinity,
+    br=infinity,
+    bl=infinity,
+  )
+  sketch.rect(0.0, 0.0, 20.0, 10.0, tl=4.0, tr=4.0, br=4.0, bl=4.0)
+  sketch.rect_mode(@p5.ShapeMode::Radius)
+  sketch.rect(max, max, max, max)
+  sketch.rect_mode(@p5.ShapeMode::Corners)
+  sketch.rect(-max, -max, max, max)
+  sketch.ellipse_mode(@p5.ShapeMode::Center)
+  sketch.ellipse(nan, infinity, -infinity, height=nan)
+  sketch.ellipse_mode(@p5.ShapeMode::Radius)
+  sketch.ellipse(max, max, max, height=max)
+  sketch.arc(nan, infinity, max, max, nan, infinity)
+  sketch.triangle(nan, infinity, -infinity, nan, infinity, -infinity)
+  sketch.spline_tightness(0.25)
+  sketch.spline_tightness(nan)
+  sketch.spline_tightness(infinity)
+  sketch.curve(0.0, 0.0, 10.0, 10.0, 20.0, 0.0, 30.0, 10.0)
+  sketch.curve(max, max, -max, -max, max, -max, -max, max)
+  sketch.begin_shape()
+  sketch.curve_vertex(max, max)
+  sketch.curve_vertex(-max, -max)
+  sketch.curve_vertex(nan, infinity)
+  sketch.spline_vertex(infinity, nan)
+  sketch.vertex(-infinity, infinity)
+  sketch.end_shape(close=true)
+  let events = recorder.snapshot()
+  assert_true(events.length() > 0)
+  for event in events {
+    assert_true(sketch_event_is_finite(event))
+  }
+  let mut rounded_events = 0
+  let mut saw_radius_four = false
+  for event in events {
+    if event.has_prefix("rrect ") {
+      rounded_events = rounded_events + 1
+      if event.contains("r=4") {
+        saw_radius_four = true
+      }
+    }
+  }
+  assert_true(saw_radius_four)
+  assert_eq(rounded_events, 2)
+}
+
+///|
+test "sketch image text and scoped clip sanitize geometry and transform" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 100.0)
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  let image = @p5.Image::from_rgba(2, 1, b"\x01\x02\x03\xFF\x04\x05\x06\x40")
+  sketch.image(image, nan, infinity, width=infinity, height=nan, opacity=nan)
+  let image_events = recorder.snapshot()
+  let image_event = image_events[image_events.length() - 1]
+  assert_true(image_event.contains("image 2x1 at 0,0 size=2x1 opacity=0"))
+  assert_true(sketch_event_is_finite(image_event))
+
+  sketch.text_size(max)
+  sketch.text_align(@p5.HAlign::Right, vertical=@p5.VAlign::Bottom)
+  sketch.text("Hi", -max, -max)
+  let text_event = recorder.snapshot()[recorder.snapshot().length() - 1]
+  assert_true(text_event.contains("text "))
+  assert_true(sketch_event_is_finite(text_event))
+  assert_true(sketch.text_width("Hi").is_finite())
+  assert_true(sketch.text_height().is_finite())
+
+  let scoped_recorder = @p5.Recorder::new()
+  let scoped = @p5.Sketch::new(scoped_recorder as &@p5.Surface, 100.0, 100.0)
+  scoped.translate(12.0, 34.0)
+  let path = @p5.Path::new()
+  path.rect_at(0.0, 0.0, 10.0, 10.0)
+  scoped.clip(path, fn(_) { () })
+  let scoped_events = scoped_recorder.snapshot()
+  assert_eq(scoped_events.length(), 3)
+  assert_eq(scoped_events[0], "transform 1 0 0 1 12 34")
+  assert_eq(scoped_events[1], "clip M0,0 L10,0 L10,10 L0,10 Z")
+  assert_eq(scoped_events[2], "clip_end")
+  let begin_recorder = @p5.Recorder::new()
+  let begin_sketch = @p5.Sketch::new(
+    begin_recorder as &@p5.Surface,
+    100.0,
+    100.0,
+  )
+  begin_sketch.translate(12.0, 34.0)
+  begin_sketch.clip_path_begin(path)
+  let begin_events = begin_recorder.snapshot()
+  assert_eq(scoped_events[0], begin_events[0])
+  assert_eq(scoped_events[1], begin_events[1])
+}
+
+///|
+test "pointer touch and wheel inputs sanitize non-finite geometry" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 200.0)
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  let mut wheel = 1.0
+  sketch.on_mouse_wheel(fn(_, delta) { wheel = delta })
+  sketch.set_mouse_position(nan, infinity)
+  assert_true(sketch.mouse_x.is_finite())
+  assert_true(sketch.mouse_y.is_finite())
+  assert_true(sketch.pmouse_x.is_finite())
+  assert_true(sketch.pmouse_y.is_finite())
+  sketch.pointer_down(max, -max)
+  assert_true(sketch.moved_x.is_finite())
+  assert_true(sketch.moved_y.is_finite())
+  sketch.pointer_move(-max, max)
+  assert_true(sketch.moved_x.is_finite())
+  assert_true(sketch.moved_y.is_finite())
+  assert_eq(sketch.moved_x, -max)
+  assert_eq(sketch.moved_y, max)
+  sketch.pointer_up(nan, infinity)
+  assert_true(sketch.mouse_x.is_finite())
+  assert_true(sketch.mouse_y.is_finite())
+  assert_true(sketch.moved_x.is_finite())
+  assert_true(sketch.moved_y.is_finite())
+  assert_eq(sketch.mouse_x, 0.0)
+  assert_eq(sketch.mouse_y, 0.0)
+  sketch.pointer_clicked(infinity, nan)
+  assert_eq(sketch.mouse_x, 0.0)
+  assert_eq(sketch.mouse_y, 0.0)
+  sketch.pointer_double_clicked(-infinity, nan)
+  assert_true(sketch.mouse_x.is_finite())
+  assert_true(sketch.mouse_y.is_finite())
+  sketch.pointer_wheel(infinity)
+  assert_eq(wheel, 0.0)
+  sketch.pointer_wheel(nan)
+  assert_eq(wheel, 0.0)
+  sketch.touch_started_at(1, nan, infinity, pressure=nan)
+  assert_eq(sketch.touches.length(), 1)
+  let touch = sketch.touches[0]
+  assert_eq(touch.x, 0.0)
+  assert_eq(touch.y, 0.0)
+  assert_eq(touch.win_x, 0.0)
+  assert_eq(touch.win_y, 0.0)
+  assert_eq(touch.pressure, 1.0)
+}

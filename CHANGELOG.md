@@ -388,6 +388,38 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- p5 geometry, text, and recorder inputs are now contained so non-finite or
+  overflowing values cannot poison paths, bounds, recorder logs, layout, or
+  sketch state. `dist3` uses overflow-safe hypot math, and `round` returns the
+  finite input unchanged when the decimal factor, scaled value, rounded value,
+  or quotient would overflow or become non-finite. `Path` move/line/quadratic/
+  cubic builders sanitize coordinates; rectangle, ellipse, rounded rectangle,
+  arc, curve, and spline helpers saturate derived coordinates, arcs fall back
+  to a full `TAU` sweep when the angle delta is non-finite or overflows, and
+  `Path::bounds` sanitizes raw command fields and saturates width/height.
+  `Recorder` sanitizes matrices in `set_transform`, formats non-finite values
+  as `0`, and keeps fallback metrics and equal-advance measurements finite and
+  saturated; `Sketch::background`/`clear` forward finite dimensions while
+  `Sketch::new` and `resize_canvas` keep canvas dimensions finite.
+  `Sketch::stroke_weight` and spline tightness ignore non-finite values and
+  retain previous state; rectangle and ellipse frames, corner radii, circle
+  fast paths, curves, splines, and `spline_vertex` sanitize or saturate
+  geometry; `Sketch::image` sanitizes anchors and falls back to source size for
+  non-finite or negative width/height, `Sketch::text` sanitizes anchors and
+  uses safe baseline/line offsets, `text_size` ignores non-finite sizes and
+  saturates its derived leading, `text_leading` ignores non-finite values,
+  `text_font` accepts only finite positive sizes, `text_height` uses finite
+  positive metrics/leading and a saturated fallback, `random_max` stays finite,
+  pointer/click/double-click/wheel/touch inputs sanitize, and moved deltas use
+  safe subtraction. Text layout saturates
+  fallback metrics and total height, and a non-finite or oversized
+  `max_height / line_height` quotient retains all lines rather than truncating.
+  Scoped `Sketch::clip` now records the active transform before the clip path,
+  matching `clip_path_begin`. Native and wasm-gc `p5` tests cover the guards
+  (110 tests per target, 13 new regression cases). Ordinary finite inputs keep
+  their semantics (overflow-safe distance paths may round differently in the
+  last bits). No public signature, `.mbti`, showcase URL, state key, or Toy
+  ABI changed.
 - Non-finite and overflowing p5 color and transform inputs are now contained.
   Raw non-finite `Color` fields normalize to the stored `[0, 1]` range in
   channel accessors, HSB/HSL/lightness queries, `with_alpha`, `lerp`,
