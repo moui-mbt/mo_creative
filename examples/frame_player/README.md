@@ -40,8 +40,8 @@ WebM 使用 Canvas2D 的 `captureStream` + `MediaRecorder`。如果浏览器缺�
   `ImageError::OutOfBounds`；
 - MoonBit 侧不拥有解码器；host 可以替换成相机、video、worker 或程序化生成器。
 
-浏览器通过 `toy_frame_begin`、`toy_frame_chunk`、`toy_frame_end` 上传帧；
-`toy_frame_chunk` 每次携带 32 字节（8 个小端 word）。细节见
+浏览器通过 `runtime_frame_begin`、`runtime_frame_chunk`、`runtime_frame_end`
+上传帧；`runtime_frame_chunk` 每次携带 32 字节（8 个小端 word）。细节见
 [`docs/video.md`](../../docs/video.md)。
 
 ## 测试
