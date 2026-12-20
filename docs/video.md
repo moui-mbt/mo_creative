@@ -155,6 +155,33 @@ If the source cannot be loaded or decoded, the page shows a specific message
 for network, abort, decode, or unsupported-source errors. It does not throw or
 silently leave an empty canvas.
 
+## Page lifecycle
+
+`visibilitychange` hidden and `pagehide` suspend the video Toy. If the source
+video is playing, the Toy records that playback was active, pauses the
+`<video>`, cancels the pending `requestVideoFrameCallback`, and clears the
+callback chain so no decoded frame upload or shared `runtime_tick` continues in
+a background tab or bfcache entry. Frame uploads and the shared rAF frame hook
+also return early while suspended, keeping `window.__videoPlayerFrameCount`,
+`window.__videoPlayerPerfStats.samples`, and the shared runtime tick count
+frozen. A video the user paused is not marked for resume.
+
+Returning via `visibilitychange` visible or a persisted `pageshow` re-registers
+the frame callback chain and calls `video.play()` again only when playback was
+active before suspension. It keeps the source, `readyState`, and seek position
+instead of reloading the media; a user-paused video remains paused. Lifecycle
+transitions are serialized through a promise queue so rapid hide/show events
+cannot leave stale callbacks or unintended playback. `video.play()` rejections
+such as `AbortError` caused by suspension are caught and do not show the
+autoplay gate or become uncaught page errors; a genuine autoplay rejection
+still shows the **播放视频** gate and status message. `pagehide` also disposes
+any active WebM recorder and aborts a pending recording.
+
+Playback status text distinguishes `正在播放`, `已暂停 paused`, and
+`已挂起（页面隐藏 hidden）`. Diagnostics in `window.__videoPlayerState` add
+`lifecycleHidden`, `lifecyclePaused`, and `resumeAfterLifecycle` alongside the
+existing frame, media, and error fields.
+
 ## Asset provenance and codec prerequisites
 
 `examples/video_player/assets/sample.webm` is a self-generated 3.2 second
@@ -272,8 +299,17 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   drives
   `runtime_set_media_time` with `Infinity`, `-Infinity`, `NaN`, `-500`, and
   `321.5` through 1×1 frame uploads and requires the normalized media clock
-  (`0`, `0`, `0`, `0`, `321.5`). It checks capability detection and control
-  state, not whether a particular CI browser produces a stable recording. The
+  (`0`, `0`, `0`, `0`, `321.5`). Smoke also runs video lifecycle probes: hiding
+  while playing must set `lifecycleHidden`, `lifecyclePaused`, and
+  `resumeAfterLifecycle`, pause the source, show the suspended status, and
+  freeze frame count, perf samples, and runtime ticks; returning to visible
+  must resume playback, clear the flags, re-register frame callbacks, advance
+  frames and ticks, and keep the source and `readyState`; a user pause must
+  show `已暂停 paused`, stay paused through hidden and visible transitions, and
+  keep counts frozen; persisted `pagehide`/`pageshow` must suspend and resume
+  cleanly; a non-persisted `pagehide` must suspend and freeze ticks; and the
+  probe requires zero uncaught page errors. It checks capability detection and
+  control state, not whether a particular CI browser produces a stable recording. The
   frame-player scenario also injects a fake
   `MediaRecorder` to probe the export helper deterministically: fps
   sanitization, chunk reset across recordings, stop result bytes, capture-track

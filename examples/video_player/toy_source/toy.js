@@ -44,10 +44,16 @@ let lastFrameError = 0;
 let lastFallbackTime = -1;
 let lastFallbackUploadMs = 0;
 let videoFrameCallbackId = 0;
+let videoFrameCallbackActive = false;
 let usesVideoFrameCallback = false;
 let exportSupport = null;
 let webmRecorder = null;
 let webmRecording = false;
+let visibilityHidden = Boolean(document.hidden);
+let pageHideSuspended = false;
+let lifecycleQueue = Promise.resolve();
+let lifecyclePaused = false;
+let resumeAfterLifecycle = false;
 const videoPerfStats = {
   samples: 0,
   captureMs: 0,
@@ -68,6 +74,20 @@ function setStatus(element, message, state = "idle") {
   }
   element.textContent = message;
   element.dataset.state = state;
+}
+
+function isLifecycleHidden() {
+  return visibilityHidden || pageHideSuspended;
+}
+
+function cancelVideoFrames() {
+  if (videoFrameCallbackId && video?.cancelVideoFrameCallback) {
+    try {
+      video.cancelVideoFrameCallback(videoFrameCallbackId);
+    } catch {}
+  }
+  videoFrameCallbackId = 0;
+  videoFrameCallbackActive = false;
 }
 
 function formatClock(seconds) {
@@ -94,6 +114,9 @@ function publishState() {
     frameCount,
     lastFrameError,
     reducedMotion,
+    lifecycleHidden: isLifecycleHidden(),
+    lifecyclePaused,
+    resumeAfterLifecycle,
     error: video?.error
       ? { code: video.error.code, message: video.error.message ?? "" }
       : null,
@@ -120,6 +143,33 @@ function syncPlayButton() {
   }
   window.__moCreativeSetMotionPaused?.(!playing);
   publishState();
+}
+
+function playbackSummary() {
+  return `${video.videoWidth}×${video.videoHeight} VP9 WebM → ${FRAME_WIDTH}×${FRAME_HEIGHT} RGBA → p5.Image`;
+}
+
+function updateStatusForPlaybackState(playing) {
+  if (!sourceReady || video?.error || (autoplayGate && !autoplayGate.hidden)) {
+    return;
+  }
+  if (isLifecycleHidden()) {
+    if (lifecyclePaused) {
+      setStatus(
+        videoStatus,
+        `已挂起（页面隐藏 hidden） · paused · ${playbackSummary()}`,
+        "limited",
+      );
+    } else {
+      setStatus(videoStatus, `已暂停 paused · ${playbackSummary()}`, "ready");
+    }
+    return;
+  }
+  if (playing) {
+    setStatus(videoStatus, `正在播放 · ${playbackSummary()}`, "ready");
+    return;
+  }
+  setStatus(videoStatus, `已暂停 paused · ${playbackSummary()}`, "ready");
 }
 
 function showFailure(message) {
@@ -156,7 +206,7 @@ function mediaErrorMessage() {
 }
 
 function uploadDecodedFrame() {
-  if (!api?.runtime_frame_begin || !sourceReady) {
+  if (!api?.runtime_frame_begin || !sourceReady || isLifecycleHidden()) {
     return false;
   }
   if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
@@ -247,21 +297,46 @@ function uploadDecodedFrame() {
 }
 
 function scheduleVideoFrames() {
-  if (!video) {
-    return;
+  if (!video || isLifecycleHidden()) {
+    return false;
   }
-  if (typeof video.requestVideoFrameCallback === "function") {
-    usesVideoFrameCallback = true;
-    const onVideoFrame = () => {
-      uploadDecodedFrame();
+  if (typeof video.requestVideoFrameCallback !== "function") {
+    usesVideoFrameCallback = false;
+    return false;
+  }
+  usesVideoFrameCallback = true;
+  if (videoFrameCallbackActive) {
+    return true;
+  }
+  const onVideoFrame = () => {
+    videoFrameCallbackActive = false;
+    videoFrameCallbackId = 0;
+    if (isLifecycleHidden()) {
+      return;
+    }
+    uploadDecodedFrame();
+    if (isLifecycleHidden() || videoFrameCallbackActive) {
+      return;
+    }
+    try {
       videoFrameCallbackId = video.requestVideoFrameCallback(onVideoFrame);
-    };
+      videoFrameCallbackActive = true;
+    } catch {
+      usesVideoFrameCallback = false;
+    }
+  };
+  try {
     videoFrameCallbackId = video.requestVideoFrameCallback(onVideoFrame);
+    videoFrameCallbackActive = true;
+    return true;
+  } catch {
+    usesVideoFrameCallback = false;
+    return false;
   }
 }
 
 function handleSharedFrame(now) {
-  if (!api) {
+  if (!api || isLifecycleHidden()) {
     return;
   }
   consumePlayToggle();
@@ -295,19 +370,54 @@ async function playVideo() {
   if (!sourceReady) {
     return false;
   }
+  if (isLifecycleHidden()) {
+    resumeAfterLifecycle = true;
+    syncPlayButton();
+    publishState();
+    return false;
+  }
+  scheduleVideoFrames();
   try {
     await video.play();
+    if (isLifecycleHidden()) {
+      resumeAfterLifecycle = true;
+      lifecyclePaused = true;
+      video.pause();
+      cancelVideoFrames();
+      updateStatusForPlaybackState(false);
+      syncPlayButton();
+      publishState();
+      return false;
+    }
+    lifecyclePaused = false;
+    resumeAfterLifecycle = false;
     if (autoplayGate) {
       autoplayGate.hidden = true;
     }
-    setStatus(
-      videoStatus,
-      `正在播放 · ${video.videoWidth}×${video.videoHeight} VP9 WebM → ${FRAME_WIDTH}×${FRAME_HEIGHT} RGBA → p5.Image`,
-      "ready",
-    );
+    updateStatusForPlaybackState(true);
     syncPlayButton();
     return true;
   } catch (error) {
+    if (error?.name === "AbortError" || isLifecycleHidden()) {
+      if (isLifecycleHidden()) {
+        resumeAfterLifecycle = true;
+        lifecyclePaused = true;
+        if (!video.paused) {
+          video.pause();
+        }
+        cancelVideoFrames();
+        updateStatusForPlaybackState(false);
+      } else {
+        lifecyclePaused = false;
+        resumeAfterLifecycle = false;
+        updateStatusForPlaybackState(!video.paused && !video.ended);
+      }
+      syncPlayButton();
+      publishState();
+      return false;
+    }
+    lifecyclePaused = false;
+    resumeAfterLifecycle = false;
     if (autoplayGate) {
       autoplayGate.hidden = false;
     }
@@ -319,6 +429,80 @@ async function playVideo() {
     syncPlayButton();
     return false;
   }
+}
+
+function pauseForLifecycle() {
+  cancelVideoFrames();
+  if (!sourceReady || video?.error) {
+    lifecyclePaused = false;
+    resumeAfterLifecycle = false;
+    updateStatusForPlaybackState(false);
+    syncPlayButton();
+    publishState();
+    return;
+  }
+  if (!video.paused && !video.ended) {
+    resumeAfterLifecycle = true;
+    lifecyclePaused = true;
+    video.pause();
+  } else if (!resumeAfterLifecycle) {
+    lifecyclePaused = false;
+  }
+  updateStatusForPlaybackState(false);
+  syncPlayButton();
+  publishState();
+}
+
+async function applyVideoLifecycle() {
+  if (isLifecycleHidden()) {
+    pauseForLifecycle();
+    return;
+  }
+
+  cancelVideoFrames();
+  lifecyclePaused = false;
+  if (!sourceReady || video?.error) {
+    resumeAfterLifecycle = false;
+    syncPlayButton();
+    publishState();
+    return;
+  }
+
+  const shouldResume = resumeAfterLifecycle;
+  resumeAfterLifecycle = false;
+  if (shouldResume) {
+    await playVideo();
+    if (isLifecycleHidden()) {
+      return;
+    }
+    lifecyclePaused = false;
+    updateStatusForPlaybackState(!video.paused && !video.ended);
+    syncPlayButton();
+    publishState();
+    return;
+  }
+
+  if (!video.paused && !video.ended) {
+    scheduleVideoFrames();
+  }
+  updateStatusForPlaybackState(!video.paused && !video.ended);
+  syncPlayButton();
+  publishState();
+}
+
+function scheduleVideoLifecycle() {
+  lifecycleQueue = lifecycleQueue
+    .then(() => applyVideoLifecycle())
+    .catch(error => {
+      setStatus(
+        videoStatus,
+        `视频生命周期更新失败：${error?.message ?? String(error)}`,
+        "error",
+      );
+      syncPlayButton();
+      publishState();
+    });
+  return lifecycleQueue;
 }
 
 function startInitialPlayback() {
@@ -421,15 +605,28 @@ function bindVideoEvents() {
     uploadDecodedFrame();
     syncClockUi();
   });
-  video?.addEventListener("play", syncPlayButton);
-  video?.addEventListener("pause", syncPlayButton);
-  video?.addEventListener("ended", syncPlayButton);
+  video?.addEventListener("play", () => {
+    scheduleVideoFrames();
+    syncPlayButton();
+    updateStatusForPlaybackState(!video.paused && !video.ended);
+  });
+  video?.addEventListener("pause", () => {
+    syncPlayButton();
+    updateStatusForPlaybackState(false);
+  });
+  video?.addEventListener("ended", () => {
+    syncPlayButton();
+    updateStatusForPlaybackState(false);
+  });
   video?.addEventListener("timeupdate", () => {
     syncClockUi();
     publishState();
   });
   video?.addEventListener("error", () => {
     sourceReady = false;
+    lifecyclePaused = false;
+    resumeAfterLifecycle = false;
+    cancelVideoFrames();
     showFailure(mediaErrorMessage());
   });
 }
@@ -528,12 +725,38 @@ bindVideoEvents();
 publishState();
 syncClockUi();
 
+document.addEventListener("visibilitychange", () => {
+  visibilityHidden = Boolean(document.hidden);
+  if (visibilityHidden) {
+    cancelVideoFrames();
+  }
+  scheduleVideoLifecycle();
+});
+
 window.addEventListener("pagehide", () => {
-  video?.pause();
-  if (videoFrameCallbackId && video?.cancelVideoFrameCallback) {
-    video.cancelVideoFrameCallback(videoFrameCallbackId);
+  pageHideSuspended = true;
+  visibilityHidden = Boolean(document.hidden);
+  cancelVideoFrames();
+  if (webmRecording) {
+    setStatus(exportStatus, "页面隐藏或卸载，WebM 录制已中止", "limited");
   }
   webmRecorder?.dispose();
+  webmRecorder = null;
+  webmRecording = false;
+  if (webmButton) {
+    webmButton.textContent = "录制 WebM";
+    webmButton.disabled = !exportSupport?.webm;
+  }
+  scheduleVideoLifecycle();
+});
+
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) {
+    return;
+  }
+  pageHideSuspended = false;
+  visibilityHidden = Boolean(document.hidden);
+  scheduleVideoLifecycle();
 });
 
 window.__moCreativeRegisterFrameHook?.(handleSharedFrame);

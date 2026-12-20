@@ -383,6 +383,23 @@ still runs after the audio probe. Muted audio also stays suspended across
 visibility changes until an explicit re-enable. This is a
 resource/lifecycle guard rather than a new FPS gate.
 
+### 2026-12-20 video background lifecycle check
+
+The Video Player Toy now pauses an actively playing `<video>`, cancels its
+`requestVideoFrameCallback` chain, and stops decoded-frame uploads and shared
+runtime ticks when the document becomes hidden or `pagehide` fires. Returning
+via visible `visibilitychange` or a persisted `pageshow` resumes playback only
+if it was active before suspension, re-registers the callback chain, and keeps
+the current source and seek position; a user-paused video stays paused and
+status text distinguishes suspended, paused, and playing states. Browser smoke
+verifies that `window.__videoPlayerFrameCount`,
+`window.__videoPlayerPerfStats.samples`, and
+`window.__moCreativeRuntimeTickCount` stay frozen while hidden and advance
+after resume, that manual pause survives hide/show transitions, that persisted
+`pagehide`/`pageshow` suspend and resume cleanly, and that the generic
+shared-runtime `pagehide` tick stop check still runs after the video probe.
+This is a resource/lifecycle guard rather than a new FPS gate.
+
 ### Running it locally
 
 ```sh
