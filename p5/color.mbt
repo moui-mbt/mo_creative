@@ -67,60 +67,64 @@ pub fn Color::transparent() -> Color {
 
 ///|
 pub fn Color::with_alpha(self : Color, alpha : Double) -> Color {
-  { ..self, a: clamp01(alpha), }
+  { ..normalize_color(self), a: clamp01(alpha), }
 }
 
 ///|
 pub fn Color::lerp(self : Color, other : Color, amount : Double) -> Color {
+  let left = normalize_color(self)
+  let right = normalize_color(other)
   let t = clamp01(amount)
   Color::new(
-    self.r + (other.r - self.r) * t,
-    self.g + (other.g - self.g) * t,
-    self.b + (other.b - self.b) * t,
-    self.a + (other.a - self.a) * t,
+    left.r + (right.r - left.r) * t,
+    left.g + (right.g - left.g) * t,
+    left.b + (right.b - left.b) * t,
+    left.a + (right.a - left.a) * t,
   )
 }
 
 ///|
 pub fn Color::to_tuple(self : Color) -> (Double, Double, Double, Double) {
-  (self.r, self.g, self.b, self.a)
+  let color = normalize_color(self)
+  (color.r, color.g, color.b, color.a)
 }
 
 ///|
 pub fn Color::red(self : Color) -> Double {
-  self.r * 255.0
+  normalize_color(self).r * 255.0
 }
 
 ///|
 pub fn Color::green(self : Color) -> Double {
-  self.g * 255.0
+  normalize_color(self).g * 255.0
 }
 
 ///|
 pub fn Color::blue(self : Color) -> Double {
-  self.b * 255.0
+  normalize_color(self).b * 255.0
 }
 
 ///|
 pub fn Color::alpha(self : Color) -> Double {
-  self.a * 255.0
+  normalize_color(self).a * 255.0
 }
 
 ///|
 /// Hue in `[0, 360)`.
 pub fn Color::hue(self : Color) -> Double {
-  let maximum = self.r.max(self.g).max(self.b)
-  let minimum = self.r.min(self.g).min(self.b)
+  let color = normalize_color(self)
+  let maximum = color.r.max(color.g).max(color.b)
+  let minimum = color.r.min(color.g).min(color.b)
   let delta = maximum - minimum
   if delta == 0.0 {
     return 0.0
   }
-  let hue = if maximum == self.r {
-    (self.g - self.b) / delta % 6.0
-  } else if maximum == self.g {
-    (self.b - self.r) / delta + 2.0
+  let hue = if maximum == color.r {
+    (color.g - color.b) / delta % 6.0
+  } else if maximum == color.g {
+    (color.b - color.r) / delta + 2.0
   } else {
-    (self.r - self.g) / delta + 4.0
+    (color.r - color.g) / delta + 4.0
   }
   let degrees = hue * 60.0
   if degrees < 0.0 {
@@ -133,24 +137,27 @@ pub fn Color::hue(self : Color) -> Double {
 ///|
 /// HSB saturation in `[0, 100]`.
 pub fn Color::saturation(self : Color) -> Double {
-  let maximum = self.r.max(self.g).max(self.b)
+  let color = normalize_color(self)
+  let maximum = color.r.max(color.g).max(color.b)
   if maximum == 0.0 {
     0.0
   } else {
-    (maximum - self.r.min(self.g).min(self.b)) / maximum * 100.0
+    (maximum - color.r.min(color.g).min(color.b)) / maximum * 100.0
   }
 }
 
 ///|
 /// HSB brightness in `[0, 100]`.
 pub fn Color::brightness(self : Color) -> Double {
-  self.r.max(self.g).max(self.b) * 100.0
+  let color = normalize_color(self)
+  color.r.max(color.g).max(color.b) * 100.0
 }
 
 ///|
 /// HSL lightness in `[0, 100]`.
 pub fn Color::lightness(self : Color) -> Double {
-  (self.r.max(self.g).max(self.b) + self.r.min(self.g).min(self.b)) /
+  let color = normalize_color(self)
+  (color.r.max(color.g).max(color.b) + color.r.min(color.g).min(color.b)) /
   2.0 *
   100.0
 }
@@ -162,6 +169,11 @@ fn clamp01(value : Double) -> Double {
   } else {
     value.max(0.0).min(1.0)
   }
+}
+
+///|
+fn normalize_color(color : Color) -> Color {
+  Color::new(color.r, color.g, color.b, color.a)
 }
 
 ///|
@@ -190,13 +202,19 @@ pub fn ColorRanges::new(
   c2 : Double,
   alpha : Double,
 ) -> ColorRanges {
-  { c0, c1, c2, alpha, }
+  {
+    c0: color_range_bound(c0),
+    c1: color_range_bound(c1),
+    c2: color_range_bound(c2),
+    alpha: color_range_bound(alpha),
+  }
 }
 
 ///|
 pub fn ColorRanges::uniform(mode : ColorMode, maximum : Double) -> ColorRanges {
   let _ = mode
-  { c0: maximum, c1: maximum, c2: maximum, alpha: maximum, }
+  let bound = color_range_bound(maximum)
+  { c0: bound, c1: bound, c2: bound, alpha: bound, }
 }
 
 ///|
@@ -209,10 +227,19 @@ pub fn default_color_ranges(mode : ColorMode) -> ColorRanges {
 
 ///|
 fn channel(value : Double, maximum : Double) -> Double {
-  if maximum == 0.0 {
+  if !maximum.is_finite() || maximum <= 0.0 {
     0.0
   } else {
     clamp01(value / maximum)
+  }
+}
+
+///|
+fn color_range_bound(value : Double) -> Double {
+  if value.is_finite() && value > 0.0 {
+    value
+  } else {
+    0.0
   }
 }
 
@@ -263,7 +290,7 @@ pub fn hsb_to_rgb(
   brightness : Double,
   alpha : Double,
 ) -> Color {
-  let h = (hue % 360.0 + 360.0) % 360.0 / 60.0
+  let h = wrap_hue(hue) / 60.0
   let s = clamp01(saturation)
   let v = clamp01(brightness)
   let i = h.floor()
@@ -289,7 +316,7 @@ pub fn hsl_to_rgb(
   lightness : Double,
   alpha : Double,
 ) -> Color {
-  let h = (hue % 360.0 + 360.0) % 360.0 / 360.0
+  let h = wrap_hue(hue) / 360.0
   let s = clamp01(saturation)
   let l = clamp01(lightness)
   if s == 0.0 {
@@ -318,6 +345,25 @@ pub fn hsl_to_rgb(
 }
 
 ///|
+fn wrap_hue(hue : Double) -> Double {
+  if !hue.is_finite() {
+    0.0
+  } else {
+    let wrapped = hue % 360.0
+    if wrapped < 0.0 {
+      let shifted = wrapped + 360.0
+      if shifted >= 360.0 {
+        0.0
+      } else {
+        shifted
+      }
+    } else {
+      wrapped
+    }
+  }
+}
+
+///|
 /// Numbers accepted inside color tuples. `Int` and `Double` can be mixed.
 pub(open) trait Num {
   fn to_num(Self) -> Double
@@ -341,7 +387,7 @@ pub(open) trait ColorArg {
 
 ///|
 pub impl ColorArg for Color with fn to_color(self, _, _) {
-  self
+  normalize_color(self)
 }
 
 ///|

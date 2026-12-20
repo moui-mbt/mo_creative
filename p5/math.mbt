@@ -129,6 +129,45 @@ pub fn round(value : Double, decimals~ : Int32 = 0) -> Double {
 // ==== 2D affine transforms ====
 
 ///|
+const MAX_FINITE_DOUBLE : Double = 1.7976931348623157e308
+
+///|
+fn finite_or(value : Double, fallback : Double) -> Double {
+  if value.is_finite() {
+    value
+  } else {
+    fallback
+  }
+}
+
+///|
+fn finite_or_zero(value : Double) -> Double {
+  finite_or(value, 0.0)
+}
+
+///|
+fn sanitize_matrix(matrix : Matrix) -> Matrix {
+  {
+    a: finite_or_zero(matrix.a),
+    b: finite_or_zero(matrix.b),
+    c: finite_or_zero(matrix.c),
+    d: finite_or_zero(matrix.d),
+    tx: finite_or_zero(matrix.tx),
+    ty: finite_or_zero(matrix.ty),
+  }
+}
+
+///|
+fn matrix_fields_finite(matrix : Matrix) -> Bool {
+  matrix.a.is_finite() &&
+  matrix.b.is_finite() &&
+  matrix.c.is_finite() &&
+  matrix.d.is_finite() &&
+  matrix.tx.is_finite() &&
+  matrix.ty.is_finite()
+}
+
+///|
 /// A 2D affine transform in the same layout MoUI's `Transform2D` uses:
 /// `x' = a*x + c*y + tx`, `y' = b*x + d*y + ty`.
 #derive(Eq)
@@ -148,56 +187,94 @@ pub fn Matrix::identity() -> Matrix {
 
 ///|
 pub fn Matrix::translation(x : Double, y : Double) -> Matrix {
-  { a: 1.0, b: 0.0, c: 0.0, d: 1.0, tx: x, ty: y, }
+  {
+    a: 1.0,
+    b: 0.0,
+    c: 0.0,
+    d: 1.0,
+    tx: finite_or_zero(x),
+    ty: finite_or_zero(y),
+  }
 }
 
 ///|
 pub fn Matrix::scaling(x : Double, y : Double) -> Matrix {
-  { a: x, b: 0.0, c: 0.0, d: y, tx: 0.0, ty: 0.0, }
+  {
+    a: finite_or(x, 1.0),
+    b: 0.0,
+    c: 0.0,
+    d: finite_or(y, 1.0),
+    tx: 0.0,
+    ty: 0.0,
+  }
 }
 
 ///|
 pub fn Matrix::rotation(angle : Double) -> Matrix {
+  let angle = finite_or_zero(angle)
   let c = @cmath.cos(angle)
   let s = @cmath.sin(angle)
+  if !c.is_finite() || !s.is_finite() {
+    return Matrix::identity()
+  }
   { a: c, b: s, c: -s, d: c, tx: 0.0, ty: 0.0, }
 }
 
 ///|
 pub fn Matrix::shear(x : Double, y : Double) -> Matrix {
-  { a: 1.0, b: y, c: x, d: 1.0, tx: 0.0, ty: 0.0, }
+  {
+    a: 1.0,
+    b: finite_or_zero(y),
+    c: finite_or_zero(x),
+    d: 1.0,
+    tx: 0.0,
+    ty: 0.0,
+  }
 }
 
 ///|
 /// `self * other`: apply `other` first, then `self`.
 pub fn Matrix::compose(self : Matrix, other : Matrix) -> Matrix {
-  {
-    a: self.a * other.a + self.c * other.b,
-    b: self.b * other.a + self.d * other.b,
-    c: self.a * other.c + self.c * other.d,
-    d: self.b * other.c + self.d * other.d,
-    tx: self.a * other.tx + self.c * other.ty + self.tx,
-    ty: self.b * other.tx + self.d * other.ty + self.ty,
+  let left = sanitize_matrix(self)
+  let right = sanitize_matrix(other)
+  let composed = {
+    a: left.a * right.a + left.c * right.b,
+    b: left.b * right.a + left.d * right.b,
+    c: left.a * right.c + left.c * right.d,
+    d: left.b * right.c + left.d * right.d,
+    tx: left.a * right.tx + left.c * right.ty + left.tx,
+    ty: left.b * right.tx + left.d * right.ty + left.ty,
+  }
+  if matrix_fields_finite(composed) {
+    composed
+  } else {
+    Matrix::identity()
   }
 }
 
 ///|
 pub fn Matrix::inverse(self : Matrix) -> Matrix {
-  let det = self.a * self.d - self.b * self.c
-  if det.abs() < 1.0e-12 {
+  let source = sanitize_matrix(self)
+  let det = source.a * source.d - source.b * source.c
+  if !det.is_finite() || det.abs() < 1.0e-12 {
     return Matrix::identity()
   }
-  let a = self.d / det
-  let b = -self.b / det
-  let c = -self.c / det
-  let d = self.a / det
-  {
+  let a = source.d / det
+  let b = -source.b / det
+  let c = -source.c / det
+  let d = source.a / det
+  let inverse = {
     a,
     b,
     c,
     d,
-    tx: -(a * self.tx + c * self.ty),
-    ty: -(b * self.tx + d * self.ty),
+    tx: -(a * source.tx + c * source.ty),
+    ty: -(b * source.tx + d * source.ty),
+  }
+  if matrix_fields_finite(inverse) {
+    inverse
+  } else {
+    Matrix::identity()
   }
 }
 
@@ -207,15 +284,30 @@ pub fn Matrix::transform_point(
   x : Double,
   y : Double,
 ) -> (Double, Double) {
-  (self.a * x + self.c * y + self.tx, self.b * x + self.d * y + self.ty)
+  let matrix = sanitize_matrix(self)
+  let point_x = finite_or_zero(x)
+  let point_y = finite_or_zero(y)
+  let transformed_x = matrix.a * point_x + matrix.c * point_y + matrix.tx
+  let transformed_y = matrix.b * point_x + matrix.d * point_y + matrix.ty
+  if transformed_x.is_finite() && transformed_y.is_finite() {
+    (transformed_x, transformed_y)
+  } else {
+    (0.0, 0.0)
+  }
 }
 
 ///|
 /// Average scale factor, used for stroke widths and text sizes.
 pub fn Matrix::scale_factor(self : Matrix) -> Double {
-  let sx = @cmath.hypot(self.a, self.b)
-  let sy = @cmath.hypot(self.c, self.d)
-  (sx + sy) / 2.0
+  let matrix = sanitize_matrix(self)
+  let sx = finite_or(@cmath.hypot(matrix.a, matrix.b), MAX_FINITE_DOUBLE)
+  let sy = finite_or(@cmath.hypot(matrix.c, matrix.d), MAX_FINITE_DOUBLE)
+  let average = (sx + sy) / 2.0
+  if average.is_finite() {
+    average
+  } else {
+    finite_or_zero(sx / 2.0 + sy / 2.0)
+  }
 }
 
 ///|
@@ -463,6 +555,79 @@ pub fn Noise::noise(
 // ==== Vector ====
 
 ///|
+fn Vector::finite_vector_components(self : Vector) -> (Double, Double, Double) {
+  (finite_or_zero(self.x), finite_or_zero(self.y), finite_or_zero(self.z))
+}
+
+///|
+fn saturate_finite(value : Double) -> Double {
+  if value.is_finite() {
+    value
+  } else if value.is_nan() {
+    0.0
+  } else if value > 0.0 {
+    MAX_FINITE_DOUBLE
+  } else {
+    -MAX_FINITE_DOUBLE
+  }
+}
+
+///|
+fn hypot3(x : Double, y : Double, z : Double) -> Double {
+  if x.is_nan() || y.is_nan() || z.is_nan() {
+    if x.is_inf() || y.is_inf() || z.is_inf() {
+      return MAX_FINITE_DOUBLE
+    }
+    return 0.0
+  }
+  let ax = x.abs()
+  let ay = y.abs()
+  let az = z.abs()
+  if !ax.is_finite() || !ay.is_finite() || !az.is_finite() {
+    return MAX_FINITE_DOUBLE
+  }
+  let scale = ax.max(ay).max(az)
+  if scale == 0.0 {
+    return 0.0
+  }
+  let sx = ax / scale
+  let sy = ay / scale
+  let sz = az / scale
+  let normalized = (sx * sx + sy * sy + sz * sz).sqrt()
+  let length = scale * normalized
+  if length.is_finite() {
+    length
+  } else {
+    MAX_FINITE_DOUBLE
+  }
+}
+
+///|
+fn unit_vector_components(
+  x : Double,
+  y : Double,
+  z : Double,
+) -> (Double, Double, Double) {
+  let scale = x.abs().max(y.abs()).max(z.abs())
+  if scale == 0.0 || !scale.is_finite() {
+    return (0.0, 0.0, 0.0)
+  }
+  let sx = x / scale
+  let sy = y / scale
+  let sz = z / scale
+  let norm = (sx * sx + sy * sy + sz * sz).sqrt()
+  if norm > 0.0 && norm.is_finite() {
+    (
+      finite_or_zero(sx / norm),
+      finite_or_zero(sy / norm),
+      finite_or_zero(sz / norm),
+    )
+  } else {
+    (0.0, 0.0, 0.0)
+  }
+}
+
+///|
 /// p5-style 2D/3D vector. Mutating methods return `Unit`; `copy` returns a
 /// new vector.
 pub struct Vector {
@@ -477,12 +642,13 @@ pub fn Vector::new(
   y~ : Double = 0.0,
   z~ : Double = 0.0,
 ) -> Vector {
-  { x, y, z, }
+  { x: finite_or_zero(x), y: finite_or_zero(y), z: finite_or_zero(z), }
 }
 
 ///|
 pub fn Vector::copy(self : Vector) -> Vector {
-  { x: self.x, y: self.y, z: self.z, }
+  let (x, y, z) = self.finite_vector_components()
+  { x, y, z, }
 }
 
 ///|
@@ -492,130 +658,196 @@ pub fn Vector::set(
   y : Double,
   z~ : Double = 0.0,
 ) -> Unit {
-  self.x = x
-  self.y = y
-  self.z = z
+  self.x = finite_or_zero(x)
+  self.y = finite_or_zero(y)
+  self.z = finite_or_zero(z)
 }
 
 ///|
 pub fn Vector::add(self : Vector, other : Vector) -> Unit {
-  self.x = self.x + other.x
-  self.y = self.y + other.y
-  self.z = self.z + other.z
+  let (sx, sy, sz) = self.finite_vector_components()
+  let (ox, oy, oz) = other.finite_vector_components()
+  self.x = finite_or(sx + ox, sx)
+  self.y = finite_or(sy + oy, sy)
+  self.z = finite_or(sz + oz, sz)
 }
 
 ///|
 pub fn Vector::sub(self : Vector, other : Vector) -> Unit {
-  self.x = self.x - other.x
-  self.y = self.y - other.y
-  self.z = self.z - other.z
+  let (sx, sy, sz) = self.finite_vector_components()
+  let (ox, oy, oz) = other.finite_vector_components()
+  self.x = finite_or(sx - ox, sx)
+  self.y = finite_or(sy - oy, sy)
+  self.z = finite_or(sz - oz, sz)
 }
 
 ///|
 pub fn Vector::mult(self : Vector, scalar : Double) -> Unit {
-  self.x = self.x * scalar
-  self.y = self.y * scalar
-  self.z = self.z * scalar
+  let (sx, sy, sz) = self.finite_vector_components()
+  if !scalar.is_finite() {
+    self.x = sx
+    self.y = sy
+    self.z = sz
+    return
+  }
+  self.x = finite_or(sx * scalar, sx)
+  self.y = finite_or(sy * scalar, sy)
+  self.z = finite_or(sz * scalar, sz)
 }
 
 ///|
 pub fn Vector::div(self : Vector, scalar : Double) -> Unit {
-  if scalar != 0.0 {
-    self.x = self.x / scalar
-    self.y = self.y / scalar
-    self.z = self.z / scalar
+  let (sx, sy, sz) = self.finite_vector_components()
+  if scalar == 0.0 || !scalar.is_finite() {
+    self.x = sx
+    self.y = sy
+    self.z = sz
+    return
   }
+  self.x = finite_or(sx / scalar, sx)
+  self.y = finite_or(sy / scalar, sy)
+  self.z = finite_or(sz / scalar, sz)
 }
 
 ///|
 pub fn Vector::mag(self : Vector) -> Double {
-  (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
+  let (x, y, z) = self.finite_vector_components()
+  hypot3(x, y, z)
 }
 
 ///|
 pub fn Vector::mag_sq(self : Vector) -> Double {
-  self.x * self.x + self.y * self.y + self.z * self.z
+  let (x, y, z) = self.finite_vector_components()
+  saturate_finite(x * x + y * y + z * z)
 }
 
 ///|
 pub fn Vector::dot(self : Vector, other : Vector) -> Double {
-  self.x * other.x + self.y * other.y + self.z * other.z
+  let (sx, sy, sz) = self.finite_vector_components()
+  let (ox, oy, oz) = other.finite_vector_components()
+  saturate_finite(sx * ox + sy * oy + sz * oz)
 }
 
 ///|
 pub fn Vector::cross(self : Vector, other : Vector) -> Vector {
+  let (sx, sy, sz) = self.finite_vector_components()
+  let (ox, oy, oz) = other.finite_vector_components()
   {
-    x: self.y * other.z - self.z * other.y,
-    y: self.z * other.x - self.x * other.z,
-    z: self.x * other.y - self.y * other.x,
+    x: saturate_finite(sy * oz - sz * oy),
+    y: saturate_finite(sz * ox - sx * oz),
+    z: saturate_finite(sx * oy - sy * ox),
   }
 }
 
 ///|
 pub fn Vector::normalize(self : Vector) -> Unit {
-  let length = self.mag()
-  if length > 0.0 {
-    self.div(length)
-  }
+  let (x, y, z) = self.finite_vector_components()
+  let (unit_x, unit_y, unit_z) = unit_vector_components(x, y, z)
+  self.x = unit_x
+  self.y = unit_y
+  self.z = unit_z
 }
 
 ///|
 pub fn Vector::set_mag(self : Vector, length : Double) -> Unit {
+  let (x, y, z) = self.finite_vector_components()
+  self.x = x
+  self.y = y
+  self.z = z
+  if !length.is_finite() {
+    return
+  }
   self.normalize()
   self.mult(length)
 }
 
 ///|
 pub fn Vector::limit(self : Vector, maximum : Double) -> Unit {
+  let (x, y, z) = self.finite_vector_components()
+  self.x = x
+  self.y = y
+  self.z = z
+  if !maximum.is_finite() {
+    return
+  }
   let length = self.mag()
   if length > maximum && length > 0.0 {
-    self.mult(maximum / length)
+    let (unit_x, unit_y, unit_z) = unit_vector_components(x, y, z)
+    self.x = finite_or(unit_x * maximum, x)
+    self.y = finite_or(unit_y * maximum, y)
+    self.z = finite_or(unit_z * maximum, z)
   }
 }
 
 ///|
 pub fn Vector::heading(self : Vector) -> Double {
-  @cmath.atan2(self.y, self.x)
+  let (x, y, _) = self.finite_vector_components()
+  finite_or(@cmath.atan2(y, x), 0.0)
 }
 
 ///|
 pub fn Vector::rotate(self : Vector, angle : Double) -> Unit {
-  let c = @cmath.cos(angle)
-  let s = @cmath.sin(angle)
-  let x = self.x * c - self.y * s
-  let y = self.x * s + self.y * c
-  self.x = x
-  self.y = y
+  let (x, y, z) = self.finite_vector_components()
+  if !angle.is_finite() {
+    self.x = x
+    self.y = y
+    self.z = z
+    return
+  }
+  let c = finite_or(@cmath.cos(angle), 1.0)
+  let s = finite_or(@cmath.sin(angle), 0.0)
+  let rotated_x = x * c - y * s
+  let rotated_y = x * s + y * c
+  self.x = finite_or(rotated_x, x)
+  self.y = finite_or(rotated_y, y)
+  self.z = z
 }
 
 ///|
 pub fn Vector::dist(self : Vector, other : Vector) -> Double {
-  let dx = self.x - other.x
-  let dy = self.y - other.y
-  let dz = self.z - other.z
-  (dx * dx + dy * dy + dz * dz).sqrt()
+  let (sx, sy, sz) = self.finite_vector_components()
+  let (ox, oy, oz) = other.finite_vector_components()
+  hypot3(ox - sx, oy - sy, oz - sz)
 }
 
 ///|
 pub fn Vector::lerp(self : Vector, other : Vector, amount : Double) -> Unit {
-  self.x = self.x + (other.x - self.x) * amount
-  self.y = self.y + (other.y - self.y) * amount
-  self.z = self.z + (other.z - self.z) * amount
+  let (sx, sy, sz) = self.finite_vector_components()
+  let (ox, oy, oz) = other.finite_vector_components()
+  if !amount.is_finite() {
+    self.x = sx
+    self.y = sy
+    self.z = sz
+    return
+  }
+  self.x = finite_or(sx + (ox - sx) * amount, sx)
+  self.y = finite_or(sy + (oy - sy) * amount, sy)
+  self.z = finite_or(sz + (oz - sz) * amount, sz)
 }
 
 ///|
 pub fn Vector::angle_between(self : Vector, other : Vector) -> Double {
-  let denominator = self.mag() * other.mag()
-  if denominator == 0.0 {
-    0.0
+  let (sx, sy, sz) = self.finite_vector_components()
+  let (ox, oy, oz) = other.finite_vector_components()
+  if (sx == 0.0 && sy == 0.0 && sz == 0.0) ||
+    (ox == 0.0 && oy == 0.0 && oz == 0.0) {
+    return 0.0
+  }
+  let (usx, usy, usz) = unit_vector_components(sx, sy, sz)
+  let (uox, uoy, uoz) = unit_vector_components(ox, oy, oz)
+  let cosine = constrain(usx * uox + usy * uoy + usz * uoz, -1.0, 1.0)
+  let angle = @cmath.acos(cosine)
+  if angle.is_finite() {
+    angle
   } else {
-    @cmath.acos(constrain(self.dot(other) / denominator, -1.0, 1.0))
+    0.0
   }
 }
 
 ///|
 pub fn Vector::array(self : Vector) -> Array[Double] {
-  [self.x, self.y, self.z]
+  let (x, y, z) = self.finite_vector_components()
+  [x, y, z]
 }
 
 ///|

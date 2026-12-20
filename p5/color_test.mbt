@@ -130,3 +130,99 @@ test "color lerp clamps amount and interpolates alpha" {
   let translucent = white.with_alpha(0.25)
   assert_true(close(translucent.alpha(), 63.75))
 }
+
+///|
+test "raw color fields normalize across accessors, lerp, and color args" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let raw : @p5.Color = { r: nan, g: infinity, b: -infinity, a: nan, }
+  assert_true(close(raw.red(), 0.0))
+  assert_true(close(raw.green(), 255.0))
+  assert_true(close(raw.blue(), 0.0))
+  assert_true(close(raw.alpha(), 0.0))
+  assert_true(close(raw.hue(), 120.0))
+  assert_true(close(raw.saturation(), 100.0))
+  assert_true(close(raw.brightness(), 100.0))
+  assert_true(close(raw.lightness(), 50.0))
+  let (r, g, b, a) = raw.to_tuple()
+  assert_true(close(r, 0.0))
+  assert_true(close(g, 1.0))
+  assert_true(close(b, 0.0))
+  assert_true(close(a, 0.0))
+  let ranges = @p5.default_color_ranges(@p5.ColorMode::RGB)
+  assert_true(
+    raw.to_color(@p5.ColorMode::RGB, ranges) ==
+    @p5.Color::new(0.0, 1.0, 0.0, 0.0),
+  )
+  let tinted = raw.with_alpha(0.5)
+  assert_true(close(tinted.green(), 255.0))
+  assert_true(close(tinted.alpha(), 127.5))
+  let left = raw.lerp(@p5.Color::white(), nan)
+  assert_true(close(left.green(), 255.0))
+  assert_true(close(left.alpha(), 0.0))
+  let right = raw.lerp(@p5.Color::black(), infinity)
+  assert_true(close(right.green(), 0.0))
+  assert_true(close(right.alpha(), 255.0))
+}
+
+///|
+test "color ranges, tuples, and hue conversions guard invalid inputs" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let ranges = @p5.ColorRanges::new(nan, infinity, -4.0, nan)
+  assert_eq(ranges.c0, 0.0)
+  assert_eq(ranges.c1, 0.0)
+  assert_eq(ranges.c2, 0.0)
+  assert_eq(ranges.alpha, 0.0)
+  let uniform = @p5.ColorRanges::uniform(@p5.ColorMode::HSB, infinity)
+  assert_eq(uniform.c0, 0.0)
+  assert_eq(uniform.alpha, 0.0)
+  let raw_ranges : @p5.ColorRanges = {
+    c0: nan,
+    c1: infinity,
+    c2: -1.0,
+    alpha: nan,
+  }
+  let raw_rgb = @p5.color_from_values(
+    [1.0, 1.0, 1.0, 1.0],
+    @p5.ColorMode::RGB,
+    raw_ranges,
+  )
+  assert_true(close(raw_rgb.red(), 0.0))
+  assert_true(close(raw_rgb.green(), 0.0))
+  assert_true(close(raw_rgb.blue(), 0.0))
+  assert_true(close(raw_rgb.alpha(), 0.0))
+  let rgb = @p5.color_from_values(
+    [nan, infinity, -infinity, nan],
+    @p5.ColorMode::RGB,
+    @p5.default_color_ranges(@p5.ColorMode::RGB),
+  )
+  assert_true(close(rgb.red(), 0.0))
+  assert_true(close(rgb.green(), 255.0))
+  assert_true(close(rgb.blue(), 0.0))
+  assert_true(close(rgb.alpha(), 0.0))
+  let hsb_ranges = @p5.ColorRanges::new(360.0, 100.0, 100.0, 1.0)
+  let red = @p5.color_from_values(
+    [nan, 100.0, 100.0, 1.0],
+    @p5.ColorMode::HSB,
+    hsb_ranges,
+  )
+  assert_true(close(red.red(), 255.0))
+  assert_true(close(red.green(), 0.0))
+  assert_true(close(red.blue(), 0.0))
+  let blue = @p5.hsb_to_rgb(-120.0, 1.0, 1.0, 1.0)
+  assert_true(close(blue.blue(), 255.0))
+  assert_true(close(blue.red(), 0.0))
+  let invalid_hsb = @p5.hsb_to_rgb(nan, nan, infinity, -infinity)
+  assert_true(close(invalid_hsb.red(), 255.0))
+  assert_true(close(invalid_hsb.green(), 255.0))
+  assert_true(close(invalid_hsb.blue(), 255.0))
+  assert_true(close(invalid_hsb.alpha(), 0.0))
+  assert_true(invalid_hsb.hue().is_finite())
+  let invalid_hsl = @p5.hsl_to_rgb(infinity, 1.0, 0.5, nan)
+  assert_true(close(invalid_hsl.red(), 255.0))
+  assert_true(close(invalid_hsl.green(), 0.0))
+  assert_true(close(invalid_hsl.blue(), 0.0))
+  assert_true(close(invalid_hsl.alpha(), 0.0))
+  assert_true(invalid_hsl.saturation().is_finite())
+}

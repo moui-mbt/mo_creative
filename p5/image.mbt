@@ -753,6 +753,14 @@ pub impl ImageSource for Image with fn image_size(self) {
 }
 
 ///|
+fn normalize_tint(tint : Color?) -> Color? {
+  match tint {
+    Some(color) => Some(normalize_color(color))
+    None => None
+  }
+}
+
+///|
 pub impl ImageSource for Image with fn draw_as_image(
   self,
   target,
@@ -765,7 +773,15 @@ pub impl ImageSource for Image with fn draw_as_image(
 ) {
   target.surface.set_transform(target.style.matrix)
   target.surface.set_blend_mode(target.style.blend)
-  target.surface.draw_image(self, x, y, width, height, opacity, tint)
+  target.surface.draw_image(
+    self,
+    x,
+    y,
+    width,
+    height,
+    opacity,
+    normalize_tint(tint),
+  )
 }
 
 ///|
@@ -786,14 +802,22 @@ pub impl ImageSource for Sketch with fn draw_as_image(
 ) {
   match self.graphics {
     Some(graphics) =>
-      target.replay_graphics(graphics, x, y, width, height, opacity, tint)
+      target.replay_graphics(
+        graphics,
+        x,
+        y,
+        width,
+        height,
+        opacity,
+        normalize_tint(tint),
+      )
     None => ()
   }
 }
 
 ///|
 fn combine_tint(outer : Color?, inner : Color?) -> Color? {
-  match (outer, inner) {
+  match (normalize_tint(outer), normalize_tint(inner)) {
     (Some(a), Some(b)) =>
       Some(Color::new(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a))
     (Some(a), None) => Some(a)
@@ -818,6 +842,7 @@ fn Sketch::replay_graphics(
   opacity : Double,
   tint : Color?,
 ) -> Unit {
+  let tint = normalize_tint(tint)
   let scale_x = if graphics.width > 0.0 { width / graphics.width } else { 1.0 }
   let scale_y = if graphics.height > 0.0 {
     height / graphics.height

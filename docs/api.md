@@ -158,7 +158,12 @@ import {
 The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
 
 - **Color:** `Color`, `ColorMode` (`RGB`, `HSB`, `HSL`), `ColorRanges`,
-  parsing, conversion, alpha, and interpolation.
+  parsing, conversion, alpha, and interpolation. Raw non-finite `Color`
+  fields normalize to the stored `[0, 1]` range across accessors, `lerp`,
+  tuple conversion, and `ColorArg`; `ColorRanges` constructors map non-finite
+  or non-positive bounds to `0.0`, channel mapping returns `0.0` for invalid
+  maxima, and RGB/HSB/HSL conversion treats non-finite inputs as finite
+  channels with finite negative hues wrapped into `[0, 360)`.
 - **Math:** `degrees`, `radians`, `map`, `lerp`, `constrain`, `norm`, `dist`,
   `dist3`, `mag`, `fract`, `round`, `Random`, `Noise`, `Vector`, and 2D
   `Matrix` composition/inversion. `Random::range` returns `0.0` for non-finite
@@ -166,11 +171,22 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   back to mean `0`/sd `1` for non-finite arguments and returns finite output;
   `Noise::detail` caps positive octaves at 16 and ignores non-finite falloff;
   `Noise::noise` normalizes non-finite coordinates to `0.0` and returns finite
-  output.
+  output. `Matrix` constructors sanitize non-finite translations, scales,
+  rotations, and shears; `compose` returns identity on overflowing results,
+  `inverse` returns identity for non-finite or near-singular determinants and
+  overflowing inverses, `transform_point` returns `(0.0, 0.0)` for non-finite
+  input or overflowing output, and `scale_factor` stays finite. `Vector`
+  constructors and `set` normalize non-finite components to `0.0`, scalar
+  methods ignore non-finite scalars, component overflows retain the previous
+  finite value, `mag_sq`/`dot`/`cross` saturate to finite bounds, and
+  `mag`/`dist`/`normalize`/`limit`/`angle_between` stay finite for extreme
+  scales.
 - **Paths:** move/line/quadratic/cubic commands, close, polygons, rectangles,
   rounded rectangles, ellipses, arcs, Bézier curves, and bounds.
 - **Transforms:** `push`/`pop`, `translate`, `rotate`, `scale`, `shear`, and
-  matrix application.
+  matrix application. `translate`, `rotate`, `scale`, `shear_x`/`shear_y`, and
+  `apply_matrix` keep the active `Matrix` finite for non-finite arguments and
+  overflowing composition.
 - **Sketch lifecycle:** `Sketch`, setup/draw callbacks, frame/delta/millis,
   loop/redraw control, pointer/touch/key/text state, and frame timing.
   `Sketch::frame(now_ms)` returns `false` without starting or advancing state
@@ -205,7 +221,9 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   mutated.
 - **Image tint:** `Sketch::tint`/`no_tint`/`get_tint`; `Sketch::image`
   forwards the composed tint to `Surface::draw_image`, with an explicit
-  `tint=` argument taking precedence.
+  `tint=` argument taking precedence. Explicit tints and
+  `ImageSource::draw_as_image` normalize raw non-finite `Color` fields before
+  forwarding.
 - **Image filters:** `Filter::{Threshold, Gray, Opaque, Invert, Posterize,
   Blur, Erode, Dilate}`, `Image::filter` (independent copy),
   `Image::filter_in_place` (mutation), and named `grayscale`, `invert`,

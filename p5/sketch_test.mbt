@@ -244,3 +244,38 @@ test "shape vertices produce path fill and rect primitives" {
   assert_true(shaped)
   assert_eq(rounded, 2)
 }
+
+///|
+test "invalid colors and transforms keep sketch state finite" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 200.0)
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let raw : @p5.Color = { r: nan, g: infinity, b: -infinity, a: nan, }
+  sketch.fill(raw)
+  let stored = sketch.get_fill().unwrap()
+  assert_true(close(stored.green(), 255.0))
+  assert_true(close(stored.alpha(), 0.0))
+  assert_true(close(sketch.red(raw), 0.0))
+  assert_true(close(sketch.green(raw), 255.0))
+  sketch.translate(nan, infinity)
+  sketch.rotate(infinity)
+  sketch.scale(infinity, y=nan)
+  sketch.shear_x(infinity)
+  sketch.shear_y(nan)
+  sketch.apply_matrix(nan, infinity, -infinity, nan, infinity, nan)
+  let matrix = sketch.get_matrix()
+  let (x, y) = matrix.transform_point(1.0, 1.0)
+  assert_true(x.is_finite() && y.is_finite())
+  assert_true(matrix.scale_factor().is_finite())
+
+  let image = sketch.create_image(2, 2)
+  sketch.image(image, 0.0, 0.0, tint=Some(raw))
+  let first_events = recorder.take()
+  let first_draw = first_events[first_events.length() - 1]
+  assert_true(first_draw.contains("tint=rgba(0,255,0,0)"))
+  image.draw_as_image(sketch, 4.0, 4.0, 2.0, 2.0, 0.5, Some(raw))
+  let second_events = recorder.take()
+  let second_draw = second_events[second_events.length() - 1]
+  assert_true(second_draw.contains("tint=rgba(0,255,0,0)"))
+}

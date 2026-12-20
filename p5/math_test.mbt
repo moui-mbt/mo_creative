@@ -274,3 +274,189 @@ test "vector cross, distance, heading, and array conversion" {
   assert_eq(values.length(), 3)
   assert_true(close(values[0], 1.0))
 }
+
+///|
+test "matrix constructors normalize non-finite transforms" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let translated = @p5.Matrix::translation(nan, infinity)
+  let (tx, ty) = translated.transform_point(1.0, 2.0)
+  assert_true(close(tx, 1.0))
+  assert_true(close(ty, 2.0))
+  let scaled = @p5.Matrix::scaling(infinity, nan)
+  let (sx, sy) = scaled.transform_point(3.0, 4.0)
+  assert_true(close(sx, 3.0))
+  assert_true(close(sy, 4.0))
+  assert_true(@p5.Matrix::rotation(infinity).is_identity())
+  assert_true(@p5.Matrix::rotation(nan).is_identity())
+  assert_true(@p5.Matrix::shear(nan, infinity).is_identity())
+}
+
+///|
+test "matrix operations stay finite for invalid fields and overflow" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let raw : @p5.Matrix = {
+    a: nan,
+    b: infinity,
+    c: -infinity,
+    d: nan,
+    tx: infinity,
+    ty: nan,
+  }
+  let (rx, ry) = raw.transform_point(1.0, 2.0)
+  assert_true(rx.is_finite() && ry.is_finite())
+  assert_true(raw.inverse().is_identity())
+  assert_true(raw.scale_factor().is_finite())
+  let raw_composed = raw.compose(@p5.Matrix::identity())
+  assert_true(raw_composed.a.is_finite())
+  assert_true(raw_composed.b.is_finite())
+  assert_true(raw_composed.c.is_finite())
+  assert_true(raw_composed.d.is_finite())
+  assert_true(raw_composed.tx.is_finite())
+  assert_true(raw_composed.ty.is_finite())
+
+  let overflowed = @p5.Matrix::scaling(1.0e308, 2.0).compose(
+    @p5.Matrix::scaling(1.0e308, 2.0),
+  )
+  assert_true(overflowed.is_identity())
+  let inverse_overflow : @p5.Matrix = {
+    a: 2.0e-12,
+    b: 0.0,
+    c: 0.0,
+    d: 1.0,
+    tx: 1.0e308,
+    ty: 0.0,
+  }
+  assert_true(inverse_overflow.inverse().is_identity())
+  let (overflow_x, overflow_y) = @p5.Matrix::translation(1.0e308, 0.0).transform_point(
+    1.0e308, 0.0,
+  )
+  assert_eq(overflow_x, 0.0)
+  assert_eq(overflow_y, 0.0)
+  let (point_x, point_y) = @p5.Matrix::translation(5.0, 6.0).transform_point(
+    nan, infinity,
+  )
+  assert_true(close(point_x, 5.0))
+  assert_true(close(point_y, 6.0))
+  let huge_scale : @p5.Matrix = {
+    a: 1.5e308,
+    b: 1.5e308,
+    c: 1.5e308,
+    d: 1.5e308,
+    tx: 0.0,
+    ty: 0.0,
+  }
+  let factor = huge_scale.scale_factor()
+  assert_true(factor.is_finite())
+  assert_true(factor > 0.0)
+}
+
+///|
+test "vector constructors and scalar operations normalize invalid inputs" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let vector = @p5.Vector::new(x=nan, y=infinity, z=-infinity)
+  assert_eq(vector.x, 0.0)
+  assert_eq(vector.y, 0.0)
+  assert_eq(vector.z, 0.0)
+  assert_eq(vector.mag(), 0.0)
+  vector.set(nan, 4.0, z=infinity)
+  assert_eq(vector.x, 0.0)
+  assert_eq(vector.y, 4.0)
+  assert_eq(vector.z, 0.0)
+
+  vector.set_mag(10.0)
+  assert_true(close(vector.mag(), 10.0))
+  vector.set_mag(nan)
+  assert_true(close(vector.mag(), 10.0))
+  vector.mult(infinity)
+  assert_true(close(vector.mag(), 10.0))
+  vector.div(nan)
+  assert_true(close(vector.mag(), 10.0))
+  vector.rotate(nan)
+  assert_true(close(vector.mag(), 10.0))
+  vector.limit(infinity)
+  assert_true(close(vector.mag(), 10.0))
+  vector.limit(nan)
+  assert_true(close(vector.mag(), 10.0))
+  vector.lerp(@p5.Vector::new(x=100.0, y=100.0, z=100.0), nan)
+  assert_true(close(vector.mag(), 10.0))
+
+  let huge = @p5.Vector::new(x=1.0e308, y=2.0, z=0.0)
+  huge.add(@p5.Vector::new(x=1.0e308, y=3.0, z=0.0))
+  assert_true(close(huge.x, 1.0e308))
+  assert_true(close(huge.y, 5.0))
+  huge.sub(@p5.Vector::new(x=-1.0e308, y=0.0, z=0.0))
+  assert_true(close(huge.x, 1.0e308))
+  assert_true(close(huge.y, 5.0))
+  huge.mult(2.0)
+  assert_true(close(huge.x, 1.0e308))
+  assert_true(close(huge.y, 10.0))
+  huge.div(1.0e-308)
+  assert_true(huge.x.is_finite())
+  assert_true(huge.y.is_finite())
+  assert_true(huge.z.is_finite())
+}
+
+///|
+test "vector geometry stays finite for invalid components, huge scales, and invalid angles" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let invalid = @p5.Vector::new(x=1.0, y=2.0, z=3.0)
+  invalid.set(nan, infinity, z=-infinity)
+  assert_eq(invalid.mag(), 0.0)
+  assert_true(invalid.mag_sq().is_finite())
+  assert_true(invalid.heading().is_finite())
+  assert_eq(invalid.angle_between(@p5.Vector::new()), 0.0)
+  let copied = invalid.copy()
+  assert_eq(copied.x, 0.0)
+  assert_eq(copied.y, 0.0)
+  assert_eq(copied.z, 0.0)
+  let values = invalid.array()
+  assert_eq(values[0], 0.0)
+  assert_eq(values[1], 0.0)
+  assert_eq(values[2], 0.0)
+  invalid.rotate(nan)
+  assert_eq(invalid.x, 0.0)
+  assert_eq(invalid.y, 0.0)
+  assert_eq(invalid.z, 0.0)
+
+  let huge = @p5.Vector::new(x=1.0e308, y=1.0e308, z=1.0e308)
+  assert_true(huge.mag().is_finite())
+  assert_true(huge.mag_sq().is_finite())
+  assert_true(huge.dot(huge).is_finite())
+  assert_true(huge.dot(huge) > 0.0)
+  let opposite = @p5.Vector::new(x=-1.0e308, y=-1.0e308, z=-1.0e308)
+  assert_true(huge.dot(opposite).is_finite())
+  assert_true(huge.dot(opposite) < 0.0)
+  assert_true(huge.dist(opposite).is_finite())
+  let angle = huge.angle_between(@p5.Vector::new(x=1.0e308, y=0.0, z=0.0))
+  assert_true(angle.is_finite())
+  assert_true(angle >= 0.0 && angle <= @p5.PI)
+  let cross = huge.cross(@p5.Vector::new(x=1.0e308, y=-1.0e308, z=0.0))
+  assert_true(cross.x.is_finite())
+  assert_true(cross.y.is_finite())
+  assert_true(cross.z.is_finite())
+
+  let extreme = @p5.Vector::new(x=1.5e308, y=1.5e308, z=1.5e308)
+  extreme.normalize()
+  assert_true(extreme.mag().is_finite())
+  assert_true(close(extreme.mag(), 1.0))
+  extreme.set_mag(1.0e308)
+  assert_true(extreme.mag().is_finite())
+  assert_true(extreme.mag() > 0.0)
+  let rotated = @p5.Vector::new(x=1.5e308, y=1.5e308, z=0.0)
+  rotated.rotate(@p5.QUARTER_PI)
+  assert_true(rotated.x.is_finite())
+  assert_true(rotated.y.is_finite())
+  let lerped = @p5.Vector::new(x=1.0e308, y=0.0, z=0.0)
+  lerped.lerp(@p5.Vector::new(x=-1.0e308, y=0.0, z=0.0), 0.5)
+  assert_true(lerped.x.is_finite())
+  assert_true(lerped.y.is_finite())
+  assert_true(lerped.z.is_finite())
+  let limited = @p5.Vector::new(x=1.5e308, y=1.5e308, z=0.0)
+  limited.limit(2.0)
+  assert_true(limited.mag().is_finite())
+  assert_true(close(limited.mag(), 2.0))
+}

@@ -268,6 +268,7 @@ fn path_text(path : Path) -> String {
 
 ///|
 fn color_text(color : Color) -> String {
+  let color = normalize_color(color)
   let channel = fn(value : Double) {
     let int = (clamp01(value) * 255.0).round().to_int()
     int.to_string()
