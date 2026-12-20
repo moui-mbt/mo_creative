@@ -45,6 +45,12 @@ let input = @motion.MotionInput::new(
   policy belongs to the caller.
 - The simulation is deterministic: the same config, body, input sequence, and
   solid predicate produce the same body state.
+- Non-finite config fields fall back to the documented constructor defaults and
+  non-finite body coordinates, velocities, or accumulators reset to `0.0`
+  before simulation. A sweep above 1,024 pixels on one axis in a single tick is
+  rejected fail-closed (velocity and accumulator reset, position unchanged), a
+  hitbox spanning more than 4,096 tiles is treated as blocked, and tile ranges
+  outside `Int32` coordinates report no collision.
 
 `MotionConfig::new` provides named optional tuning parameters:
 `body_width`, `body_height`, `tile_size`, `gravity`, `jump_velocity`,
@@ -53,7 +59,8 @@ let input = @motion.MotionInput::new(
 `variable_jump_gravity_multiplier`.
 
 `camera_clamp_x(target_x, view_width, level_width)` is an optional pure helper
-that clamps a camera's left edge to the level. It is independent of body state.
+that clamps a camera's left edge to the level. It normalizes non-finite
+arguments to `0.0` and is independent of body state.
 
 The motion defaults and semantics were reimplemented from the owner-authorized
 MoEngine platformer demo; see

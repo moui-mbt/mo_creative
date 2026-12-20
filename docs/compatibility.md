@@ -131,6 +131,19 @@ already does. Finite timestamps, rates, clamped speeds, frame scheduling,
 rendering, function names, signatures, `.mbti`, showcase URLs, state keys, and
 the Toy ABI are unchanged; hosts do not need to migrate.
 
+The numeric-input hardening changes only invalid, overflowing, or pathological
+inputs: camera shake, offsets, and parallax offsets stay finite; `Rng::range`
+and `Rng::int_range` stay within finite bounds without `Int32` subtraction
+overflow; non-finite motion configuration falls back to constructor defaults,
+non-finite body state resets to `0.0`, single-axis sweeps above 1,024 pixels
+are rejected fail-closed, hitboxes above 4,096 tiles are treated as blocked,
+out-of-range tile coordinates report no collision, and `camera_clamp_x`
+normalizes non-finite arguments; p5 `Random` and `Noise` return finite output,
+normalize non-finite coordinates, and cap `Noise::detail` octaves at 16.
+Ordinary finite inputs, default motion tuning, Platformer Lab, function names,
+signatures, `.mbti`, showcase URLs, state keys, and the Toy ABI are unchanged;
+hosts do not need to migrate.
+
 `ParticleSystem::particles_copy()` is an additive snapshot accessor.
 `ParticleSystem::particles()` retains its existing internal-array behavior for
 migration and hot-path reading, so no public symbol is removed or renamed and

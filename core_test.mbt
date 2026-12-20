@@ -157,6 +157,54 @@ test "camera shake decays back to zero" {
 }
 
 ///|
+test "camera and parallax ignore non-finite values" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let camera = Camera::new()
+  camera.shake(12.0, 0.4)
+  let baseline_time = camera.time()
+  let baseline_offset = camera.offset()
+  camera.shake(nan, 0.4)
+  camera.shake(12.0, infinity)
+  assert_eq(camera.time(), baseline_time)
+  assert_eq(camera.offset(), baseline_offset)
+
+  camera.update(nan)
+  camera.update(infinity)
+  assert_eq(camera.time(), baseline_time)
+  assert_eq(camera.offset(), baseline_offset)
+
+  camera.update(0.2)
+  let active_time = camera.time()
+  let active_offset = camera.offset()
+  assert_eq(active_time, 0.2)
+  camera.update(nan)
+  camera.update(infinity)
+  assert_eq(camera.time(), active_time)
+  assert_eq(camera.offset(), active_offset)
+  camera.update(1.0e308)
+  let large_time = camera.time()
+  assert_true(large_time.is_finite())
+  camera.update(1.0e308)
+  assert_eq(camera.time(), large_time)
+  let settled_offset = camera.offset()
+  assert_true(settled_offset.x.is_finite())
+  assert_true(settled_offset.y.is_finite())
+
+  let oversized = Camera::new()
+  oversized.shake(1.0e308, 1.0)
+  oversized.update(-1.0e308)
+  assert_eq(oversized.offset(), Vec2::zero())
+
+  assert_eq(parallax_offset(nan, 2.0, 6.0), 0.0)
+  assert_eq(parallax_offset(10.0, infinity, 6.0), 0.0)
+  assert_eq(parallax_offset(10.0, 2.0, nan), 0.0)
+  assert_eq(parallax_offset(10.0, 2.0, infinity), 0.0)
+  assert_eq(parallax_offset(1.0e308, 10.0, 6.0), 0.0)
+  assert_eq(parallax_offset(-10.0, 2.0, 6.0), 4.0)
+}
+
+///|
 test "fixed step clamps host stalls" {
   let step = FixedStep::new(
     steps_per_second=50.0,
@@ -287,6 +335,35 @@ test "rng is deterministic by seed" {
   assert_true(a.unit() != c.unit())
   assert_eq(Rng::new(9).int_range(3, 3), 3)
   assert_eq(Rng::new(9).range(5.0, 1.0), 5.0)
+}
+
+///|
+test "rng guards non-finite bounds and full int32 spans" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let rng = Rng::new(9)
+  assert_eq(rng.range(nan, 1.0), 0.0)
+  assert_eq(rng.range(0.0, infinity), 0.0)
+  assert_eq(rng.range(-1.0e308, 1.0e308), -1.0e308)
+  for _ in 0..<32 {
+    let value = rng.range(-3.0, 5.0)
+    assert_true(value.is_finite())
+    assert_true(value >= -3.0 && value <= 5.0)
+  }
+  let broad = Rng::new(17)
+  let first = broad.int_range(-2147483648, 2147483647)
+  assert_true(first >= -2147483648)
+  assert_true(first < 2147483647)
+  let mut changed = false
+  for _ in 0..<64 {
+    let value = broad.int_range(-2147483648, 2147483647)
+    assert_true(value >= -2147483648)
+    assert_true(value < 2147483647)
+    if value != first {
+      changed = true
+    }
+  }
+  assert_true(changed)
 }
 
 ///|

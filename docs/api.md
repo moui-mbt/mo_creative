@@ -66,7 +66,13 @@ The root public surface is grouped as follows. The exact signatures are in
   `@cmath.hypot` distances and treat zero-radius circles and zero-extent boxes
   as never overlapping.
 - `clamp`, `lerp`, `ease_out_cubic`, `smoothstep`, and `parallax_offset`.
-- `Camera` with deterministic decaying shake and offset updates.
+  `parallax_offset` returns `0.0` for non-finite or overflowing products or
+  non-positive layer widths, while finite negative scrolls keep wrapping into
+  the layer.
+- `Camera` with deterministic decaying shake and offset updates. `shake`
+  ignores non-finite strength or duration, `update` ignores non-finite deltas
+  and sums that would overflow to non-finite time, and `offset` returns zero
+  rather than non-finite offsets.
 
 ### Timing and deterministic state
 
@@ -82,6 +88,11 @@ The root public surface is grouped as follows. The exact signatures are in
   unbounded backlog. Leftover time still drains on later pushes, and a cap
   below one step still retains enough time to advance.
 - `Rng` with deterministic seeded ranges, integer ranges, and chance checks.
+  `range` returns `0.0` for non-finite bounds and the lower bound when the
+  finite width overflows; `int_range` computes spans in `Double` so the full
+  `Int32` interval yields values below `high` instead of overflowing `Int32`
+  subtraction; `chance` compares the deterministic unit sample against the
+  supplied probability.
 - `ParticleSystem` and `ParticleKind::{Dust, Spark, Glow, Debris}`. `NaN`
   updates are ignored, `+Infinity` clears the pool, and non-finite emit
   coordinates, speed, size, or lifetime fall back to finite defaults. Particle
@@ -123,6 +134,17 @@ Platformer Lab, or any other concrete game rules. See
 [`motion/README.mbt.md`](../motion/README.mbt.md) and
 [`moengine-motion.md`](moengine-motion.md) for the contract and provenance.
 
+Invalid numeric inputs are contained before they reach pixel sweeps:
+`MotionConfig::new` and `Motion::step` fall back non-finite tuning values to the
+documented constructor defaults, and `Body::new`/`Motion::step` normalize
+non-finite body coordinates, velocities, and accumulators to `0.0`. A
+single-axis sweep above 1,024 pixels in one tick is rejected fail-closed
+(velocity and accumulator reset, position unchanged), a hitbox spanning more
+than 4,096 tiles is treated as blocked, tile ranges outside `Int32` coordinates
+return no collision, and `camera_clamp_x` normalizes non-finite arguments to
+`0.0`. Default tuning, Platformer Lab, and ordinary finite motion keep their
+previous behavior.
+
 ## p5 drawing layer
 
 Import the layer with an alias such as `@p5`:
@@ -139,7 +161,12 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   parsing, conversion, alpha, and interpolation.
 - **Math:** `degrees`, `radians`, `map`, `lerp`, `constrain`, `norm`, `dist`,
   `dist3`, `mag`, `fract`, `round`, `Random`, `Noise`, `Vector`, and 2D
-  `Matrix` composition/inversion.
+  `Matrix` composition/inversion. `Random::range` returns `0.0` for non-finite
+  bounds and `low` when the finite width overflows; `Random::gaussian` falls
+  back to mean `0`/sd `1` for non-finite arguments and returns finite output;
+  `Noise::detail` caps positive octaves at 16 and ignores non-finite falloff;
+  `Noise::noise` normalizes non-finite coordinates to `0.0` and returns finite
+  output.
 - **Paths:** move/line/quadratic/cubic commands, close, polygons, rectangles,
   rounded rectangles, ellipses, arcs, Bézier curves, and bounds.
 - **Transforms:** `push`/`pop`, `translate`, `rotate`, `scale`, `shear`, and

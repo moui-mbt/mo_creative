@@ -143,6 +143,32 @@ test "gaussian samples are finite and repeat under the same seed" {
 }
 
 ///|
+test "random guards non-finite range and gaussian inputs" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let rng = @p5.Random::new(7.0)
+  assert_eq(rng.range(nan, 10.0), 0.0)
+  assert_eq(rng.range(0.0, infinity), 0.0)
+  assert_eq(rng.range(-1.0e308, 1.0e308), -1.0e308)
+  assert_eq(rng.range(10.0, 10.0), 10.0)
+  for _ in 0..<32 {
+    let value = rng.range(-4.0, 9.0)
+    assert_true(value.is_finite())
+    assert_true(value >= -4.0 && value <= 9.0)
+  }
+  let left = @p5.Random::new(0xCAFE)
+  let right = @p5.Random::new(0xCAFE)
+  for _ in 0..<16 {
+    let sanitized = left.gaussian(mean=nan, sd=infinity)
+    let baseline = right.gaussian()
+    assert_true(close(sanitized, baseline))
+    assert_true(sanitized.is_finite())
+  }
+  let overflow = @p5.Random::new(0xCAFE)
+  assert_true(overflow.gaussian(mean=0.0, sd=1.0e308).is_finite())
+}
+
+///|
 test "perlin noise is seeded, bounded, and responds to detail" {
   let left = @p5.Noise::new(0xB11B)
   let right = @p5.Noise::new(0xB11B)
@@ -167,6 +193,33 @@ test "perlin noise is seeded, bounded, and responds to detail" {
   assert_true(
     (detail.noise(1.2, y=2.3) - base.noise(1.2, y=2.3)).abs() > 1.0e-9,
   )
+}
+
+///|
+test "noise guards non-finite coordinates, falloff, and octave count" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let plain = @p5.Noise::new(0xB11B)
+  let invalid = plain.noise(nan, y=infinity, z=-infinity)
+  let origin = plain.noise(0.0, y=0.0, z=0.0)
+  assert_eq(invalid, origin)
+  assert_true(invalid.is_finite())
+  assert_true(invalid >= 0.0 && invalid <= 1.0)
+
+  let ignored = @p5.Noise::new(0xB11B)
+  ignored.detail(4, falloff=infinity)
+  let baseline = @p5.Noise::new(0xB11B)
+  assert_eq(ignored.noise(1.2, y=2.3), baseline.noise(1.2, y=2.3))
+
+  let capped = @p5.Noise::new(0xB11B)
+  capped.detail(1_000_000)
+  let sixteen = @p5.Noise::new(0xB11B)
+  sixteen.detail(16)
+  assert_eq(capped.noise(1.2, y=2.3), sixteen.noise(1.2, y=2.3))
+
+  let steep = @p5.Noise::new(0xB11B)
+  steep.detail(16, falloff=1.0e308)
+  assert_true(steep.noise(1.2, y=2.3).is_finite())
 }
 
 ///|

@@ -26,6 +26,9 @@ pub fn Camera::shake(
   strength : Double,
   duration_s : Double,
 ) -> Unit {
+  if !strength.is_finite() || !duration_s.is_finite() {
+    return
+  }
   self.shake_strength = strength.max(0.0)
   self.shake_duration = duration_s.max(0.0)
   self.shake_time = self.shake_duration
@@ -34,8 +37,16 @@ pub fn Camera::shake(
 
 ///|
 pub fn Camera::update(self : Camera, delta_s : Double) -> Unit {
-  self.time = self.time + delta_s
-  self.shake_time = self.shake_time - delta_s
+  if !delta_s.is_finite() {
+    return
+  }
+  let next_time = self.time + delta_s
+  let next_shake_time = self.shake_time - delta_s
+  if !next_time.is_finite() || !next_shake_time.is_finite() {
+    return
+  }
+  self.time = next_time
+  self.shake_time = next_shake_time
   if self.shake_time <= 0.0 {
     self.shake_time = 0.0
   }
@@ -43,6 +54,13 @@ pub fn Camera::update(self : Camera, delta_s : Double) -> Unit {
 
 ///|
 pub fn Camera::offset(self : Camera) -> Vec2 {
+  if !self.time.is_finite() ||
+    !self.shake_time.is_finite() ||
+    !self.shake_duration.is_finite() ||
+    !self.shake_strength.is_finite() ||
+    !self.phase.is_finite() {
+    return Vec2::zero()
+  }
   if self.shake_time <= 0.0 || self.shake_duration <= 0.0 {
     return Vec2::zero()
   }
@@ -50,7 +68,11 @@ pub fn Camera::offset(self : Camera) -> Vec2 {
   let strength = self.shake_strength * decay * decay
   let x = @cmath.sin(self.time * 71.0 + self.phase) * strength
   let y = @cmath.cos(self.time * 93.0 + self.phase * 1.7) * strength * 0.7
-  Vec2::new(x, y)
+  if x.is_finite() && y.is_finite() {
+    Vec2::new(x, y)
+  } else {
+    Vec2::zero()
+  }
 }
 
 ///|
@@ -64,12 +86,24 @@ pub fn parallax_offset(
   factor : Double,
   layer_width : Double,
 ) -> Double {
-  if layer_width <= 0.0 {
+  if !scroll.is_finite() ||
+    !factor.is_finite() ||
+    !layer_width.is_finite() ||
+    layer_width <= 0.0 {
     return 0.0
   }
-  let raw = scroll * factor % layer_width
+  let product = scroll * factor
+  if !product.is_finite() {
+    return 0.0
+  }
+  let raw = product % layer_width
   if raw < 0.0 {
-    raw + layer_width
+    let wrapped = raw + layer_width
+    if wrapped.is_finite() {
+      wrapped
+    } else {
+      0.0
+    }
   } else {
     raw
   }

@@ -388,6 +388,31 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Non-finite and overflowing numeric inputs no longer poison camera,
+  deterministic state, motion, or p5 math output. `Camera::shake` ignores
+  non-finite strength or duration, `Camera::update` ignores non-finite deltas
+  and sums that overflow time, `Camera::offset` returns zero for non-finite
+  fields or offsets, and `parallax_offset` returns `0.0` for non-finite
+  arguments, non-positive layer widths, or overflowing products while finite
+  negative scrolls keep wrapping. `Rng::range` returns `0.0` for non-finite
+  bounds and the lower bound when the finite width overflows, and
+  `Rng::int_range` computes spans in `Double` so the full `Int32` interval
+  stays below `high` without overflowing subtraction. `MotionConfig::new` and
+  `Motion::step` fall back non-finite tuning values to constructor defaults,
+  `Body::new` and `Motion::step` normalize non-finite body coordinates,
+  velocities, and accumulators to `0.0`, a single-axis sweep above 1,024
+  pixels in one tick is rejected fail-closed (velocity and accumulator reset,
+  position unchanged), a hitbox spanning more than 4,096 tiles is treated as
+  blocked, tile ranges outside `Int32` coordinates report no collision, and
+  `camera_clamp_x` normalizes non-finite arguments to `0.0`.
+  `p5.Random::range` returns `0.0` for non-finite bounds and `low` when the
+  finite width overflows, `p5.Random::gaussian` falls back to mean `0`/sd `1`
+  for non-finite arguments and returns finite output, `p5.Noise::detail` caps
+  positive octaves at 16 and ignores non-finite falloff, and `p5.Noise::noise`
+  normalizes non-finite coordinates to `0.0` and returns finite output.
+  Native and wasm-gc tests cover every guard. Ordinary finite values, default
+  motion tuning, Platformer Lab, public signatures, `.mbti`, showcase URLs,
+  state keys, and the Toy ABI are unchanged.
 - Non-finite playback clocks no longer poison sketch or player state.
   `Sketch::frame(now_ms)` returns `false` without starting `setup`, drawing, or
   advancing frame/millis/delta state for `NaN` or `±Infinity`, and

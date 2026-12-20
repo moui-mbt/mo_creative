@@ -29,6 +29,14 @@ Mo Creative's own API and style and is limited to generic platformer motion.
   size, 120 Hz motion tuning, 7-tick coyote window, and 7-tick jump buffer as
   constructor defaults.
 
+The port adds fail-closed numeric guards around the ported behavior. Non-finite
+tuning values fall back to the constructor defaults, non-finite body state
+resets to `0.0`, a single-axis sweep above 1,024 pixels in one tick is rejected
+without moving the body, a hitbox spanning more than 4,096 tiles is treated as
+blocked, tile ranges outside `Int32` coordinates report no collision, and
+`camera_clamp_x` normalizes non-finite arguments to `0.0`. Default tuning and
+ordinary finite motion keep the ported behavior unchanged.
+
 The public API uses a generic `solid_at(tile_x, tile_y) -> Bool` predicate. It
 does not include MoEngine's game-specific coins, spikes, goals, rendering,
 input adapters, audio requests, respawning, levels, assets, or packaging.
@@ -38,7 +46,8 @@ input adapters, audio requests, respawning, levels, assets, or packaging.
 The new package is tested independently under native and wasm-gc targets with a
 synthetic tile map. The tests cover settling, jump arcs, coyote jumps, jump
 buffering, fast-wall collision, sub-pixel accumulation, negative-coordinate
-flooring, deterministic replay, and camera clamping.
+flooring, deterministic replay, camera clamping, non-finite config and body
+state, oversized sweeps and hitboxes, and out-of-range tile bounds.
 
 ## Demo wiring
 
