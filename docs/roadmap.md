@@ -527,6 +527,67 @@ MoonBit capabilities. No dates are promised.
   package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
   `README.md` remains untouched.
 
+### P2.12: Visible reduced-motion resume controls
+
+- Moon Runner, Star Merge, Meteor Break, Moon Snake, Platformer Lab, and
+  Typography Playground now expose a visible pause/play control. The five game
+  entries wrap `#game-hint` and a `<button id="motion-toggle"
+  class="motion-toggle" aria-pressed="true" data-motion-toggle>` in a
+  `.hint-row`; the shared runtime's existing `[data-motion-toggle]` click
+  handler switches `播放`/`暂停` and resumes or stops the rAF loop without
+  runtime changes. Typography Playground adds the same button as the first
+  `.controls` child. `aria-describedby` descriptions mention the control, and
+  Moon Runner distinguishes in-game `P`/`Escape` pause from the canvas-loop
+  button. Compact landscape and the mobile/coarse/short-landscape 44×44 rules
+  cover the new button, and the game hints wrap without clipping.
+- Accessibility smoke requires a visible paused control on every entry except
+  Yiren Autochess: `[data-motion-toggle]` on the sketches, demos, Typography,
+  and five games, and `#play-toggle` on Frame Player, Video Player, and Audio
+  Reactive Visualizer. It checks the initial `播放`/`aria-pressed="false"` state,
+  clicks to verify resume (`paused === false`, advancing runtime ticks over
+  300 ms, and video resume where present), then clicks again to verify pause
+  (zero tick delta, static canvas, `播放`/`aria-pressed="false"`, and video
+  paused). The 2026-12-21 run recorded 18–19 resumed ticks per 300 ms across all
+  thirteen entries, zero paused ticks, static paused canvases, Video Player
+  paused/resumed with the control, and axe serious/critical=0. Browser smoke
+  now subtracts vertical padding and border before counting hint lines,
+  reporting Moon Runner and Platformer Lab as two lines and Star Merge, Meteor
+  Break, and Moon Snake as one line at 390 px while Yiren Autochess wraps to
+  two lines. Typography Playground now exposes ten controls and scrolls to
+  1,217 px at 390×844, 1,261 px at 320×667, 1,168 px at 568×320, and 1,001 px
+  at 844×390 (720 px at 1280×720, 701 px at 1280×560) without horizontal
+  overflow. Home readability measured 50 visible targets and zero undersized
+  targets.
+- Refreshed the screenshots affected by the new controls: 44 of the 48 image
+  files changed (14 PNG and 30 WebP; all four Image Playground files stayed
+  unchanged). Current totals: nine poster PNGs 2,469,509 B, nine full-size
+  poster WebPs 330,926 B, 129,764 B for 640w, 227,672 B for 960w, 162,686 B for
+  the 1280×720 DPR1 mixed selection, fifteen README WebPs 908,034 B (86% smaller
+  than 6,274,645 B PNG), `showcase.webp` 455,812 B (down from 2,897,651 B PNG),
+  and `_site` 5,148,777 B across 135 files. The +9,147 B over the 5,139,630 B
+  restart-controls build is 7,539 B of toggle markup/styles staged into five
+  game HTML files (299–321 B each), five game stylesheets (1,152 B each), and
+  Typography Playground HTML (262 B), plus 1,608 B for refreshed poster assets;
+  the 88,542 B mobile home shell across 3 requests and 45,076 B showcase
+  document stay unchanged.
+- All fourteen Toys repackaged reproducibly; ZIPs span 30,115–218,550 B. Six
+  ZIPs changed with the visible controls: Moon Runner 41,882 B (`29789c22…`),
+  Star Merge 35,328 B (`e27eaca4…`), Meteor Break 36,556 B (`f79eb8be…`), Moon
+  Snake 35,357 B (`2fe0334a…`), Platformer Lab 37,441 B (`b13730e3…`), and
+  Typography Playground 44,679 B (`5bb2249d…`); the other eight are unchanged:
+  Yiren Autochess 76,307 B (`a794b3c7…`), Generative Orbit 33,179 B
+  (`1e9f599b…`), Particle Type 33,478 B (`98538e22…`), P5 Playground 46,132 B
+  (`da993afe…`), Host Frame Player 30,115 B (`a3a01e2e…`), Video Player 67,631 B
+  (`4cb758be…`), Image Playground 57,962 B (`49d71b1c…`), and Audio Reactive
+  Visualizer 218,550 B (`6ad602c1…`).
+- Browser smoke (14 entries, coarse-pointer loop, real Bilibili Typography
+  host), accessibility smoke (axe serious/critical=0 across home and 14
+  entries), performance smoke (14 entries, local averages 59.31–60 fps), link
+  smoke (15 pages, 14 local links, 15 GitHub README pictures, 15 Mooncakes
+  images, 27 poster candidates), `package-all-toys.mjs`, `moon fmt --check`,
+  and `moon check` pass. No MoonBit package symbol, `.mbti`, showcase URL,
+  state key, or Toy ABI changed; root `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2

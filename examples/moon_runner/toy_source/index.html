@@ -41,13 +41,24 @@
         </div>
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
-      <p id="game-hint" class="hint">
-        单指跑酷 · 点击/空格跳跃 · 长按或再次点击冲刺 · P 暂停 · R 重开
-      </p>
+      <div class="hint-row">
+        <p id="game-hint" class="hint">
+          单指跑酷 · 点击/空格跳跃 · 长按或再次点击冲刺 · P 暂停 · R 重开
+        </p>
+        <button
+          id="motion-toggle"
+          class="motion-toggle"
+          type="button"
+          aria-pressed="true"
+          data-motion-toggle
+        >
+          暂停
+        </button>
+      </div>
       <p id="game-description" class="sr-only">
         Canvas 画面显示月面跑酷中的角色、晶体、岩石与无人机，分数和状态也绘制在
-        画面内。键盘路径：空格或上方向键跳跃，D、Shift 或下方向键冲刺，P 或
-        Escape 暂停，R 重开。
+        画面内。键盘路径：空格或上方向键跳跃，D、Shift 或下方向键冲刺，R 重开；
+        P 或 Escape 是游戏内暂停，页面下方的暂停/播放按钮控制画面循环。
       </p>
     </main>
     <footer class="page-footer">

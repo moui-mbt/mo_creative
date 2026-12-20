@@ -41,12 +41,23 @@
         </div>
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
-      <p id="game-hint" class="hint">
-        拖动 / A D 移动挡板 · 点击 / Space 发球 · R 重开
-      </p>
+      <div class="hint-row">
+        <p id="game-hint" class="hint">
+          拖动 / A D 移动挡板 · 点击 / Space 发球 · R 重开
+        </p>
+        <button
+          id="motion-toggle"
+          class="motion-toggle"
+          type="button"
+          aria-pressed="true"
+          data-motion-toggle
+        >
+          暂停
+        </button>
+      </div>
       <p id="game-description" class="sr-only">
         Canvas 画面显示挡板、陨石、砖块、生命与波次，状态仅以像素和颜色绘制。
-        键盘路径：A、D 或左右方向键移动挡板，空格发球，R 重开。
+        键盘路径：A、D 或左右方向键移动挡板，空格发球，R 重开；下方暂停/播放按钮控制画面循环。
       </p>
     </main>
     <footer class="page-footer">

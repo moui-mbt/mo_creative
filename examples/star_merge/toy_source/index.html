@@ -41,12 +41,23 @@
         </div>
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
-      <p id="game-hint" class="hint">
-        方向键 / WASD · 手机滑动 · R 重开 · 合并相同星核
-      </p>
+      <div class="hint-row">
+        <p id="game-hint" class="hint">
+          方向键 / WASD · 手机滑动 · R 重开 · 合并相同星核
+        </p>
+        <button
+          id="motion-toggle"
+          class="motion-toggle"
+          type="button"
+          aria-pressed="true"
+          data-motion-toggle
+        >
+          暂停
+        </button>
+      </div>
       <p id="game-description" class="sr-only">
         Canvas 画面显示 4×4 星核网格、分数和合并反馈，棋盘内容仅以像素绘制。
-        键盘路径：方向键或 WASD 推动星核，R 重开。
+        键盘路径：方向键或 WASD 推动星核，R 重开；下方暂停/播放按钮控制画面循环。
       </p>
     </main>
     <footer class="page-footer">
