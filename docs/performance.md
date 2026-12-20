@@ -152,10 +152,11 @@ of the performance gate.
 
 `scripts/browser-smoke.mjs` now dispatches `pagehide` after each entry's normal
 checks and asserts that `window.__moCreativeRuntimeTickCount` does not advance
-for 250 ms. In the local reference run, all thirteen entries reported identical
-counts before and after `pagehide`. The shared
-`examples/browser_canvas/runtime.js` is 889 lines and is staged into every Toy
-zip; the five game `toy.js` files total 5 lines, down from 2,965 lines, because
+for 250 ms. In the local reference run, all thirteen entries staged at that time
+reported identical counts before and after `pagehide`; current `main` applies
+the same check to all fourteen entries. The shared
+`examples/browser_canvas/runtime.js` is 1,502 lines and is staged into every Toy
+zip; the six game `toy.js` files total 6 lines, down from 2,965 lines, because
 Canvas hosting and input semantics no longer live in game JavaScript.
 
 ### Reference baseline

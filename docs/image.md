@@ -85,27 +85,28 @@ The image playground uses the same staged chunk ABI as the frame and video
 players:
 
 ```text
-toy_frame_begin(width, height)
-toy_frame_chunk(offset, w0, w1, w2, w3, w4, w5, w6, w7)
-toy_frame_end()
-toy_last_frame_ok()
-toy_last_frame_error()
+runtime_frame_begin(width, height)
+runtime_frame_chunk(offset, w0, w1, w2, w3, w4, w5, w6, w7)
+runtime_frame_end()
+runtime_last_frame_ok()
+runtime_last_frame_error()
 
-toy_set_filter(kind, strength)
-toy_reset_filter()
-toy_filter_kind()
-toy_filter_strength()
-toy_frame_count()
-toy_image_width()
-toy_image_height()
-toy_has_image()
+runtime_set_filter(kind, strength)
+runtime_reset_filter()
+runtime_last_filter_ok()
+runtime_filter_kind()
+runtime_filter_strength()
+runtime_frame_count()
+runtime_image_width()
+runtime_image_height()
+runtime_has_image()
 ```
 
 Each chunk carries 32 RGBA bytes as eight little-endian 32-bit words. The
 offset is the byte offset in the staging buffer; a final partial chunk may
-leave unused bytes, which the wasm bridge ignores. `toy_frame_end` validates the
-buffer through `p5.Image::from_rgba`; invalid dimensions or lengths leave the
-previous image intact and return an error code to the host.
+leave unused bytes, which the wasm bridge ignores. `runtime_frame_end`
+validates the buffer through `p5.Image::from_rgba`; invalid dimensions or lengths
+leave the previous image intact and return an error code to the host.
 
 ## MoonBit `Image` API
 

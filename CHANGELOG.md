@@ -388,6 +388,16 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Documentation now matches the current host ABI and staged showcase.
+  `docs/image.md` and `examples/frame_player/README.md` use the live
+  `runtime_frame_*` and `runtime_filter_*` export names instead of stale `toy_*`
+  names, and the image ABI list includes `runtime_last_filter_ok`; the frame
+  player README now names `runtime_frame_begin` / `runtime_frame_chunk` /
+  `runtime_frame_end`. `docs/performance.md` distinguishes the thirteen entries
+  staged at the 2026-12-15 reference run from current fourteen-entry coverage,
+  records the current 1,502-line shared `runtime.js`, and updates the game
+  `toy.js` count to six files totaling 6 lines. No MoonBit package symbol,
+  signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Video Player now suspends browser video playback in background tabs and
   unload/bfcache transitions, and resumes cleanly when visible again.
   `visibilitychange` hidden and `pagehide` pause an actively playing `<video>`,
