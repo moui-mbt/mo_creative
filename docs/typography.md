@@ -91,7 +91,8 @@ pub(all) struct TextMetrics {
 
 `TextMetrics::new(width, height, ascent, descent, line_gap~)` validates no
 fonts on its own: callers provide the values, and layout sanitizes non-finite
-or negative values with deterministic fallbacks.
+or negative values with deterministic fallbacks, saturating fallback products
+at the largest finite `Double`.
 
 ## Measuring through a Sketch
 
@@ -112,7 +113,12 @@ let gap = sketch.text_line_gap()
 `measure_text` returns width plus the current font-wide metrics. `text_width`
 is the width-only shorthand. The browser surface supplies real Canvas2D
 measurements; `Recorder` and `NullSurface` use the deterministic fallback
-described below.
+described below. `Sketch::text_size` ignores non-finite sizes and saturates its
+derived leading, `text_leading` ignores non-finite values, `text_font` accepts
+only a finite positive size, and
+`text_letter_spacing` maps invalid spacing to `0.0`. `Sketch::text_height`
+uses a positive finite `leading`, a positive finite measured `height`, or a
+saturated `1.2 * size` fallback.
 
 ## Layout API
 
@@ -153,7 +159,8 @@ supports top, center, bottom, and baseline.
 
 1. positive finite `font.leading`;
 2. positive finite `metrics.height`;
-3. `font.size * 1.2`, with a `14 px` base if the size is invalid.
+3. `font.size * 1.2`, saturated to a finite bound, with a `14 px` base if the
+   size is invalid.
 
 The browser `text_metrics` path reports ascent/descent/line gap, so its default
 metrics height is normally `1.2 * size`.
@@ -172,7 +179,19 @@ metrics height is normally `1.2 * size`.
 - A non-positive or non-finite `max_width` disables wrapping.
 - A non-positive or non-finite `max_height` disables truncation. Otherwise
   complete lines that do not fit are removed and `truncated` becomes true.
+- For finite positive `max_height`, the retained line count is
+  `floor(max_height / line_height)` clamped to `[1, raw_line_count]`. A
+  non-finite quotient (for example from tiny positive leading or huge
+  `max_height`) or a quotient reaching the raw line count retains every line;
+  `truncated` is true only when fewer lines are retained.
 - `max_height` always keeps at least one line when the input has content.
+
+When supplied metrics are invalid or non-positive, layout substitutes
+overflow-safe `1.2 * size` height, `0.8 * size` ascent, `0.2 * size` descent,
+and `0.0` line gap, saturating products at the largest finite `Double`. Huge
+finite `leading` values are honored as line height, but the returned
+`TextLayout.height` saturates instead of overflowing when multiplied by the
+retained line count.
 
 The measurer is called with the candidate strings that will be drawn; a host
 that uses `measureText` therefore gets width decisions for the same font stack
@@ -225,6 +244,11 @@ See [`performance.md`](performance.md#opt-in-text-layout-measurement).
 - positive letter spacing adds `spacing` between adjacent characters;
 - ascent is `0.8 * size`, descent is `0.2 * size`;
 - line gap and metrics height are `0.2 * size` and `1.2 * size`.
+
+Fallback products saturate at the largest finite `Double`; non-finite letter
+spacing is treated as `0.0`, non-finite font sizes fall back to `14 px`, and
+negative finite sizes clamp to `0.0`. The fallback stays finite for huge finite
+sizes instead of producing `Infinity`.
 
 This fallback exists for native tests, headless recording, and hosts with no
 font backend. It is **not actual font measurement**, does not match browser

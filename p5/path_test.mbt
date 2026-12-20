@@ -10,6 +10,42 @@ fn close_bounds(
 }
 
 ///|
+fn command_is_finite(command : @p5.PathCmd) -> Bool {
+  match command {
+    @p5.MoveTo(x, y) => x.is_finite() && y.is_finite()
+    @p5.LineTo(x, y) => x.is_finite() && y.is_finite()
+    @p5.QuadTo(cx, cy, x, y) =>
+      cx.is_finite() && cy.is_finite() && x.is_finite() && y.is_finite()
+    @p5.CubicTo(c1x, c1y, c2x, c2y, x, y) =>
+      c1x.is_finite() &&
+      c1y.is_finite() &&
+      c2x.is_finite() &&
+      c2y.is_finite() &&
+      x.is_finite() &&
+      y.is_finite()
+    @p5.Close => true
+  }
+}
+
+///|
+fn path_is_finite(path : @p5.Path) -> Bool {
+  for command in path.commands() {
+    if !command_is_finite(command) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn bounds_are_finite(bounds : (Double, Double, Double, Double)) -> Bool {
+  bounds.0.is_finite() &&
+  bounds.1.is_finite() &&
+  bounds.2.is_finite() &&
+  bounds.3.is_finite()
+}
+
+///|
 test "path builders emit the expected drawing commands" {
   let path = @p5.Path::new()
   assert_true(path.is_empty_path())
@@ -113,4 +149,87 @@ test "bezier helper starts at the first point and ends at the fourth" {
   assert_eq(commands.length(), 2)
   assert_true(commands[0] == @p5.MoveTo(1.0, 2.0))
   assert_true(commands[1] == @p5.CubicTo(3.0, 4.0, 5.0, 6.0, 7.0, 8.0))
+}
+
+///|
+test "path builders sanitize non-finite coordinates" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let path = @p5.Path::new()
+  path.move_to(nan, infinity)
+  path.line_to(-infinity, nan)
+  path.quad_to(infinity, nan, -infinity, infinity)
+  path.cubic_to(nan, infinity, -infinity, nan, nan, infinity)
+  path.rect_at(nan, infinity, -infinity, nan)
+  path.ellipse_at(infinity, nan, -infinity, infinity)
+  path.rounded_rect_at(
+    nan,
+    infinity,
+    -infinity,
+    nan,
+    infinity,
+    nan,
+    -infinity,
+    infinity,
+  )
+  path.arc_at(nan, infinity, -infinity, nan, infinity, nan, @p5.ArcMode::Pie)
+  path.bezier_at(nan, infinity, -infinity, nan, nan, infinity, -infinity, nan)
+  path.polygon([(nan, infinity), (-infinity, nan), (infinity, -infinity)])
+  assert_true(path_is_finite(path))
+  assert_true(bounds_are_finite(path.bounds()))
+}
+
+///|
+test "path bounds sanitize raw non-finite commands and saturate overflow" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  let raw = @p5.Path::new()
+  raw.commands().push(@p5.MoveTo(infinity, nan))
+  raw
+  .commands()
+  .push(@p5.CubicTo(nan, infinity, -infinity, nan, infinity, -infinity))
+  assert_true(bounds_are_finite(raw.bounds()))
+  assert_true(close_bounds(raw.bounds(), (0.0, 0.0, 0.0, 0.0)))
+  let diagonal = @p5.Path::new()
+  diagonal.move_to(-max, -max)
+  diagonal.line_to(max, max)
+  let (x, y, width, height) = diagonal.bounds()
+  assert_eq(x, -max)
+  assert_eq(y, -max)
+  assert_true(width.is_finite())
+  assert_true(height.is_finite())
+  assert_eq(width, max)
+  assert_eq(height, max)
+}
+
+///|
+test "path builders saturate derived coordinates and extreme arcs" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  let rect = @p5.Path::new()
+  rect.rect_at(max, max, max, max)
+  assert_true(path_is_finite(rect))
+  assert_true(bounds_are_finite(rect.bounds()))
+  let ellipse = @p5.Path::new()
+  ellipse.ellipse_at(max, max, max, max)
+  assert_true(path_is_finite(ellipse))
+  assert_true(bounds_are_finite(ellipse.bounds()))
+  let rounded = @p5.Path::new()
+  rounded.rounded_rect_at(max, max, max, max, max, max, max, max)
+  assert_true(path_is_finite(rounded))
+  assert_true(bounds_are_finite(rounded.bounds()))
+  let arc = @p5.Path::new()
+  arc.arc_at(max, max, max, max, nan, infinity, @p5.ArcMode::Pie)
+  assert_true(path_is_finite(arc))
+  assert_true(bounds_are_finite(arc.bounds()))
+  let extreme_delta = @p5.Path::new()
+  extreme_delta.arc_at(10.0, 20.0, 30.0, 40.0, -max, max, @p5.ArcMode::Open)
+  assert_true(path_is_finite(extreme_delta))
+  assert_eq(extreme_delta.commands().length(), 5)
+  let zero_angle = @p5.Path::new()
+  zero_angle.arc_at(10.0, 20.0, 30.0, 40.0, nan, nan, @p5.ArcMode::Chord)
+  assert_true(path_is_finite(zero_angle))
+  assert_eq(zero_angle.commands().length(), 6)
 }

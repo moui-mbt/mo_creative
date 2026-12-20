@@ -5,9 +5,11 @@
 
 ///|
 pub fn Sketch::text_size(self : Sketch, size : Double) -> Unit {
-  self.style = {
-    ..self.style,
-    text_font: { ..self.style.text_font, size, leading: size * 1.2, },
+  if size.is_finite() {
+    self.style = {
+      ..self.style,
+      text_font: { ..self.style.text_font, size, leading: safe_mul(size, 1.2), },
+    }
   }
 }
 
@@ -22,7 +24,11 @@ pub fn Sketch::text_font(
   family : String,
   size~ : Double = -1.0,
 ) -> Unit {
-  let size = if size > 0.0 { size } else { self.style.text_font.size }
+  let size = if size.is_finite() && size > 0.0 {
+    size
+  } else {
+    self.style.text_font.size
+  }
   self.style = {
     ..self.style,
     text_font: {
@@ -50,9 +56,11 @@ pub fn Sketch::text_style(self : Sketch, style : TextStyle) -> Unit {
 
 ///|
 pub fn Sketch::text_leading(self : Sketch, leading : Double) -> Unit {
-  self.style = {
-    ..self.style,
-    text_font: { ..self.style.text_font, leading, },
+  if leading.is_finite() {
+    self.style = {
+      ..self.style,
+      text_font: { ..self.style.text_font, leading, },
+    }
   }
 }
 
@@ -64,7 +72,7 @@ pub fn Sketch::get_text_leading(self : Sketch) -> Double {
 ///|
 /// Sets extra advance between adjacent glyphs for text measurement and drawing.
 pub fn Sketch::text_letter_spacing(self : Sketch, spacing : Double) -> Unit {
-  let spacing = if spacing.is_nan() || spacing.is_inf() { 0.0 } else { spacing }
+  let spacing = if spacing.is_finite() { spacing } else { 0.0 }
   self.style = {
     ..self.style,
     text_font: { ..self.style.text_font, letter_spacing: spacing, },
@@ -98,8 +106,18 @@ pub fn[T : ImageSource] Sketch::image(
   tint~ : Color? = None,
 ) -> Unit {
   let (source_width, source_height) = source.image_size()
-  let width = if width >= 0.0 { width } else { source_width }
-  let height = if height >= 0.0 { height } else { source_height }
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let width = if width.is_finite() && width >= 0.0 {
+    width
+  } else {
+    source_width
+  }
+  let height = if height.is_finite() && height >= 0.0 {
+    height
+  } else {
+    source_height
+  }
   let tint = match tint {
     Some(_) => normalize_tint(tint)
     None => self.style.tint
@@ -183,23 +201,26 @@ pub fn Sketch::text(
   if layout.lines.is_empty() {
     return
   }
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
   let top = match self.style.text_align_v {
     Top => y
-    VCenter => y - layout.height / 2.0
-    Bottom => y - layout.height
-    Baseline => y - layout.metrics.ascent
+    VCenter => safe_sub(y, safe_mul(layout.height, 0.5))
+    Bottom => safe_sub(y, layout.height)
+    Baseline => safe_sub(y, layout.metrics.ascent)
   }
   for index, line in layout.lines {
     if line.text == "" {
       continue
     }
-    let baseline = top +
-      layout.line_height * index.to_double() +
-      layout.metrics.ascent
+    let baseline = safe_add(
+      safe_add(top, safe_mul(layout.line_height, index.to_double())),
+      layout.metrics.ascent,
+    )
     self.surface.set_transform(self.style.matrix)
     self.surface.fill_text(
       line.text,
-      x + line.x,
+      safe_add(x, line.x),
       baseline,
       color,
       stroke,
@@ -239,13 +260,13 @@ pub fn Sketch::text_metrics(self : Sketch) -> TextMetrics {
 ///|
 pub fn Sketch::text_height(self : Sketch) -> Double {
   let metrics = self.surface.text_metrics(self.style.text_font)
-  let leading = self.style.text_font.leading
-  if leading > 0.0 && !leading.is_nan() && !leading.is_inf() {
+  let leading = finite_or_zero(self.style.text_font.leading)
+  if leading > 0.0 {
     leading
-  } else if metrics.height > 0.0 {
+  } else if metrics.height.is_finite() && metrics.height > 0.0 {
     metrics.height
   } else {
-    self.style.text_font.size.max(0.0) * 1.2
+    saturate_finite(finite_or_zero(self.style.text_font.size).max(0.0) * 1.2)
   }
 }
 
@@ -349,7 +370,7 @@ pub fn Sketch::random(self : Sketch) -> Double {
 
 ///|
 pub fn Sketch::random_max(self : Sketch, maximum : Double) -> Double {
-  self.rng.next() * maximum
+  finite_or(self.rng.next() * finite_or_zero(maximum), 0.0)
 }
 
 ///|
@@ -439,6 +460,8 @@ pub fn Sketch::set_mouse_position(
   x : Double,
   y : Double,
 ) -> Unit {
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
   self.mouse_x = x
   self.mouse_y = y
   self.pmouse_x = x
@@ -564,12 +587,14 @@ pub fn Sketch::pointer_down(
   y : Double,
   button~ : Int32 = 0,
 ) -> Unit {
-  let previous_x = self.mouse_x
-  let previous_y = self.mouse_y
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let previous_x = finite_or_zero(self.mouse_x)
+  let previous_y = finite_or_zero(self.mouse_y)
   self.mouse_x = x
   self.mouse_y = y
-  self.moved_x = x - previous_x
-  self.moved_y = y - previous_y
+  self.moved_x = safe_sub(x, previous_x)
+  self.moved_y = safe_sub(y, previous_y)
   self.mouse_is_pressed = true
   self.mouse_button = button
   (self.callbacks.mouse_pressed)(self)
@@ -578,12 +603,14 @@ pub fn Sketch::pointer_down(
 
 ///|
 pub fn Sketch::pointer_move(self : Sketch, x : Double, y : Double) -> Unit {
-  let previous_x = self.mouse_x
-  let previous_y = self.mouse_y
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let previous_x = finite_or_zero(self.mouse_x)
+  let previous_y = finite_or_zero(self.mouse_y)
   self.mouse_x = x
   self.mouse_y = y
-  self.moved_x = x - previous_x
-  self.moved_y = y - previous_y
+  self.moved_x = safe_sub(x, previous_x)
+  self.moved_y = safe_sub(y, previous_y)
   if self.mouse_is_pressed {
     (self.callbacks.mouse_dragged)(self)
   } else {
@@ -594,12 +621,14 @@ pub fn Sketch::pointer_move(self : Sketch, x : Double, y : Double) -> Unit {
 
 ///|
 pub fn Sketch::pointer_up(self : Sketch, x : Double, y : Double) -> Unit {
-  let previous_x = self.mouse_x
-  let previous_y = self.mouse_y
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let previous_x = finite_or_zero(self.mouse_x)
+  let previous_y = finite_or_zero(self.mouse_y)
   self.mouse_x = x
   self.mouse_y = y
-  self.moved_x = x - previous_x
-  self.moved_y = y - previous_y
+  self.moved_x = safe_sub(x, previous_x)
+  self.moved_y = safe_sub(y, previous_y)
   self.mouse_is_pressed = false
   (self.callbacks.mouse_released)(self)
   self.request_redraw()
@@ -607,8 +636,8 @@ pub fn Sketch::pointer_up(self : Sketch, x : Double, y : Double) -> Unit {
 
 ///|
 pub fn Sketch::pointer_clicked(self : Sketch, x : Double, y : Double) -> Unit {
-  self.mouse_x = x
-  self.mouse_y = y
+  self.mouse_x = finite_or_zero(x)
+  self.mouse_y = finite_or_zero(y)
   (self.callbacks.mouse_clicked)(self)
   self.request_redraw()
 }
@@ -619,15 +648,15 @@ pub fn Sketch::pointer_double_clicked(
   x : Double,
   y : Double,
 ) -> Unit {
-  self.mouse_x = x
-  self.mouse_y = y
+  self.mouse_x = finite_or_zero(x)
+  self.mouse_y = finite_or_zero(y)
   (self.callbacks.double_clicked)(self)
   self.request_redraw()
 }
 
 ///|
 pub fn Sketch::pointer_wheel(self : Sketch, delta : Double) -> Unit {
-  (self.callbacks.mouse_wheel)(self, delta)
+  (self.callbacks.mouse_wheel)(self, finite_or_zero(delta))
   self.request_redraw()
 }
 

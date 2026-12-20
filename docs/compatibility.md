@@ -161,6 +161,34 @@ state keys, and the Toy ABI are unchanged, and hosts do not need to migrate.
 Overflow-safe vector magnitude, distance, and angle calculations can differ
 from direct squared forms by floating-point rounding in the last bits.
 
+The p5 geometry, text, and recorder hardening changes only invalid,
+overflowing, or pathological inputs. `dist3` uses overflow-safe hypot math,
+and `round` returns the finite input unchanged when its decimal factor, scaled
+value, rounded value, or quotient is non-finite or overflows, while non-finite
+inputs keep their prior non-finite result. Path command builders sanitize
+`NaN`/infinite coordinates to `0.0`; derived rectangle, ellipse, rounded
+rectangle, arc, curve, and spline coordinates saturate at finite bounds; an arc
+angle delta that is non-finite or overflows falls back to `TAU`; and
+`Path::bounds` sanitizes raw command coordinates while saturating width and
+height. `Recorder` sanitizes `set_transform` matrices, formats non-finite
+numbers as `0`, and saturates fallback font metrics and equal-advance text
+widths; text layout saturates fallback metrics and total height and retains
+all lines when `max_height / line_height` is non-finite or exceeds the line
+count. `Sketch` keeps canvas, style, geometry, image/text anchors, pointers,
+touches, and wheel deltas finite: non-finite canvas axes are unchanged on
+resize, non-finite stroke weight and spline tightness setters retain previous
+state, `text_size`/`text_leading` ignore non-finite values, `text_size`
+saturates its derived leading, `text_font` only accepts finite positive sizes,
+`text_height` and `random_max` return finite fallbacks, non-finite or negative
+image sizes fall back to source dimensions, and non-finite coordinates sanitize
+to `0.0`. Scoped
+`Sketch::clip` now records the active transform before the clip path, matching
+`clip_path_begin`. Native and wasm-gc `p5` tests cover these guards (110 tests
+per target, 13 new regression cases). Ordinary finite inputs keep their
+semantics (overflow-safe distance paths may round differently in the last
+bits); no public symbol, signature, `.mbti`, showcase URL, state key, or Toy
+ABI changed, and hosts do not need to migrate.
+
 Toy packaging now fixes every zip entry timestamp at `1980-01-01 00:00:00` and
 compares decompressed zip bytes with the staged files, so rebuilding unchanged
 sources reproduces identical zip bytes, package reports, SHA-256 values, and

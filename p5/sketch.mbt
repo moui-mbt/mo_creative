@@ -114,8 +114,8 @@ pub fn Sketch::new(
   height : Double,
 ) -> Sketch {
   {
-    width,
-    height,
+    width: finite_or_zero(width),
+    height: finite_or_zero(height),
     frame_count: 0,
     delta_time: 0.0,
     elapsed_ms: 0.0,
@@ -301,8 +301,12 @@ pub fn Sketch::resize_canvas(
   width : Double,
   height : Double,
 ) -> Unit {
-  self.width = width
-  self.height = height
+  if width.is_finite() {
+    self.width = width
+  }
+  if height.is_finite() {
+    self.height = height
+  }
 }
 
 // ==== style state ====
@@ -354,7 +358,9 @@ pub fn Sketch::get_tint(self : Sketch) -> Color? {
 
 ///|
 pub fn Sketch::stroke_weight(self : Sketch, weight : Double) -> Unit {
-  self.style = { ..self.style, stroke_weight: weight.max(0.0), }
+  if weight.is_finite() {
+    self.style = { ..self.style, stroke_weight: weight.max(0.0), }
+  }
 }
 
 ///|
@@ -377,14 +383,25 @@ pub fn[C : ColorArg] Sketch::background(self : Sketch, color : C) -> Unit {
     self.canvas_epoch = self.canvas_epoch + 1
   }
   self.surface.set_transform(Matrix::identity())
-  self.surface.fill_rect(0.0, 0.0, self.width, self.height, resolved)
+  self.surface.fill_rect(
+    0.0,
+    0.0,
+    finite_or_zero(self.width),
+    finite_or_zero(self.height),
+    resolved,
+  )
 }
 
 ///|
 pub fn Sketch::clear(self : Sketch) -> Unit {
   self.canvas_epoch = self.canvas_epoch + 1
   self.surface.set_transform(Matrix::identity())
-  self.surface.clear_rect(0.0, 0.0, self.width, self.height)
+  self.surface.clear_rect(
+    0.0,
+    0.0,
+    finite_or_zero(self.width),
+    finite_or_zero(self.height),
+  )
 }
 
 ///|
@@ -679,11 +696,27 @@ fn Sketch::rect_frame(
   width : Double,
   height : Double,
 ) -> (Double, Double, Double, Double) {
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let width = finite_or_zero(width)
+  let height = finite_or_zero(height)
   match self.style.rect_mode {
     Corner => (x, y, width, height)
-    Corners => (x, y, width - x, height - y)
-    Center => (x - width / 2.0, y - height / 2.0, width, height)
-    Radius => (x - width, y - height, width * 2.0, height * 2.0)
+    Corners => (x, y, safe_sub(width, x), safe_sub(height, y))
+    Center =>
+      (
+        safe_sub(x, safe_mul(width, 0.5)),
+        safe_sub(y, safe_mul(height, 0.5)),
+        width,
+        height,
+      )
+    Radius =>
+      (
+        safe_sub(x, width),
+        safe_sub(y, height),
+        safe_mul(width, 2.0),
+        safe_mul(height, 2.0),
+      )
   }
 }
 
@@ -700,6 +733,10 @@ pub fn Sketch::rect(
   bl~ : Double = 0.0,
 ) -> Unit {
   let (x, y, width, height) = self.rect_frame(x, y, width, height)
+  let tl = finite_or_zero(tl)
+  let tr = finite_or_zero(tr)
+  let br = finite_or_zero(br)
+  let bl = finite_or_zero(bl)
   // Uniform positive corner radius is exactly MoUI's rounded-rect primitive:
   // SDF quads on the web backend and Skia rounded rects natively, instead of a
   // tessellated path. Circles/pills land here.
@@ -769,16 +806,34 @@ fn Sketch::ellipse_frame(
   width : Double,
   height : Double,
 ) -> (Double, Double, Double, Double) {
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let width = finite_or_zero(width)
+  let height = finite_or_zero(height)
   match self.style.ellipse_mode {
-    Corner => (x + width / 2.0, y + height / 2.0, width / 2.0, height / 2.0)
-    Corners =>
+    Corner => {
+      let half_width = safe_mul(width, 0.5)
+      let half_height = safe_mul(height, 0.5)
       (
-        (x + width) / 2.0,
-        (y + height) / 2.0,
-        (width - x).abs() / 2.0,
-        (height - y).abs() / 2.0,
+        safe_add(x, half_width),
+        safe_add(y, half_height),
+        half_width,
+        half_height,
       )
-    Center => (x, y, width / 2.0, height / 2.0)
+    }
+    Corners => {
+      let half_x = safe_mul(x, 0.5)
+      let half_width = safe_mul(width, 0.5)
+      let half_y = safe_mul(y, 0.5)
+      let half_height = safe_mul(height, 0.5)
+      (
+        safe_add(half_x, half_width),
+        safe_add(half_y, half_height),
+        safe_sub(half_width, half_x).abs(),
+        safe_sub(half_height, half_y).abs(),
+      )
+    }
+    Center => (x, y, safe_mul(width, 0.5), safe_mul(height, 0.5))
     Radius => (x, y, width, height)
   }
 }
@@ -794,8 +849,14 @@ pub fn Sketch::ellipse(
   let (cx, cy, rx, ry) = self.ellipse_frame(x, y, width, height)
   // A true circle is the uniform-radius rounded-rect primitive; only real
   // ellipses need the path route.
-  if rx > 0.0 && (rx - ry).abs() <= 1.0e-9 {
-    self.draw_rounded_rect(cx - rx, cy - ry, rx * 2.0, ry * 2.0, rx)
+  if rx > 0.0 && safe_sub(rx, ry).abs() <= 1.0e-9 {
+    self.draw_rounded_rect(
+      safe_sub(cx, rx),
+      safe_sub(cy, ry),
+      safe_mul(rx, 2.0),
+      safe_mul(ry, 2.0),
+      rx,
+    )
     return
   }
   let path = Path::new()
@@ -900,13 +961,13 @@ pub fn Sketch::curve(
   y4 : Double,
 ) -> Unit {
   let path = Path::new()
-  let scale = (1.0 - self.style.spline_tightness) / 6.0
+  let scale = safe_sub(1.0, self.style.spline_tightness) / 6.0
   path.move_to(x2, y2)
   path.cubic_to(
-    x2 + (x3 - x1) * scale,
-    y2 + (y3 - y1) * scale,
-    x3 + (x2 - x4) * scale,
-    y3 + (y2 - y4) * scale,
+    safe_add(x2, safe_mul(safe_sub(x3, x1), scale)),
+    safe_add(y2, safe_mul(safe_sub(y3, y1), scale)),
+    safe_add(x3, safe_mul(safe_sub(x2, x4), scale)),
+    safe_add(y3, safe_mul(safe_sub(y2, y4), scale)),
     x3,
     y3,
   )
@@ -964,17 +1025,17 @@ fn Sketch::flush_spline(self : Sketch) -> Unit {
         if self.next_vertex_moves || path.is_empty_path() {
           path.move_to(points[1].0, points[1].1)
         }
-        let scale = (1.0 - self.style.spline_tightness) / 6.0
+        let scale = safe_sub(1.0, self.style.spline_tightness) / 6.0
         for index in 1..<(count - 2) {
           let p0 = points[index - 1]
           let p1 = points[index]
           let p2 = points[index + 1]
           let p3 = points[index + 2]
           path.cubic_to(
-            p1.0 + (p2.0 - p0.0) * scale,
-            p1.1 + (p2.1 - p0.1) * scale,
-            p2.0 + (p1.0 - p3.0) * scale,
-            p2.1 + (p1.1 - p3.1) * scale,
+            safe_add(p1.0, safe_mul(safe_sub(p2.0, p0.0), scale)),
+            safe_add(p1.1, safe_mul(safe_sub(p2.1, p0.1), scale)),
+            safe_add(p2.0, safe_mul(safe_sub(p1.0, p3.0), scale)),
+            safe_add(p2.1, safe_mul(safe_sub(p1.1, p3.1), scale)),
             p2.0,
             p2.1,
           )
@@ -1043,7 +1104,7 @@ pub fn Sketch::bezier_vertex(
 /// flush; the first and last samples act as control points.
 pub fn Sketch::spline_vertex(self : Sketch, x : Double, y : Double) -> Unit {
   match self.shape {
-    Some(_) => self.spline_points.push((x, y))
+    Some(_) => self.spline_points.push((finite_or_zero(x), finite_or_zero(y)))
     None => ()
   }
 }
@@ -1058,12 +1119,16 @@ pub fn Sketch::curve_vertex(self : Sketch, x : Double, y : Double) -> Unit {
 /// Sets the Catmull-Rom tightness used by `spline_vertex`/`curve_vertex`
 /// (0 = Catmull-Rom).
 pub fn Sketch::spline_tightness(self : Sketch, tightness : Double) -> Unit {
-  self.style = { ..self.style, spline_tightness: tightness, }
+  if tightness.is_finite() {
+    self.style = { ..self.style, spline_tightness: tightness, }
+  }
 }
 
 ///|
 pub fn Sketch::curve_tightness(self : Sketch, tightness : Double) -> Unit {
-  self.style = { ..self.style, spline_tightness: tightness, }
+  if tightness.is_finite() {
+    self.style = { ..self.style, spline_tightness: tightness, }
+  }
 }
 
 ///|
@@ -1105,6 +1170,7 @@ pub fn Sketch::clip(
   path : Path,
   body : (Sketch) -> Unit,
 ) -> Unit {
+  self.surface.set_transform(self.style.matrix)
   self.surface.clip_path(path)
   body(self)
   self.surface.clip_end()

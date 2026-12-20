@@ -434,22 +434,46 @@ They remain examples and do not define the kit's public API.
   `dist3`, `mag`, `fract`, `round`, `Random`, `Noise`, `Vector`, and 2D
   `Matrix` composition/inversion. `Matrix` and `Vector` constructors and
   operations sanitize non-finite fields and return finite identity, vector,
-  distance, angle, or scale results for invalid or overflowing inputs.
+  distance, angle, or scale results for invalid or overflowing inputs. `dist3`
+  uses overflow-safe hypot math, and `round` returns a finite input unchanged
+  when its decimal factor, scaled value, rounded value, or quotient overflows
+  or becomes non-finite.
 - **Path**: `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `Close`; polygon, rect,
   rounded rect, ellipse, arc (`Open`/`Chord`/`Pie`), Bézier, and bounds.
+  Command builders sanitize non-finite coordinates to `0.0`, rectangle,
+  ellipse, rounded rectangle, and arc helpers saturate derived coordinates,
+  non-finite or overflowing arc angle deltas fall back to a full `TAU` sweep,
+  and `bounds` sanitizes raw commands while saturating width/height.
 - **Transforms**: `push`/`pop`, `translate`, `rotate`, `scale`, `shear`,
   `apply_matrix`, `reset_matrix`, with the current `Matrix` observable through
-  `get_matrix`; non-finite arguments keep the active matrix finite.
+  `get_matrix`; non-finite arguments keep the active matrix finite. Scoped
+  `clip` records the active transform before the clip path, matching
+  `clip_path_begin`.
 - **Sketch lifecycle**: `setup` once, `draw` per frame, frame/delta/millis,
   looping, redraw scheduling, pointer/touch/key/text state, and frame timing.
+  `Sketch::new` sanitizes canvas dimensions and `resize_canvas` updates only
+  finite axes; non-finite stroke weight and spline tightness setters retain
+  previous state; rectangle/ellipse frames, corner radii, circle fast paths,
+  curves, splines, and pushed spline vertices sanitize or saturate geometry.
+  Pointer, click, double-click, wheel, and touch inputs sanitize non-finite
+  coordinates or deltas, and moved deltas use safe subtraction.
 - **Surfaces**: `Surface` is the host protocol. `Recorder` logs deterministic
   drawing calls for tests; `NullSurface` is the no-op fallback.
+  `Recorder::set_transform` sanitizes raw matrices, numeric log fields format
+  non-finite inputs as `0`, and `Recorder`/`NullSurface` sanitize fallback font
+  spacing and saturate fallback metrics and equal-advance text widths.
 - **Text and layout**: `FontSpec`, `TextMetrics`, `TextStyle`, `HAlign`, and
   `VAlign`; `Sketch::measure_text`/`text_width`/`text_height`, and
   `Sketch::layout_text` wrap by word or character with explicit newlines,
   alignment, line height, and letter spacing. The browser surface uses
   Canvas2D `measureText`; `Recorder`/`NullSurface` use a deterministic
-  equal-advance fallback that is not real font measurement.
+  equal-advance fallback that is not real font measurement. `text_size` and
+  `text_leading` ignore non-finite values, `text_font` accepts only finite
+  positive sizes, `text_letter_spacing` maps invalid spacing to `0.0`,
+  `text_height` uses finite positive metrics/leading or a saturated fallback,
+  text anchors sanitize and baseline offsets use safe arithmetic, fallback
+  metrics and total layout height saturate, and a non-finite or oversized
+  `max_height / line_height` quotient retains all lines.
 - **Image**: a CPU-backed RGBA8 container with `Image::new`, `from_rgba`,
   `copy`, `width`, `height`, `to_rgba`, `content_digest`, `get_pixel`,
   `set_pixel`, and `Rgba`, plus `filter` / `filter_in_place` and named
@@ -458,6 +482,8 @@ They remain examples and do not define the kit's public API.
   `ImageError::InvalidFilter` on invalid parameters. There is still no image
   decoder or `loadImage`; the browser host decodes files through the shared
   budgeted helper documented in [`docs/assets.md`](docs/assets.md).
+  `Sketch::image` sanitizes anchors and falls back to source dimensions when
+  width/height are non-finite or negative.
 
 ## Creative core
 
@@ -593,8 +619,8 @@ npm run a11y
 Root tests cover geometry/collision, math interpolation, `Vec2`, `Camera`,
 `FixedStep`, deterministic `Rng`, particle emission/update/replay, and input
 normalization. `p5/` tests cover color and path/transform behavior, sketch
-lifecycle, `Recorder`, and `NullSurface`. Moon Runner rule tests moved with
-`examples/moon_runner/game`; paint smoke tests live in
+lifecycle, geometry/text/recorder overflow guards, and `NullSurface`. Moon
+Runner rule tests moved with `examples/moon_runner/game`; paint smoke tests live in
 `examples/moon_runner/sketch`. New soak coverage exercises 100k particle
 updates, image copy/export churn around the 64 MiB boundary, and 100k recorder
 commands under native and wasm-gc. Image Playground additionally covers host RGBA

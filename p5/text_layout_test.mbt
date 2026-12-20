@@ -326,3 +326,54 @@ test "sketch text layout and measure_text use the injected surface" {
   assert_true(close(sketch.text_metrics().ascent, 8.0))
   assert_true(close(sketch.text_line_gap(), 2.0))
 }
+
+///|
+test "layout_text keeps fallback metrics finite for huge or invalid fonts" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max = 1.7976931348623157e308
+  let font = @p5.FontSpec::new(size=max, leading=0.0)
+  let metrics = @p5.TextMetrics::new(
+    width=nan,
+    height=infinity,
+    ascent=nan,
+    descent=infinity,
+    line_gap=infinity,
+  )
+  let layout = @p5.layout_text("a\nb", font, metrics, fixed_measure)
+  assert_eq(layout.lines.length(), 2)
+  assert_true(layout.width.is_finite())
+  assert_true(layout.height.is_finite())
+  assert_true(layout.line_height.is_finite())
+  assert_true(layout.line_height > 0.0)
+  assert_true(layout.metrics.width.is_finite())
+  assert_true(layout.metrics.height.is_finite())
+  assert_true(layout.metrics.ascent.is_finite())
+  assert_true(layout.metrics.descent.is_finite())
+  assert_true(layout.metrics.line_gap.is_finite())
+  for line in layout.lines {
+    assert_true(line.width.is_finite())
+    assert_true(line.x.is_finite())
+  }
+}
+
+///|
+test "layout_text saturates overflow for multiple lines and tiny leading" {
+  let max = 1.7976931348623157e308
+  let huge = @p5.FontSpec::new(size=10.0, leading=max)
+  let saturated = @p5.layout_text("a\nb", huge, fixed_metrics(), fixed_measure)
+  assert_eq(saturated.lines.length(), 2)
+  assert_true(saturated.height.is_finite())
+  assert_eq(saturated.height, max)
+  let tiny = @p5.FontSpec::new(size=10.0, leading=1.0e-308)
+  let unlimited = @p5.layout_text(
+    "a\nb\nc",
+    tiny,
+    fixed_metrics(),
+    fixed_measure,
+    max_height=max,
+  )
+  assert_eq(unlimited.lines.length(), 3)
+  assert_false(unlimited.truncated)
+  assert_true(unlimited.height.is_finite())
+}
