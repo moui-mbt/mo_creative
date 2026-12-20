@@ -14,7 +14,14 @@
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <header class="page-header">
-      <h1 class="sr-only">Audio Reactive Visualizer · Mo Creative 音频响应示例</h1>
+      <span class="entry-brand">
+        <img class="entry-mark" src="./favicon.svg" alt="" width="32" height="32" />
+        <span class="entry-brand-copy">
+          <strong>Mo Creative</strong>
+          <small>创意示例</small>
+        </span>
+      </span>
+      <h1 class="entry-title">Audio Reactive Visualizer</h1>
     </header>
     <main id="main-content" class="stage" tabindex="-1">
       <section class="sketch-shell" aria-label="Audio Reactive Visualizer">
@@ -35,16 +42,17 @@
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
 
-      <p id="host-audio-label" class="host-label">
-        web audio fft -> runtime abi, no moonbit decoder
-        <span>
-          Oscillator + seeded noise / assets/sample.wav loop → decodeAudioData →
-          AnalyserNode → RMS / peak / bands / 32-bin FFT → MoonBit 状态与 p5
-          绘制
-        </span>
-      </p>
+      <div class="entry-panel">
+        <p id="host-audio-label" class="host-label">
+          web audio fft -> runtime abi, no moonbit decoder
+          <span>
+            Oscillator + seeded noise / assets/sample.wav loop → decodeAudioData →
+            AnalyserNode → RMS / peak / bands / 32-bin FFT → MoonBit 状态与 p5
+            绘制
+          </span>
+        </p>
 
-      <form class="controls" aria-label="音频响应与视觉参数控件">
+        <form class="controls" aria-label="音频响应与视觉参数控件">
         <button
           id="play-toggle"
           class="button button-primary"
@@ -89,14 +97,15 @@
             <option value="2">Ice</option>
           </select>
         </label>
-      </form>
+        </form>
 
-      <p id="audio-status" class="status-line" role="status" aria-live="polite">
-        声音默认关闭；点击启用 Web Audio 自生成信号或解码 assets/sample.wav 循环。
-      </p>
-      <p id="analysis-status" class="status-line" role="status" aria-live="polite">
-        等待第一帧 host 特征…
-      </p>
+        <p id="audio-status" class="status-line" role="status" aria-live="polite">
+          声音默认关闭；点击启用 Web Audio 自生成信号或解码 assets/sample.wav 循环。
+        </p>
+        <p id="analysis-status" class="status-line" role="status" aria-live="polite">
+          等待第一帧 host 特征…
+        </p>
+      </div>
       <p id="canvas-description" class="sr-only">
         Canvas 显示由浏览器 Web Audio AnalyserNode 提取的 RMS、peak、低频、
         中频、高频、频谱质心与 32 个 FFT bin。信号源可由浏览器生成
@@ -107,7 +116,7 @@
         支持方向键。
       </p>
     </main>
-    <footer class="page-footer sr-only">
+    <footer class="page-footer">
       <p>Mo Creative showcase · Audio Reactive Visualizer</p>
     </footer>
     <script

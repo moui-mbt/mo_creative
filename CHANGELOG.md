@@ -9,6 +9,28 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Browser smoke now gates the visible entry chrome, readable labels, and
+  host-panel layout for all fourteen entries at 1280×720, a height-limited
+  1280×560 desktop, 390×844, 320×667, and 568×320. Every entry must show a
+  header at least 36 px high with a 24 px favicon mark, `Mo Creative` brand
+  label, category subtitle (`可玩示例` for games, `创意示例` for sketches and
+  demos), and an unclipped `h1` matching the page title at 16 px or larger
+  (Yiren Autochess uses `异人棋局 · 一人之下`); footer text must name the entry
+  at 12 px or larger outside short landscape; header, footer, and stage widths
+  must align; page scroll width must not exceed the viewport; visible labels,
+  host labels, status lines, hints, buttons, selects, inputs, textareas, and
+  footers must stay at least 12 px; and the existing 12 px / 1.4-line-height
+  unclipped hint gate now covers the two sketch hints as well. Six panel-bearing
+  entries must place `.entry-panel` right of the canvas shell at 861 px and
+  wider and below it at 860 px and narrower, with zero overlap, at least 280 px
+  panel width, stacked panels spanning the stage width, and all panel bounds
+  inside `.stage`; game and sketch entries must not add `.entry-panel`.
+  Accessibility smoke records the same visible header, brand, title, footer,
+  and label-font geometry in `structure.chrome` at 1280×720 and fails when
+  landmarks are screen-reader-only, the h1 is clipped or below 16 px, the
+  footer is missing or below 12 px, header/stage/footer widths misalign, or
+  visible labels fall below 12 px. Browser smoke, accessibility smoke (axe
+  serious/critical=0), performance smoke, and link smoke pass all 14 entries.
 - Added `scripts/memory-smoke.mjs` (`npm run memory`) to complement deterministic
   soaks with OS peak-RSS evidence: on Linux and macOS `/usr/bin/time` runs each
   isolated native soak executable, enforces 16 MiB peak RSS budgets (80 MiB for
@@ -161,6 +183,45 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- All fourteen entry pages now share a visible dark grid/glow chrome instead of
+  screen-reader-only headings and footers, while preserving each entry's accent
+  palette and Yiren Autochess's ink/talisman theme. Each `page-header` shows the
+  favicon mark, `Mo Creative`, the `可玩示例`/`创意示例` category line, and the
+  `h1` title; `page-footer` stays visible outside short landscape. Header,
+  footer, and stage use the same width constraint, so a baseline probe to the
+  2026-12-20 build moved the header from 0 to 48 px at 1280×720 (41.6–61.2 px
+  across mobile, compact, and landscape) and the `h1` from a 1×1 sr-only box to
+  visible 25 px desktop / 18 px mobile / 17 px landscape text. At 1280×720
+  header/stage/footer widths align at 995.5 px for games, 1260 px for demos,
+  and 907 px for Yiren, and narrow together to 711 / 1069 / 622 px at
+  1280×560. Six control panels move to right-side cards at 861 px and
+  wider and stack below the canvas at 860 px and narrower with zero overlap;
+  desktop demo canvases normalize to 900×505 px. Typography Playground's
+  desktop scroll height drops from 895 to 720 px while its stacked mobile card
+  remains scrollable at 1,045 px (390×844) and 1,089 px (320×667) without
+  horizontal overflow. Worst game canvas tops improve from 453 to 300–309 px
+  at 390×844 and from 336–349 to 230–248 px at 320×667, and Audio Reactive
+  Visualizer grows from 255×143 to 371×208 px with 208 px visible at 568×320.
+  Visible controls, host labels, status lines, hints, buttons, selects, inputs,
+  textareas, and footers use a 12 px minimum (Generative Orbit and Particle
+  Type hints go from 11 to 12 px), host labels use 12–13 px, and 24×24 targets
+  remain across all five viewports.
+- After the chrome and panel layout changes, the fifteen committed screenshots
+  and eighteen responsive poster WebP variants were regenerated. Current totals
+  are 129,162 B for the nine 640w posters, 227,226 B for 960w, 330,390 B for
+  1280w, 161,828 B for the 1280×720 DPR1 mixed selection, 882,446 B for all
+  fifteen README WebPs (85% smaller than the 6,076,584 B PNG originals), and
+  431,990 B for the full-page showcase WebP (down from 2,708,228 B PNG); the
+  refreshed `_site` directory totals 5,135,957 B while the 88,408 B mobile home
+  shell stays unchanged. All fourteen Toys repackaged reproducibly with two
+  byte-identical runs; the six panel-bearing ZIPs changed with the panel and
+  `--stage-width` CSS to P5 Playground 46,078 B (`5fbad8cf…`), Host Frame
+  Player 30,059 B (`ed0dfb80…`), Video Player 67,570 B (`8f2b8fdd…`), Image
+  Playground 57,906 B (`93af7b51…`), Typography Playground 44,550 B
+  (`803d5337…`), and Audio Reactive Visualizer 218,496 B (`c44af1f4…`); the
+  eight remaining game/sketch
+  ZIPs stayed at 33,129–76,309 B. `moon fmt --check` and `moon check` pass. No
+  MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Video Player now uploads 320×180 RGBA frames by viewing the Canvas2D
   `ImageData` buffer as a `Uint32Array` and passing eight little-endian words
   per `runtime_frame_chunk` call, replacing the per-byte `packWord` loop for

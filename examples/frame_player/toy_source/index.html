@@ -14,7 +14,14 @@
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <header class="page-header">
-      <h1 class="sr-only">Host Frame Player · Mo Creative 创意示例</h1>
+      <span class="entry-brand">
+        <img class="entry-mark" src="./favicon.svg" alt="" width="32" height="32" />
+        <span class="entry-brand-copy">
+          <strong>Mo Creative</strong>
+          <small>创意示例</small>
+        </span>
+      </span>
+      <h1 class="entry-title">Host Frame Player</h1>
     </header>
     <main id="main-content" class="stage" tabindex="-1">
       <section class="sketch-shell" aria-label="Host Frame Player">
@@ -35,12 +42,13 @@
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
 
-      <p id="frame-source-label" class="host-label">
-        host-supplied frames, no built-in decoder
-        <span>浏览器生成 RGBA 帧 · MoonBit 只负责绘制</span>
-      </p>
+      <div class="entry-panel">
+        <p id="frame-source-label" class="host-label">
+          host-supplied frames, no built-in decoder
+          <span>浏览器生成 RGBA 帧 · MoonBit 只负责绘制</span>
+        </p>
 
-      <form class="controls" aria-label="Frame player 控件">
+        <form class="controls" aria-label="Frame player 控件">
         <button
           id="play-toggle"
           class="button button-primary"
@@ -72,18 +80,19 @@
         </label>
         <button id="export-png" class="button" type="button">导出 PNG</button>
         <button id="export-webm" class="button" type="button">录制 WebM</button>
-      </form>
+        </form>
 
-      <p id="export-status" class="export-status" role="status" aria-live="polite">
-        检查浏览器导出能力…
-      </p>
+        <p id="export-status" class="export-status" role="status" aria-live="polite">
+          检查浏览器导出能力…
+        </p>
+      </div>
       <p id="frame-description" class="sr-only">
         Canvas 画面显示浏览器逐帧生成的渐变、等离子或轨道 RGBA 图像，MoonBit
         不包含解码器。键盘路径：Tab 到播放/暂停按钮后按空格或回车播放；聚焦画面
         后按空格也可暂停或继续。
       </p>
     </main>
-    <footer class="page-footer sr-only">
+    <footer class="page-footer">
       <p>Mo Creative showcase · Host Frame Player</p>
     </footer>
     <script
