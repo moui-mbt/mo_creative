@@ -435,7 +435,8 @@ node examples/platformer_lab/package-toy.mjs
 node examples/yiren_autochess/package-toy.mjs
 ```
 
-产物位于 `artifacts/<id>-toy.zip`，并写出对应的 package JSON 报告。
+产物位于 `artifacts/<id>-toy.zip`，并写出对应的 package JSON 报告；zip 条目
+时间戳固定为 `1980-01-01 00:00:00`，重复打包会得到相同的字节与 SHA-256。
 
 ## 测试与质量门
 

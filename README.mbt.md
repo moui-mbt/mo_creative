@@ -526,7 +526,9 @@ node examples/yiren_autochess/package-toy.mjs
 ```
 
 Outputs are `artifacts/<id>-toy.zip` with JSON reports containing sizes and
-SHA-256.
+SHA-256. Every zip entry uses a fixed `1980-01-01 00:00:00` timestamp, and
+`node scripts/package-all-toys.mjs` runs two packaging passes to confirm
+unchanged sources produce identical zip bytes and report hashes.
 
 ## Tests and CI
 
