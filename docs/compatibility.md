@@ -144,6 +144,23 @@ Ordinary finite inputs, default motion tuning, Platformer Lab, function names,
 signatures, `.mbti`, showcase URLs, state keys, and the Toy ABI are unchanged;
 hosts do not need to migrate.
 
+The p5 color and transform hardening changes only invalid, overflowing, or
+pathological inputs: raw non-finite `Color` or `ColorRanges` fields normalize
+to finite stored channels and bounds across accessors, conversion, `ColorArg`,
+`Sketch::image` tints, `ImageSource` draws, and `Recorder` formatting;
+non-finite RGB/HSB/HSL inputs clamp to finite channels while finite negative
+hues wrap into `[0, 360)`. `Matrix` constructors and operations sanitize
+non-finite fields and fall back to identity, `(0.0, 0.0)`, or finite scale
+factors on singular or overflowing results, so sketch transform state stays
+finite. `Vector` constructors and setters normalize non-finite components to
+`0.0`, scalar operands ignore non-finite values, overflow-safe geometry stays
+finite, `dot`/`cross`/`mag_sq` saturate to finite bounds, and overflowing
+component updates retain the previous finite value. Ordinary finite inputs
+keep their semantics, function names, signatures, `.mbti`, showcase URLs,
+state keys, and the Toy ABI are unchanged, and hosts do not need to migrate.
+Overflow-safe vector magnitude, distance, and angle calculations can differ
+from direct squared forms by floating-point rounding in the last bits.
+
 Toy packaging now fixes every zip entry timestamp at `1980-01-01 00:00:00` and
 compares decompressed zip bytes with the staged files, so rebuilding unchanged
 sources reproduces identical zip bytes, package reports, SHA-256 values, and

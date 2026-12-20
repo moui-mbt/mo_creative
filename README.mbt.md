@@ -427,15 +427,19 @@ They remain examples and do not define the kit's public API.
 
 - **Color**: `Color` stores normalized sRGB and alpha; `color_mode` controls
   input interpretation. Hex/named parsing, RGB/HSB/HSL conversion, channel
-  accessors, alpha clamping, and `Color::lerp` are covered by tests.
+  accessors, alpha clamping, and `Color::lerp` are covered by tests. Raw
+  non-finite `Color` and `ColorRanges` fields normalize across accessors,
+  conversion, `ColorArg`, explicit image tints, and `Recorder` formatting.
 - **Math**: `degrees`, `radians`, `map`, `lerp`, `constrain`, `norm`, `dist`,
   `dist3`, `mag`, `fract`, `round`, `Random`, `Noise`, `Vector`, and 2D
-  `Matrix` composition/inversion.
+  `Matrix` composition/inversion. `Matrix` and `Vector` constructors and
+  operations sanitize non-finite fields and return finite identity, vector,
+  distance, angle, or scale results for invalid or overflowing inputs.
 - **Path**: `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `Close`; polygon, rect,
   rounded rect, ellipse, arc (`Open`/`Chord`/`Pie`), Bézier, and bounds.
 - **Transforms**: `push`/`pop`, `translate`, `rotate`, `scale`, `shear`,
   `apply_matrix`, `reset_matrix`, with the current `Matrix` observable through
-  `get_matrix`.
+  `get_matrix`; non-finite arguments keep the active matrix finite.
 - **Sketch lifecycle**: `setup` once, `draw` per frame, frame/delta/millis,
   looping, redraw scheduling, pointer/touch/key/text state, and frame timing.
 - **Surfaces**: `Surface` is the host protocol. `Recorder` logs deterministic

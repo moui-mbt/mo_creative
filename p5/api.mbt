@@ -101,7 +101,7 @@ pub fn[T : ImageSource] Sketch::image(
   let width = if width >= 0.0 { width } else { source_width }
   let height = if height >= 0.0 { height } else { source_height }
   let tint = match tint {
-    Some(color) => Some(color)
+    Some(_) => normalize_tint(tint)
     None => self.style.tint
   }
   source.draw_as_image(

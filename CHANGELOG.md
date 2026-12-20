@@ -388,6 +388,31 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Non-finite and overflowing p5 color and transform inputs are now contained.
+  Raw non-finite `Color` fields normalize to the stored `[0, 1]` range in
+  channel accessors, HSB/HSL/lightness queries, `with_alpha`, `lerp`,
+  `to_tuple`, and `ColorArg`; `ColorRanges` constructors map non-finite or
+  non-positive bounds to `0.0` and per-channel mapping rejects non-finite or
+  non-positive maxima, while non-finite RGB/HSB/HSL conversion inputs clamp to
+  finite channels and finite negative hues wrap into `[0, 360)`. `Matrix`
+  constructors map non-finite translations and shears to `0.0`, scaling axes
+  to `1.0`, and rotations to identity; `compose` and `inverse` sanitize raw
+  fields, `compose` returns identity on overflowing results, and `inverse`
+  returns identity for non-finite or near-singular determinants and
+  overflowing inverses, `transform_point` returns `(0.0, 0.0)` for non-finite
+  inputs or overflowing output, and `scale_factor` stays finite. `Vector`
+  constructors and `set` normalize non-finite components to `0.0`; `mag`,
+  `dist`, `normalize`, `limit`, `set_mag`, and `angle_between` use
+  overflow-safe scaling, `mag_sq`, `dot`, and `cross` saturate to finite
+  bounds, and non-finite scalars are ignored while component arithmetic
+  overflow retains the previous finite component.
+  `Sketch::translate`/`rotate`/`scale`/`shear`/`apply_matrix`
+  keep transform state finite, explicit image tints and `ImageSource` draws
+  normalize raw `Color` fields, and `Recorder` color formatting normalizes raw
+  colors. Native and wasm-gc `p5` tests cover the guards (97 tests per target).
+  Ordinary finite inputs keep their semantics (overflow-safe vector magnitude,
+  distance, and angle paths may round differently in the last bits). No public
+  signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Toy packaging is now byte-for-byte reproducible. `scripts/package-toy-lib.mjs`
   writes a fixed `1980-01-01 00:00:00` DOS timestamp into every zip entry
   header instead of `fflate.zipSync`'s default current time, validates that the

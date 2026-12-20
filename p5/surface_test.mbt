@@ -174,3 +174,15 @@ test "null surface is callable and provides fallback text metrics" {
   let metrics = surface.text_metrics(font)
   assert_true(close(metrics.height, 12.0))
 }
+
+///|
+test "recorder color formatting normalizes raw non-finite fields" {
+  let recorder = @p5.Recorder::new()
+  let surface = recorder as &@p5.Surface
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let raw : @p5.Color = { r: nan, g: infinity, b: -infinity, a: nan, }
+  surface.fill_rect(0.0, 0.0, 1.0, 1.0, raw)
+  let events = recorder.snapshot()
+  assert_true(events[0].contains("fill_rect rgba(0,255,0,0)"))
+}
