@@ -57,6 +57,15 @@
         </p>
 
         <form class="controls" aria-label="文本布局与 PNG 导出控件">
+        <button
+          id="motion-toggle"
+          class="button button-primary"
+          type="button"
+          aria-pressed="true"
+          data-motion-toggle
+        >
+          暂停
+        </button>
         <label class="control control-text" for="text-input">
           <span>文本</span>
           <textarea
@@ -183,9 +192,9 @@ make honest line breaks.
         ascent、descent 与 line gap 排出的文本。浏览器根据当前系统字体栈
         绘制每个字形；MoonBit 不读取字体文件，也不执行复杂 shaping、
         Arabic/Indic 连写或双向排版。空文本时画面显示明确的空状态。
-        键盘路径：聚焦画面后按空格暂停或继续重绘；所有文本与排版控件均可用
-        Tab 到达，滑杆和选择器支持方向键，PNG 按钮支持回车或空格。文本需先
-        提交并通过 B站玩家输入内容检测后才会显示。
+        键盘路径：聚焦画面后按空格或 P 暂停或继续重绘，也可使用下方的播放/暂停
+        按钮；所有文本与排版控件均可用 Tab 到达，滑杆和选择器支持方向键，PNG
+        按钮支持回车或空格。文本需先提交并通过 B站玩家输入内容检测后才会显示。
       </p>
     </main>
     <footer class="page-footer">

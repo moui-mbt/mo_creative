@@ -571,21 +571,30 @@ async function sampleCanvas(page) {
 }
 
 async function inspectReducedMotion(context, entry, origin) {
-  const requiresMotionToggle = [
-    "frame-player",
-    "video-player",
-    "generative-orbit",
-    "particle-type",
-    "p5-playground",
-    "image-playground",
-    "audio-reactive-visualizer",
-  ].includes(entry.id);
+  const requiresMotionToggle = entry.id !== "yiren-autochess";
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   try {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await waitForRunning(page, entry, origin);
+    if (entry.id === "video-player") {
+      await page.waitForFunction(
+        () => {
+          const video = document.querySelector("#video-source");
+          const status = document.querySelector("#video-status");
+          const gate = document.querySelector("#autoplay-gate");
+          return (
+            video &&
+            video.readyState >= 2 &&
+            status?.dataset.state === "limited" &&
+            gate?.hidden === false
+          );
+        },
+        undefined,
+        { timeout: 15_000 },
+      );
+    }
     await page.waitForTimeout(350);
     const canvasBefore = await sampleCanvas(page);
     const videoBefore = await page.evaluate(() => {
@@ -618,8 +627,13 @@ async function inspectReducedMotion(context, entry, origin) {
       const playToggle = document.querySelector("#play-toggle");
       const toggle = motionToggle ?? playToggle;
       const style = loadingMark ? getComputedStyle(loadingMark) : null;
+      const toggleStyle = toggle ? getComputedStyle(toggle) : null;
+      const toggleRect = toggle ? toggle.getBoundingClientRect() : null;
+      const video = document.querySelector("#video-source");
       return {
         motion: window.__moCreativeMotion ?? null,
+        ticks: window.__moCreativeRuntimeTickCount ?? null,
+        videoPaused: video ? video.paused : null,
         loadingAnimationName: style?.animationName ?? null,
         loadingAnimationDuration: style?.animationDuration ?? null,
         toggle: toggle
@@ -627,10 +641,122 @@ async function inspectReducedMotion(context, entry, origin) {
               id: toggle.id,
               text: toggle.textContent?.trim() ?? "",
               pressed: toggle.getAttribute("aria-pressed"),
+              visible: Boolean(
+                toggleRect &&
+                  toggleRect.width > 0 &&
+                  toggleRect.height > 0 &&
+                  toggleStyle?.display !== "none" &&
+                  toggleStyle?.visibility !== "hidden" &&
+                  Number.parseFloat(toggleStyle?.opacity ?? "1") > 0,
+              ),
             }
           : null,
       };
     });
+    const waitForToggleState = async paused => {
+      const expectedText = paused ? "播放" : "暂停";
+      const expectedPressed = paused ? "false" : "true";
+      try {
+        await page.waitForFunction(
+          desired => {
+            const toggle =
+              document.querySelector("[data-motion-toggle]") ??
+              document.querySelector("#play-toggle");
+            return (
+              window.__moCreativeMotion?.paused === desired.paused &&
+              toggle?.textContent?.trim() === desired.text &&
+              toggle?.getAttribute("aria-pressed") === desired.pressed
+            );
+          },
+          {
+            paused,
+            text: expectedText,
+            pressed: expectedPressed,
+          },
+          { timeout: 8_000 },
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    let interaction = null;
+    if (result.toggle) {
+      const selector = result.toggle.id
+        ? `#${result.toggle.id}`
+        : "[data-motion-toggle]";
+      await page.locator(selector).click();
+      const resumeSettled = await waitForToggleState(false);
+      await page.waitForTimeout(300);
+      const resumed = await page.evaluate(() => {
+        const toggle =
+          document.querySelector("[data-motion-toggle]") ??
+          document.querySelector("#play-toggle");
+        const video = document.querySelector("#video-source");
+        return {
+          paused: window.__moCreativeMotion?.paused ?? null,
+          ticks: window.__moCreativeRuntimeTickCount ?? null,
+          videoPaused: video ? video.paused : null,
+          toggle: toggle
+            ? {
+                id: toggle.id,
+                text: toggle.textContent?.trim() ?? "",
+                pressed: toggle.getAttribute("aria-pressed"),
+              }
+            : null,
+        };
+      });
+      const resumedCanvas = await sampleCanvas(page);
+      await page.locator(selector).click();
+      const pauseSettled = await waitForToggleState(true);
+      await page.waitForTimeout(200);
+      const pausedTicksBefore = await page.evaluate(
+        () => window.__moCreativeRuntimeTickCount ?? null,
+      );
+      const pausedCanvasBefore = await sampleCanvas(page);
+      await page.waitForTimeout(300);
+      const paused = await page.evaluate(() => {
+        const toggle =
+          document.querySelector("[data-motion-toggle]") ??
+          document.querySelector("#play-toggle");
+        const video = document.querySelector("#video-source");
+        return {
+          paused: window.__moCreativeMotion?.paused ?? null,
+          ticks: window.__moCreativeRuntimeTickCount ?? null,
+          videoPaused: video ? video.paused : null,
+          toggle: toggle
+            ? {
+                id: toggle.id,
+                text: toggle.textContent?.trim() ?? "",
+                pressed: toggle.getAttribute("aria-pressed"),
+              }
+            : null,
+        };
+      });
+      const pausedCanvasAfter = await sampleCanvas(page);
+      const tickDelta = (start, end) =>
+        Number.isFinite(start) && Number.isFinite(end) ? end - start : null;
+      interaction = {
+        resumeSettled,
+        pauseSettled,
+        resumed: {
+          ...resumed,
+          tickDelta: tickDelta(result.ticks, resumed.ticks),
+          canvasChanged:
+            resumedCanvas.available &&
+            canvasAfter.available &&
+            resumedCanvas.hash !== canvasAfter.hash,
+        },
+        paused: {
+          ...paused,
+          tickDelta: tickDelta(pausedTicksBefore, paused.ticks),
+          canvasStatic:
+            pausedCanvasBefore.available &&
+            pausedCanvasAfter.available &&
+            pausedCanvasBefore.hash === pausedCanvasAfter.hash,
+        },
+      };
+    }
     const failures = [];
     if (errors.length > 0) {
       failures.push(`page errors under reduced motion: ${errors.join("; ")}`);
@@ -672,6 +798,9 @@ async function inspectReducedMotion(context, entry, origin) {
     if (requiresMotionToggle && !result.toggle) {
       failures.push("the paused animation control is missing");
     }
+    if (requiresMotionToggle && result.toggle && !result.toggle.visible) {
+      failures.push("the paused animation control is not visible");
+    }
     if (
       result.toggle &&
       (result.toggle.pressed !== "false" || result.toggle.text !== "播放")
@@ -679,6 +808,62 @@ async function inspectReducedMotion(context, entry, origin) {
       failures.push(
         `motion toggle does not expose a paused state: ${JSON.stringify(result.toggle)}`,
       );
+    }
+    if (result.toggle && interaction) {
+      if (!interaction.resumeSettled || interaction.resumed.paused !== false) {
+        failures.push(
+          `motion toggle did not resume the runtime loop: ${JSON.stringify(interaction.resumed)}`,
+        );
+      }
+      if (
+        interaction.resumed.toggle?.text !== "暂停" ||
+        interaction.resumed.toggle?.pressed !== "true"
+      ) {
+        failures.push(
+          `motion toggle does not expose a resumed state: ${JSON.stringify(interaction.resumed.toggle)}`,
+        );
+      }
+      if (
+        interaction.resumed.tickDelta === null ||
+        interaction.resumed.tickDelta <= 0
+      ) {
+        failures.push(
+          `resuming motion did not advance runtime ticks: ${JSON.stringify(interaction.resumed)}`,
+        );
+      }
+      if (videoBefore.present && interaction.resumed.videoPaused !== false) {
+        failures.push(
+          `source video did not resume after the play control: ${JSON.stringify(interaction.resumed)}`,
+        );
+      }
+      if (!interaction.pauseSettled || interaction.paused.paused !== true) {
+        failures.push(
+          `motion toggle did not pause the runtime loop: ${JSON.stringify(interaction.paused)}`,
+        );
+      }
+      if (
+        interaction.paused.toggle?.text !== "播放" ||
+        interaction.paused.toggle?.pressed !== "false"
+      ) {
+        failures.push(
+          `motion toggle does not expose a paused state after clicking: ${JSON.stringify(interaction.paused.toggle)}`,
+        );
+      }
+      if (interaction.paused.tickDelta !== 0) {
+        failures.push(
+          `pausing motion did not stop runtime ticks: ${JSON.stringify(interaction.paused)}`,
+        );
+      }
+      if (videoBefore.present && interaction.paused.videoPaused !== true) {
+        failures.push(
+          `source video did not pause after the pause control: ${JSON.stringify(interaction.paused)}`,
+        );
+      }
+      if (interaction.paused.canvasStatic !== true) {
+        failures.push(
+          `paused motion did not keep the canvas static: ${JSON.stringify(interaction.paused)}`,
+        );
+      }
     }
     return {
       ...result,
@@ -688,6 +873,7 @@ async function inspectReducedMotion(context, entry, origin) {
         static: canvasBefore.hash === canvasAfter.hash,
       },
       video: { before: videoBefore, after: videoAfter },
+      interaction,
       pageErrors: errors,
       failures,
       passed: failures.length === 0,

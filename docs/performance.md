@@ -112,10 +112,11 @@ to the shared home stylesheet. No Generative Orbit resource or poster image
 was requested before activation. After the entry-page chrome refresh, scrolling
 to all nine posters at 390×844 DPR1 decoded 129,162 B of 640w WebP across 9
 WebP requests and 0 PNG requests, down from 2,467,656 B of PNG and 330,390 B of
-full-size WebP; the 2026-12-21 refresh decodes 129,504 B, down from 2,469,397 B
-of PNG and 330,138 B of full-size WebP. At 1280×720 DPR1 the desktop gallery
-selects seven 640w, one 960w, and one 1280w poster for 161,878 B; mobile DPR2
-selects nine 960w (227,224 B), and mobile DPR3 selects nine 1280w (330,138 B).
+full-size WebP; the latest 2026-12-21 refresh decodes 129,764 B, down from
+2,469,509 B of PNG and 330,926 B of full-size WebP. At 1280×720 DPR1 the
+desktop gallery selects seven 640w, one 960w, and one 1280w poster for 162,686
+B; mobile DPR2 selects nine 960w (227,672 B), and mobile DPR3 selects nine
+1280w (330,926 B).
 The previous mobile sample, when the guarded hero loaded eagerly, was 158,673 B
 across 8 requests, including 44,095 B of hero wasm. The 240 KiB ceiling leaves
 room for small improvements while catching accidental eager images, hero
@@ -130,17 +131,17 @@ refresh the siblings (including the GitHub README gallery) and the 18 poster
 variants. The build copies every responsive candidate, WebP source, and PNG
 fallback referenced by the showcase from `docs/images/` and fails if any file is
 missing. Link smoke parses the WebP headers to verify all 27 poster candidates
-match their width descriptors. Variant storage totals 129,504 B for 640w and
-227,224 B for 960w. The fifteen README WebP files total 905,104 B, 85% smaller
-than the 6,255,952 B PNG originals; the full-page showcase screenshot alone
-drops from 2,885,461 B to 455,466 B. The rebuilt `_site` directory totals
-5,139,675 B: the 45,076 B showcase document, the 88,542 B mobile home shell
-across 3 requests, and the poster and README image totals above are unchanged
-from the subtitle and link refresh (which grew the mobile home shell 134 B with
-the 24 px frame links and added 1,829 B of refreshed poster assets). The new
-1,755 B is touch-target rules staged into eight entry stylesheets: 195–277 B
-per source, with `creative_canvas/style.css` staged for both Generative Orbit
-and Particle Type.
+match their width descriptors. Variant storage totals 129,764 B for 640w and
+227,672 B for 960w; the nine full-size poster WebPs total 330,926 B and the
+nine poster PNGs total 2,469,509 B. The fifteen README WebP files total 908,034
+B, 86% smaller than the 6,274,645 B PNG originals; the full-page showcase
+screenshot alone drops from 2,897,651 B to 455,812 B. The rebuilt `_site`
+directory totals 5,148,777 B across 135 files: the 45,076 B showcase document
+and the 88,542 B mobile home shell across 3 requests are unchanged, while the
+9,147 B increase over the 5,139,630 B restart-controls build consists of 7,539
+B for the visible motion toggles staged into five game HTML files (299–321 B
+each), five game stylesheets (1,152 B each), and the Typography Playground HTML
+(262 B), plus 1,608 B for the refreshed poster assets staged into `_site`.
 
 ## Local 60 FPS target
 

@@ -58,10 +58,12 @@ that no PNG poster is fetched alongside it. Link smoke checks all 27 candidate
 files and their width descriptors.
 
 The six game entries keep their control hint at a 12 px minimum with at least
-1.5 line height and normal wrapping. At 390 px, five hints fit on one line,
-while the longer Yiren Autochess hint wraps to two lines; browser smoke checks
-each hint's font size, line height, scroll width, and the page's horizontal
-width so readability fixes cannot introduce clipped or overflowing text.
+1.5 line height and normal wrapping. At 390 px, the Star Merge, Meteor Break,
+and Moon Snake hints fit on one line; Moon Runner and Platformer Lab wrap to
+two lines beside or above the motion toggle, and the longer Yiren Autochess
+hint wraps to two lines. Browser smoke checks each hint's font size, line
+height, scroll width, and the page's horizontal width so readability fixes
+cannot introduce clipped or overflowing text.
 
 Every one of the fourteen entries is also checked at 320×667. The page must
 not scroll horizontally, the game canvas must stay at least 280×160 with at
@@ -69,8 +71,8 @@ least 160 px visible above the fold, every visible input, select, and button
 must keep the 44×44 touch-target floor, and the six game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
 
-The stacked Typography Playground card scrolls vertically to 1,209 px at
-320×667 and 1,165 px at 390×844 without horizontal overflow.
+The stacked Typography Playground card scrolls vertically to 1,261 px at
+320×667 and 1,217 px at 390×844 without horizontal overflow.
 
 Browser smoke also gates the visible entry chrome, readable labels, and control
 targets at 1280×720, a height-limited 1280×560 desktop, 390×844, 320×667,
@@ -162,19 +164,30 @@ For every entry it:
   to report `reduced: true` and `paused: true`;
 - samples the canvas twice 300 ms apart and requires a non-empty static image
   under reduced motion;
-- requires the paused control for the three p5 sketches, frame player, video player,
-  image playground, and audio visualizer, checks its label and `aria-pressed`
-  state, and checks that the loading animation is disabled;
+- requires a visible paused control on every entry except Yiren Autochess (the
+  five rAF games, three p5 sketches, Host Frame Player, Video Player, Image
+  Playground, Typography Playground, and Audio Reactive Visualizer), checks its
+  `播放` label and `aria-pressed="false"` state, and checks that the loading
+  animation is disabled;
+- clicks that control on each of those thirteen entries and requires the
+  runtime loop to resume (`window.__moCreativeMotion.paused === false`,
+  recorded ticks advancing over 300 ms, the button switching to `暂停` with
+  `aria-pressed="true"`, and the video source resuming where present), then
+  clicks again and requires `paused === true`, a zero tick delta across 300 ms,
+  the button returning to `播放`/`aria-pressed="false"`, a static canvas, and
+  the video source paused;
 - for the video player, requires a hidden non-interactive source video with
   readable metadata, play/pause, seek, loop, and export controls with accessible
-  names, and verifies the source pauses under reduced motion.
+  names, and verifies the source pauses under reduced motion and follows the
+  visible playback control.
 - for the image playground, requires the filter select, strength range, reset
   button, PNG export button, and motion toggle with accessible names.
 - for the typography playground, requires the text input, font-size range,
   alignment select, letter-spacing range, line-height range, wrap-width range,
-  font-family select, apply-text button, and PNG export button with accessible
-  names. The apply control has an explicit live status for detection success,
-  rejection, unavailable, rate-limit, and oversized-text states.
+  font-family select, motion toggle, apply-text button, and PNG export button
+  with accessible names. The apply control has an explicit live status for
+  detection success, rejection, unavailable, rate-limit, and oversized-text
+  states.
 - for the audio visualizer, requires the audio on/off button, playback button,
   intensity range, palette select, and a non-empty live analysis status with
   accessible names.
@@ -225,8 +238,9 @@ document order.
 
 ## Keyboard paths
 
-The canvas is the primary keyboard target. The three sketches, the frame player,
-and the video player also expose a visible pause/play button.
+The canvas is the primary keyboard target. Every entry except Yiren Autochess
+exposes a visible pause/play control: the five rAF games place it beside the
+game hint, and the sketches and demos place it with their page controls.
 
 | Entry | Keyboard controls |
 | --- | --- |
@@ -235,14 +249,14 @@ and the video player also expose a visible pause/play button.
 | P5 Playground | Keys 1–4 switch sketches; R resets; N adds a Shapes burst; P pauses/resumes via the visible motion button; Space adds a ball in Bouncing Balls; Flow uses pointer and wheel input. |
 | Host Frame Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, speed range, pattern select, frame-size select, and export buttons. |
 | Video Player | Space or P while the canvas is focused pauses/resumes; Tab reaches the play button, seek range, loop checkbox, and PNG/WebM export buttons. The seek slider supports arrow keys. |
-| Image Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the filter select, strength range, reset button, and PNG export button. Select and range support arrow keys. |
-| Typography Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the text input, font-size, line-height, letter-spacing and wrap-width ranges, alignment/font-family selects, and PNG export button. Ranges and selects support arrow keys. |
+| Image Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the motion toggle, filter select, strength range, reset button, and PNG export button. Select and range support arrow keys. |
+| Typography Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the motion toggle, text input, font-size, line-height, letter-spacing and wrap-width ranges, alignment/font-family selects, and PNG export button. Ranges and selects support arrow keys. |
 | Audio Reactive Visualizer | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the audio on/off button, playback button, audio-source select, intensity range, and palette select. The range and selects support arrow keys. Enabling sound (and thereby decoding the optional WAV fixture) is an explicit user action. |
-| Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses; R restarts at any time. |
-| Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts. |
-| Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts. |
-| Moon Snake | Arrow keys or WASD turn; Space or Enter performs the primary action; R restarts. |
-| Platformer Lab | A, D, or Left/Right moves; Space, Up, or W jumps; R restarts. Touch holds the left/right thirds to move and taps the middle third to jump; after victory, a middle-third tap restarts the run. |
+| Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses the game; R restarts at any time; Tab reaches the motion toggle beside the hint, which controls the canvas loop independently of in-game pause. |
+| Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts; Tab reaches the motion toggle beside the hint. |
+| Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts; Tab reaches the motion toggle beside the hint. |
+| Moon Snake | Arrow keys or WASD turn; Space or Enter performs the primary action; R restarts; Tab reaches the motion toggle beside the hint. |
+| Platformer Lab | A, D, or Left/Right moves; Space, Up, or W jumps; R restarts; Tab reaches the motion toggle beside the hint. Touch holds the left/right thirds to move and taps the middle third to jump; after victory, a middle-third tap restarts the run. |
 
 The keyboard paths are descriptions of the existing controls; this work does
 not add a new game framework or claim that every game is fully playable with
@@ -262,23 +276,32 @@ rules remove decorative transitions and load-spinner animation.
 - Generative Orbit, Particle Type, P5 Playground, Host Frame Player, Video
   Player, Image Playground, Typography Playground, and Audio Reactive Visualizer
   start paused.
-  Their visible controls switch to the paused/play state, and they can be
-  resumed explicitly. The video player uploads the first decoded frame, the
-  image playground uploads and filters the PNG once, the typography playground
-  lays out its default text once, and the audio visualizer paints its initial
-  silent/synthetic frame without starting an `AudioContext`, so their
+  Their visible controls switch to `播放` with `aria-pressed="false"`, and they
+  can be resumed explicitly. The video player uploads the first decoded frame,
+  the image playground uploads and filters the PNG once, the typography
+  playground lays out its default text once, and the audio visualizer paints its
+  initial silent/synthetic frame without starting an `AudioContext`, so their
   reduced-motion canvas is not blank.
-- Five of the six games do not start their rAF game loop when reduced motion is
-  active. Yiren Autochess keeps a paint loop but freezes all time-based
-  presentation (shake, clouds, particles, and title motion), so its canvas is
-  static across reads. The game controls remain bound, but there is currently
-  no in-page resume control. After changing the operating-system preference,
-  reload the page to start a normal-motion session.
+- Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer Lab do not
+  start their rAF game loop when reduced motion is active, so their initial
+  canvas stays static. Each now exposes a visible `播放` button beside the game
+  hint that resumes the shared runtime frame loop. On Moon Runner, `P` and
+  `Escape` control the game's own pause state instead of the motion loop, so the
+  visible button is the reduced-motion resume control.
+- Yiren Autochess keeps a paint loop while freezing all time-based presentation
+  (shake, clouds, particles, and title motion), so its canvas remains static
+  across reads and turn-based play stays available. It intentionally has no
+  in-page motion toggle; after changing the operating-system preference, reload
+  the page to start a normal-motion session.
 
 The automated check verifies the reported state, the disabled loading animation,
 and a non-empty canvas sample that remains unchanged across two reads under
-emulated reduced motion. The hash comparison is a smoke check, not a full
-animation audit.
+emulated reduced motion. It also requires the visible control on thirteen
+entries, checks the `播放`/`aria-pressed="false"` state, clicks the control to
+verify the runtime loop resumes with recorded tick advancement and the video
+source resumes where present, and clicks again to verify ticks stop and the
+resumed canvas returns to a static image. The hash comparison is a smoke check,
+not a full animation audit.
 
 The typography playground also publishes whether the host font stack reported a
 load failure. A failure is shown as status text while the browser continues with
@@ -310,8 +333,9 @@ complete audit of every in-canvas status cue or game mechanic.
 - Gameplay accessibility is not fully audited. Keyboard paths exist, but audio
   cues, screen-reader announcements, alternative gameplay modes, and complete
   input equivalence are out of scope.
-- Reduced-motion support pauses animation but does not provide a reduced-motion
-  gameplay mode for the games.
+- Reduced-motion support pauses animation and resumes only when the user
+  explicitly clicks a visible control; it does not provide a reduced-motion
+  gameplay mode for the games, and Yiren Autochess has no in-page motion toggle.
 - The browser gate runs only Chromium in CI. Safari/Firefox behavior, mobile
   screen readers, switch control, and OS-level accessibility settings beyond
   reduced motion have not been exhaustively tested.

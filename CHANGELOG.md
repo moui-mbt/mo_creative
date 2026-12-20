@@ -183,6 +183,29 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Thirteen of the fourteen entries now expose a visible pause/play control.
+  Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer Lab wrap
+  `#game-hint` and a `#motion-toggle` `<button>` in a `.hint-row`; Typography
+  Playground adds the same control as the first `.controls` child. The shared
+  runtime's existing `[data-motion-toggle]` handler is unchanged, and existing
+  `#play-toggle` controls on Frame Player, Video Player, and Audio Reactive
+  Visualizer keep working. `aria-describedby` descriptions mention the button,
+  and Moon Runner distinguishes in-game `P`/`Escape` pause from the canvas-loop
+  control. Compact landscape and the mobile/coarse/short-landscape 44×44 rules
+  cover the new button. Accessibility smoke now requires the visible control on
+  all entries except Yiren Autochess, checks the initial
+  `播放`/`aria-pressed="false"` state, clicks it to verify resume (`paused ===
+  false`, 18–19 recorded ticks per 300 ms across all thirteen entries, video
+  resuming where present), and clicks again to verify pause (zero tick delta,
+  static canvas, `播放`/`aria-pressed="false"`, video paused); axe
+  serious/critical=0 across home and 14 entries. Browser smoke now subtracts
+  vertical padding and border before counting hint lines, reporting Moon Runner
+  and Platformer Lab as two lines and Star Merge, Meteor Break, and Moon Snake
+  as one line at 390 px; Typography Playground has ten controls and scrolls to
+  1,217 px at 390×844, 1,261 px at 320×667, 1,168 px at 568×320, and 1,001 px
+  at 844×390 (720 px at 1280×720, 701 px at 1280×560) without horizontal
+  overflow. Home readability still measures 50 visible targets with zero
+  undersized targets.
 - Seven entry stylesheets now enforce a 44×44 touch-target minimum under
   mobile widths (`max-width: 760px`), coarse pointers, and short landscape
   (`(orientation: landscape) and (max-width: 960px) and (max-height: 480px)`).
@@ -541,6 +564,44 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Reduced-motion sessions had no in-page resume control on Moon Runner, Star
+  Merge, Meteor Break, Moon Snake, Platformer Lab, and Typography Playground,
+  and `docs/accessibility.md` still described Typography as having a visible
+  paused control even though the button did not exist. All six now expose the
+  visible button, and the accessibility doc, keyboard table, reduced-motion
+  section, and limitations match the thirteen animated entries (Yiren Autochess
+  keeps its frozen paint loop without a toggle). Accessibility smoke now gates
+  the control on every entry except Yiren and clicks through resume and pause
+  instead of only sampling a static canvas, and browser smoke's hint gate
+  excludes padding/border so wrapped hints report their actual line count.
+  Docs, screenshots, and `_site` were refreshed: 44 of 48 image files changed
+  (14 PNG, 30 WebP; all four Image Playground files unchanged), nine poster
+  PNGs total 2,469,509 B, nine full-size poster WebPs 330,926 B, 129,764 B for
+  640w, 227,672 B for 960w, 162,686 B for the 1280×720 DPR1 mixed selection,
+  fifteen README WebPs 908,034 B (86% smaller than the 6,274,645 B PNG
+  originals), and `showcase.webp` 455,812 B (down from 2,897,651 B PNG). The
+  rebuilt `_site` totals 5,148,777 B across 135 files, up 9,147 B from the
+  5,139,630 B restart-controls build: 7,539 B of toggle markup and styles staged
+  into five game HTML files (299–321 B each), five game stylesheets (1,152 B
+  each), and Typography Playground HTML (262 B), plus 1,608 B of refreshed
+  poster assets; the 88,542 B mobile home shell across 3 requests and 45,076 B
+  showcase document are unchanged. Six Toys repackaged with updated bytes and
+  hashes: Moon Runner 41,882 B (`29789c22…`), Star Merge 35,328 B
+  (`e27eaca4…`), Meteor Break 36,556 B (`f79eb8be…`), Moon Snake 35,357 B
+  (`2fe0334a…`), Platformer Lab 37,441 B (`b13730e3…`), and Typography
+  Playground 44,679 B (`5bb2249d…`); the other eight stay byte-identical: Yiren
+  Autochess 76,307 B (`a794b3c7…`), Generative Orbit 33,179 B (`1e9f599b…`),
+  Particle Type 33,478 B (`98538e22…`), P5 Playground 46,132 B (`da993afe…`),
+  Host Frame Player 30,115 B (`a3a01e2e…`), Video Player 67,631 B
+  (`4cb758be…`), Image Playground 57,962 B (`49d71b1c…`), and Audio Reactive
+  Visualizer 218,550 B (`6ad602c1…`). Browser smoke (14 entries, coarse-pointer
+  loop, real Bilibili Typography host), accessibility smoke (axe
+  serious/critical=0 across home and 14 entries), performance smoke (14
+  entries, local averages 59.31–60 fps), link smoke (15 pages, 14 local links,
+  15 GitHub README pictures, 15 Mooncakes images, 27 poster candidates),
+  `package-all-toys.mjs`, `moon fmt --check`, and `moon check` pass. No MoonBit
+  package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
+  `README.md` remains untouched.
 - Game restart controls now match the paths advertised on the entry pages.
   Platformer Lab's victory overlay says `R / TAP CENTER TO RUN AGAIN`, but the
   one-pointer adapter still mapped every middle-third press to jumping, so

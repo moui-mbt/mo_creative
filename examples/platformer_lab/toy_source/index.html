@@ -41,12 +41,23 @@
         </div>
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
-      <p id="game-hint" class="hint">
-        A / D 移动 · Space / W 跳跃 · 触屏左右移动、中间跳跃 · R 重开
-      </p>
+      <div class="hint-row">
+        <p id="game-hint" class="hint">
+          A / D 移动 · Space / W 跳跃 · 触屏左右移动、中间跳跃 · R 重开
+        </p>
+        <button
+          id="motion-toggle"
+          class="motion-toggle"
+          type="button"
+          aria-pressed="true"
+          data-motion-toggle
+        >
+          暂停
+        </button>
+      </div>
       <p id="game-description" class="sr-only">
         Canvas 画面显示平台、角色、金币与终点传送门，状态仅以像素和颜色绘制。
-        键盘路径：A、D 或左右方向键移动，空格、W 或上方向键跳跃，R 重开。
+        键盘路径：A、D 或左右方向键移动，空格、W 或上方向键跳跃，R 重开；下方暂停/播放按钮控制画面循环。
       </p>
     </main>
     <footer class="page-footer">

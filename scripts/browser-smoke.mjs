@@ -814,13 +814,21 @@ async function inspectMobileGameHint(page, label) {
     const rect = element.getBoundingClientRect();
     const fontSize = Number.parseFloat(style.fontSize);
     const lineHeight = Number.parseFloat(style.lineHeight);
+    const verticalPadding =
+      (Number.parseFloat(style.paddingTop) || 0) +
+      (Number.parseFloat(style.paddingBottom) || 0);
+    const verticalBorder =
+      (Number.parseFloat(style.borderTopWidth) || 0) +
+      (Number.parseFloat(style.borderBottomWidth) || 0);
+    const contentHeight = rect.height - verticalPadding - verticalBorder;
     return {
       text: element.textContent?.trim() ?? "",
       fontSize,
       lineHeight,
-      lines: lineHeight > 0 ? Math.round(rect.height / lineHeight) : 0,
+      lines: lineHeight > 0 ? Math.round(contentHeight / lineHeight) : 0,
       width: Math.round(rect.width * 10) / 10,
       height: Math.round(rect.height * 10) / 10,
+      contentHeight: Math.round(contentHeight * 10) / 10,
       scrollWidth: element.scrollWidth,
       clientWidth: element.clientWidth,
       whiteSpace: style.whiteSpace,
