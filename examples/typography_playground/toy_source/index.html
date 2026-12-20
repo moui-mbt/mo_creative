@@ -19,7 +19,14 @@
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <header class="page-header">
-      <h1 class="sr-only">Typography Playground · Mo Creative 文本布局示例</h1>
+      <span class="entry-brand">
+        <img class="entry-mark" src="./favicon.svg" alt="" width="32" height="32" />
+        <span class="entry-brand-copy">
+          <strong>Mo Creative</strong>
+          <small>创意示例</small>
+        </span>
+      </span>
+      <h1 class="entry-title">Typography Playground</h1>
     </header>
     <main id="main-content" class="stage" tabindex="-1">
       <section class="sketch-shell" aria-label="Typography Playground">
@@ -40,15 +47,16 @@
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
 
-      <p id="host-decode-label" class="host-label">
-        host font metrics, no MoonBit shaping
-        <span>
-          Canvas2D measureText → p5.TextMetrics；浏览器绘制字形，MoonBit
-          只做换行、对齐、行高与字距
-        </span>
-      </p>
+      <div class="entry-panel">
+        <p id="host-decode-label" class="host-label">
+          host font metrics, no MoonBit shaping
+          <span>
+            Canvas2D measureText → p5.TextMetrics；浏览器绘制字形，MoonBit
+            只做换行、对齐、行高与字距
+          </span>
+        </p>
 
-      <form class="controls" aria-label="文本布局与 PNG 导出控件">
+        <form class="controls" aria-label="文本布局与 PNG 导出控件">
         <label class="control control-text" for="text-input">
           <span>文本</span>
           <textarea
@@ -151,24 +159,25 @@ make honest line breaks.
           </label>
           <button id="export-png" class="button" type="button">导出 PNG</button>
         </div>
-      </form>
+        </form>
 
-      <p id="text-help" class="status-line">
-        Tab 进入控件，方向键调整滑杆。文本修改后点击“应用文本”或按
-        Ctrl / ⌘ + Enter；B站 Toy 内会先检测内容，通过后才重新度量并绘制。
-      </p>
-      <p id="input-safety-status" class="status-line" role="status" aria-live="polite">
-        B站 Toy 内提交文本时会经过玩家输入内容检测；未通过或检测不可用不会显示。
-      </p>
-      <p id="font-status" class="status-line" role="status" aria-live="polite">
-        正在检查系统字体栈…
-      </p>
-      <p id="layout-status" class="status-line" role="status" aria-live="polite">
-        等待浏览器字体度量…
-      </p>
-      <p id="export-status" class="status-line" role="status" aria-live="polite">
-        检查浏览器 PNG 导出能力…
-      </p>
+        <p id="text-help" class="status-line">
+          Tab 进入控件，方向键调整滑杆。文本修改后点击“应用文本”或按
+          Ctrl / ⌘ + Enter；B站 Toy 内会先检测内容，通过后才重新度量并绘制。
+        </p>
+        <p id="input-safety-status" class="status-line" role="status" aria-live="polite">
+          B站 Toy 内提交文本时会经过玩家输入内容检测；未通过或检测不可用不会显示。
+        </p>
+        <p id="font-status" class="status-line" role="status" aria-live="polite">
+          正在检查系统字体栈…
+        </p>
+        <p id="layout-status" class="status-line" role="status" aria-live="polite">
+          等待浏览器字体度量…
+        </p>
+        <p id="export-status" class="status-line" role="status" aria-live="polite">
+          检查浏览器 PNG 导出能力…
+        </p>
+      </div>
       <p id="canvas-description" class="sr-only">
         Canvas 显示 MoonBit 根据浏览器 Canvas2D measureText 返回的宽度、
         ascent、descent 与 line gap 排出的文本。浏览器根据当前系统字体栈
@@ -179,7 +188,7 @@ make honest line breaks.
         提交并通过 B站玩家输入内容检测后才会显示。
       </p>
     </main>
-    <footer class="page-footer sr-only">
+    <footer class="page-footer">
       <p>Mo Creative showcase · Typography Playground</p>
     </footer>
     <script

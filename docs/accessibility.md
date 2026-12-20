@@ -61,6 +61,27 @@ least 160 px visible above the fold, every visible input, select, and button
 must keep the 24×24 target floor, and the six game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
 
+Browser smoke also gates the visible entry chrome and readable labels at
+1280×720, a height-limited 1280×560 desktop, 390×844, 320×667, and 568×320.
+Every entry must show a header at least 36 px high with a 24 px favicon mark,
+`Mo Creative` brand text, the `可玩示例` or `创意示例` category subtitle, and an
+unclipped `h1` matching the page title at 16 px or larger; the footer must name
+the entry at 12 px or larger outside short landscape. Header, stage, and footer
+widths must align, the document scroll width must not exceed the viewport, and
+visible host labels, status lines, hints, buttons, selects, inputs, textareas,
+and footers must stay at least 12 px. The sketch hints now join the game hints
+in the 12 px / 1.4-line-height / no-clip gate. Six panel-bearing entries must
+place `.entry-panel` right of the canvas shell at 861 px and wider and below it at
+860 px and narrower with zero overlap and all panel bounds inside `.stage`;
+game and sketch entries must not add `.entry-panel`. Accessibility smoke
+records the visible header, brand, title, footer, and label-font geometry in
+`structure.chrome` at 1280×720 and fails if landmarks are screen-reader-only,
+the `h1` is clipped or below 16 px, the footer is missing or below 12 px,
+header/stage/footer widths misalign, or visible labels fall below 12 px. The
+2026-12-20 run measured header 48 px at desktop, 41.6–61.2 px across the other
+widths, title 25 px desktop / 18 px mobile / 17 px landscape, minimum label
+12 px, zero horizontal overflow, and zero panel overlap across all 14 entries.
+
 Short landscape viewports between 480 and 960 px wide and at most 480 px tall
 use a compact two-column hero with a single-row navigation. Browser smoke opens
 the home with a coarse pointer at 568×320 and 844×390, requires the guarded demo
@@ -157,13 +178,16 @@ The showcase home and all fourteen entry pages now provide:
 
 - a skip link to `#main-content` that moves keyboard focus to the main
   landmark instead of only scrolling;
-- a `header`, one `main#main-content`, and a `footer` (the visible heading and
-  footer text may be screen-reader-only where the visual design already carries
-  the title);
+- a visible `header` with the favicon brand mark, `Mo Creative`, the
+  `可玩示例`/`创意示例` category line, and the page `h1`, plus one
+  `main#main-content` and a visible `footer` (hidden only on short landscape),
+  with header, footer, and stage sharing the same width constraint;
 - a single `h1` that names the page;
 - a focusable canvas with `role="img"`, a concise `aria-label`, and a longer
   `aria-describedby` description that explains what the visual contains;
 - visible hint text and a hidden description that gives the keyboard path;
+- a 12 px minimum for visible controls, host labels, status lines, hints, and
+  footers, with 24×24 interactive targets;
 - a 3 px high-contrast `:focus-visible` treatment for controls, with an inset
   cyan ring for the canvas;
 - no positive `tabindex`;

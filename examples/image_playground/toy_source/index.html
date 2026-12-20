@@ -14,7 +14,14 @@
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <header class="page-header">
-      <h1 class="sr-only">Image Playground · Mo Creative 创意示例</h1>
+      <span class="entry-brand">
+        <img class="entry-mark" src="./favicon.svg" alt="" width="32" height="32" />
+        <span class="entry-brand-copy">
+          <strong>Mo Creative</strong>
+          <small>创意示例</small>
+        </span>
+      </span>
+      <h1 class="entry-title">Image Playground</h1>
     </header>
     <main id="main-content" class="stage" tabindex="-1">
       <section class="sketch-shell" aria-label="Image Playground">
@@ -35,12 +42,13 @@
         <div id="failure" class="failure" role="alert" hidden></div>
       </section>
 
-      <p id="host-decode-label" class="host-label">
-        browser PNG decode → RGBA8 → p5.Image
-        <span>浏览器 fetch + createImageBitmap 解码 · MoonBit 仅接收 640×360 像素并做滤镜</span>
-      </p>
+      <div class="entry-panel">
+        <p id="host-decode-label" class="host-label">
+          browser PNG decode → RGBA8 → p5.Image
+          <span>浏览器 fetch + createImageBitmap 解码 · MoonBit 仅接收 640×360 像素并做滤镜</span>
+        </p>
 
-      <form class="controls" aria-label="Image playground 滤镜与导出控件">
+        <form class="controls" aria-label="Image playground 滤镜与导出控件">
         <button
           id="play-toggle"
           class="button button-primary"
@@ -76,14 +84,15 @@
         </label>
         <button id="reset-filter" class="button" type="button">重置滤镜</button>
         <button id="export-png" class="button" type="button">导出 PNG</button>
-      </form>
+        </form>
 
-      <p id="image-status" class="status-line" role="status" aria-live="polite">
-        正在加载 sample.png…
-      </p>
-      <p id="export-status" class="status-line" role="status" aria-live="polite">
-        检查浏览器 PNG 导出能力…
-      </p>
+        <p id="image-status" class="status-line" role="status" aria-live="polite">
+          正在加载 sample.png…
+        </p>
+        <p id="export-status" class="status-line" role="status" aria-live="polite">
+          检查浏览器 PNG 导出能力…
+        </p>
+      </div>
       <p id="image-description" class="sr-only">
         Canvas 显示一张由浏览器 host 从本地 sample.png 解码出的图片。PNG
         解码、fetch 和 RGBA 提取都发生在浏览器；MoonBit 通过
@@ -93,7 +102,7 @@
         聚焦画面后按空格暂停或继续重绘。
       </p>
     </main>
-    <footer class="page-footer sr-only">
+    <footer class="page-footer">
       <p>Mo Creative showcase · Image Playground</p>
     </footer>
     <script

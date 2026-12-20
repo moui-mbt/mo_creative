@@ -394,6 +394,42 @@ MoonBit capabilities. No dates are promised.
   still runs browser, performance, and accessibility smoke and uploads all four
   reports.
 
+### P2.8: Entry-page chrome, readable controls, and layout gates
+
+- All fourteen entry pages now show a visible `page-header` with the favicon
+  mark, `Mo Creative`, the `可玩示例`/`创意示例` category line, and the `h1`,
+  plus a visible `page-footer` outside short landscape. Header, footer, and
+  stage share the width constraint; at 1280×720 header height moved from 0 to
+  48 px, the `h1` moved from a 1×1 sr-only box to 25 px desktop / 18 px mobile
+  / 17 px landscape text, and header/stage/footer widths align at 995.5 px
+  (games), 1260 px (demos), and 907 px (Yiren), narrowing together at 1280×560.
+- The six host-control panels sit in right-side cards at 861 px and wider
+  and stack below the canvas at 860 px and narrower with zero overlap; desktop
+  canvases normalize to 900×505 px. Typography Playground's desktop scroll
+  height drops 895 → 720 px; worst game canvas tops improve from 453 to
+  300–309 px at 390×844 and 336–349 to 230–248 px at 320×667; Audio Reactive
+  Visualizer grows 255×143 → 371×208 px with 208 px visible at 568×320. The
+  stacked mobile typography card scrolls vertically at 1,045 px (390×844) and
+  1,089 px (320×667) with no horizontal overflow.
+- Visible controls, host labels, status lines, hints, buttons, selects, inputs,
+  textareas, and footers use a 12 px minimum (sketch hints 11 → 12 px), host
+  labels use 12–13 px, and the 24×24 target floor holds at 1280×720, 1280×560,
+  390×844, 320×667, and 568×320. Browser smoke adds `entryChrome` gates for
+  visible header/brand/title/footer geometry, aligned chrome/stage widths,
+  panel placement and overlap, label fonts, and the sketch hint readability
+  checks; accessibility smoke records the same chrome metrics in
+  `structure.chrome` and enforces the visible-landmark/readability thresholds.
+- Refreshed the fifteen screenshots and eighteen poster WebP variants after the
+  chrome/layout changes. Current totals: 129,162 B for nine 640w posters,
+  227,226 B for 960w, 330,390 B for 1280w, 882,446 B for all fifteen README
+  WebPs (85% smaller than 6,076,584 B PNG), `showcase.webp` 431,990 B (down
+  from 2,708,228 B PNG), and `_site` 5,135,957 B with the 88,408 B mobile home
+  shell unchanged. All fourteen Toys repackaged byte-identically across two
+  runs; browser, accessibility (axe serious/critical=0), performance (60 fps),
+  link smoke (15 pages, 27 poster candidates), `moon fmt --check`, and
+  `moon check` pass. No MoonBit package symbol, `.mbti`, showcase URL, state
+  key, or Toy ABI changed.
+
 ## Release
 
 ### P1: Publish 0.1.2

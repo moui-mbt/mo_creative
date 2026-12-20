@@ -84,6 +84,86 @@ async function inspectStructure(page) {
       tabIndex: element.tabIndex,
       hidden: element.hidden,
     }));
+    const isVisible = element => {
+      if (!element || element.closest(".sr-only")) {
+        return false;
+      }
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return (
+        style.display !== "none" &&
+        style.visibility !== "hidden" &&
+        Number.parseFloat(style.opacity) > 0 &&
+        rect.width > 0 &&
+        rect.height > 0
+      );
+    };
+    const measureChrome = element => {
+      if (!element) {
+        return null;
+      }
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        visible: isVisible(element),
+        display: style.display,
+        visibility: style.visibility,
+        width: Math.round(rect.width * 10) / 10,
+        height: Math.round(rect.height * 10) / 10,
+        fontSize: Number.parseFloat(style.fontSize),
+        lineHeight: Number.parseFloat(style.lineHeight),
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        text: text(element),
+      };
+    };
+    const readableSelectors = [
+      ".control",
+      ".control > span:first-child",
+      ".status-line",
+      ".export-status",
+      ".host-label",
+      ".host-label span",
+      ".text-hint",
+      ".demo-button",
+      ".button",
+      ".motion-toggle",
+      "#game-hint",
+      "#sketch-hint",
+      ".hint",
+      "select",
+      "input",
+      "textarea",
+      ".attribution",
+      ".page-footer",
+    ];
+    const labelFonts = [];
+    for (const selector of readableSelectors) {
+      for (const element of document.querySelectorAll(selector)) {
+        if (!isVisible(element)) {
+          continue;
+        }
+        labelFonts.push(Number.parseFloat(getComputedStyle(element).fontSize));
+      }
+    }
+    const chrome = {
+      viewportWidth: innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      header: measureChrome(document.querySelector(".page-header")),
+      brand: measureChrome(document.querySelector(".entry-brand")),
+      mark: measureChrome(document.querySelector(".entry-mark")),
+      brandStrong: measureChrome(
+        document.querySelector(".entry-brand-copy strong"),
+      ),
+      brandSmall: measureChrome(
+        document.querySelector(".entry-brand-copy small"),
+      ),
+      title: measureChrome(document.querySelector("h1")),
+      footer: measureChrome(document.querySelector(".page-footer")),
+      stage: measureChrome(document.querySelector(".stage")),
+      minLabelFont: labelFonts.length ? Math.min(...labelFonts) : null,
+      undersizedLabels: labelFonts.filter(fontSize => !(fontSize >= 12)),
+    };
     return {
       lang: document.documentElement.lang,
       landmarks: {
@@ -92,6 +172,7 @@ async function inspectStructure(page) {
         footer: document.querySelectorAll("footer").length,
       },
       h1: [...document.querySelectorAll("h1")].map(text),
+      chrome,
       analysisStatus: text(document.querySelector("#analysis-status")),
       skipLink: text(document.querySelector(".skip-link")),
       canvas: canvas
@@ -207,6 +288,98 @@ function structureFailures(entry, structure, focus, skipLink) {
   }
   if (structure.h1.length !== 1 || !structure.h1[0]) {
     failures.push(`expected exactly one non-empty h1, got ${JSON.stringify(structure.h1)}`);
+  }
+  const chrome = structure.chrome;
+  if (chrome.scrollWidth > chrome.viewportWidth + 1) {
+    failures.push(
+      `entry page has horizontal overflow at 1280x720: ${chrome.scrollWidth} > ${chrome.viewportWidth}`,
+    );
+  }
+  if (!chrome.header?.visible || chrome.header.height < 36) {
+    failures.push(
+      `visible page header must be at least 36px high: ${JSON.stringify(chrome.header)}`,
+    );
+  }
+  if (
+    !chrome.brand?.visible ||
+    !chrome.mark?.visible ||
+    chrome.mark.width < 24 ||
+    chrome.mark.height < 24
+  ) {
+    failures.push(
+      `visible entry brand and favicon mark are required: ${JSON.stringify({ brand: chrome.brand, mark: chrome.mark })}`,
+    );
+  }
+  if (
+    chrome.brandStrong?.text !== "Mo Creative" ||
+    chrome.brandStrong.fontSize < 13
+  ) {
+    failures.push(
+      `visible brand label must read "Mo Creative" at 13px or larger: ${JSON.stringify(chrome.brandStrong)}`,
+    );
+  }
+  const categoryLabel = entry.category === "games" ? "可玩示例" : "创意示例";
+  if (
+    chrome.brandSmall?.text !== categoryLabel ||
+    chrome.brandSmall.fontSize < 11
+  ) {
+    failures.push(
+      `visible brand category label must read "${categoryLabel}" at 11px or larger: ${JSON.stringify(chrome.brandSmall)}`,
+    );
+  }
+  if (
+    !chrome.title?.visible ||
+    chrome.title.fontSize < 16 ||
+    !Number.isFinite(chrome.title.lineHeight) ||
+    chrome.title.lineHeight / chrome.title.fontSize < 1.1 ||
+    chrome.title.scrollWidth > chrome.title.clientWidth + 1
+  ) {
+    failures.push(
+      `visible h1 title must stay unclipped at 16px or larger: ${JSON.stringify(chrome.title)}`,
+    );
+  }
+  if (
+    !chrome.footer?.visible ||
+    chrome.footer.height <= 0 ||
+    chrome.footer.fontSize < 12
+  ) {
+    failures.push(
+      `visible page footer must be present at 12px or larger: ${JSON.stringify(chrome.footer)}`,
+    );
+  } else if (
+    !chrome.footer.text.includes("Mo Creative showcase") ||
+    !chrome.footer.text.includes(entry.title)
+  ) {
+    failures.push(
+      `visible page footer must name the entry: ${JSON.stringify(chrome.footer.text)}`,
+    );
+  }
+  if (
+    chrome.header?.visible &&
+    chrome.stage?.visible &&
+    Math.abs(chrome.stage.width - chrome.header.width) > 1
+  ) {
+    failures.push(
+      `header and stage widths must align: header=${chrome.header.width}, stage=${chrome.stage.width}`,
+    );
+  }
+  if (
+    chrome.footer?.visible &&
+    chrome.header?.visible &&
+    Math.abs(chrome.footer.width - chrome.header.width) > 1
+  ) {
+    failures.push(
+      `footer and header widths must align: footer=${chrome.footer.width}, header=${chrome.header.width}`,
+    );
+  }
+  if (
+    chrome.minLabelFont === null ||
+    chrome.minLabelFont < 12 ||
+    chrome.undersizedLabels.length > 0
+  ) {
+    failures.push(
+      `visible labels and controls must use at least 12px text: ${JSON.stringify({ minLabelFont: chrome.minLabelFont, undersizedLabels: chrome.undersizedLabels })}`,
+    );
   }
   if (!skipLink.text || !skipLink.targetId) {
     failures.push("skip link has no readable text");

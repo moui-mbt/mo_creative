@@ -132,6 +132,29 @@ const gameHintEntryIds = new Set([
   "yiren-autochess",
 ]);
 
+const entryPanelIds = new Set([
+  "p5-playground",
+  "frame-player",
+  "video-player",
+  "image-playground",
+  "typography-playground",
+  "audio-reactive-visualizer",
+]);
+
+const entryHintIds = new Set([
+  ...gameHintEntryIds,
+  "generative-orbit",
+  "particle-type",
+]);
+
+const entryChromeViewports = [
+  { key: "desktop", width: 1280, height: 720 },
+  { key: "desktopShort", width: 1280, height: 560 },
+  { key: "mobile", width: 390, height: 844 },
+  { key: "compact", width: 320, height: 667 },
+  { key: "landscape", width: 568, height: 320 },
+];
+
 async function touchSwipe(cdp, { x, y, distance = 280, steps = 12 }) {
   const pointAt = offset => ({
     x: Math.round(x),
@@ -325,6 +348,334 @@ async function inspectControlTargets(page, label) {
     );
   }
   return targets.length;
+}
+
+async function inspectEntryChrome(page, label, options) {
+  const {
+    expectPanel,
+    expectHint,
+    isGame,
+    expectedTitle,
+    expectedFooterToken,
+  } = options;
+  const measurements = {};
+  for (const viewport of entryChromeViewports) {
+    await page.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await page.waitForTimeout(150);
+    const chrome = await page.evaluate(() => {
+      const isVisible = element => {
+        if (!element || element.closest(".sr-only")) {
+          return false;
+        }
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return (
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          Number.parseFloat(style.opacity) > 0 &&
+          rect.width > 0 &&
+          rect.height > 0
+        );
+      };
+      const measure = element => {
+        if (!element) {
+          return null;
+        }
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          visible: isVisible(element),
+          display: style.display,
+          visibility: style.visibility,
+          width: Math.round(rect.width * 10) / 10,
+          height: Math.round(rect.height * 10) / 10,
+          left: Math.round(rect.left * 10) / 10,
+          right: Math.round(rect.right * 10) / 10,
+          top: Math.round(rect.top * 10) / 10,
+          bottom: Math.round(rect.bottom * 10) / 10,
+          fontSize: Number.parseFloat(style.fontSize),
+          lineHeight: Number.parseFloat(style.lineHeight),
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          text: element.textContent?.replace(/\s+/g, " ").trim() ?? "",
+        };
+      };
+      const readableSelectors = [
+        ".control",
+        ".control > span:first-child",
+        ".status-line",
+        ".export-status",
+        ".host-label",
+        ".host-label span",
+        ".text-hint",
+        ".demo-button",
+        ".button",
+        ".motion-toggle",
+        "#game-hint",
+        "#sketch-hint",
+        ".hint",
+        "select",
+        "input",
+        "textarea",
+        ".attribution",
+        ".page-footer",
+      ];
+      const labelFonts = [];
+      for (const selector of readableSelectors) {
+        for (const element of document.querySelectorAll(selector)) {
+          if (!isVisible(element)) {
+            continue;
+          }
+          labelFonts.push({
+            selector,
+            fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+          });
+        }
+      }
+      const shell = document.querySelector(".sketch-shell, .game-shell");
+      const panel = document.querySelector(".entry-panel");
+      let overlap = null;
+      if (shell && panel) {
+        const shellRect = shell.getBoundingClientRect();
+        const panelRect = panel.getBoundingClientRect();
+        const overlapX = Math.max(
+          0,
+          Math.min(shellRect.right, panelRect.right) -
+            Math.max(shellRect.left, panelRect.left),
+        );
+        const overlapY = Math.max(
+          0,
+          Math.min(shellRect.bottom, panelRect.bottom) -
+            Math.max(shellRect.top, panelRect.top),
+        );
+        overlap = Math.round(overlapX * overlapY);
+      }
+      const title = document.querySelector("h1");
+      const footer = document.querySelector(".page-footer");
+      return {
+        viewportWidth: innerWidth,
+        viewportHeight: innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+        h1Count: document.querySelectorAll("h1").length,
+        header: measure(document.querySelector(".page-header")),
+        brand: measure(document.querySelector(".entry-brand")),
+        mark: measure(document.querySelector(".entry-mark")),
+        brandStrong: measure(
+          document.querySelector(".entry-brand-copy strong"),
+        ),
+        brandSmall: measure(document.querySelector(".entry-brand-copy small")),
+        title: title
+          ? {
+              ...measure(title),
+              tag: title.tagName.toLowerCase(),
+            }
+          : null,
+        footer: footer
+          ? {
+              ...measure(footer),
+              text: footer.textContent?.replace(/\s+/g, " ").trim() ?? "",
+            }
+          : null,
+        stage: measure(document.querySelector(".stage")),
+        shell: measure(shell),
+        panel: measure(panel),
+        overlap,
+        hint: measure(document.querySelector("#game-hint, #sketch-hint")),
+        minLabelFont: labelFonts.length
+          ? Math.min(...labelFonts.map(item => item.fontSize))
+          : null,
+        undersizedLabels: labelFonts
+          .filter(item => !(item.fontSize >= 12))
+          .map(item => ({
+            selector: item.selector,
+            fontSize: item.fontSize,
+          })),
+      };
+    });
+    const at = `${label} at ${viewport.key} ${viewport.width}x${viewport.height}`;
+    if (chrome.scrollWidth > chrome.viewportWidth + 1) {
+      fail(
+        `${at}: entry page introduced horizontal overflow: ${chrome.scrollWidth} > ${chrome.viewportWidth}`,
+      );
+    }
+    if (!chrome.header?.visible || chrome.header.height < 36) {
+      fail(
+        `${at}: visible page header must be at least 36px high: ${JSON.stringify(chrome.header)}`,
+      );
+    }
+    if (
+      !chrome.brand?.visible ||
+      !chrome.mark?.visible ||
+      chrome.mark.width < 24 ||
+      chrome.mark.height < 24
+    ) {
+      fail(
+        `${at}: entry brand or favicon mark is missing: ${JSON.stringify({ brand: chrome.brand, mark: chrome.mark })}`,
+      );
+    }
+    if (
+      chrome.brandStrong?.text !== "Mo Creative" ||
+      chrome.brandStrong.fontSize < 13
+    ) {
+      fail(
+        `${at}: brand label must read "Mo Creative" at 13px or larger: ${JSON.stringify(chrome.brandStrong)}`,
+      );
+    }
+    const categoryLabel = isGame ? "可玩示例" : "创意示例";
+    if (
+      chrome.brandSmall?.text !== categoryLabel ||
+      chrome.brandSmall.fontSize < 11
+    ) {
+      fail(
+        `${at}: brand category label must read "${categoryLabel}" at 11px or larger: ${JSON.stringify(chrome.brandSmall)}`,
+      );
+    }
+    if (
+      chrome.h1Count !== 1 ||
+      chrome.title?.tag !== "h1" ||
+      !chrome.title.visible ||
+      !chrome.title.text ||
+      chrome.title.text !== expectedTitle ||
+      chrome.title.fontSize < 16 ||
+      !Number.isFinite(chrome.title.lineHeight) ||
+      chrome.title.lineHeight / chrome.title.fontSize < 1.1 ||
+      chrome.title.scrollWidth > chrome.title.clientWidth + 1
+    ) {
+      fail(
+        `${at}: visible h1 title is missing, clipped, mislabeled, or too small: ${JSON.stringify({ h1Count: chrome.h1Count, title: chrome.title, expectedTitle })}`,
+      );
+    }
+    if (chrome.footer?.visible) {
+      if (
+        !chrome.footer.text.includes("Mo Creative showcase") ||
+        !chrome.footer.text.includes(expectedFooterToken) ||
+        chrome.footer.fontSize < 12
+      ) {
+        fail(
+          `${at}: visible footer must name the entry at 12px or larger: ${JSON.stringify(chrome.footer)}`,
+        );
+      }
+    } else if (viewport.key !== "landscape") {
+      fail(
+        `${at}: visible page footer is required outside short landscape: ${JSON.stringify(chrome.footer)}`,
+      );
+    }
+    if (!chrome.stage?.visible) {
+      fail(
+        `${at}: .stage is missing or invisible: ${JSON.stringify(chrome.stage)}`,
+      );
+    }
+    if (Math.abs(chrome.stage.width - chrome.header.width) > 1) {
+      fail(
+        `${at}: header and stage widths must align: header=${chrome.header.width}, stage=${chrome.stage.width}`,
+      );
+    }
+    if (
+      chrome.footer?.visible &&
+      Math.abs(chrome.footer.width - chrome.header.width) > 1
+    ) {
+      fail(
+        `${at}: footer and header widths must align: footer=${chrome.footer.width}, header=${chrome.header.width}`,
+      );
+    }
+    if (!chrome.shell?.visible) {
+      fail(
+        `${at}: canvas shell is missing or invisible: ${JSON.stringify(chrome.shell)}`,
+      );
+    }
+    if (expectPanel) {
+      const desktop = viewport.width >= 861;
+      if (!chrome.panel?.visible) {
+        fail(
+          `${at}: .entry-panel is missing or invisible: ${JSON.stringify(chrome.panel)}`,
+        );
+      }
+      if (chrome.panel.width < 280) {
+        fail(`${at}: .entry-panel is too narrow: ${chrome.panel.width}px`);
+      }
+      if ((chrome.overlap ?? 0) > 0) {
+        fail(
+          `${at}: .entry-panel overlaps the canvas shell by ${chrome.overlap} px²: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
+        );
+      }
+      if (desktop && chrome.panel.left < chrome.shell.right - 1) {
+        fail(
+          `${at}: desktop .entry-panel must sit to the right of the canvas shell: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
+        );
+      }
+      if (!desktop && chrome.panel.top < chrome.shell.bottom - 1) {
+        fail(
+          `${at}: ${viewport.key} .entry-panel must sit below the canvas shell: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
+        );
+      }
+      if (!desktop && Math.abs(chrome.panel.width - chrome.stage.width) > 1) {
+        fail(
+          `${at}: stacked .entry-panel must span the stage width: panel=${chrome.panel.width}, stage=${chrome.stage.width}`,
+        );
+      }
+      if (
+        chrome.panel.left < chrome.stage.left - 1 ||
+        chrome.panel.right > chrome.stage.right + 1 ||
+        chrome.panel.top < chrome.stage.top - 1 ||
+        chrome.panel.bottom > chrome.stage.bottom + 1
+      ) {
+        fail(
+          `${at}: .entry-panel must stay inside .stage bounds: ${JSON.stringify({ stage: chrome.stage, panel: chrome.panel })}`,
+        );
+      }
+    } else if (chrome.panel) {
+      fail(`${at}: game and sketch entries must not add an .entry-panel`);
+    }
+    if (expectHint) {
+      if (
+        !chrome.hint?.visible ||
+        !chrome.hint.text ||
+        chrome.hint.fontSize < 12 ||
+        !Number.isFinite(chrome.hint.lineHeight) ||
+        chrome.hint.lineHeight / chrome.hint.fontSize < 1.4 ||
+        chrome.hint.scrollWidth > chrome.hint.clientWidth + 1
+      ) {
+        fail(
+          `${at}: entry hint must stay visible, at least 12px with 1.4 line height, and unclipped: ${JSON.stringify(chrome.hint)}`,
+        );
+      }
+    }
+    if (
+      chrome.minLabelFont === null ||
+      chrome.minLabelFont < 12 ||
+      chrome.undersizedLabels.length > 0
+    ) {
+      fail(
+        `${at}: visible labels and controls must use at least 12px text: ${JSON.stringify({ minLabelFont: chrome.minLabelFont, undersizedLabels: chrome.undersizedLabels.slice(0, 12) })}`,
+      );
+    }
+    const targetCount = await inspectControlTargets(page, at);
+    measurements[viewport.key] = {
+      viewport: `${viewport.width}x${viewport.height}`,
+      scrollWidth: chrome.scrollWidth,
+      scrollHeight: chrome.scrollHeight,
+      headerHeight: chrome.header.height,
+      headerWidth: chrome.header.width,
+      stageWidth: chrome.stage.width,
+      footerVisible: chrome.footer?.visible ?? false,
+      footerWidth: chrome.footer?.width ?? 0,
+      titleFontSize: chrome.title.fontSize,
+      brandFontSizes: [
+        chrome.brandStrong.fontSize,
+        chrome.brandSmall.fontSize,
+      ],
+      minLabelFont: chrome.minLabelFont,
+      hintFontSize: chrome.hint?.fontSize ?? null,
+      panelWidth: chrome.panel?.width ?? null,
+      overlap: chrome.overlap,
+      controlTargets: targetCount,
+    };
+  }
+  return measurements;
 }
 
 async function inspectMobileGameHint(page, label) {
@@ -8479,6 +8830,20 @@ window.toy = {
             path: join(screenshotsDir, `${entry.id}.png`),
           });
         }
+        results[entry.id].entryChrome = await inspectEntryChrome(
+          page,
+          entry.title,
+          {
+            expectPanel: entryPanelIds.has(entry.id),
+            expectHint: entryHintIds.has(entry.id),
+            isGame: entry.category === "games",
+            expectedTitle:
+              entry.id === "yiren-autochess"
+                ? "异人棋局 · 一人之下"
+                : entry.title,
+            expectedFooterToken: entry.title,
+          },
+        );
         if (gameHintEntryIds.has(entry.id)) {
           results[entry.id].mobileHint = await inspectMobileGameHint(
             page,
