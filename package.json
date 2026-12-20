@@ -17,6 +17,7 @@
     "smoke:screenshots": "node scripts/browser-smoke.mjs --screenshots",
     "links": "node scripts/link-smoke.mjs",
     "perf": "node scripts/perf-smoke.mjs",
+    "memory": "node scripts/memory-smoke.mjs",
     "a11y": "node scripts/a11y-smoke.mjs"
   },
   "devDependencies": {

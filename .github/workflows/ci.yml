@@ -144,6 +144,17 @@ jobs:
           path: _site
           if-no-files-found: error
 
+      - name: Run memory smoke
+        run: node scripts/memory-smoke.mjs
+
+      - name: Upload memory evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: mo-creative-memory-report
+          path: artifacts/memory-smoke.json
+          if-no-files-found: warn
+
   workflow-lint:
     name: Workflow YAML lint
     runs-on: ubuntu-latest
@@ -302,6 +313,10 @@ jobs:
 
       - name: Package all Toys
         run: node scripts/package-all-toys.mjs
+
+      - name: Run native memory smoke
+        if: runner.os == 'macOS'
+        run: node scripts/memory-smoke.mjs --native-only
 
   windows:
     name: Windows check and Toy packaging

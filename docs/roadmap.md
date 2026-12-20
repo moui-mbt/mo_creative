@@ -47,6 +47,14 @@ MoonBit capabilities. No dates are promised.
   unavailable-memory reporting instead of fabricated measurements.
 - Added deterministic particle, image-boundary, and recorder soak coverage in
   the root package and `p5/`, run under native and wasm-gc.
+- Added `scripts/memory-smoke.mjs` (`npm run memory`) to gate isolated native
+  soak peak RSS through `/usr/bin/time` OS accounting (16 MiB for bounded
+  soaks, 80 MiB for the 64 MiB image boundary) and to audit all fourteen built
+  wasm-gc modules' memory declarations, imports, and exports. The 2026-12-20
+  local run measured 2.50/2.75/66.75/3.75 MiB peak RSS and found 14 unexported
+  one-page unbounded internal memories with zero memory imports or exports.
+  `scripts/perf-smoke.mjs` records linear-memory growth as unavailable while
+  documenting that the V8 heap gate includes wasm-gc GC objects.
 - Added landmarks, one page heading, skip links, canvas names and descriptions,
   keyboard paths, visible focus styles, and reduced-motion handling across the
   seven showcase pages.
@@ -444,8 +452,10 @@ These items are candidates, not commitments. Their order is indicative.
   but it remains superlinear; additive width caching alone would change
   kerning/ligature decisions, so further work needs a host-provided incremental
   contract.
-- Add native allocator/RSS instrumentation before making native memory claims;
-  the current performance gate only measures the browser JS heap.
+- Native soak peak RSS is now gated by `scripts/memory-smoke.mjs`;
+  allocator-internal profiling, real-device memory pressure, and long-running
+  native process residency remain future work. wasm linear-memory growth
+  remains unobservable while built modules export no memory handle.
 - Add native export design and dedicated H.264/other-container fixtures only if
   owner review decides the asset-size and browser-support tradeoff is worth it.
 - Keep image/video decoding optional and outside the root simulation API;
