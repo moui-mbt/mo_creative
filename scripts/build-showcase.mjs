@@ -507,6 +507,12 @@ function readPackageReport(reportPath, title) {
   if (packageReport.verified?.assetBudgets !== true) {
     fail(`${title} package report did not verify asset budgets`);
   }
+  if (packageReport.verified?.zipContentsMatchStagedFiles !== true) {
+    fail(`${title} package report did not verify zip contents against staged files`);
+  }
+  if (packageReport.verified?.deterministicZipTimestamp !== true) {
+    fail(`${title} package report did not verify the fixed zip timestamp`);
+  }
   return packageReport;
 }
 

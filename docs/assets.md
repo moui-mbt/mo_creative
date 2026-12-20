@@ -152,18 +152,25 @@ failures are distinguishable.
 ## Packaging and showcase integration
 
 `scripts/package-toy-lib.mjs` validates every zip entry against the asset
-contract. An asset above its kind budget fails packaging. Package reports add:
+contract, requires decompressed zip bytes to match staged files, and fixes
+every entry timestamp at `1980-01-01 00:00:00` so unchanged sources reproduce
+identical zip bytes and SHA-256 values. An asset above its kind budget fails
+packaging. Package reports add:
 
 - sorted `assets` metadata: `path`, `bytes`, `sha256`, `kind`, `mediaType`, and
   `maxBytes` (this includes `favicon.svg` as an image asset);
 - `limits.assetBudgets`;
-- `verified.assetBudgets: true`.
+- `verified.assetBudgets: true`, `verified.zipContentsMatchStagedFiles: true`,
+  and `verified.deterministicZipTimestamp: true`.
 
 `scripts/build-showcase.mjs` stages `asset-loader.js` alongside the runtime for
 the image and audio demos, checks every staged site file against the same byte
 budgets, validates that package reports carry asset metadata and verified
 budgets, confirms reported assets exist in the staged entries, and records
 `assets` and `limits.assetBudgets` in the build report.
+`scripts/package-all-toys.mjs` runs two packaging passes and fails if any zip
+bytes or package report text change, keeping `_site/games.json` `toySha256`
+entries stable.
 
 Committed media assets are all far below their shared budgets:
 

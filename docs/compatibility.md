@@ -144,6 +144,13 @@ Ordinary finite inputs, default motion tuning, Platformer Lab, function names,
 signatures, `.mbti`, showcase URLs, state keys, and the Toy ABI are unchanged;
 hosts do not need to migrate.
 
+Toy packaging now fixes every zip entry timestamp at `1980-01-01 00:00:00` and
+compares decompressed zip bytes with the staged files, so rebuilding unchanged
+sources reproduces identical zip bytes, package reports, SHA-256 values, and
+`_site/games.json` `toySha256` entries. `scripts/package-all-toys.mjs` runs two
+packaging passes and fails on any drift. No MoonBit package symbol, signature,
+`.mbti`, showcase URL, manifest schema, or Toy ABI changed.
+
 `ParticleSystem::particles_copy()` is an additive snapshot accessor.
 `ParticleSystem::particles()` retains its existing internal-array behavior for
 migration and hot-path reading, so no public symbol is removed or renamed and

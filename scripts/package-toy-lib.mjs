@@ -26,6 +26,7 @@ export const artifactsDir = process.env.MO_CREATIVE_ARTIFACTS_DIR
   : join(repoRoot, "artifacts");
 
 const megaByte = 1024 * 1024;
+const zipEntryMtime = new Date(1980, 0, 1, 0, 0, 0);
 const allowedExtensions = new Set([
   ".html",
   ".css",
@@ -184,9 +185,19 @@ function validateTextAssets(packageDir, names) {
 }
 
 function validateZip(packageDir, packageZip, names) {
-  const listing = Object.keys(unzipSync(readFileSync(packageZip)))
-    .map(line => line.trim())
-    .filter(Boolean);
+  const entries = [];
+  const unzipped = unzipSync(readFileSync(packageZip), {
+    filter(file) {
+      if (file.mtime?.getTime() !== zipEntryMtime.getTime()) {
+        fail(
+          `${file.name}: zip entry timestamp is not fixed at 1980-01-01 00:00:00`,
+        );
+      }
+      entries.push({ name: file.name.trim(), rawName: file.name });
+      return true;
+    },
+  });
+  const listing = entries.map(entry => entry.name);
   const expected = [...names].sort();
   const actual = [...listing].sort();
   if (JSON.stringify(expected) !== JSON.stringify(actual)) {
@@ -208,7 +219,13 @@ function validateZip(packageDir, packageZip, names) {
     fail("index.html must be at the zip root");
   }
   const assets = [];
-  for (const name of listing) {
+  for (const entry of entries) {
+    const name = entry.name;
+    const packaged = Buffer.from(unzipped[entry.rawName]);
+    const staged = readFileSync(join(packageDir, name));
+    if (!packaged.equals(staged)) {
+      fail(`${name}: zip contents do not match the staged file`);
+    }
     const segments = name.split(/[\\/]/);
     if (segments.some(segment => forbiddenSegments.has(segment))) {
       fail(`forbidden file in package: ${name}`);
@@ -328,7 +345,7 @@ export function packageToy({
   }
   writeFileSync(
     `${artifactBase}.zip`,
-    Buffer.from(zipSync(archive, { level: 6 })),
+    Buffer.from(zipSync(archive, { level: 6, mtime: zipEntryMtime })),
   );
   const sizes = validateZip(artifactBase, `${artifactBase}.zip`, names);
   const report = {
@@ -356,6 +373,8 @@ export function packageToy({
       sourceMaps: false,
       byteLimits: true,
       assetBudgets: true,
+      zipContentsMatchStagedFiles: true,
+      deterministicZipTimestamp: true,
     },
   };
   writeFileSync(artifactReport, `${JSON.stringify(report, null, 2)}\n`);

@@ -176,6 +176,12 @@ Bilibili Toy SDK used by the typography input-safety guard; every other
 external URL is rejected. The JSON reports in `artifacts/*-package.json` include
 the size and SHA-256 for each zip.
 
+Toy zip entries use a fixed `1980-01-01 00:00:00` DOS timestamp, and packaging
+compares every decompressed entry with the staged file.
+`scripts/package-all-toys.mjs` runs two packaging passes and fails if any zip
+bytes or report text differ; unchanged sources therefore reproduce identical
+zip SHA-256 values, `_site/games.json` `toySha256` entries, and `SHA256SUMS`.
+
 The release workflow regenerates a `SHA256SUMS` file for the thirteen zips. Do
 not hand-edit it.
 

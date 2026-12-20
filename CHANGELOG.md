@@ -388,6 +388,18 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Toy packaging is now byte-for-byte reproducible. `scripts/package-toy-lib.mjs`
+  writes a fixed `1980-01-01 00:00:00` DOS timestamp into every zip entry
+  header instead of `fflate.zipSync`'s default current time, validates that the
+  decompressed zip bytes match the staged files, and reports
+  `verified.zipContentsMatchStagedFiles` and
+  `verified.deterministicZipTimestamp`. `scripts/package-all-toys.mjs` runs two
+  packaging passes and fails if any zip bytes or package report text drift, so
+  package SHA-256 values, `_site/games.json` `toySha256` fields, and release
+  `SHA256SUMS` stay stable across rebuilds of unchanged sources. The timestamp
+  is constructed from local date fields so ZIP headers are identical across
+  timezones. No MoonBit package signature, `.mbti`, showcase URL, manifest
+  schema, or Toy ABI changed.
 - Non-finite and overflowing numeric inputs no longer poison camera,
   deterministic state, motion, or p5 math output. `Camera::shake` ignores
   non-finite strength or duration, `Camera::update` ignores non-finite deltas
