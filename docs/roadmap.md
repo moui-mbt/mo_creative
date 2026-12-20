@@ -498,6 +498,35 @@ MoonBit capabilities. No dates are promised.
   No screenshot, poster, WebP, MoonBit package symbol, `.mbti`, showcase URL,
   state key, or Toy ABI changed.
 
+### P2.11: Game restart controls match advertised inputs
+
+- Platformer Lab's victory overlay promises `R / TAP CENTER TO RUN AGAIN`, but
+  a touch press in the middle third still followed the jump path after the goal
+  was reached. `PlatformerPointer::down` now treats a fresh middle-third press
+  while the game is `Won` as a restart, ignores that tap's movement and release
+  so the new run starts still without an extra jump, and leaves left/right
+  third presses unable to restart a won run. The game package tests cover the
+  victory path, center-tap restart/no-jump, and side-tap non-restart on native
+  and wasm-gc.
+- Moon Runner's `R` action only restarted from `Attract` or `GameOver`, so
+  pressing `R` during `Playing` or `Paused` did nothing even though the page
+  hint and accessibility table advertise `R` as restart. `Game::handle` now
+  runs `begin_run()` for `Restart` in any phase; a game test resets an active
+  run and resumes from pause.
+- Platformer Lab (12 tests) and Moon Runner (11 tests) pass on native and
+  wasm-gc; `moon fmt --check` and `moon check` pass. The rebuilt `_site` totals
+  5,139,630 B across 135 files, 45 B smaller because only the two changed WASMs
+  altered package bytes; Moon Runner repackages at 41,503 B
+  (`b0071d46…`), Platformer Lab at 37,076 B (`fbc9cec6…`), and the other twelve
+  Toys stay byte-identical across two reproducible packaging runs. Browser smoke
+  (14 entries, coarse-pointer targets, real Bilibili Typography host),
+  accessibility smoke (axe serious/critical=0 across home and 14 entries),
+  performance smoke (Platformer Lab 60 fps; local averages 59.5–60 fps), and
+  link smoke (15 pages, 14 local links, 15 GitHub README pictures, 15 Mooncakes
+  images, 27 poster candidates) pass. No screenshot, poster, WebP, public MoonBit
+  package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2

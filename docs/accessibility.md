@@ -238,11 +238,11 @@ and the video player also expose a visible pause/play button.
 | Image Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the filter select, strength range, reset button, and PNG export button. Select and range support arrow keys. |
 | Typography Playground | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the text input, font-size, line-height, letter-spacing and wrap-width ranges, alignment/font-family selects, and PNG export button. Ranges and selects support arrow keys. |
 | Audio Reactive Visualizer | Space or P while the canvas is focused pauses/resumes redraw; Tab reaches the audio on/off button, playback button, audio-source select, intensity range, and palette select. The range and selects support arrow keys. Enabling sound (and thereby decoding the optional WAV fixture) is an explicit user action. |
-| Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses; R restarts. |
+| Moon Runner | Space, Up, or W jumps; D, Shift, or Down triggers a dash; P or Escape pauses; R restarts at any time. |
 | Star Merge | Arrow keys or WASD move the board; Space or Enter performs the primary action; R restarts. |
 | Meteor Break | A, D, or Left/Right moves the paddle; Space, Up, or W launches; R restarts. |
 | Moon Snake | Arrow keys or WASD turn; Space or Enter performs the primary action; R restarts. |
-| Platformer Lab | A, D, or Left/Right moves; Space, Up, or W jumps; R restarts. Touch moves on the left/right thirds and jumps in the middle. |
+| Platformer Lab | A, D, or Left/Right moves; Space, Up, or W jumps; R restarts. Touch holds the left/right thirds to move and taps the middle third to jump; after victory, a middle-third tap restarts the run. |
 
 The keyboard paths are descriptions of the existing controls; this work does
 not add a new game framework or claim that every game is fully playable with

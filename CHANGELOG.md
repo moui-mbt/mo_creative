@@ -541,6 +541,29 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Game restart controls now match the paths advertised on the entry pages.
+  Platformer Lab's victory overlay says `R / TAP CENTER TO RUN AGAIN`, but the
+  one-pointer adapter still mapped every middle-third press to jumping, so
+  touch players could not restart after reaching the goal; a fresh middle-third
+  press while `Won` now restarts without forwarding the held jump, and that
+  tap's movement/release is ignored so the new run starts still. Side presses
+  during victory do not restart. Moon Runner's `R` action had only restarted
+  from `Attract` or `GameOver`, contradicting its in-page `R 重开` hint and the
+  accessibility table; `Restart` now resets the run from any phase, including
+  `Playing` and `Paused`. Tests cover center-tap restart/no-jump, side-tap
+  non-restart, restart from an active run, and restart from pause. Platformer
+  Lab (12 tests) and Moon Runner (11 tests) pass on native and wasm-gc;
+  `moon fmt --check` and `moon check` pass. The rebuilt `_site` totals 5,139,630 B
+  across 135 files (45 B smaller from the two changed WASM binaries); Moon
+  Runner repackages at 41,503 B (`b0071d46…`) and Platformer Lab at 37,076 B
+  (`fbc9cec6…`), while the other twelve Toys stay byte-identical across two
+  reproducible packaging runs. Browser smoke (14 entries, coarse-pointer
+  targets, real Bilibili Typography host), accessibility smoke (axe
+  serious/critical=0 across home and 14 entries), performance smoke (Platformer
+  Lab 60 fps; local averages 59.5–60 fps), and link smoke (15 pages, 14 local
+  links, 15 GitHub README pictures, 15 Mooncakes images, 27 poster candidates)
+  pass. No screenshot, poster, WebP, public MoonBit symbol, `.mbti`, showcase
+  URL, state key, or Toy ABI changed; root `README.md` remains untouched.
 - Documentation now matches the current host ABI and staged showcase.
   `docs/image.md` and `examples/frame_player/README.md` use the live
   `runtime_frame_*` and `runtime_filter_*` export names instead of stale `toy_*`
