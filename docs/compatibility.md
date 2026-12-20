@@ -72,6 +72,14 @@ not part of the published `0.1.4` snapshot:
   `AnalyserNode`. The default synth source, synthetic fallback, runtime audio
   ABI, MoonBit package surface, and showcase URL are unchanged; MoonBit still
   has no audio decoder or MoonBit asset loader.
+- Audio Reactive Visualizer's browser Toy suspends its Web Audio graph on
+  `visibilitychange` hidden and `pagehide`: it clears the synth pattern timer,
+  stops any fixture loop, and suspends a running `AudioContext`. Visible and
+  persisted `pageshow` transitions resume enabled audio, reapply routing and
+  master gain, and restart the cached fixture loop without another fetch.
+  Lifecycle diagnostics (`lifecycleHidden`, `patternTimerActive`,
+  `patternStep`) are example-local host state; the audio Toy ABI, showcase URL,
+  lifecycle state key, and MoonBit package surface are unchanged.
 
 The shared browser-host asset contract adds `asset-loader.js`, the Node-side
 `asset-contract.mjs`, per-kind byte budgets, stable host error codes, and

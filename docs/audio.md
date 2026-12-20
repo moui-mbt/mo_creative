@@ -48,13 +48,34 @@ fetches `./assets/sample.wav`, decodes the WAV, and starts the loop. Selecting
 oscillator/noise signal continues, then routes to the fixture loop. A
 successful decode is cached: later source switches and mute/unmute reuse the
 `AudioBuffer` without another fetch, and each re-enable creates a new looping
-`AudioBufferSourceNode`. Muting stops the fixture source and ramps `masterGain`
-to zero so no hidden loop keeps running. A source switch clears the previous
+`AudioBufferSourceNode`. Muting stops the fixture source, clears the synth
+pattern timer, and ramps `masterGain` to zero so no hidden loop keeps running.
+A source switch clears the previous
 enable error; a failed fixture decode is cleared when the user switches away
 and back to `fixture` or retries enable. Fixture failures publish a stable
 `fixtureErrorCode` (`http-error`, `decode-failed`, `too-large`, `empty`,
 `fetch-failed`, `aborted`, or `invalid-limit`) alongside the human-readable
 `fixtureError`.
+
+## Page lifecycle
+
+The synth pattern timer is created only after sound is enabled and the context
+is running; each 220 ms tick advances `patternStep` and retunes the mid/bass
+oscillators and noise gain. Muting clears the timer as well as stopping the
+fixture source.
+
+When the document becomes hidden (`visibilitychange`) or the page fires
+`pagehide`, the Toy stops the pattern timer and any looping fixture source,
+then suspends a running `AudioContext` so no Web Audio graph keeps playing in
+a background tab or bfcache entry. `visibilitychange` back to visible and a
+persisted `pageshow` resume the context when sound is enabled, reapply the
+source routing and master gain, restart the cached fixture loop, and restart
+the pattern timer without another fixture fetch. A muted context is not
+resumed by page visibility; the next enable resumes it. Lifecycle transitions
+are serialized so rapid hide/show events cannot leave stale loops or timers,
+and suspend/resume failures are caught and reported through `audioError`
+instead of becoming uncaught page errors. Diagnostics include
+`lifecycleHidden`, `patternTimerActive`, and `patternStep`.
 
 There is no downloaded music, sound effect, or external media file. The only
 audio asset is the repository's self-generated fixture:
@@ -130,11 +151,12 @@ script owns the Web Audio graph, source switching, fixture fetch/decode, and
 analysis, and registers frame/ready hooks. The browser publishes diagnostic
 state through `window.__audioReactiveState` and `window.__audioReactiveInfo`,
 including `audioSource`, `audioEnabled`, `audioMode`, `contextState`,
-`contextSampleRate`, `audioPackets`, `featurePackets`, `fftBins`, fixture
-diagnostics (`fixtureUrl`, `fixtureState`, `fixtureDecoded`, `fixtureBytes`,
-`fixtureErrorCode`, `fixtureSampleRate`, `fixtureChannels`, `fixtureDuration`,
-`fixtureLoop`, `fixturePlaying`, `fixtureFetches`, `fixtureError`), the latest
-smoothed features, controls, and animation state. `fixtureSampleRate` is the decoded
+`contextSampleRate`, `lifecycleHidden`, `patternTimerActive`, `patternStep`,
+`audioPackets`, `featurePackets`, `fftBins`, fixture diagnostics (`fixtureUrl`,
+`fixtureState`, `fixtureDecoded`, `fixtureBytes`, `fixtureErrorCode`,
+`fixtureSampleRate`, `fixtureChannels`, `fixtureDuration`, `fixtureLoop`,
+`fixturePlaying`, `fixtureFetches`, `fixtureError`), the latest smoothed
+features, controls, and animation state. `fixtureSampleRate` is the decoded
 `AudioBuffer` rate, which follows the `AudioContext` sample rate; the WAV file
 itself is 44,100 Hz and browsers may resample it during `decodeAudioData`.
 The `lastFeature.source` field is `Web Audio AnalyserNode` for the procedural
@@ -205,8 +227,14 @@ The example is covered by:
   `AudioBufferSourceNode` diagnostics (bytes, sample rate, channels, duration,
   loop/play state, one fetch), normalized non-zero fixture features, cached
   fixture restart, source switching that stops the loop, mute returning to the
-  fallback and stopping playback, re-enable restarting the cached loop,
-  intensity/palette controls, and non-blank Canvas2D output;
+  fallback and stopping playback plus clearing the pattern timer, re-enable
+  restarting the cached loop, hiding the document suspending `AudioContext`
+  and stopping the timer/fixture while freezing runtime ticks, audio packets,
+  and `patternStep`, visible restore resuming the cached loop without refetch
+  and advancing packets/pattern steps, persisted `pagehide`/`pageshow`
+  suspend/resume parity, muted visibility staying suspended until explicit
+  re-enable, intensity/palette controls, and non-blank Canvas2D output
+  without page errors;
 - browser smoke failure coverage with a routed HTTP 404 for `sample.wav`
   (`fixtureState = "error"`, `fixtureErrorCode = "http-error"`, zero bytes,
   error UI, synthetic fallback) and an invalid WAV body
