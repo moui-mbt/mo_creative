@@ -182,6 +182,16 @@ Playback status text distinguishes `正在播放`, `已暂停 paused`, and
 `lifecycleHidden`, `lifecyclePaused`, and `resumeAfterLifecycle` alongside the
 existing frame, media, and error fields.
 
+For `examples/frame_player`, `pagehide` disposes any active WebM recorder,
+clears the recording flag, restores the `录制 WebM` label and capability-based
+disabled state, and reports `页面隐藏或卸载，WebM 录制已中止` with
+`data-state="limited"` when a recording was active. A persisted `pageshow`
+resets the host-frame clock and upload timestamps, refreshes export controls,
+preserves the interrupted message, and starts a fresh recorder and capture
+stream on the next click; an idle hide/show restores the capability summary
+without a stale interrupted message. Partial WebM chunks are discarded rather
+than downloaded.
+
 ## Asset provenance and codec prerequisites
 
 `examples/video_player/assets/sample.webm` is a self-generated 3.2 second
@@ -318,6 +328,18 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   recovery, idempotent terminal disposal during active and pending recordings
   without partial downloads, and explicit unsupported reasons. Actual
   recording remains a manual/browser-dependent step.
+- A separate frame-export lifecycle probe installs a fake VP9 `MediaRecorder`
+  before the Frame Player loads and drives the real `#export-webm` button. It
+  requires recording start (`停止并下载 WebM`, `正在录制 WebM…`, `busy`),
+  persisted `pagehide` teardown (recorder inactive after one stop call, capture
+  track ended, zero downloads, button restored to `录制 WebM`, status
+  `已中止`/`limited`, runtime state `hidden`, frame count and ticks frozen over
+  260 ms), persisted `pageshow` resume (runtime state `running`, frame count and
+  ticks advance, interrupted status preserved, controls enabled), a fresh
+  recorder and capture stream on restart, a stopped recording that downloads
+  `host-frame-player.webm` with a 4-byte result, and an idle hide/show that
+  restores the capability summary without an interrupted message. The probe
+  also requires zero uncaught page errors.
 - Performance smoke measures the video player with the same CI floor as other
   entries. Frame uploads follow the decoded video cadence, so the player may
   report about 30 FPS in headless Chromium rather than 60 FPS.
@@ -340,6 +362,8 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
 - No automatic codec/container negotiation or bundled fallback asset.
 - WebM recording can be unavailable or unstable in some headless/CI browsers;
   unsupported states must be surfaced, never hidden.
+- An aborted WebM recording during `pagehide`/bfcache is discarded rather than
+  finalized; partial chunks are not downloaded.
 
 For deterministic native coverage, `examples/frame_player/sketch` and
 `examples/video_player/sketch` supply synthetic RGBA frames and assert

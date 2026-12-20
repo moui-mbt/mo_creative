@@ -306,6 +306,10 @@ into `p5.Image`, and draws them through `Sketch::image` /
 `Surface.draw_image`. It supports play/pause, speed, pattern, and frame-size
 controls. PNG snapshots and WebM recording are browser-host features backed by
 `toBlob` / `captureStream` + `MediaRecorder`; there is no MoonBit decoder.
+On `pagehide`, an active WebM recording is disposed and reset to `录制 WebM`
+with an interrupted status; a persisted `pageshow` refreshes export controls and
+host-frame timing so the next recording uses a fresh recorder and capture
+stream.
 
 APIs: `Image::from_rgba`, `Image::to_rgba`, `Image::content_digest`,
 `Image::get_pixel`, `Image::set_pixel`, `Rgba`, `Sketch::image`, and the shared

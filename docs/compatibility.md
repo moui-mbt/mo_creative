@@ -92,6 +92,14 @@ not part of the published `0.1.4` snapshot:
   `lifecyclePaused`, `resumeAfterLifecycle`) are example-local host state; the
   video Toy ABI, showcase URL, lifecycle state key, and MoonBit package surface
   are unchanged.
+- Frame Player's browser Toy now resets WebM export lifecycle state on
+  `pagehide` and restores it on persisted `pageshow`: an active recorder is
+  disposed, `webmRecording` and the button label/disabled state are cleared, and
+  the status reports the interrupted recording; a persisted `pageshow` resets
+  host-frame timing, refreshes export capability controls, preserves the
+  interrupted status, and a retry creates a fresh recorder and capture stream.
+  These are example-local host UI/lifecycle details; the Frame Player Toy ABI,
+  showcase URL, lifecycle state key, and MoonBit package surface are unchanged.
 
 The shared browser-host asset contract adds `asset-loader.js`, the Node-side
 `asset-contract.mjs`, per-kind byte budgets, stable host error codes, and
