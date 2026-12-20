@@ -133,10 +133,14 @@ missing. Link smoke parses the WebP headers to verify all 27 poster candidates
 match their width descriptors. Variant storage totals 129,504 B for 640w and
 227,224 B for 960w. The fifteen README WebP files total 905,104 B, 85% smaller
 than the 6,255,952 B PNG originals; the full-page showcase screenshot alone
-drops from 2,885,461 B to 455,466 B. The refreshed `_site` directory totals
-5,137,920 B: the 45,076 B showcase document is unchanged, the mobile home shell
-grows 134 B to 88,542 B with the 24 px frame links, and the remaining 1,829 B
-is the refreshed poster PNG and WebP assets staged under `_site/images/`.
+drops from 2,885,461 B to 455,466 B. The rebuilt `_site` directory totals
+5,139,675 B: the 45,076 B showcase document, the 88,542 B mobile home shell
+across 3 requests, and the poster and README image totals above are unchanged
+from the subtitle and link refresh (which grew the mobile home shell 134 B with
+the 24 px frame links and added 1,829 B of refreshed poster assets). The new
+1,755 B is touch-target rules staged into eight entry stylesheets: 195–277 B
+per source, with `creative_canvas/style.css` staged for both Generative Orbit
+and Particle Type.
 
 ## Local 60 FPS target
 

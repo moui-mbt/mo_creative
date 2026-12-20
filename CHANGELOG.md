@@ -183,6 +183,42 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Seven entry stylesheets now enforce a 44×44 touch-target minimum under
+  mobile widths (`max-width: 760px`), coarse pointers, and short landscape
+  (`(orientation: landscape) and (max-width: 960px) and (max-height: 480px)`).
+  `creative_canvas/style.css` enlarges `.motion-toggle`; frame, image,
+  typography, audio, and video stylesheets enlarge ranges, selects, and
+  `.button`; P5 enlarges `.demo-button` and `.button`; the video loop checkbox
+  keeps its 24×24 native visual while its `.control-loop` label supplies a
+  44×44 hit area. Desktop fine-pointer controls keep compact 24–36 px heights
+  and the 24×24 floor. Browser smoke adds an 844×390 entry-chrome viewport,
+  applies 44×44 floors on mobile, compact, short-landscape, and coarse-pointer
+  views (measuring checkbox targets through the wrapping label), and adds a
+  1024×768 coarse-pointer context across all fourteen entries. The 2026-12-21
+  run measured every visible enabled creative control at 44×44 or larger
+  across 390×844, 320×667, 568×320, 844×390, and the coarse tablet, with
+  Typography Playground scroll heights of 1,165 px at 390×844, 1,209 px at
+  320×667, 1,116 px at 568×320, and 949 px at 844×390 without horizontal
+  overflow.
+- The rebuilt `_site` directory now totals 5,139,675 B across 135 files, up
+  1,755 B from the touch-target rules staged into eight entry stylesheets
+  (195–277 B per source; `creative_canvas/style.css` is staged for Generative
+  Orbit and Particle Type); the 88,542 B mobile home shell across 3 requests,
+  45,076 B showcase document, and poster/README image totals are unchanged.
+  All fourteen Toys repackaged reproducibly; ZIPs span 30,115–218,550 B. Six
+  game ZIPs stayed byte-identical, while eight creative ZIPs grew 52–60 B:
+  Generative Orbit 33,179 B (`1e9f599b…`), Particle Type 33,478 B
+  (`98538e22…`), P5 Playground 46,132 B (`da993afe…`), Host Frame Player
+  30,115 B (`a3a01e2e…`), Video Player 67,631 B (`4cb758be…`), Image
+  Playground 57,962 B (`49d71b1c…`), Typography Playground 44,603 B
+  (`52ccd46f…`), and Audio Reactive Visualizer 218,550 B (`6ad602c1…`).
+  Browser smoke (14 entries, the coarse-pointer loop, and the real Bilibili
+  Typography host), accessibility smoke (axe serious/critical=0), performance
+  smoke (local averages 59.9–60 fps), link smoke (15 pages, 14 local links, 15
+  GitHub README pictures, 15 Mooncakes images, 27 poster candidates),
+  `package-all-toys.mjs`, `moon fmt --check`, and `moon check` pass. No
+  screenshot, poster, WebP, MoonBit package symbol, `.mbti`, showcase URL,
+  state key, or Toy ABI changed.
 - All fourteen entry pages now render the `可玩示例`/`创意示例` category subtitle
   at 12 px instead of 11 px, matching the 12 px readable-label floor; browser
   smoke and accessibility smoke now reject subtitles below 12 px rather than

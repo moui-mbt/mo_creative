@@ -460,6 +460,44 @@ MoonBit capabilities. No dates are promised.
   poster candidates), `moon fmt --check`, and `moon check` pass. No MoonBit
   package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
 
+### P2.10: 44 px entry touch targets
+
+- Seven entry stylesheets now raise control targets to at least 44×44 under
+  `max-width: 760px`, `pointer: coarse`, and short-landscape
+  `(orientation: landscape) and (max-width: 960px) and (max-height: 480px)`:
+  `creative_canvas/style.css` targets `.motion-toggle`; frame, image, typography,
+  audio, and video stylesheets target ranges, selects, and `.button`; P5 targets
+  `.demo-button` and `.button`; video keeps the checkbox's 24×24 native visual
+  while its `.control-loop` label carries the 44×44 hit area. Desktop
+  fine-pointer controls remain compact (24–36 px heights) with the 24×24 floor.
+- Browser smoke adds the 844×390 entry-chrome viewport, raises the compact
+  320×667 gate and mobile/short-landscape views to 44×44 (checkbox targets
+  measured through the wrapping label), and adds a 1024×768 coarse-pointer
+  context asserting `(pointer: coarse)`, no horizontal overflow, and 44×44
+  targets on all fourteen entries. The 2026-12-21 run measured every visible
+  enabled creative control at 44×44 or larger across 390×844, 320×667, 568×320,
+  844×390, and the coarse tablet; headers stayed 42.7–61.2 px (48 px desktop),
+  titles 25 / 18 / 17 px, and the minimum label 12 px. Typography Playground
+  scrolls vertically to 1,165 px at 390×844, 1,209 px at 320×667, 1,116 px at
+  568×320, and 949 px at 844×390 with no horizontal overflow.
+- The rebuilt `_site` totals 5,139,675 B (+1,755 B) across 135 files: the
+  home shell stays 88,542 B across 3 requests, the showcase document stays
+  45,076 B, and poster/README image totals are unchanged. All fourteen Toys
+  repackaged reproducibly; ZIPs span 30,115–218,550 B. Six game ZIPs are
+  unchanged; eight creative ZIPs grew 52–60 B: Generative Orbit 33,179 B
+  (`1e9f599b…`), Particle Type 33,478 B (`98538e22…`), P5 Playground 46,132 B
+  (`da993afe…`), Host Frame Player 30,115 B (`a3a01e2e…`), Video Player
+  67,631 B (`4cb758be…`), Image Playground 57,962 B (`49d71b1c…`), Typography
+  Playground 44,603 B (`52ccd46f…`), and Audio Reactive Visualizer 218,550 B
+  (`6ad602c1…`).
+- Browser smoke (14 entries, coarse-pointer loop, and the real Bilibili
+  Typography host), accessibility smoke (axe serious/critical=0), performance
+  smoke (14 entries, local averages 59.9–60 fps), link smoke (15 pages, 14
+  local links, 15 GitHub README pictures, 15 Mooncakes images, 27 poster
+  candidates), `package-all-toys.mjs`, `moon fmt --check`, and `moon check` pass.
+  No screenshot, poster, WebP, MoonBit package symbol, `.mbti`, showcase URL,
+  state key, or Toy ABI changed.
+
 ## Release
 
 ### P1: Publish 0.1.2
