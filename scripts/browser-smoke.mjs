@@ -153,6 +153,7 @@ const entryChromeViewports = [
   { key: "mobile", width: 390, height: 844 },
   { key: "compact", width: 320, height: 667 },
   { key: "landscape", width: 568, height: 320 },
+  { key: "landscapeWide", width: 844, height: 390 },
 ];
 
 async function touchSwipe(cdp, { x, y, distance = 280, steps = 12 }) {
@@ -310,15 +311,33 @@ async function measureCanvas(page) {
   });
 }
 
-async function inspectControlTargets(page, label) {
+async function inspectControlTargets(
+  page,
+  label,
+  { minWidth = 24, minHeight = 24 } = {},
+) {
   const targets = await page.evaluate(() =>
     [...document.querySelectorAll("input, select, button")]
       .map(element => {
         if (element.disabled) {
           return null;
         }
-        const rect = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
+        const controlRect = element.getBoundingClientRect();
+        const controlStyle = getComputedStyle(element);
+        if (
+          controlRect.width <= 0 ||
+          controlRect.height <= 0 ||
+          controlStyle.display === "none" ||
+          controlStyle.visibility === "hidden"
+        ) {
+          return null;
+        }
+        const target =
+          element.matches('input[type="checkbox"]')
+            ? (element.closest("label") ?? element)
+            : element;
+        const rect = target.getBoundingClientRect();
+        const style = getComputedStyle(target);
         if (
           rect.width <= 0 ||
           rect.height <= 0 ||
@@ -340,11 +359,11 @@ async function inspectControlTargets(page, label) {
       .filter(Boolean),
   );
   const undersized = targets.filter(
-    target => target.width < 24 || target.height < 24,
+    target => target.width < minWidth || target.height < minHeight,
   );
   if (undersized.length > 0) {
     fail(
-      `${label}: interactive controls must be at least 24x24: ${JSON.stringify(undersized)}`,
+      `${label}: interactive controls must be at least ${minWidth}x${minHeight}: ${JSON.stringify(undersized)}`,
     );
   }
   return targets.length;
@@ -591,6 +610,10 @@ async function inspectEntryChrome(page, label, options) {
       };
     });
     const at = `${label} at ${viewport.key} ${viewport.width}x${viewport.height}`;
+    const shortLandscape =
+      viewport.height <= 480 &&
+      viewport.width <= 960 &&
+      viewport.width > viewport.height;
     if (chrome.scrollWidth > chrome.viewportWidth + 1) {
       fail(
         `${at}: entry page introduced horizontal overflow: ${chrome.scrollWidth} > ${chrome.viewportWidth}`,
@@ -653,7 +676,7 @@ async function inspectEntryChrome(page, label, options) {
           `${at}: visible footer must name the entry at 12px or larger: ${JSON.stringify(chrome.footer)}`,
         );
       }
-    } else if (viewport.key !== "landscape") {
+    } else if (!shortLandscape) {
       fail(
         `${at}: visible page footer is required outside short landscape: ${JSON.stringify(chrome.footer)}`,
       );
@@ -747,7 +770,14 @@ async function inspectEntryChrome(page, label, options) {
         `${at}: visible labels and controls must use at least 12px text: ${JSON.stringify({ minLabelFont: chrome.minLabelFont, undersizedLabels: chrome.undersizedLabels.slice(0, 12) })}`,
       );
     }
-    const targetCount = await inspectControlTargets(page, at);
+    const touchViewport = viewport.width <= 760 || shortLandscape;
+    const targetCount = await inspectControlTargets(
+      page,
+      at,
+      touchViewport
+        ? { minWidth: 44, minHeight: 44 }
+        : { minWidth: 24, minHeight: 24 },
+    );
     measurements[viewport.key] = {
       viewport: `${viewport.width}x${viewport.height}`,
       scrollWidth: chrome.scrollWidth,
@@ -909,8 +939,60 @@ async function inspectCompactEntry(page, label, expectHint) {
   compact.controlTargets = await inspectControlTargets(
     page,
     `${label} at 320x667`,
+    { minWidth: 44, minHeight: 44 },
   );
   return compact;
+}
+
+async function inspectEntryCoarseTouch(context, origin, entry) {
+  const page = await context.newPage();
+  try {
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${entry.title}: coarse tablet expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", { state: "attached", timeout: 20_000 });
+    await page.waitForFunction(
+      key => window[key] === "running",
+      entry.stateKey,
+      { timeout: 30_000 },
+    );
+    await page.waitForTimeout(150);
+    const audit = await page.evaluate(() => ({
+      viewportWidth: innerWidth,
+      viewportHeight: innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      pointerCoarse: matchMedia("(pointer: coarse)").matches,
+    }));
+    if (!audit.pointerCoarse) {
+      fail(
+        `${entry.title}: coarse tablet context did not report pointer: coarse: ${JSON.stringify(audit)}`,
+      );
+    }
+    if (audit.scrollWidth > audit.viewportWidth + 1) {
+      fail(
+        `${entry.title}: coarse tablet page introduced horizontal overflow: ${JSON.stringify(audit)}`,
+      );
+    }
+    const controlTargets = await inspectControlTargets(
+      page,
+      `${entry.title} coarse tablet ${audit.viewportWidth}x${audit.viewportHeight}`,
+      { minWidth: 44, minHeight: 44 },
+    );
+    return {
+      viewport: `${audit.viewportWidth}x${audit.viewportHeight}`,
+      pointerCoarse: audit.pointerCoarse,
+      scrollWidth: audit.scrollWidth,
+      controlTargets,
+    };
+  } finally {
+    await page.close();
+  }
 }
 
 async function inspectLandscapeHome(browser, origin) {
@@ -8979,6 +9061,25 @@ window.toy = {
       context,
       origin,
     );
+
+    const coarseContext = await browser.newContext({
+      viewport: { width: 1024, height: 768 },
+      deviceScaleFactor: 1,
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      console.log("Smoke: coarse-pointer 1024x768 entry targets");
+      for (const entry of entries) {
+        results[entry.id].coarseTouch = await inspectEntryCoarseTouch(
+          coarseContext,
+          origin,
+          entry,
+        );
+      }
+    } finally {
+      await coarseContext.close();
+    }
 
     const toyHostPage = await context.newPage();
     try {

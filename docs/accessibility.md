@@ -66,11 +66,20 @@ width so readability fixes cannot introduce clipped or overflowing text.
 Every one of the fourteen entries is also checked at 320×667. The page must
 not scroll horizontally, the game canvas must stay at least 280×160 with at
 least 160 px visible above the fold, every visible input, select, and button
-must keep the 24×24 target floor, and the six game hints must stay at 12 px
+must keep the 44×44 touch-target floor, and the six game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
 
-Browser smoke also gates the visible entry chrome and readable labels at
-1280×720, a height-limited 1280×560 desktop, 390×844, 320×667, and 568×320.
+The stacked Typography Playground card scrolls vertically to 1,209 px at
+320×667 and 1,165 px at 390×844 without horizontal overflow.
+
+Browser smoke also gates the visible entry chrome, readable labels, and control
+targets at 1280×720, a height-limited 1280×560 desktop, 390×844, 320×667,
+568×320, and 844×390. Desktop fine-pointer views keep a 24×24 target floor,
+while mobile widths, compact layouts, short landscape, and coarse pointers
+enforce a 44×44 floor; the video loop checkbox keeps its 24×24 native visual
+but is measured through its wrapping `.control-loop` label. A separate
+1024×768 coarse-pointer context checks `(pointer: coarse)`, horizontal
+overflow, and 44×44 targets on every entry.
 Every entry must show a header at least 36 px high with a 24 px favicon mark,
 `Mo Creative` brand text at 13 px or larger, the `可玩示例` or `创意示例`
 category subtitle at 12 px or larger, and an unclipped `h1` matching the page
@@ -87,10 +96,13 @@ records the visible header, brand, title, footer, and label-font geometry in
 `structure.chrome` at 1280×720 and fails if landmarks are screen-reader-only,
 the `h1` is clipped or below 16 px, the footer is missing or below 12 px,
 header/stage/footer widths misalign, or visible labels fall below 12 px. The
-2026-12-21 run measured header 48 px at desktop, 42.7–61.2 px across the other
-widths, title 25 px desktop / 18 px mobile / 17 px landscape, category subtitle
-12 px across all views, minimum label 12 px, zero horizontal overflow, and zero
-panel overlap across all 14 entries.
+2026-12-21 run measured header 48 px at desktop and 42.7–61.2 px across mobile,
+compact, landscape, and wide-landscape views, title 25 px desktop / 18 px mobile
+/ 17 px landscape, category subtitle 12 px across all views, minimum label
+12 px, zero horizontal overflow, and zero panel overlap across all 14 entries.
+Every visible enabled creative control measured at least 44×44 across 390×844,
+320×667, 568×320, 844×390, and the 1024×768 coarse-pointer context, while
+desktop fine-pointer controls stayed at 24–36 px heights.
 
 Short landscape viewports between 480 and 960 px wide and at most 480 px tall
 use a compact two-column hero with a single-row navigation. Browser smoke opens
@@ -168,7 +180,9 @@ For every entry it:
   accessible names.
 
 Browser smoke additionally requires every visible input, select, and button on
-each entry to be at least 24×24.
+each entry to measure at least 24×24 on desktop fine-pointer views and at least
+44×44 on mobile, compact, short-landscape, and coarse-pointer views, measuring
+checkbox targets through their wrapping label.
 
 The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
 performance and browser evidence. Any listed failure exits the command
@@ -198,7 +212,8 @@ The showcase home and all fourteen entry pages now provide:
 - visible hint text and a hidden description that gives the keyboard path;
 - a 12 px minimum for visible text, including the `可玩示例`/`创意示例` category
   line, controls, host labels, status lines, hints, and footers, with 24×24
-  interactive targets on the home and every entry;
+  desktop interactive targets and 44×44 touch targets on the home and every
+  entry;
 - a 3 px high-contrast `:focus-visible` treatment for controls, with an inset
   cyan ring for the canvas;
 - no positive `tabindex`;

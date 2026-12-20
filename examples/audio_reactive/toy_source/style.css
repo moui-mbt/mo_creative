@@ -502,6 +502,18 @@ output {
   }
 }
 
+@media
+  (max-width: 760px),
+  (pointer: coarse),
+  (orientation: landscape) and (max-width: 960px) and (max-height: 480px) {
+  select,
+  input[type="range"],
+  .button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
