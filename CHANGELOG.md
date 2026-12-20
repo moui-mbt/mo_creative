@@ -388,6 +388,26 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Canvas2D host-boundary inputs are now guarded in the shared browser runtime.
+  `set_transform` rejects non-finite or out-of-range components and resets to
+  the DPR base transform instead of retaining a stale matrix or overflowing
+  coordinates; `begin_frame` falls back to the logical canvas size for
+  non-finite or non-positive dimensions and clamps finite dimensions.
+  Rectangles, rounded rectangles, image draws, and text anchors require finite
+  in-range coordinates; invalid rounded rectangles become no-ops; invalid path
+  commands fail closed for the rest of that path so `fill_path`,
+  `stroke_path`, and `clip_path` cannot paint partial geometry, with invalid
+  clips using the empty clip region. Stroke widths normalize non-finite or zero
+  values to the `1` fallback and clamp finite values; font sizes, weights, and
+  letter spacing are bounded so `measure_text` and `fill_text` cannot return,
+  retain, or paint pathological styles; cap, join, alignment, and blend
+  selectors accept only integer indices; and non-finite wheel deltas or
+  malformed digit key codes are sanitized at the event boundary. Browser smoke
+  adds a `canvasHostBoundary` probe that verifies transform reset, bounded
+  stroke and text styles, rejected invalid rectangles, rounded rectangles,
+  paths, clips, image draws, and text coordinates, plus finite-input rendering
+  parity. Updated `docs/api.md` and `docs/compatibility.md`. No MoonBit package
+  symbol, signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - p5 geometry, text, and recorder inputs are now contained so non-finite or
   overflowing values cannot poison paths, bounds, recorder logs, layout, or
   sketch state. `dist3` uses overflow-safe hypot math, and `round` returns the

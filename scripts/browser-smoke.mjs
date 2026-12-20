@@ -1723,6 +1723,832 @@ async function inspectRuntimeHostInputs(page, label) {
   };
 }
 
+async function inspectCanvasHostBoundary(page, label) {
+  const result = await page.evaluate(() => {
+    const runtime = window.__moCreativeRuntime;
+    const imports = runtime?.imports;
+    const ctx = runtime?.ctx;
+    const canvas = runtime?.canvas;
+    if (!runtime || !imports || !ctx || !canvas) {
+      return { available: false };
+    }
+
+    const backgroundPixel = [255, 0, 255, 255];
+    const pack = (r, g, b, a) => r | (g << 8) | (b << 16) | (a << 24);
+    const matrixValues = matrix => [
+      matrix.a,
+      matrix.b,
+      matrix.c,
+      matrix.d,
+      matrix.e,
+      matrix.f,
+    ];
+    const letterSpacingString = () =>
+      typeof ctx.letterSpacing === "string" ? ctx.letterSpacing : "";
+    const runCanvasProbe = (width, height, paint) => {
+      const saved = ctx.getImageData(0, 0, width, height);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "#ff00ff";
+      ctx.fillRect(0, 0, width, height);
+      let error = null;
+      try {
+        paint();
+      } catch (caught) {
+        error = caught?.message ?? String(caught);
+      }
+      const pixels = Array.from(ctx.getImageData(0, 0, width, height).data);
+      ctx.restore();
+      ctx.putImageData(saved, 0, 0);
+      return { pixels, error };
+    };
+
+    const savedCorner = ctx.getImageData(0, 0, 4, 4);
+    ctx.save();
+    imports.begin_frame(1, 1);
+    const baseMatrix = matrixValues(ctx.getTransform());
+    ctx.putImageData(savedCorner, 0, 0);
+    ctx.restore();
+
+    ctx.save();
+    const probe = { baseMatrix };
+    try {
+      const transform = { error: null };
+      try {
+        imports.set_transform(2, 0, 0, 1, 0, 0);
+        transform.scaled = matrixValues(ctx.getTransform());
+        imports.set_transform(NaN, 0, 0, 1, 0, 0);
+        transform.afterNaN = matrixValues(ctx.getTransform());
+        imports.set_transform(1e308, 0, 0, 1, 0, 0);
+        transform.afterHuge = matrixValues(ctx.getTransform());
+        imports.set_transform(Infinity, 0, 0, 1, 0, 0);
+        transform.afterInfinity = matrixValues(ctx.getTransform());
+        imports.set_transform(1.25, 0, 0, 1, 5, 7);
+        transform.valid = matrixValues(ctx.getTransform());
+      } catch (caught) {
+        transform.error = caught?.message ?? String(caught);
+      }
+      probe.transform = transform;
+
+      const stroke = { error: null };
+      try {
+        imports.begin_path();
+        imports.stroke_path(255, 255, 255, 1, 1e308, 0, 0);
+        stroke.afterHuge = ctx.lineWidth;
+        imports.stroke_path(255, 255, 255, 1, Infinity, 0, 0);
+        stroke.afterInfinity = ctx.lineWidth;
+        imports.stroke_path(255, 255, 255, 1, 1.5, 0, 0);
+        stroke.afterValid = ctx.lineWidth;
+        imports.stroke_path(255, 255, 255, 1, NaN, 0, 0);
+        stroke.afterNaN = ctx.lineWidth;
+        imports.begin_path();
+      } catch (caught) {
+        stroke.error = caught?.message ?? String(caught);
+      }
+      probe.stroke = stroke;
+
+      const text = { error: null };
+      try {
+        const handle = imports.begin_text();
+        imports.text_append(handle, 65);
+        text.normalWidth = imports.measure_text(handle, 16, 400, 0, 0, 0, 0);
+        text.hugeFontWidth = imports.measure_text(
+          handle,
+          1e308,
+          400,
+          0,
+          0,
+          0,
+          0,
+        );
+        text.hugeFontFont = ctx.font;
+        text.hugeFontMetrics = [
+          imports.measure_text(handle, 1e308, 400, 0, 0, 0, 1),
+          imports.measure_text(handle, 1e308, 400, 0, 0, 0, 2),
+          imports.measure_text(handle, 1e308, 400, 0, 0, 0, 3),
+        ];
+        text.hugeSpacingWidth = imports.measure_text(
+          handle,
+          16,
+          400,
+          0,
+          0,
+          1e308,
+          0,
+        );
+        text.hugeSpacingValue = letterSpacingString();
+        text.hugeBothWidth = imports.measure_text(
+          handle,
+          1e308,
+          400,
+          0,
+          0,
+          1e308,
+          0,
+        );
+        text.infinityWidth = imports.measure_text(
+          handle,
+          Infinity,
+          400,
+          0,
+          0,
+          Infinity,
+          0,
+        );
+        text.afterNormalWidth = imports.measure_text(
+          handle,
+          16,
+          400,
+          0,
+          0,
+          0,
+          0,
+        );
+        text.afterFont = ctx.font;
+        text.afterSpacing = letterSpacingString();
+        imports.end_text(handle);
+      } catch (caught) {
+        text.error = caught?.message ?? String(caught);
+      }
+      probe.text = text;
+
+      const geometry = {};
+      geometry.invalidFillRect = runCanvasProbe(4, 4, () => {
+        for (const [x, y, width, height] of [
+          [NaN, 0, 4, 4],
+          [0, Infinity, 4, 4],
+          [0, 0, NaN, 4],
+          [0, 0, 4, Infinity],
+          [1e308, 0, 4, 4],
+          [-1e308, 0, 4, 4],
+          [0, 0, 1e308, 4],
+          [0, 0, 4, -1e308],
+        ]) {
+          imports.fill_rect(x, y, width, height, 255, 255, 255, 1);
+        }
+      });
+      geometry.validFillRect = runCanvasProbe(4, 4, () => {
+        imports.fill_rect(1, 1, 2, 2, 255, 255, 255, 1);
+      });
+      geometry.invalidClearRect = runCanvasProbe(4, 4, () => {
+        imports.fill_rect(0, 0, 4, 4, 255, 255, 255, 1);
+        for (const [x, y, width, height] of [
+          [NaN, 0, 4, 4],
+          [0, Infinity, 4, 4],
+          [0, 0, NaN, 4],
+          [0, 0, 4, Infinity],
+          [1e308, 0, 4, 4],
+          [0, 0, 1e308, 4],
+        ]) {
+          imports.clear_rect(x, y, width, height);
+        }
+      });
+      geometry.validClearRect = runCanvasProbe(4, 4, () => {
+        imports.fill_rect(1, 1, 2, 2, 255, 255, 255, 1);
+        imports.clear_rect(1, 1, 1, 1);
+      });
+      geometry.invalidRoundedRect = runCanvasProbe(4, 4, () => {
+        imports.fill_rounded_rect(0, 0, 4, 4, Infinity, 255, 255, 255, 1);
+        imports.fill_rounded_rect(0, 0, 4, 4, NaN, 255, 255, 255, 1);
+        imports.fill_rounded_rect(NaN, 0, 4, 4, 1, 255, 255, 255, 1);
+        imports.fill_rounded_rect(0, 0, Infinity, 4, 1, 255, 255, 255, 1);
+        imports.stroke_rounded_rect(
+          0,
+          0,
+          4,
+          4,
+          Infinity,
+          2,
+          255,
+          255,
+          255,
+          1,
+        );
+        imports.stroke_rounded_rect(
+          0,
+          0,
+          4,
+          4,
+          NaN,
+          2,
+          255,
+          255,
+          255,
+          1,
+        );
+      });
+      geometry.validRoundedRect = runCanvasProbe(4, 4, () => {
+        imports.fill_rounded_rect(0, 0, 4, 4, 0, 255, 255, 255, 1);
+      });
+      geometry.invalidPathFill = runCanvasProbe(4, 4, () => {
+        imports.begin_path();
+        imports.path_move_to(0, 0);
+        imports.path_line_to(NaN, 2);
+        imports.path_line_to(4, 2);
+        imports.path_line_to(4, 4);
+        imports.path_line_to(0, 4);
+        imports.path_close();
+        imports.fill_path(255, 255, 255, 1);
+      });
+      geometry.validPathFill = runCanvasProbe(4, 4, () => {
+        imports.begin_path();
+        imports.path_move_to(0, 0);
+        imports.path_line_to(4, 0);
+        imports.path_line_to(4, 4);
+        imports.path_line_to(0, 4);
+        imports.path_close();
+        imports.fill_path(255, 255, 255, 1);
+      });
+      geometry.invalidPathStroke = runCanvasProbe(4, 4, () => {
+        imports.begin_path();
+        imports.path_move_to(0, 2);
+        imports.path_line_to(Infinity, 2);
+        imports.path_line_to(4, 2);
+        imports.stroke_path(255, 255, 255, 1, 2, 0, 0);
+      });
+      geometry.validPathStroke = runCanvasProbe(4, 4, () => {
+        imports.begin_path();
+        imports.path_move_to(0, 2);
+        imports.path_line_to(4, 2);
+        imports.stroke_path(255, 255, 255, 1, 2, 0, 0);
+      });
+      geometry.invalidClipPath = runCanvasProbe(4, 4, () => {
+        imports.begin_path();
+        imports.path_move_to(0, 0);
+        imports.path_line_to(4, 0);
+        imports.path_line_to(4, 4);
+        imports.path_line_to(NaN, 4);
+        imports.path_line_to(0, 4);
+        imports.path_close();
+        imports.clip_path();
+        imports.fill_rect(0, 0, 4, 4, 255, 255, 255, 1);
+        imports.clip_end();
+      });
+      geometry.validClipPath = runCanvasProbe(4, 4, () => {
+        imports.begin_path();
+        imports.path_move_to(0, 0);
+        imports.path_line_to(4, 0);
+        imports.path_line_to(4, 4);
+        imports.path_line_to(0, 4);
+        imports.path_close();
+        imports.clip_path();
+        imports.fill_rect(0, 0, 4, 4, 255, 255, 255, 1);
+        imports.clip_end();
+      });
+
+      const whiteWord = pack(255, 255, 255, 255);
+      const imageHandle = imports.begin_image(2, 2);
+      imports.image_chunk(
+        imageHandle,
+        0,
+        whiteWord,
+        whiteWord,
+        whiteWord,
+        whiteWord,
+        whiteWord,
+        whiteWord,
+        whiteWord,
+        whiteWord,
+      );
+      geometry.validImageDraw = runCanvasProbe(4, 4, () => {
+        imports.draw_image(imageHandle, 0, 0, 2, 2, 1, 0, 0, 0, 0, 0);
+      });
+      geometry.invalidImageDraw = runCanvasProbe(4, 4, () => {
+        for (const [x, y, width, height] of [
+          [NaN, 0, 2, 2],
+          [0, Infinity, 2, 2],
+          [0, 0, 2, Infinity],
+          [1e308, 0, 2, 2],
+          [0, 0, 1e308, 2],
+          [-1e308, 0, 2, 2],
+        ]) {
+          imports.draw_image(imageHandle, x, y, width, height, 1, 0, 0, 0, 0, 0);
+        }
+      });
+      imports.end_image(imageHandle);
+
+      geometry.validFillText = runCanvasProbe(16, 16, () => {
+        const handle = imports.begin_text();
+        imports.text_append(handle, 65);
+        imports.fill_text(
+          handle,
+          2,
+          2,
+          255,
+          255,
+          255,
+          1,
+          16,
+          700,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        );
+      });
+      geometry.invalidFillTextCoords = runCanvasProbe(16, 16, () => {
+        for (const [x, y] of [
+          [NaN, 2],
+          [2, NaN],
+          [Infinity, 2],
+          [2, Infinity],
+          [1e308, 2],
+          [2, -1e308],
+        ]) {
+          const handle = imports.begin_text();
+          imports.text_append(handle, 65);
+          imports.fill_text(
+            handle,
+            x,
+            y,
+            255,
+            255,
+            255,
+            1,
+            16,
+            400,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+          );
+        }
+      });
+
+      const fillTextStyles = {};
+      geometry.fillTextStyle = runCanvasProbe(16, 16, () => {
+        const handle = imports.begin_text();
+        imports.text_append(handle, 65);
+        imports.fill_text(
+          handle,
+          2,
+          14,
+          255,
+          255,
+          255,
+          1,
+          16,
+          NaN,
+          0,
+          0,
+          999,
+          999,
+          1,
+          255,
+          255,
+          255,
+          1,
+          Infinity,
+          1e308,
+        );
+        fillTextStyles.font = ctx.font;
+        fillTextStyles.lineWidth = ctx.lineWidth;
+        fillTextStyles.textAlign = ctx.textAlign;
+        fillTextStyles.textBaseline = ctx.textBaseline;
+        fillTextStyles.letterSpacing = letterSpacingString();
+      });
+      probe.geometry = geometry;
+      probe.fillTextStyles = fillTextStyles;
+
+      const beginFrame = { error: null };
+      const savedFrame = ctx.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      try {
+        imports.begin_frame(NaN, Infinity);
+        beginFrame.afterNanInfinity = matrixValues(ctx.getTransform());
+        imports.begin_frame(-1, 0);
+        beginFrame.afterNegativeZero = matrixValues(ctx.getTransform());
+        imports.begin_frame(1e308, 1e308);
+        beginFrame.afterHuge = matrixValues(ctx.getTransform());
+      } catch (caught) {
+        beginFrame.error = caught?.message ?? String(caught);
+      } finally {
+        ctx.putImageData(savedFrame, 0, 0);
+      }
+      probe.beginFrame = beginFrame;
+    } finally {
+      imports.begin_path();
+      ctx.restore();
+    }
+
+    return { available: true, ...probe };
+  });
+  if (!result.available) {
+    fail(`${label}: shared runtime Canvas host boundary is unavailable`);
+  }
+
+  const base = result.baseMatrix;
+  const dpr = base[0];
+  if (
+    !Array.isArray(base) ||
+    !Number.isFinite(dpr) ||
+    dpr < 1 ||
+    dpr > 2 ||
+    base[1] !== 0 ||
+    base[2] !== 0 ||
+    base[3] !== dpr ||
+    base[4] !== 0 ||
+    base[5] !== 0
+  ) {
+    fail(
+      `${label}: shared runtime base transform was unexpected: ${JSON.stringify(base)}`,
+    );
+  }
+  const expectedBase = [dpr, 0, 0, dpr, 0, 0];
+  const matrixClose = (actual, expected) =>
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    actual.every(
+      (value, index) =>
+        Number.isFinite(value) && Math.abs(value - expected[index]) <= 0.001,
+    );
+  const transform = result.transform;
+  if (transform.error !== null) {
+    fail(`${label}: set_transform probe threw: ${transform.error}`);
+  }
+  if (!matrixClose(transform.scaled, [2 * dpr, 0, 0, dpr, 0, 0])) {
+    fail(
+      `${label}: finite set_transform scale changed: ${JSON.stringify(transform.scaled)}`,
+    );
+  }
+  for (const [name, matrix] of [
+    ["NaN", transform.afterNaN],
+    ["1e308", transform.afterHuge],
+    ["Infinity", transform.afterInfinity],
+  ]) {
+    if (!matrixClose(matrix, expectedBase)) {
+      fail(
+        `${label}: invalid set_transform(${name}) was not reset to the base transform: ${JSON.stringify(matrix)}`,
+      );
+    }
+  }
+  if (!matrixClose(transform.valid, [1.25 * dpr, 0, 0, dpr, 5 * dpr, 7 * dpr])) {
+    fail(
+      `${label}: finite set_transform changed normal rendering: ${JSON.stringify(transform.valid)}`,
+    );
+  }
+
+  const stroke = result.stroke;
+  if (stroke.error !== null) {
+    fail(`${label}: stroke style probe threw: ${stroke.error}`);
+  }
+  if (
+    !Number.isFinite(stroke.afterHuge) ||
+    stroke.afterHuge <= 0 ||
+    stroke.afterHuge > 10_000
+  ) {
+    fail(
+      `${label}: huge finite stroke width was not bounded: ${stroke.afterHuge}`,
+    );
+  }
+  if (stroke.afterInfinity !== 1) {
+    fail(
+      `${label}: non-finite stroke width retained stale lineWidth: ${stroke.afterInfinity}`,
+    );
+  }
+  if (
+    !Number.isFinite(stroke.afterValid) ||
+    Math.abs(stroke.afterValid - 1.5) > 0.001
+  ) {
+    fail(
+      `${label}: finite stroke width changed normal rendering: ${stroke.afterValid}`,
+    );
+  }
+  if (stroke.afterNaN !== 1) {
+    fail(
+      `${label}: NaN stroke width retained stale lineWidth: ${stroke.afterNaN}`,
+    );
+  }
+
+  const parseCanvasPx = value => {
+    if (value === "") {
+      return 0;
+    }
+    if (typeof value !== "string" || /NaN|Infinity/i.test(value)) {
+      return null;
+    }
+    const match = value.match(
+      /([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px/i,
+    );
+    if (!match) {
+      return null;
+    }
+    const parsed = Number(match[1]);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  const text = result.text;
+  if (text.error !== null) {
+    fail(`${label}: text metrics probe threw: ${text.error}`);
+  }
+  if (
+    !Number.isFinite(text.normalWidth) ||
+    text.normalWidth <= 0 ||
+    !Number.isFinite(text.afterNormalWidth) ||
+    Math.abs(text.afterNormalWidth - text.normalWidth) > 0.01
+  ) {
+    fail(
+      `${label}: normal text measurement changed: ` +
+        JSON.stringify({
+          normal: text.normalWidth,
+          after: text.afterNormalWidth,
+        }),
+    );
+  }
+  for (const [name, width] of [
+    ["huge font", text.hugeFontWidth],
+    ["huge letter spacing", text.hugeSpacingWidth],
+    ["huge font and spacing", text.hugeBothWidth],
+    ["Infinity font and spacing", text.infinityWidth],
+  ]) {
+    if (!Number.isFinite(width) || width < 0 || width >= 5000) {
+      fail(
+        `${label}: ${name} produced an unbounded text width: ${width}`,
+      );
+    }
+  }
+  for (const [index, metric] of text.hugeFontMetrics.entries()) {
+    if (!Number.isFinite(metric) || metric < 0 || metric >= 5000) {
+      fail(
+        `${label}: huge font metric ${index + 1} was unbounded: ${metric}`,
+      );
+    }
+  }
+  const hugeFontSize = parseCanvasPx(text.hugeFontFont);
+  if (
+    hugeFontSize === null ||
+    hugeFontSize < 1 ||
+    hugeFontSize > 4096
+  ) {
+    fail(
+      `${label}: huge font size was not bounded in ctx.font: ${JSON.stringify(text.hugeFontFont)}`,
+    );
+  }
+  const hugeSpacing = parseCanvasPx(text.hugeSpacingValue);
+  if (
+    hugeSpacing === null ||
+    Math.abs(hugeSpacing) > 4096
+  ) {
+    fail(
+      `${label}: huge letter spacing was not bounded: ${JSON.stringify(text.hugeSpacingValue)}`,
+    );
+  }
+  const afterFontSize = parseCanvasPx(text.afterFont);
+  if (
+    afterFontSize === null ||
+    Math.abs(afterFontSize - 16) > 0.01
+  ) {
+    fail(
+      `${label}: normal font size was not restored after huge text: ${JSON.stringify(text.afterFont)}`,
+    );
+  }
+  const afterSpacing = parseCanvasPx(text.afterSpacing);
+  if (afterSpacing === null || Math.abs(afterSpacing) > 0.01) {
+    fail(
+      `${label}: normal letter spacing was not restored after huge text: ${JSON.stringify(text.afterSpacing)}`,
+    );
+  }
+
+  const backgroundFor = pixelCount => repeatPixel(backgroundPixel, pixelCount);
+  const whiteFor = pixelCount => repeatPixel([255, 255, 255, 255], pixelCount);
+  const whitePixel = [255, 255, 255, 255];
+  const blackPixel = [0, 0, 0, 255];
+  const pixelAt = (pixels, width, x, y) => {
+    const offset = (y * width + x) * 4;
+    return [
+      pixels[offset],
+      pixels[offset + 1],
+      pixels[offset + 2],
+      pixels[offset + 3],
+    ];
+  };
+  const pixelsEqual = (actual, expected) =>
+    Array.isArray(actual) && bytesEqual(actual, expected);
+  const countNonBackground = pixels => {
+    let count = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (
+        pixels[index] !== backgroundPixel[0] ||
+        pixels[index + 1] !== backgroundPixel[1] ||
+        pixels[index + 2] !== backgroundPixel[2] ||
+        pixels[index + 3] !== backgroundPixel[3]
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  };
+  const assertCanvasProbe = (name, probeResult, expected) => {
+    if (probeResult.error !== null) {
+      fail(`${label}: ${name} threw: ${probeResult.error}`);
+    }
+    if (!pixelsEqual(probeResult.pixels, expected)) {
+      fail(
+        `${label}: ${name} changed the probe canvas: ${JSON.stringify(probeResult.pixels)}`,
+      );
+    }
+  };
+
+  const geometry = result.geometry;
+  assertCanvasProbe(
+    "invalid fill_rect geometry",
+    geometry.invalidFillRect,
+    backgroundFor(16),
+  );
+  if (
+    geometry.validFillRect.error !== null ||
+    geometry.validFillRect.pixels.length !== 64 ||
+    countNonBackground(geometry.validFillRect.pixels) !== 4 ||
+    !bytesEqual(pixelAt(geometry.validFillRect.pixels, 4, 1, 1), whitePixel) ||
+    !bytesEqual(pixelAt(geometry.validFillRect.pixels, 4, 0, 0), backgroundPixel)
+  ) {
+    fail(
+      `${label}: finite fill_rect did not paint the expected pixels: ${JSON.stringify(geometry.validFillRect)}`,
+    );
+  }
+  assertCanvasProbe(
+    "invalid clear_rect geometry",
+    geometry.invalidClearRect,
+    whiteFor(16),
+  );
+  if (
+    geometry.validClearRect.error !== null ||
+    !bytesEqual(pixelAt(geometry.validClearRect.pixels, 4, 1, 1), blackPixel) ||
+    !bytesEqual(pixelAt(geometry.validClearRect.pixels, 4, 2, 1), whitePixel) ||
+    !bytesEqual(pixelAt(geometry.validClearRect.pixels, 4, 1, 2), whitePixel) ||
+    !bytesEqual(pixelAt(geometry.validClearRect.pixels, 4, 2, 2), whitePixel) ||
+    !bytesEqual(pixelAt(geometry.validClearRect.pixels, 4, 0, 0), backgroundPixel)
+  ) {
+    fail(
+      `${label}: finite clear_rect did not clear the expected pixel: ${JSON.stringify(geometry.validClearRect)}`,
+    );
+  }
+  assertCanvasProbe(
+    "invalid rounded rectangle geometry",
+    geometry.invalidRoundedRect,
+    backgroundFor(16),
+  );
+  assertCanvasProbe(
+    "valid rounded rectangle paint",
+    geometry.validRoundedRect,
+    whiteFor(16),
+  );
+  assertCanvasProbe(
+    "invalid path fill",
+    geometry.invalidPathFill,
+    backgroundFor(16),
+  );
+  assertCanvasProbe(
+    "valid path fill",
+    geometry.validPathFill,
+    whiteFor(16),
+  );
+  assertCanvasProbe(
+    "invalid path stroke",
+    geometry.invalidPathStroke,
+    backgroundFor(16),
+  );
+  if (
+    geometry.validPathStroke.error !== null ||
+    countNonBackground(geometry.validPathStroke.pixels) < 4
+  ) {
+    fail(
+      `${label}: finite path stroke did not paint: ${JSON.stringify(geometry.validPathStroke)}`,
+    );
+  }
+  assertCanvasProbe(
+    "invalid clipped path",
+    geometry.invalidClipPath,
+    backgroundFor(16),
+  );
+  assertCanvasProbe(
+    "valid clipped path",
+    geometry.validClipPath,
+    whiteFor(16),
+  );
+  if (
+    geometry.validImageDraw.error !== null ||
+    geometry.validImageDraw.pixels.length !== 64 ||
+    countNonBackground(geometry.validImageDraw.pixels) !== 4 ||
+    !bytesEqual(pixelAt(geometry.validImageDraw.pixels, 4, 1, 1), whitePixel) ||
+    !bytesEqual(
+      pixelAt(geometry.validImageDraw.pixels, 4, 3, 3),
+      backgroundPixel,
+    )
+  ) {
+    fail(
+      `${label}: finite draw_image did not paint the expected pixels: ${JSON.stringify(geometry.validImageDraw)}`,
+    );
+  }
+  assertCanvasProbe(
+    "invalid draw_image geometry",
+    geometry.invalidImageDraw,
+    backgroundFor(16),
+  );
+  if (
+    geometry.validFillText.error !== null ||
+    countNonBackground(geometry.validFillText.pixels) === 0
+  ) {
+    fail(
+      `${label}: finite fill_text did not paint: ${JSON.stringify(geometry.validFillText)}`,
+    );
+  }
+  assertCanvasProbe(
+    "invalid fill_text coordinates",
+    geometry.invalidFillTextCoords,
+    backgroundFor(256),
+  );
+
+  const fillTextStyles = result.fillTextStyles;
+  if (
+    geometry.fillTextStyle.error !== null ||
+    countNonBackground(geometry.fillTextStyle.pixels) === 0
+  ) {
+    fail(
+      `${label}: fill_text with invalid style options threw or did not paint: ${JSON.stringify(geometry.fillTextStyle)}`,
+    );
+  }
+  const fillTextSize = parseCanvasPx(fillTextStyles.font);
+  if (fillTextSize === null || fillTextSize < 1 || fillTextSize > 4096) {
+    fail(
+      `${label}: fill_text font size was not bounded: ${JSON.stringify(fillTextStyles.font)}`,
+    );
+  }
+  if (
+    !Number.isFinite(fillTextStyles.lineWidth) ||
+    fillTextStyles.lineWidth <= 0 ||
+    fillTextStyles.lineWidth > 10_000 ||
+    Math.abs(fillTextStyles.lineWidth - 1) > 0.001
+  ) {
+    fail(
+      `${label}: fill_text stroke width retained stale or unbounded value: ${fillTextStyles.lineWidth}`,
+    );
+  }
+  if (fillTextStyles.textAlign !== "left") {
+    fail(
+      `${label}: fill_text invalid horizontal alignment did not fall back to left: ${JSON.stringify(fillTextStyles.textAlign)}`,
+    );
+  }
+  if (fillTextStyles.textBaseline !== "alphabetic") {
+    fail(
+      `${label}: fill_text invalid vertical alignment did not fall back to alphabetic: ${JSON.stringify(fillTextStyles.textBaseline)}`,
+    );
+  }
+  const fillTextSpacing = parseCanvasPx(fillTextStyles.letterSpacing);
+  if (fillTextSpacing === null || Math.abs(fillTextSpacing) > 4096) {
+    fail(
+      `${label}: fill_text letter spacing was not bounded: ${JSON.stringify(fillTextStyles.letterSpacing)}`,
+    );
+  }
+
+  const beginFrame = result.beginFrame;
+  if (beginFrame.error !== null) {
+    fail(`${label}: invalid begin_frame threw: ${beginFrame.error}`);
+  }
+  for (const [name, matrix] of [
+    ["NaN/Infinity", beginFrame.afterNanInfinity],
+    ["negative/zero", beginFrame.afterNegativeZero],
+    ["1e308", beginFrame.afterHuge],
+  ]) {
+    if (!matrixClose(matrix, expectedBase)) {
+      fail(
+        `${label}: begin_frame(${name}) did not reset to the base transform: ${JSON.stringify(matrix)}`,
+      );
+    }
+  }
+
+  return {
+    transformReset: true,
+    strokeWidthBounded: true,
+    textMetricsBounded: true,
+    invalidGeometryCasesRejected: 35,
+    invalidTextCoordinatesRejected: 6,
+    fillTextGuards: true,
+    beginFrameGuarded: true,
+  };
+}
+
 async function inspectVideoPlayer(page, label) {
   const ui = await page.evaluate(() => {
     const video = document.querySelector("#video-source");
@@ -6515,6 +7341,10 @@ window.toy = {
           entry.id === "frame-player"
             ? await inspectRuntimeHostInputs(page, entry.title)
             : undefined;
+        const canvasHostBoundary =
+          entry.id === "frame-player"
+            ? await inspectCanvasHostBoundary(page, entry.title)
+            : undefined;
         const videoUi =
           entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
         const imageUi =
@@ -6554,6 +7384,7 @@ window.toy = {
           ...(frameUi ? { framePlayer: frameUi } : {}),
           ...(exportTools ? { exportTools } : {}),
           ...(runtimeHostInputs ? { runtimeHostInputs } : {}),
+          ...(canvasHostBoundary ? { canvasHostBoundary } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),

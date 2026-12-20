@@ -96,6 +96,19 @@ geometry, and returns `null` for invalid pointer rectangles instead of
 forwarding `NaN`. These are example-level host JS contracts; no MoonBit package
 symbol, signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 
+The shared Canvas2D runtime also fails closed on invalid transform, style,
+geometry, and text host inputs. Non-finite or out-of-range transform components
+reset to the DPR base transform; stroke widths, font sizes, weights, and letter
+spacing use bounded fallbacks so Canvas2D never retains a stale or oversized
+style; frame dimensions fall back to the logical size; rectangles, rounded
+rectangles, image draws, and text anchors require finite in-range geometry; an
+invalid path command suppresses the rest of that path's fill, stroke, and clip,
+with invalid clips using the empty clip region; and selector indices, wheel
+deltas, and digit key codes require valid finite or integer inputs. Browser
+smoke's `canvasHostBoundary` probe verifies these contracts while preserving
+finite-input rendering. These are example-level host JS contracts; no MoonBit
+package symbol, signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
+
 No root or `p5/` public symbol is removed or renamed by this work. The game
 rules live in `examples/yiren_autochess/game`, and the paint layer lives in
 `examples/yiren_autochess/paint`; neither is part of the versioned library API.

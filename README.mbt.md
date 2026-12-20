@@ -654,7 +654,10 @@ CI jobs:
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
   all fourteen manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
-  label, playback control, and export capability detection, while the video
+  label, playback control, and export capability detection, and probes the
+  shared Canvas2D host boundary for invalid Unicode, colors, pointer rectangles,
+  transforms, stroke and text styles, geometry, paths, clips, image draws, and
+  text coordinates while preserving finite-input rendering; the video
   player checks `readyState >= 2`, playback progress, seek, loop, and export
   controls, and the image playground checks the decoded 640×360 upload, filter
   controls, canvas pixel changes after filter/strength/reset, and PNG export
