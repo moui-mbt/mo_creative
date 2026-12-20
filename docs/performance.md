@@ -1,9 +1,9 @@
 # Performance and soak quality gates
 
 This page documents the repeatable performance checks for the fourteen showcase
-entries and the deterministic native/wasm-gc soak checks for the reusable core.
-The checks are regression gates, not a claim that every device or host reaches a
-particular frame rate.
+entries, the deterministic native/wasm-gc soak checks for the reusable core, and
+OS peak-RSS evidence for isolated native soaks. The checks are regression gates,
+not a claim that every device or host reaches a particular frame rate.
 
 ## Browser performance smoke
 
@@ -86,18 +86,23 @@ shared, and occasionally noisy.
 | Mobile home initial decoded payload | ≤ 240 KiB; zero deferred posters; zero guarded-hero requests |
 | Scrolled mobile home posters | nine WebP images, one candidate per poster, zero PNG posters, ≤ 160 KiB |
 
-The heap figure is the change in the post-GC JavaScript heap between the start
-and end of the 600-frame run. It is not wasm linear memory, native allocation,
-GPU memory, or device memory. A browser that does not expose
-`performance.memory` is recorded as unavailable rather than being given
-invented data; the CDP heap sample remains the primary source.
+The heap figure is the change in the post-GC V8 heap between the start and end
+of the 600-frame run. It includes wasm-gc GC objects allocated by the module,
+but it is not the module's internal linear memory, native allocation, GPU
+memory, or device memory. A browser that does not expose `performance.memory`
+is recorded as unavailable rather than being given invented data; the CDP heap
+sample remains the primary source. The report also probes
+`window.__moCreativeRuntime.instance.exports.memory`: built modules export no
+memory handle, so `memory.wasmLinearMemory` records linear-memory growth as
+unavailable instead of inferring it from the V8 heap.
 
 The 2026-12-19 mobile shell baseline was 88,279 decoded bytes across 3 requests:
 44,883 B of documents, 32,735 B of stylesheets, and 10,661 B of scripts. The
-2026-12-20 measurement after the Audio Reactive Visualizer source-selector
-markup is 88,472 B across 3 requests (45,076 B of documents, 32,735 B of
-stylesheets, and 10,661 B of scripts), 193 B above that baseline. No Generative
-Orbit resource or poster image was requested before activation. The
+2026-12-20 current build measures 88,408 B across 3 requests (45,076 B of
+documents, 32,735 B of stylesheets, and 10,597 B of scripts): the Audio
+Reactive Visualizer source-selector markup added 193 B to documents, while the
+guard-resize cleanup reduced the script by 64 B. No Generative Orbit resource
+or poster image was requested before activation. The
 WebP `<picture>` markup added 2,547 B to the earlier 83,648 B shell, and the P5
 Playground mobile alignment fix added 26 B. Responsive poster candidates then
 added 1,423 B to the document and 635 B to the script, raising the 86,221 B
@@ -444,6 +449,57 @@ The 64 MiB image boundary case deliberately allocates one full-size image only
 once rather than copying it in the churn loop, keeping the package tests within
 the normal CI budget. The tests assert behavior and bounds, not elapsed time.
 
+### Native RSS and wasm linear-memory evidence
+
+`scripts/memory-smoke.mjs` (`npm run memory`) complements the deterministic
+soaks with OS-level memory evidence. On Linux and macOS it runs `/usr/bin/time`
+against the generated native blackbox test executables for `soak_test.mbt:0-0`
+(a baseline process launch) and each individual soak test, then parses the OS
+peak resident-set size (GNU `-v` reports KiB; BSD `-l` reports bytes). It also
+validates each native test result record and writes the evidence to
+`artifacts/memory-smoke.json`. Unsupported platforms record native RSS as
+unavailable rather than inventing a value, and a missing `/usr/bin/time` fails
+the run.
+
+The blocking native budgets are 16 MiB peak RSS for bounded soaks and 80 MiB
+for the image boundary soak, which may hold one full 64 MiB RGBA image plus
+runtime and allocator overhead. Elapsed time and the per-process baseline delta
+are recorded for diagnostics but are not gates. A 2026-12-20 local Linux run
+measured:
+
+| Package/test | Peak RSS | Incremental peak | Budget |
+| --- | ---: | ---: | ---: |
+| Root: particle system soak | 2.50 MiB | 512 KiB | 16 MiB |
+| p5: image churn soak | 2.75 MiB | 512 KiB | 16 MiB |
+| p5: 64 MiB image boundary soak | 66.75 MiB | 64.50 MiB | 80 MiB |
+| p5: recorder soak | 3.75 MiB | 1.50 MiB | 16 MiB |
+
+Baseline process peak RSS was 2.00 MiB for the root executable and 2.25 MiB
+for the p5 executable; the corresponding elapsed durations were 51.3 ms,
+267.6 ms, 61.7 ms, and 222.6 ms. Peak RSS is an isolated single-test OS
+measurement, not allocator-internal profiling, long-running process residency,
+or device memory. The quality job uploads the report as the
+`mo-creative-memory-report` artifact.
+
+When `_site/games.json` is present (the default run after
+`node scripts/build-showcase.mjs`), the script also compiles and audits all
+fourteen built wasm-gc modules. It parses the wasm memory and export sections,
+cross-checks memory export names against `WebAssembly.Module.exports`, counts
+memory imports through `WebAssembly.Module.imports`, and records each module's
+declared memory limits, SHA-256, and byte size. The 2026-12-20 audit found 14/14
+modules with one declared internal memory each: minimum one page (65,536 B), no
+maximum, neither shared nor memory64, zero memory imports, and zero memory
+exports.
+
+Because none of the built modules exports its internal memory,
+`instance.exports.memory` is absent and page-side probes cannot observe linear
+memory growth. A local CDP heap probe confirmed that frame data uploaded through
+`runtime_frame_begin` is visible in the V8 heap instead: a 640×360 call raised
+the post-GC heap by 792,104 B, and a 2048×2048 call (16,777,216 RGBA bytes)
+raised it by 15,855,616 B. `scripts/perf-smoke.mjs` therefore reports the V8
+heap as a regression signal while recording `memory.wasmLinearMemory` as
+unavailable; it does not claim to measure internal linear memory.
+
 ### Hot-path microbenchmarks
 
 Three opt-in `moon bench` suites cover the allocation-sensitive paths used by
@@ -527,9 +583,12 @@ replay, while a new recording after mutation captures the changed pixels.
 
 ### Not covered
 
-- native allocator/RSS behavior, real-device memory pressure, and long-running
-  native process residency;
-- wasm linear-memory retention or GC behavior beyond the package tests;
+- native allocator-internal behavior, real-device memory pressure, and
+  long-running native process residency beyond the isolated per-soak peak RSS
+  measured by `scripts/memory-smoke.mjs`;
+- wasm linear-memory growth, retention, or GC behavior: built modules declare
+  an unbounded internal memory with no exported handle, so page-side probes
+  cannot sample its growth and package tests remain the coverage;
 - GPU framebuffer growth, driver behavior, or rendering correctness on real
   devices;
 - browser sessions much longer than the 600-frame smoke, multiple tabs, device
@@ -537,6 +596,6 @@ replay, while a new recording after mutation captures the changed pixels.
 - CPU sampling and allocation profiling; the JS heap gate is a coarse
   regression signal, not a leak proof.
 
-Future work can add per-entry budgets, longer opt-in soak runs, allocation
-profiling, and native memory instrumentation once the host and device matrix is
-stable enough to make them useful gates.
+Future work can add per-entry budgets, longer opt-in soak runs,
+allocator-internal profiling, and longer-lived native/device memory sampling
+once the host and device matrix is stable enough to make them useful gates.

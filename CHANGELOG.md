@@ -9,6 +9,23 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Added `scripts/memory-smoke.mjs` (`npm run memory`) to complement deterministic
+  soaks with OS peak-RSS evidence: on Linux and macOS `/usr/bin/time` runs each
+  isolated native soak executable, enforces 16 MiB peak RSS budgets (80 MiB for
+  the 64 MiB image boundary), validates native test result records, and writes
+  `artifacts/memory-smoke.json`; unsupported platforms report native RSS as
+  unavailable and a missing `/usr/bin/time` fails. It also compiles and audits
+  all fourteen built wasm-gc modules for memory declarations, imports, exports,
+  SHA-256, and byte size, finding one unexported one-page unbounded memory per
+  module with zero memory imports or exports. `scripts/perf-smoke.mjs` now
+  records `memory.wasmLinearMemory` explicitly, reports linear-memory growth as
+  unavailable when no memory handle is exported, and documents that the V8 heap
+  includes wasm-gc GC objects. CI runs memory smoke in the quality job, uploads
+  `mo-creative-memory-report`, and exercises the macOS `/usr/bin/time -l` branch
+  on the platform matrix; [`docs/performance.md`](docs/performance.md) records
+  the method, local numbers, and limits. No public MoonBit package symbol,
+  `.mbti`, showcase URL, state key, or Toy ABI changed.
+
 - Added a reusable host asset contract. `examples/creative_canvas/asset-loader.js`
   exports `ASSET_BUDGETS`, `ASSET_ERROR_CODES`, `AssetLoadError`,
   `fetchAssetBytes`, and `loadAudioBuffer`; URL and limit validation happen
@@ -107,9 +124,11 @@ project follows the 0.x compatibility policy in
   32,735 B stylesheets, 10,661 B scripts) with zero hero or poster resources;
   the responsive markup and loader added 2,058 B over the previous 86,221 B
   shell, and the previous eager-hero payload was 158,673 B across 8 requests.
-  The Audio Reactive Visualizer source-selector markup raised the 2026-12-20
-  measurement to 88,472 B (45,076 B documents, 32,735 B stylesheets, 10,661 B
-  scripts), 193 B above that baseline and still well below the 240 KiB ceiling.
+  The Audio Reactive Visualizer source-selector markup added 193 B to documents
+  for a 2026-12-20 current measurement of 88,408 B (45,076 B documents, 32,735 B
+  stylesheets, 10,597 B scripts); the guard-resize cleanup reduced the script
+  by 64 B relative to the baseline, and the total remains well below the 240
+  KiB ceiling.
 - Skip links on the showcase home and all fourteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
   landmark instead of only scrolling. The shared runtime forwards game keys

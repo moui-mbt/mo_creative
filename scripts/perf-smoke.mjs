@@ -219,6 +219,24 @@ async function collectGarbage(cdp) {
   };
 }
 
+async function collectWasmLinearMemory(page) {
+  return page.evaluate(() => {
+    const runtime = window.__moCreativeRuntime;
+    const memory = runtime?.instance?.exports?.memory;
+    if (!memory || !memory.buffer) {
+      return {
+        available: false,
+        reason: "built wasm-gc module does not export its internal linear memory",
+      };
+    }
+    return {
+      available: true,
+      source: "instance.exports.memory.buffer",
+      byteLength: memory.buffer.byteLength ?? null,
+    };
+  });
+}
+
 async function collectMemory(cdp, page) {
   const cdpMemory = await collectGarbage(cdp);
   const performanceMemory = await page.evaluate(() => {
@@ -235,9 +253,11 @@ async function collectMemory(cdp, page) {
       limitBytes: performance.memory.jsHeapSizeLimit ?? null,
     };
   });
+  const wasmLinearMemory = await collectWasmLinearMemory(page);
   return {
     ...cdpMemory,
     performanceMemory,
+    wasmLinearMemory,
   };
 }
 
@@ -583,6 +603,23 @@ async function measureEntry(context, entry, origin) {
       before: memoryBefore.performanceMemory,
       after: memoryAfter.performanceMemory,
     };
+    const wasmBefore = memoryBefore.wasmLinearMemory;
+    const wasmAfter = memoryAfter.wasmLinearMemory;
+    result.memory.wasmLinearMemory = {
+      available: wasmBefore.available && wasmAfter.available,
+      source: "instance.exports.memory.buffer",
+      before: wasmBefore,
+      after: wasmAfter,
+      growthBytes:
+        wasmBefore.available && wasmAfter.available
+          ? wasmAfter.byteLength - wasmBefore.byteLength
+          : null,
+      reason: !wasmBefore.available
+        ? wasmBefore.reason
+        : !wasmAfter.available
+          ? wasmAfter.reason
+          : null,
+    };
     result.failures = validateEntry({ pageErrors, failedRequests }, result);
     result.passed = result.failures.length === 0;
   } catch (error) {
@@ -629,7 +666,7 @@ async function main() {
     thresholds: {
       ...THRESHOLDS,
       note:
-        "CI floor for headless Chromium; not a 60fps target. Memory is JS heap after forced GC, not wasm linear memory.",
+        "CI floor for headless Chromium; not a 60fps target. Memory is the V8 heap after forced GC, which includes wasm-gc GC objects. Built wasm-gc modules do not export their internal 1-page linear memory, so linear-memory growth is recorded as unavailable.",
     },
     entries: {},
     home: null,
@@ -673,7 +710,10 @@ async function main() {
       } else {
         console.log(
           `  avg ${result.stats.avgFps} fps, p95 ${result.stats.p95FrameMs}ms, ` +
-            `max ${result.stats.maxFrameMs}ms, heap growth ${result.memory.growthBytes} B`,
+            `max ${result.stats.maxFrameMs}ms, heap growth ${result.memory.growthBytes} B, ` +
+            (result.memory.wasmLinearMemory.available
+              ? `wasm linear memory growth ${result.memory.wasmLinearMemory.growthBytes} B`
+              : "wasm linear memory unavailable"),
         );
       }
     }
