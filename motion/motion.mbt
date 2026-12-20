@@ -22,6 +22,44 @@ pub(all) struct MotionConfig {
 }
 
 ///|
+const MAX_SWEEP_PIXELS : Double = 1024.0
+
+///|
+const MAX_COLLISION_TILES : Double = 4096.0
+
+///|
+fn finite_or(value : Double, fallback : Double) -> Double {
+  if value.is_finite() {
+    value
+  } else {
+    fallback
+  }
+}
+
+///|
+fn normalized_config(config : MotionConfig) -> MotionConfig {
+  {
+    body_width: config.body_width.max(1),
+    body_height: config.body_height.max(1),
+    tile_size: config.tile_size.max(1),
+    gravity: finite_or(config.gravity, 0.42).max(0.0),
+    jump_velocity: finite_or(config.jump_velocity, -9.5),
+    max_fall_speed: finite_or(config.max_fall_speed, 11.0).max(0.0),
+    run_acceleration: finite_or(config.run_acceleration, 0.4).max(0.0),
+    run_speed: finite_or(config.run_speed, 3.4).max(0.0),
+    ground_friction: finite_or(config.ground_friction, 0.72).max(0.0).min(1.0),
+    air_friction: finite_or(config.air_friction, 0.94).max(0.0).min(1.0),
+    friction_threshold: finite_or(config.friction_threshold, 0.05).max(0.0),
+    coyote_ticks: config.coyote_ticks.max(0),
+    jump_buffer_ticks: config.jump_buffer_ticks.max(0),
+    variable_jump_gravity_multiplier: finite_or(
+      config.variable_jump_gravity_multiplier,
+      1.4,
+    ).max(0.0),
+  }
+}
+
+///|
 pub fn MotionConfig::new(
   body_width~ : Int32 = 20,
   body_height~ : Int32 = 28,
@@ -38,22 +76,22 @@ pub fn MotionConfig::new(
   jump_buffer_ticks~ : Int32 = 7,
   variable_jump_gravity_multiplier~ : Double = 1.4,
 ) -> MotionConfig {
-  {
-    body_width: body_width.max(1),
-    body_height: body_height.max(1),
-    tile_size: tile_size.max(1),
-    gravity: gravity.max(0.0),
+  normalized_config({
+    body_width,
+    body_height,
+    tile_size,
+    gravity,
     jump_velocity,
-    max_fall_speed: max_fall_speed.max(0.0),
-    run_acceleration: run_acceleration.max(0.0),
-    run_speed: run_speed.max(0.0),
-    ground_friction: ground_friction.max(0.0).min(1.0),
-    air_friction: air_friction.max(0.0).min(1.0),
-    friction_threshold: friction_threshold.max(0.0),
-    coyote_ticks: coyote_ticks.max(0),
-    jump_buffer_ticks: jump_buffer_ticks.max(0),
-    variable_jump_gravity_multiplier: variable_jump_gravity_multiplier.max(0.0),
-  }
+    max_fall_speed,
+    run_acceleration,
+    run_speed,
+    ground_friction,
+    air_friction,
+    friction_threshold,
+    coyote_ticks,
+    jump_buffer_ticks,
+    variable_jump_gravity_multiplier,
+  })
 }
 
 ///|
@@ -108,11 +146,13 @@ pub(all) struct Body {
 
 ///|
 pub fn Body::new(x : Double, y : Double) -> Body {
+  let fx = finite_or(x, 0.0)
+  let fy = finite_or(y, 0.0)
   {
-    fx: x,
-    fy: y,
-    x: x.floor().to_int(),
-    y: y.floor().to_int(),
+    fx,
+    fy,
+    x: fx.floor().to_int(),
+    y: fy.floor().to_int(),
     vx: 0.0,
     vy: 0.0,
     on_ground: false,
@@ -147,6 +187,13 @@ pub fn Motion::step(
   input : MotionInput,
   solid_at : (Int32, Int32) -> Bool,
 ) -> Unit {
+  let config = normalized_config(config)
+  body.fx = finite_or(body.fx, 0.0)
+  body.fy = finite_or(body.fy, 0.0)
+  body.vx = finite_or(body.vx, 0.0)
+  body.vy = finite_or(body.vy, 0.0)
+  body.acc_x = finite_or(body.acc_x, 0.0)
+  body.acc_y = finite_or(body.acc_y, 0.0)
   let direction : Double = if input.left_held && !input.right_held {
     -1.0
   } else if input.right_held && !input.left_held {
@@ -212,21 +259,46 @@ fn body_hits_solid(
   let height = config.body_height.to_double()
   let body = @core.Aabb::new(fx - width / 2.0, fy - height, width, height)
   let size = config.tile_size.to_double()
-  let first_x = (body.x / size).floor().to_int()
-  let last_x = (body.right() / size).ceil().to_int() - 1
-  let first_y = (body.y / size).floor().to_int()
-  let last_y = (body.bottom() / size).ceil().to_int() - 1
-  if last_x < first_x || last_y < first_y {
+  let min_tile = -2147483648.0
+  let max_tile = 2147483647.0
+  let first_x_d = (body.x / size).floor()
+  let last_x_d = (body.right() / size).ceil() - 1.0
+  let first_y_d = (body.y / size).floor()
+  let last_y_d = (body.bottom() / size).ceil() - 1.0
+  if !first_x_d.is_finite() ||
+    !last_x_d.is_finite() ||
+    !first_y_d.is_finite() ||
+    !last_y_d.is_finite() ||
+    first_x_d < min_tile ||
+    last_x_d > max_tile ||
+    first_y_d < min_tile ||
+    last_y_d > max_tile ||
+    last_x_d < first_x_d ||
+    last_y_d < first_y_d {
     return false
   }
-  let mut ty = first_y
-  while ty <= last_y {
-    let mut tx = first_x
-    while tx <= last_x {
-      if solid_at(tx, ty) {
+  let columns = last_x_d - first_x_d + 1.0
+  let rows = last_y_d - first_y_d + 1.0
+  let cells = columns * rows
+  if !cells.is_finite() || cells > MAX_COLLISION_TILES {
+    return true
+  }
+  let first_x = first_x_d.to_int()
+  let last_x = last_x_d.to_int()
+  let first_y = first_y_d.to_int()
+  let last_y = last_y_d.to_int()
+  let mut ty = first_y.to_int64()
+  let last_y64 = last_y.to_int64()
+  while ty <= last_y64 {
+    let mut tx = first_x.to_int64()
+    let last_x64 = last_x.to_int64()
+    while tx <= last_x64 {
+      let tile_x = tx.to_int()
+      let tile_y = ty.to_int()
+      if solid_at(tile_x, tile_y) {
         let tile = @core.Aabb::new(
-          tx.to_double() * size,
-          ty.to_double() * size,
+          tile_x.to_double() * size,
+          tile_y.to_double() * size,
           size,
           size,
         )
@@ -250,24 +322,29 @@ fn move_x(
 ) -> Unit {
   if dx != 0.0 {
     let accumulated = body.acc_x + dx
-    let whole = accumulated.to_int()
-    let step = if dx > 0.0 { 1 } else { -1 }
-    let mut remaining = if whole < 0 { -whole } else { whole }
-    let mut blocked = false
-    while remaining > 0 {
-      let next_x = body.fx + step.to_double()
-      if body_hits_solid(config, next_x, body.fy, solid_at) {
-        body.vx = 0.0
-        blocked = true
-        break
-      }
-      body.fx = next_x
-      remaining = remaining - 1
-    }
-    if blocked {
+    if !accumulated.is_finite() || accumulated.abs() > MAX_SWEEP_PIXELS {
+      body.vx = 0.0
       body.acc_x = 0.0
     } else {
-      body.acc_x = accumulated - whole.to_double()
+      let whole = accumulated.to_int()
+      let step = if dx > 0.0 { 1 } else { -1 }
+      let mut remaining = if whole < 0 { -whole } else { whole }
+      let mut blocked = false
+      while remaining > 0 {
+        let next_x = body.fx + step.to_double()
+        if body_hits_solid(config, next_x, body.fy, solid_at) {
+          body.vx = 0.0
+          blocked = true
+          break
+        }
+        body.fx = next_x
+        remaining = remaining - 1
+      }
+      if blocked {
+        body.acc_x = 0.0
+      } else {
+        body.acc_x = accumulated - whole.to_double()
+      }
     }
   }
   body.x = body.fx.floor().to_int()
@@ -282,27 +359,32 @@ fn move_y(
 ) -> Unit {
   if dy != 0.0 {
     let accumulated = body.acc_y + dy
-    let whole = accumulated.to_int()
-    let step = if dy > 0.0 { 1 } else { -1 }
-    let mut remaining = if whole < 0 { -whole } else { whole }
-    let mut blocked = false
-    while remaining > 0 {
-      let next_y = body.fy + step.to_double()
-      if body_hits_solid(config, body.fx, next_y, solid_at) {
-        body.vy = 0.0
-        if dy > 0.0 {
-          body.on_ground = true
-        }
-        blocked = true
-        break
-      }
-      body.fy = next_y
-      remaining = remaining - 1
-    }
-    if blocked {
+    if !accumulated.is_finite() || accumulated.abs() > MAX_SWEEP_PIXELS {
+      body.vy = 0.0
       body.acc_y = 0.0
     } else {
-      body.acc_y = accumulated - whole.to_double()
+      let whole = accumulated.to_int()
+      let step = if dy > 0.0 { 1 } else { -1 }
+      let mut remaining = if whole < 0 { -whole } else { whole }
+      let mut blocked = false
+      while remaining > 0 {
+        let next_y = body.fy + step.to_double()
+        if body_hits_solid(config, body.fx, next_y, solid_at) {
+          body.vy = 0.0
+          if dy > 0.0 {
+            body.on_ground = true
+          }
+          blocked = true
+          break
+        }
+        body.fy = next_y
+        remaining = remaining - 1
+      }
+      if blocked {
+        body.acc_y = 0.0
+      } else {
+        body.acc_y = accumulated - whole.to_double()
+      }
     }
   }
   body.y = body.fy.floor().to_int()
@@ -315,6 +397,14 @@ pub fn camera_clamp_x(
   view_width : Double,
   level_width : Double,
 ) -> Double {
+  let target_x = finite_or(target_x, 0.0)
+  let view_width = finite_or(view_width, 0.0)
+  let level_width = finite_or(level_width, 0.0)
   let limit = (level_width - view_width).max(0.0)
-  target_x.max(0.0).min(limit)
+  let clamped = target_x.max(0.0).min(limit)
+  if clamped.is_finite() {
+    clamped
+  } else {
+    0.0
+  }
 }

@@ -34,10 +34,21 @@ pub fn Rng::unit(self : Rng) -> Double {
 
 ///|
 pub fn Rng::range(self : Rng, low : Double, high : Double) -> Double {
+  if !low.is_finite() || !high.is_finite() {
+    return 0.0
+  }
   if high <= low {
-    low
+    return low
+  }
+  let width = high - low
+  if !width.is_finite() {
+    return low
+  }
+  let value = low + self.unit() * width
+  if value.is_finite() {
+    value
   } else {
-    low + self.unit() * (high - low)
+    low
   }
 }
 
@@ -46,7 +57,9 @@ pub fn Rng::int_range(self : Rng, low : Int32, high : Int32) -> Int32 {
   if high <= low {
     low
   } else {
-    low + (self.unit() * (high - low).to_double()).floor().to_int()
+    let span = high.to_double() - low.to_double()
+    let offset = (self.unit() * span).floor().max(0.0).min(span - 1.0)
+    (low.to_double() + offset).to_int()
   }
 }
 

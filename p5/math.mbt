@@ -272,8 +272,20 @@ pub fn Random::next(self : Random) -> Double {
 
 ///|
 pub fn Random::range(self : Random, min : Double, max : Double) -> Double {
+  if !min.is_finite() || !max.is_finite() {
+    return 0.0
+  }
   let (low, high) = if min > max { (max, min) } else { (min, max) }
-  self.next() * (high - low) + low
+  let width = high - low
+  if !width.is_finite() {
+    return low
+  }
+  let value = self.next() * width + low
+  if value.is_finite() {
+    value
+  } else {
+    low
+  }
 }
 
 ///|
@@ -289,6 +301,8 @@ pub fn Random::gaussian(
   mean~ : Double = 0.0,
   sd~ : Double = 1.0,
 ) -> Double {
+  let mean = if mean.is_finite() { mean } else { 0.0 }
+  let sd = if sd.is_finite() { sd } else { 1.0 }
   let value = if self.gaussian_previous {
     self.gaussian_previous = false
     self.gaussian_y2
@@ -306,7 +320,12 @@ pub fn Random::gaussian(
     self.gaussian_previous = true
     x1 * scale
   }
-  value * sd + mean
+  let sample = value * sd + mean
+  if sample.is_finite() {
+    sample
+  } else {
+    mean
+  }
 }
 
 // ==== Perlin noise (p5.js octave lattice) ====
@@ -325,6 +344,9 @@ const PERLIN_ZWRAP : Int32 = 256
 
 ///|
 const PERLIN_SIZE : Int32 = 4095
+
+///|
+const NOISE_MAX_OCTAVES : Int32 = 16
 
 ///|
 /// A Perlin noise generator matching p5.js's `noise`, `noiseSeed`, and
@@ -361,9 +383,9 @@ pub fn Noise::detail(
   falloff~ : Double = 0.5,
 ) -> Unit {
   if octaves > 0 {
-    self.octaves = octaves
+    self.octaves = octaves.min(NOISE_MAX_OCTAVES)
   }
-  if falloff > 0.0 {
+  if falloff.is_finite() && falloff > 0.0 {
     self.amp_falloff = falloff
   }
 }
@@ -380,9 +402,9 @@ pub fn Noise::noise(
   y~ : Double = 0.0,
   z~ : Double = 0.0,
 ) -> Double {
-  let x = x.abs()
-  let y = y.abs()
-  let z = z.abs()
+  let x = if x.is_finite() { x.abs() } else { 0.0 }
+  let y = if y.is_finite() { y.abs() } else { 0.0 }
+  let z = if z.is_finite() { z.abs() } else { 0.0 }
   let mut xi = x.floor().to_int()
   let mut yi = y.floor().to_int()
   let mut zi = z.floor().to_int()
@@ -409,6 +431,9 @@ pub fn Noise::noise(
     n1 = n1 + scaled_cosine(zf) * (n2 - n1)
     result = result + n1 * amplitude
     amplitude = amplitude * self.amp_falloff
+    if !amplitude.is_finite() || !result.is_finite() {
+      break
+    }
     xi = xi << 1
     yi = yi << 1
     zi = zi << 1
@@ -428,7 +453,11 @@ pub fn Noise::noise(
       zf = zf - 1.0
     }
   }
-  result
+  if result.is_finite() {
+    result
+  } else {
+    0.0
+  }
 }
 
 // ==== Vector ====
