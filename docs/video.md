@@ -146,10 +146,20 @@ The page provides:
 
 Autoplay is attempted after the video is ready. If the browser rejects it, the
 page shows an explicit **播放视频** entry point instead of a blank canvas.
-Under `prefers-reduced-motion: reduce`, the source video starts paused, the
-first decoded frame is uploaded as a static image, and the same play control
-can start playback. Playback is also available with Space or P when the canvas
-is focused.
+The Toy reads `matchMedia("(prefers-reduced-motion: reduce)")` at startup and
+listens for live `change` events. Under reduced motion, the source video starts
+paused, the first decoded frame is uploaded as a static image, the gate explains
+the preference, and the same play control can start playback; playback is also
+available with Space or P when the canvas is focused. If the preference turns
+reduce while the video is playing, the Toy cancels the frame callback chain and
+pauses the `<video>` before publishing `reducedMotion: true`,
+`motionPaused: true`, and `resumeAfterMotion: true`; uploads, perf samples,
+shared runtime ticks, and the media clock stay frozen. If the preference becomes
+no-preference while playback was auto-paused, the Toy resumes it and hides the
+reduced-motion gate; a video the user paused stays paused, and playback the user
+explicitly started under reduced motion continues. An explicit play under
+reduce hides the gate and clears the motion-pause flags while `reducedMotion`
+remains true.
 
 If the source cannot be loaded or decoded, the page shows a specific message
 for network, abort, decode, or unsupported-source errors. It does not throw or
@@ -177,10 +187,18 @@ autoplay gate or become uncaught page errors; a genuine autoplay rejection
 still shows the **播放视频** gate and status message. `pagehide` also disposes
 any active WebM recorder and aborts a pending recording.
 
+Reduced-motion preference changes share the same transition queue. If reduce
+turns on while a playing video is hidden, the recorded lifecycle resume intent
+is converted into `motionPaused`/`resumeAfterMotion`, so returning visible under
+reduce keeps the video paused and shows the reduced-motion gate. Clearing the
+preference later resumes the previously active playback once visible; a video
+the user paused stays paused.
+
 Playback status text distinguishes `正在播放`, `已暂停 paused`, and
 `已挂起（页面隐藏 hidden）`. Diagnostics in `window.__videoPlayerState` add
-`lifecycleHidden`, `lifecyclePaused`, and `resumeAfterLifecycle` alongside the
-existing frame, media, and error fields.
+`reducedMotion`, `motionPaused`, `resumeAfterMotion`, `lifecycleHidden`,
+`lifecyclePaused`, and `resumeAfterLifecycle` alongside the existing frame,
+media, and error fields.
 
 For `examples/frame_player`, `pagehide` disposes any active WebM recorder,
 clears the recording flag, restores the `录制 WebM` label and capability-based

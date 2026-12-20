@@ -34,8 +34,12 @@ npm run serve
 
 自动播放被浏览器阻止时，页面显示 **播放视频** 入口；不会静默留下空白
 canvas。加载或解码失败时，页面按 `MediaError` 给出 codec、文件或网络说明。
-在 `prefers-reduced-motion: reduce` 下默认暂停并保留第一帧静态画面，用户可
-显式播放。
+页面读取并监听 `prefers-reduced-motion: reduce`。在 reduce 下默认暂停并保留
+第一帧静态画面，用户可显式播放。播放中偏好切换到 reduce 时，Toy 会暂停源
+`<video>`、取消 `requestVideoFrameCallback` 链、显示 reduced-motion 门禁与
+limited 状态并冻结帧上传、性能样本、共享 `runtime_tick` 与媒体时钟；用户
+显式播放后允许继续并隐藏门禁。清除偏好时只自动恢复因偏好而暂停的播放，用户
+主动暂停的视频保持暂停；播放中清除偏好不会中断播放。
 
 页面隐藏（`visibilitychange` hidden）或触发 `pagehide` 时，若视频正在播放，
 Toy 会记录恢复意图并暂停 `<video>`，取消 `requestVideoFrameCallback` 链，
@@ -44,7 +48,11 @@ Toy 会记录恢复意图并暂停 `<video>`，取消 `requestVideoFrameCallback
 `visibilitychange` 回到可见或持久化的 `pageshow` 只恢复此前正在播放的视频，
 重新注册帧回调，不重新加载媒体或重置进度；用户暂停的视频保持暂停。状态行
 区分 `正在播放`、`已暂停 paused` 与 `已挂起（页面隐藏 hidden）`，快速隐藏/显示
-切换通过 promise 队列串行处理。
+切换与偏好变化共用 promise 队列串行处理。隐藏期间切换到 reduce 会把生命周期
+恢复意图转为 `motionPaused`/`resumeAfterMotion`，重新可见时仍按偏好保持暂停，
+清除偏好后再恢复此前活跃的播放。诊断字段
+`window.__videoPlayerState` 增加 `motionPaused`、`resumeAfterMotion` 与
+`reducedMotion`。
 
 PNG/WebM 导出复用
 [`examples/creative_canvas/export-tools.js`](../creative_canvas/export-tools.js)。
@@ -111,6 +119,12 @@ padding 与 Canvas 像素保持 `(17, 34, 51, 255)`，并通过
 切换后保持暂停；验证持久化 `pagehide`/`pageshow` 的挂起与恢复、非持久化
 `pagehide` 的挂起与冻结，以及生命周期诊断
 `lifecycleHidden`/`lifecyclePaused`/`resumeAfterLifecycle` 与零页面错误。
+新增的 `videoReducedMotion` 页面探针覆盖播放中切换到 reduce 的冻结（10 帧、
+10 samples、18 ticks，`currentTime` 0.4958 保持 280 ms）、reduce 下显式恢复
+（13 帧/24 ticks）、播放中清除偏好继续播放（15 帧/30 ticks）、用户暂停后
+reduce 与清除偏好保持暂停（19 帧/42 ticks）、自动暂停与自动恢复（23 帧/
+49 ticks）、隐藏期间偏好切换的恢复意图交接（24 帧/51 ticks、`currentTime`
+1.2604）、重新可见仍暂停及清除后恢复（25 帧/53 ticks），并要求零页面错误。
 perf/a11y 动态覆盖全部 14 个入口。
 
 ## 限制

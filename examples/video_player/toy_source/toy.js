@@ -24,8 +24,12 @@ const exportStatus = document.querySelector("#export-status");
 const FRAME_WIDTH = 320;
 const FRAME_HEIGHT = 180;
 const FRAME_INTERVAL_MS = 1000 / 30;
+const REDUCED_MOTION_GATE_MESSAGE =
+  "已按 reduced motion 偏好保持暂停。点击按钮开始播放。";
+const REDUCED_MOTION_STATUS_MESSAGE =
+  "reduced motion：视频保持暂停；可点击播放，或使用进度滑杆查看静态帧。";
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-const reducedMotion = Boolean(reduceMotionMedia?.matches);
+let reducedMotion = Boolean(reduceMotionMedia?.matches);
 
 const captureCanvas = document.createElement("canvas");
 captureCanvas.width = FRAME_WIDTH;
@@ -54,6 +58,9 @@ let pageHideSuspended = false;
 let lifecycleQueue = Promise.resolve();
 let lifecyclePaused = false;
 let resumeAfterLifecycle = false;
+let motionPaused = false;
+let resumeAfterMotion = false;
+let playbackGateReason = null;
 const videoPerfStats = {
   samples: 0,
   captureMs: 0,
@@ -114,6 +121,8 @@ function publishState() {
     frameCount,
     lastFrameError,
     reducedMotion,
+    motionPaused,
+    resumeAfterMotion,
     lifecycleHidden: isLifecycleHidden(),
     lifecyclePaused,
     resumeAfterLifecycle,
@@ -147,6 +156,23 @@ function syncPlayButton() {
 
 function playbackSummary() {
   return `${video.videoWidth}×${video.videoHeight} VP9 WebM → ${FRAME_WIDTH}×${FRAME_HEIGHT} RGBA → p5.Image`;
+}
+
+function showPlaybackGate(reason, message) {
+  playbackGateReason = reason;
+  if (autoplayMessage && message) {
+    autoplayMessage.textContent = message;
+  }
+  if (autoplayGate) {
+    autoplayGate.hidden = false;
+  }
+}
+
+function hidePlaybackGate() {
+  playbackGateReason = null;
+  if (autoplayGate) {
+    autoplayGate.hidden = true;
+  }
 }
 
 function updateStatusForPlaybackState(playing) {
@@ -311,11 +337,11 @@ function scheduleVideoFrames() {
   const onVideoFrame = () => {
     videoFrameCallbackActive = false;
     videoFrameCallbackId = 0;
-    if (isLifecycleHidden()) {
+    if (isLifecycleHidden() || video.paused) {
       return;
     }
     uploadDecodedFrame();
-    if (isLifecycleHidden() || videoFrameCallbackActive) {
+    if (isLifecycleHidden() || video.paused || videoFrameCallbackActive) {
       return;
     }
     try {
@@ -372,6 +398,8 @@ async function playVideo() {
   }
   if (isLifecycleHidden()) {
     resumeAfterLifecycle = true;
+    motionPaused = false;
+    resumeAfterMotion = false;
     syncPlayButton();
     publishState();
     return false;
@@ -382,6 +410,8 @@ async function playVideo() {
     if (isLifecycleHidden()) {
       resumeAfterLifecycle = true;
       lifecyclePaused = true;
+      motionPaused = false;
+      resumeAfterMotion = false;
       video.pause();
       cancelVideoFrames();
       updateStatusForPlaybackState(false);
@@ -391,9 +421,9 @@ async function playVideo() {
     }
     lifecyclePaused = false;
     resumeAfterLifecycle = false;
-    if (autoplayGate) {
-      autoplayGate.hidden = true;
-    }
+    motionPaused = false;
+    resumeAfterMotion = false;
+    hidePlaybackGate();
     updateStatusForPlaybackState(true);
     syncPlayButton();
     return true;
@@ -402,6 +432,8 @@ async function playVideo() {
       if (isLifecycleHidden()) {
         resumeAfterLifecycle = true;
         lifecyclePaused = true;
+        motionPaused = false;
+        resumeAfterMotion = false;
         if (!video.paused) {
           video.pause();
         }
@@ -410,6 +442,8 @@ async function playVideo() {
       } else {
         lifecyclePaused = false;
         resumeAfterLifecycle = false;
+        motionPaused = false;
+        resumeAfterMotion = false;
         updateStatusForPlaybackState(!video.paused && !video.ended);
       }
       syncPlayButton();
@@ -418,15 +452,19 @@ async function playVideo() {
     }
     lifecyclePaused = false;
     resumeAfterLifecycle = false;
-    if (autoplayGate) {
-      autoplayGate.hidden = false;
-    }
+    motionPaused = false;
+    resumeAfterMotion = false;
+    showPlaybackGate(
+      "autoplay",
+      "浏览器阻止了自动播放。点击下面的按钮开始。",
+    );
     setStatus(
       videoStatus,
       `自动播放被浏览器阻止：${error.message || "NotAllowedError"}。请点击“播放视频”开始。`,
       "limited",
     );
     syncPlayButton();
+    publishState();
     return false;
   }
 }
@@ -436,6 +474,8 @@ function pauseForLifecycle() {
   if (!sourceReady || video?.error) {
     lifecyclePaused = false;
     resumeAfterLifecycle = false;
+    motionPaused = false;
+    resumeAfterMotion = false;
     updateStatusForPlaybackState(false);
     syncPlayButton();
     publishState();
@@ -444,6 +484,8 @@ function pauseForLifecycle() {
   if (!video.paused && !video.ended) {
     resumeAfterLifecycle = true;
     lifecyclePaused = true;
+    motionPaused = false;
+    resumeAfterMotion = false;
     video.pause();
   } else if (!resumeAfterLifecycle) {
     lifecyclePaused = false;
@@ -463,14 +505,20 @@ async function applyVideoLifecycle() {
   lifecyclePaused = false;
   if (!sourceReady || video?.error) {
     resumeAfterLifecycle = false;
+    motionPaused = false;
+    resumeAfterMotion = false;
     syncPlayButton();
     publishState();
     return;
   }
 
   const shouldResume = resumeAfterLifecycle;
+  const shouldResumeMotion =
+    !shouldResume && resumeAfterMotion && !reducedMotion;
   resumeAfterLifecycle = false;
-  if (shouldResume) {
+  if (shouldResume || shouldResumeMotion) {
+    motionPaused = false;
+    resumeAfterMotion = false;
     await playVideo();
     if (isLifecycleHidden()) {
       return;
@@ -490,9 +538,88 @@ async function applyVideoLifecycle() {
   publishState();
 }
 
-function scheduleVideoLifecycle() {
+async function applyVideoMotionPreference() {
+  if (isLifecycleHidden()) {
+    if (!reducedMotion) {
+      if (playbackGateReason === "reduced-motion") {
+        hidePlaybackGate();
+      }
+      if (!resumeAfterMotion && !resumeAfterLifecycle) {
+        motionPaused = false;
+      }
+    } else if (resumeAfterLifecycle && sourceReady && !video?.error) {
+      lifecyclePaused = false;
+      resumeAfterLifecycle = false;
+      motionPaused = true;
+      resumeAfterMotion = true;
+    } else if (!resumeAfterMotion) {
+      motionPaused = false;
+    }
+    if (reducedMotion && sourceReady && !video?.error) {
+      cancelVideoFrames();
+      if (!video.paused) {
+        video.pause();
+      }
+      showPlaybackGate("reduced-motion", REDUCED_MOTION_GATE_MESSAGE);
+      setStatus(videoStatus, REDUCED_MOTION_STATUS_MESSAGE, "limited");
+    }
+    updateStatusForPlaybackState(!video.paused && !video.ended);
+    syncPlayButton();
+    publishState();
+    return;
+  }
+
+  if (!sourceReady || video?.error) {
+    motionPaused = false;
+    resumeAfterMotion = false;
+    syncPlayButton();
+    publishState();
+    return;
+  }
+
+  if (!reducedMotion) {
+    if (resumeAfterMotion) {
+      motionPaused = false;
+      resumeAfterMotion = false;
+      hidePlaybackGate();
+      await playVideo();
+      return;
+    }
+    motionPaused = false;
+    if (playbackGateReason === "reduced-motion") {
+      hidePlaybackGate();
+    }
+    if (video.paused || video.ended) {
+      cancelVideoFrames();
+    } else {
+      scheduleVideoFrames();
+    }
+    updateStatusForPlaybackState(!video.paused && !video.ended);
+    syncPlayButton();
+    publishState();
+    return;
+  }
+
+  if (!video.paused && !video.ended) {
+    motionPaused = true;
+    resumeAfterMotion = true;
+    lifecyclePaused = false;
+    resumeAfterLifecycle = false;
+    cancelVideoFrames();
+    video.pause();
+  } else if (!resumeAfterMotion) {
+    motionPaused = false;
+  }
+  cancelVideoFrames();
+  showPlaybackGate("reduced-motion", REDUCED_MOTION_GATE_MESSAGE);
+  setStatus(videoStatus, REDUCED_MOTION_STATUS_MESSAGE, "limited");
+  syncPlayButton();
+  publishState();
+}
+
+function enqueueVideoTransition(transition) {
   lifecycleQueue = lifecycleQueue
-    .then(() => applyVideoLifecycle())
+    .then(transition)
     .catch(error => {
       setStatus(
         videoStatus,
@@ -505,25 +632,26 @@ function scheduleVideoLifecycle() {
   return lifecycleQueue;
 }
 
+function scheduleVideoLifecycle() {
+  return enqueueVideoTransition(() => applyVideoLifecycle());
+}
+
+function scheduleVideoMotion() {
+  return enqueueVideoTransition(() => applyVideoMotionPreference());
+}
+
 function startInitialPlayback() {
   if (!api || !sourceReady || autoplayAttempted) {
     return;
   }
   autoplayAttempted = true;
   if (reducedMotion) {
+    motionPaused = false;
+    resumeAfterMotion = false;
+    cancelVideoFrames();
     video.pause();
-    if (autoplayMessage) {
-      autoplayMessage.textContent =
-        "已按 reduced motion 偏好保持暂停。点击按钮开始播放。";
-    }
-    if (autoplayGate) {
-      autoplayGate.hidden = false;
-    }
-    setStatus(
-      videoStatus,
-      "reduced motion：视频保持暂停；可点击播放，或使用进度滑杆查看静态帧。",
-      "limited",
-    );
+    showPlaybackGate("reduced-motion", REDUCED_MOTION_GATE_MESSAGE);
+    setStatus(videoStatus, REDUCED_MOTION_STATUS_MESSAGE, "limited");
     syncPlayButton();
     return;
   }
@@ -565,10 +693,13 @@ function bindPlaybackControls() {
   });
 
   startPlayback?.addEventListener("click", () => {
-    if (autoplayGate) {
-      autoplayGate.hidden = true;
-    }
+    hidePlaybackGate();
     playVideo();
+  });
+
+  reduceMotionMedia?.addEventListener?.("change", event => {
+    reducedMotion = Boolean(event.matches);
+    scheduleVideoMotion();
   });
 
   seek?.addEventListener("input", () => {
@@ -626,6 +757,8 @@ function bindVideoEvents() {
     sourceReady = false;
     lifecyclePaused = false;
     resumeAfterLifecycle = false;
+    motionPaused = false;
+    resumeAfterMotion = false;
     cancelVideoFrames();
     showFailure(mediaErrorMessage());
   });

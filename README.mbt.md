@@ -327,14 +327,19 @@ never opens or decodes the WebM.
 
 The page provides play/pause, seek, loop, PNG snapshot, and WebM recording. It
 shows a play entry point when autoplay is blocked, reports codec/load failures,
-and starts paused with a static first frame under reduced motion. When the page
-becomes hidden or fires `pagehide`, the Toy pauses an active `<video>`, cancels
-its frame callback chain, stops uploads and shared runtime ticks, preserves a
-user pause, and disposes an active WebM recorder; visible and persisted
-`pageshow` transitions resume only previously active playback without reloading
-the source or resetting seek. Status text distinguishes `正在播放`,
-`已暂停 paused`, and `已挂起（页面隐藏 hidden）`, and
-`window.__videoPlayerState` exposes `lifecycleHidden`, `lifecyclePaused`, and
+and starts paused with a static first frame under reduced motion. It also
+listens for live preference changes: turning reduce on pauses active playback,
+cancels frame callbacks, shows the reduced-motion gate and limited status, and
+freezes uploads and shared runtime ticks; explicit play under reduce resumes and
+hides the gate, and clearing the preference auto-resumes playback only when
+reduce caused the pause. When the page becomes hidden or fires `pagehide`, the
+Toy pauses an active `<video>`, cancels its frame callback chain, stops uploads
+and shared runtime ticks, preserves a user pause, and disposes an active WebM
+recorder; visible and persisted `pageshow` transitions resume only previously
+active playback without reloading the source or resetting seek. Status text
+distinguishes `正在播放`, `已暂停 paused`, and `已挂起（页面隐藏 hidden）`, and
+`window.__videoPlayerState` exposes `reducedMotion`, `motionPaused`,
+`resumeAfterMotion`, `lifecycleHidden`, `lifecyclePaused`, and
 `resumeAfterLifecycle`. The asset and budget/codec/hosting requirements are
 documented in
 [`examples/video_player/README.md`](examples/video_player/README.md),
@@ -691,7 +696,9 @@ CI jobs:
   controls, plus hidden-page pause and frozen frame/perf/runtime ticks, visible
   resume without reload, preserved manual pause, persisted
   `pagehide`/`pageshow` suspend/resume, non-persisted `pagehide` suspension, and
-  zero lifecycle page errors; the image playground checks the decoded 640×360
+  live `prefers-reduced-motion` pause/resume plus hidden preference handoff with
+  frozen uploads/ticks, and zero lifecycle page errors; the image playground
+  checks the decoded 640×360
   upload, filter controls, canvas pixel changes after filter/strength/reset, and PNG export
   capability, and probes the shared `asset-loader.js` budgets, error codes,
   Content-Length precheck, streaming overflow cancellation, and compressed

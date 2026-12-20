@@ -195,7 +195,11 @@ For every entry it:
 Browser smoke additionally requires every visible input, select, and button on
 each entry to measure at least 24×24 on desktop fine-pointer views and at least
 44×44 on mobile, compact, short-landscape, and coarse-pointer views, measuring
-checkbox targets through their wrapping label.
+checkbox targets through their wrapping label. Its dedicated `videoReducedMotion`
+page probe also checks live reduced-motion changes: pause and frozen uploads/ticks,
+explicit resume under reduce, auto-resume only when the preference paused
+playback, preservation of a user pause, and hidden preference handoff, with zero
+page errors.
 
 The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
 performance and browser evidence. Any listed failure exits the command
@@ -270,12 +274,20 @@ Enter on every skip link and verifies that focus lands on `main#main-content`.
 ## Reduced motion
 
 All pages query `matchMedia("(prefers-reduced-motion: reduce)")` at startup and
-publish the resulting state through `window.__moCreativeMotion`. CSS reduced-motion
-rules remove decorative transitions and load-spinner animation.
+publish the resulting state through `window.__moCreativeMotion`. The shared
+runtime also listens for live preference changes and stops its rAF loop when
+reduce becomes active. Video Player additionally follows live changes for its
+source `<video>` and frame callback chain: turning reduce on pauses active
+playback, cancels callbacks, shows the reduced-motion gate and limited status,
+and publishes `motionPaused`/`resumeAfterMotion`; clearing the preference
+auto-resumes playback that the preference paused, while an explicit user pause
+stays paused and explicit playback under reduced motion remains allowed. CSS
+reduced-motion rules remove decorative transitions and load-spinner animation.
 
 - Generative Orbit, Particle Type, P5 Playground, Host Frame Player, Video
   Player, Image Playground, Typography Playground, and Audio Reactive Visualizer
-  start paused.
+  start paused. Video Player also pauses the source video and frame uploads if
+  reduce becomes active at runtime, rather than only at startup.
   Their visible controls switch to `播放` with `aria-pressed="false"`, and they
   can be resumed explicitly. The video player uploads the first decoded frame,
   the image playground uploads and filters the PNG once, the typography

@@ -444,6 +444,27 @@ restored `PNG 快照可用 · WebM 录制可用 (video/webm;codecs=vp9)` without
 interrupted text. The probe requires zero uncaught page errors. This is a
 lifecycle/resource guard, not an FPS or export-quality gate.
 
+### 2026-12-21 video reduced-motion live check
+
+Video Player's Toy now listens to `matchMedia(...).change` instead of reading
+the reduced-motion preference once at startup. Browser smoke's dedicated
+`videoReducedMotion` page probe drives no-preference playback → live reduce
+pause → explicit play under reduce → clear preference while playing → user
+pause → reduce while paused → clear preference → auto-pause/auto-resume →
+hidden preference handoff. In the 2026-12-21 local run, playback reached 9
+frames and 16 runtime ticks before reduce; live reduce paused at 10 frames, 10
+perf samples, 18 ticks, and `currentTime` 0.4958, which stayed frozen over
+280 ms. Explicit play under reduce advanced to 13 frames and 24 ticks; clearing
+the preference while playing continued to 15 frames and 30 ticks. Reducing
+while the user had paused froze at 19 frames/42 ticks, and clearing the
+preference kept the video paused and frozen. Auto-pause then clearing reduce
+resumed to 23 frames/49 ticks. While hidden, switching to reduce converted the
+lifecycle resume intent to motion-pause intent and froze at 24 frames/51 ticks
+(`currentTime` 1.2604); returning visible under reduce stayed paused, and
+clearing the preference resumed playback to 25 frames/53 ticks. The probe
+requires zero uncaught page errors. This is a lifecycle/preference guard, not
+an FPS gate.
+
 ### Running it locally
 
 ```sh
