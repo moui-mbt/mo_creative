@@ -992,6 +992,33 @@ function playCue(kind) {
   }
 }
 
+const LOCAL_DATE_FALLBACK = 19700101;
+
+function localDateKey() {
+  try {
+    const now = new Date();
+    const year = now?.getFullYear?.();
+    const month = now?.getMonth?.();
+    const day = now?.getDate?.();
+    if (
+      !Number.isInteger(year) ||
+      !Number.isInteger(month) ||
+      !Number.isInteger(day) ||
+      year < 1970 ||
+      year > 9999 ||
+      month < 0 ||
+      month > 11 ||
+      day < 1 ||
+      day > 31
+    ) {
+      return LOCAL_DATE_FALLBACK;
+    }
+    return year * 10000 + (month + 1) * 100 + day;
+  } catch {
+    return LOCAL_DATE_FALLBACK;
+  }
+}
+
 const canvasImports = {
   begin_frame(_width, _height) {
     if (!ctx) {
@@ -1059,6 +1086,10 @@ const canvasImports = {
 
   coarse_pointer() {
     return coarsePointerMatches() ? 1 : 0;
+  },
+
+  local_date_key() {
+    return localDateKey();
   },
 
   set_logical_size(width, height) {
@@ -2179,6 +2210,7 @@ async function boot() {
     startFrameLoop,
     setLogicalSize,
     viewport: abiViewportSnapshot,
+    localDateKey,
     get exports() {
       return instance?.exports;
     },

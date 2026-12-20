@@ -210,6 +210,19 @@ project follows the 0.x compatibility policy in
   live/hidden canvas-rect diagnostics, fractional-DPR backing dimensions,
   pixel clearing/content after resize, invalid fallbacks, and reversible
   720×1080 → 1280×720 restore.
+- Additive browser-host local calendar date API: `local_date_key() -> Int32`
+  returns the browser's current local `YYYYMMDD` key from one fresh
+  `new Date()` call, validates Gregorian calendar month/day bounds including
+  leap years and year `1970..9999`, and falls back to `19700101` for invalid,
+  malformed, out-of-range, or missing values. The shared runtime adds the
+  matching `moon_game_canvas.local_date_key` ABI import for every page and
+  exposes `window.__moCreativeRuntime.localDateKey()` as the production
+  diagnostic path; pages that never call the API remain unchanged and keep
+  their historical defaults. No timezone override, caching policy, network
+  call, or dependency is added. The capability returns a calendar key only;
+  games own daily seed derivation and persistence. Browser smoke covers fixed
+  and rotated local dates, invalid-Date fallback, and normal-Date restoration
+  with zero page or console errors through a Playwright init-script mock.
 - Showcase, packaging, browser smoke, performance/accessibility harnesses, and
   CI now include the fourteenth entry. `docs/yiren-autochess.md`,
   `examples/yiren_autochess/README.md`, and the `docs/images/yiren-autochess.png`

@@ -70,6 +70,16 @@ not part of the published `0.1.4` snapshot:
   additive. Pages that never call the new API keep their historical logical
   size/aspect, pointer mapping, 960×540 default surface, DPR/lifecycle
   defaults, and existing showcase sizing unchanged.
+- `local_date_key()` is an additive browser-host API. It returns the current
+  local calendar day from one fresh `new Date()` call in `YYYYMMDD` form, with
+  MoonBit validation for year `1970..9999` and Gregorian leap-year calendar
+  bounds; invalid, malformed, out-of-range, missing, or host-fallback values
+  return `19700101`. The `moon_game_canvas.local_date_key` import and
+  `window.__moCreativeRuntime.localDateKey()` diagnostic are additive and
+  opt-in. No timezone override or caching policy is introduced, and existing
+  pages that never call the API keep their previous behavior and runtime
+  defaults. This returns a calendar key only; games own daily seed derivation
+  and persistence.
 - `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
   helpers. Toys that do not call them keep the lifecycle-only state and their
   previous behavior.
