@@ -451,9 +451,17 @@ They remain examples and do not define the kit's public API.
   `clip_path_begin`.
 - **Sketch lifecycle**: `setup` once, `draw` per frame, frame/delta/millis,
   looping, redraw scheduling, pointer/touch/key/text state, and frame timing.
-  `Sketch::new` sanitizes canvas dimensions and `resize_canvas` updates only
-  finite axes; non-finite stroke weight and spline tightness setters retain
-  previous state; rectangle/ellipse frames, corner radii, circle fast paths,
+  `Sketch::new` maps non-finite or negative canvas axes to `0.0`;
+  `resize_canvas` ignores non-finite axes and clamps finite negative axes to
+  `0.0`; `background`/`clear` forward sanitized non-negative dimensions.
+  `Sketch::frame` ignores non-finite timestamps, reports zero delta for
+  backwards timestamps without moving the last draw timestamp backwards, and
+  saturates extreme finite gaps. `Sketch::reset_sketch` reruns `setup`,
+  restores default style, loop/frame-rate, and surface state, unwinds unmatched
+  `push()` saves, and clears input, shape, spline, and graphics-recorder state
+  while keeping callbacks and canvas dimensions. Non-finite stroke weight and
+  spline tightness setters retain previous state; rectangle/ellipse frames,
+  corner radii, circle fast paths,
   curves, splines, and pushed spline vertices sanitize or saturate geometry.
   Pointer, click, double-click, wheel, and touch inputs sanitize non-finite
   coordinates or deltas, and moved deltas use safe subtraction.
@@ -482,8 +490,11 @@ They remain examples and do not define the kit's public API.
   `ImageError::InvalidFilter` on invalid parameters. There is still no image
   decoder or `loadImage`; the browser host decodes files through the shared
   budgeted helper documented in [`docs/assets.md`](docs/assets.md).
-  `Sketch::image` sanitizes anchors and falls back to source dimensions when
-  width/height are non-finite or negative.
+  `Sketch::image` sanitizes anchors and source dimensions, clamps opacity
+  (`NaN` to `0.0`), and falls back to source dimensions when width/height are
+  non-finite or negative; direct `ImageSource::draw_as_image` calls sanitize
+  anchors, sizes, and opacity, and replay ignores zero, negative, or
+  non-finite offscreen graphics dimensions.
 
 ## Creative core
 

@@ -114,8 +114,8 @@ pub fn Sketch::new(
   height : Double,
 ) -> Sketch {
   {
-    width: finite_or_zero(width),
-    height: finite_or_zero(height),
+    width: finite_or_zero(width).max(0.0),
+    height: finite_or_zero(height).max(0.0),
     frame_count: 0,
     delta_time: 0.0,
     elapsed_ms: 0.0,
@@ -181,8 +181,10 @@ pub fn Sketch::new(
 }
 
 ///|
-/// Resets the lifecycle (the next frame runs `setup` again) and restores the
-/// default drawing state.
+/// Resets the lifecycle (the next frame runs `setup` again), restores the
+/// default drawing, loop, frame-rate, and surface state, and clears pointer,
+/// touch, key, focus, and text-input state. Callbacks and canvas dimensions
+/// stay installed.
 pub fn Sketch::reset_sketch(self : Sketch) -> Unit {
   self.frame_count = 0
   self.delta_time = 0.0
@@ -192,18 +194,43 @@ pub fn Sketch::reset_sketch(self : Sketch) -> Unit {
   self.elapsed_ms = 0.0
   self.started = false
   self.redraw_frames = 0
+  self.looping = true
+  self.target_frame_rate = 60.0
+  self.clock_start = 0.0
+  self.last_ms = 0.0
   self.style = StyleState::new()
+  let saved_states = self.stack.length()
   self.stack.clear()
+  for _ in 0..<saved_states {
+    self.surface.restore()
+  }
   self.touches.clear()
   self.composing = false
   self.composition_text = ""
   self.last_input_text = ""
+  self.mouse_x = 0.0
+  self.mouse_y = 0.0
+  self.pmouse_x = 0.0
+  self.pmouse_y = 0.0
+  self.moved_x = 0.0
+  self.moved_y = 0.0
+  self.mouse_is_pressed = false
+  self.mouse_button = 0
+  self.key = ""
+  self.code = ""
+  self.key_is_pressed = false
+  self.key_code = 0
+  self.focused = true
+  self.keys_down.clear()
   self.canvas_epoch = self.canvas_epoch + 1
   self.shape = None
   self.spline_points.clear()
   self.next_vertex_moves = false
   self.rng = Random::new(0.0)
   self.noise = Noise::new(0.0)
+  self.surface.set_transform(Matrix::identity())
+  self.surface.set_blend_mode(Blend)
+  self.surface.set_smoothing(true)
   match self.graphics {
     Some(graphics) => graphics.clear()
     None => ()
@@ -216,8 +243,10 @@ pub fn Sketch::reset_sketch(self : Sketch) -> Unit {
 /// The first call runs `setup` and then `draw`. When the host repaints without
 /// advancing its clock, the frame counter is not advanced and `draw` only runs
 /// if a redraw was requested (so input remains responsive without double
-/// stepping time-based animation). Non-finite timestamps return `false` without
-/// starting `setup`, drawing, or changing the frame clock.
+/// stepping time-based animation). Backwards timestamps never report a negative
+/// delta and do not move the last draw timestamp backwards. Non-finite
+/// timestamps return `false` without starting `setup`, drawing, or changing
+/// the frame clock; extreme finite gaps saturate instead of overflowing.
 pub fn Sketch::frame(self : Sketch, now_ms : Double) -> Bool {
   if !now_ms.is_finite() {
     return false
@@ -231,15 +260,21 @@ pub fn Sketch::frame(self : Sketch, now_ms : Double) -> Bool {
   }
   let new_tick = first || now_ms > self.last_ms
   if new_tick {
-    self.elapsed_ms = now_ms - self.clock_start
+    self.elapsed_ms = safe_sub(now_ms, self.clock_start)
     self.last_ms = now_ms
   }
   let should_draw = first ||
     (self.looping && new_tick) ||
     self.redraw_frames > 0
   if should_draw {
-    self.delta_time = if first { 0.0 } else { now_ms - self.last_draw_ms }
-    self.last_draw_ms = now_ms
+    self.delta_time = if first || now_ms <= self.last_draw_ms {
+      0.0
+    } else {
+      safe_sub(now_ms, self.last_draw_ms)
+    }
+    if first || now_ms > self.last_draw_ms {
+      self.last_draw_ms = now_ms
+    }
     self.frame_count = self.frame_count + 1
     self.pmouse_x = self.last_frame_mouse_x
     self.pmouse_y = self.last_frame_mouse_y
@@ -302,10 +337,10 @@ pub fn Sketch::resize_canvas(
   height : Double,
 ) -> Unit {
   if width.is_finite() {
-    self.width = width
+    self.width = width.max(0.0)
   }
   if height.is_finite() {
-    self.height = height
+    self.height = height.max(0.0)
   }
 }
 
@@ -386,8 +421,8 @@ pub fn[C : ColorArg] Sketch::background(self : Sketch, color : C) -> Unit {
   self.surface.fill_rect(
     0.0,
     0.0,
-    finite_or_zero(self.width),
-    finite_or_zero(self.height),
+    finite_or_zero(self.width).max(0.0),
+    finite_or_zero(self.height).max(0.0),
     resolved,
   )
 }
@@ -399,8 +434,8 @@ pub fn Sketch::clear(self : Sketch) -> Unit {
   self.surface.clear_rect(
     0.0,
     0.0,
-    finite_or_zero(self.width),
-    finite_or_zero(self.height),
+    finite_or_zero(self.width).max(0.0),
+    finite_or_zero(self.height).max(0.0),
   )
 }
 

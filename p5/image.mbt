@@ -771,6 +771,11 @@ pub impl ImageSource for Image with fn draw_as_image(
   opacity,
   tint,
 ) {
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let width = finite_or_zero(width).max(0.0)
+  let height = finite_or_zero(height).max(0.0)
+  let opacity = clamp01(opacity)
   target.surface.set_transform(target.style.matrix)
   target.surface.set_blend_mode(target.style.blend)
   target.surface.draw_image(
@@ -786,7 +791,7 @@ pub impl ImageSource for Image with fn draw_as_image(
 
 ///|
 pub impl ImageSource for Sketch with fn image_size(self) {
-  (self.width, self.height)
+  (finite_or(self.width, 0.0).max(0.0), finite_or(self.height, 0.0).max(0.0))
 }
 
 ///|
@@ -842,13 +847,22 @@ fn Sketch::replay_graphics(
   opacity : Double,
   tint : Color?,
 ) -> Unit {
-  let tint = normalize_tint(tint)
-  let scale_x = if graphics.width > 0.0 { width / graphics.width } else { 1.0 }
-  let scale_y = if graphics.height > 0.0 {
-    height / graphics.height
-  } else {
-    1.0
+  let x = finite_or_zero(x)
+  let y = finite_or_zero(y)
+  let width = finite_or_zero(width).max(0.0)
+  let height = finite_or_zero(height).max(0.0)
+  let graphics_width = finite_or_zero(graphics.width).max(0.0)
+  let graphics_height = finite_or_zero(graphics.height).max(0.0)
+  if width <= 0.0 ||
+    height <= 0.0 ||
+    graphics_width <= 0.0 ||
+    graphics_height <= 0.0 {
+    return
   }
+  let opacity = clamp01(opacity)
+  let tint = normalize_tint(tint)
+  let scale_x = width / graphics_width
+  let scale_y = height / graphics_height
   let base = self.style.matrix.compose(
     Matrix::translation(x, y).compose(Matrix::scaling(scale_x, scale_y)),
   )
@@ -903,7 +917,7 @@ fn Sketch::replay_graphics(
           iy,
           iw,
           ih,
-          (opacity * child_opacity).max(0.0).min(1.0),
+          clamp01(opacity * child_opacity),
           combine_tint(tint, child_tint),
         )
       FillText(

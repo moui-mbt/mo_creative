@@ -279,3 +279,50 @@ test "graphics image snapshots survive every in-place filter" {
     )
   }
 }
+
+///|
+test "zero-size and non-finite graphics inputs draw nothing" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 100.0, 100.0)
+  let zero = sketch.create_graphics(-4, -2)
+  assert_eq(zero.width, 0.0)
+  assert_eq(zero.height, 0.0)
+  zero.no_stroke()
+  zero.fill(@p5.Color::rgb(255.0, 0.0, 0.0))
+  zero.rect(0.0, 0.0, 10.0, 10.0)
+  ignore(recorder.take())
+  sketch.image(zero, 0.0, 0.0)
+  assert_true(recorder.take().is_empty())
+  sketch.image(zero, 0.0, 0.0, width=50.0, height=50.0)
+  assert_true(recorder.take().is_empty())
+
+  let graphics = sketch.create_graphics(10, 10)
+  graphics.no_stroke()
+  graphics.fill(@p5.Color::rgb(0.0, 255.0, 0.0))
+  graphics.rect(0.0, 0.0, 10.0, 10.0)
+  sketch.image(graphics, 0.0, 0.0, width=0.0, height=10.0)
+  assert_true(recorder.take().is_empty())
+  graphics.draw_as_image(sketch, 0.0, 0.0, 0.0, 10.0, 1.0, None)
+  assert_true(recorder.take().is_empty())
+  graphics.draw_as_image(sketch, 0.0, 0.0, 20.0, 20.0, 0.5, None)
+  assert_true(recorder.take().length() > 0)
+
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  graphics.draw_as_image(
+    sketch,
+    nan,
+    infinity,
+    infinity,
+    nan,
+    nan,
+    Some(@p5.Color::rgb(0.0, 0.0, 0.0)),
+  )
+  assert_true(recorder.take().is_empty())
+  graphics.draw_as_image(sketch, nan, infinity, 20.0, 20.0, 1.0, None)
+  let finite_events = recorder.take()
+  assert_true(finite_events.length() > 0)
+  for event in finite_events {
+    assert_true(!(event.contains("NaN") || event.contains("Inf")))
+  }
+}

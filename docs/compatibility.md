@@ -219,6 +219,24 @@ semantics (overflow-safe distance paths may round differently in the last
 bits); no public symbol, signature, `.mbti`, showcase URL, state key, or Toy
 ABI changed, and hosts do not need to migrate.
 
+The p5 sketch-state hardening changes only invalid, overflowing, or incomplete
+reset behavior. `Sketch::frame` reports zero delta for backwards timestamps
+and never moves the last draw timestamp backwards, and extreme finite gaps
+saturate instead of overflowing. `Sketch::new` clamps negative canvas axes to
+`0.0`, `resize_canvas` clamps finite negative axes to `0.0` while ignoring
+non-finite axes, and `background`/`clear` forward sanitized non-negative
+dimensions. `Sketch::reset_sketch` now restores the loop, frame-rate, timing,
+surface transform/blend/smoothing, and input defaults, unwinds unmatched
+`push()` saves, and clears the graphics recorder, so reset behaves like a
+fresh sketch lifecycle while keeping callbacks and canvas dimensions. Image
+drawing sanitizes source dimensions and opacity (`NaN` to `0.0`), and
+offscreen replay ignores zero, negative, or non-finite target or recorded
+dimensions. Native and wasm-gc `p5` tests cover the new state/replay guards
+and the P5 Playground white-box tests verify reset clears held pointer/key
+state. Ordinary finite inputs and normal reset flows keep their semantics;
+no public symbol, signature, `.mbti`, showcase URL, state key, or Toy ABI
+changed, and hosts do not need to migrate.
+
 Toy packaging now fixes every zip entry timestamp at `1980-01-01 00:00:00` and
 compares decompressed zip bytes with the staged files, so rebuilding unchanged
 sources reproduces identical zip bytes, package reports, SHA-256 values, and
