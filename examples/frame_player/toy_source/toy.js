@@ -49,6 +49,7 @@ window.__framePlayerPerfStats = framePerfStats;
 let exportSupport = null;
 let webmRecorder = null;
 let webmRecording = false;
+let exportInterrupted = false;
 
 function setExportStatus(message, state = "idle") {
   if (!exportStatus) {
@@ -373,8 +374,39 @@ function bindExportControls() {
   });
 }
 
-window.addEventListener("pagehide", () => {
+function clearWebmRecording(message = "") {
   webmRecorder?.dispose();
+  webmRecorder = null;
+  webmRecording = false;
+  if (webmButton) {
+    webmButton.textContent = "录制 WebM";
+    webmButton.disabled = !exportSupport?.webm;
+  }
+  if (message) {
+    setExportStatus(message, "limited");
+  }
+}
+
+window.addEventListener("pagehide", () => {
+  exportInterrupted = webmRecording;
+  clearWebmRecording(
+    exportInterrupted ? "页面隐藏或卸载，WebM 录制已中止" : "",
+  );
+});
+
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) {
+    return;
+  }
+  lastFrameNow = -1;
+  lastUploadMs = 0;
+  if (exportSupport) {
+    updateExportControls(exportSupport);
+  }
+  if (exportInterrupted) {
+    setExportStatus("页面隐藏或卸载，WebM 录制已中止", "limited");
+    exportInterrupted = false;
+  }
 });
 
 window.__moCreativeRegisterFrameHook?.(hostFrame);

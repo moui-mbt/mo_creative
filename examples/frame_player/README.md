@@ -31,6 +31,12 @@ WebM 使用 Canvas2D 的 `captureStream` + `MediaRecorder`。如果浏览器缺�
 `MediaRecorder`、`captureStream` 或受支持的 WebM MIME 类型，按钮会禁用并在
 状态行给出具体原因，不会静默失败。
 
+`pagehide` 会 dispose 正在使用的 WebM 录制器并中止未完成录制，清除录制状态，
+把按钮恢复为 `录制 WebM`，并在录制被打断时显示
+`页面隐藏或卸载，WebM 录制已中止`（`data-state="limited"`）；persisted
+`pageshow` 会恢复导出控件和 host 帧计时，保留中止提示，并允许用全新的录制器
+与 capture stream 重新录制。空闲状态下返回则恢复能力摘要状态。
+
 ## Host frame 契约
 
 - RGBA8，每像素四字节，行优先排列；
@@ -54,8 +60,11 @@ moon test examples/frame_player/sketch --target wasm-gc
 测试用合成帧验证：尺寸与字节长度校验、像素 digest、`draw_image` 的真实像素
 参数、失败时保留旧帧、播放/暂停、有限速度 clamp（`NaN` 与 `±Infinity`
 不改变当前速度）、非有限或非正 delta 不推进播放时间，以及图案状态。浏览器
-smoke 检查 host 标签、播放控件、导出能力检测，以及 8 个 manifest 入口的
-HTTP 200、无 pageerror、Canvas 非空白。
+smoke 检查 host 标签、播放控件、导出能力检测，以及 14 个 manifest 入口的
+HTTP 200、无 pageerror、Canvas 非空白。Frame Player 还会在独立页面中注入伪
+VP9 `MediaRecorder`，验证 `pagehide` 中止录制后的按钮、状态、录制器 dispose
+与 capture track 结束，persisted `pageshow` 后帧计数恢复并可用新录制器完成
+录制下载，以及空闲隐藏/恢复不会残留中止提示。
 
 ## 限制
 

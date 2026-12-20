@@ -564,6 +564,36 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Frame Player now cleans up WebM export lifecycle state on `pagehide` and
+  persisted `pageshow` instead of leaving stale recording controls after
+  bfcache. `pagehide` previously only called `webmRecorder?.dispose()`, so
+  `webmRecording` stayed `true`, the button stayed `停止并下载 WebM`, and the
+  status stayed `正在录制 WebM…` while the disposed recorder made the next click
+  fail with `WebM 录制失败：WebM recorder has been disposed`. The host now
+  disposes and nulls the active recorder, clears `webmRecording`, restores the
+  `录制 WebM` label and capability-based disabled state, and reports
+  `页面隐藏或卸载，WebM 录制已中止` (`data-state="limited"`) when a recording
+  was interrupted. Persisted `pageshow` resets `lastFrameNow`/`lastUploadMs`,
+  refreshes export controls, keeps the interrupted message, and clears the
+  interruption flag so a restart creates a fresh recorder and capture stream;
+  idle hide/show returns the capability summary without a stale interruption
+  message. Browser smoke adds `frameExportLifecycle` with a fake VP9
+  `MediaRecorder` installed before load: `pagehide` must stop the fake recorder
+  once, end its capture track, and download nothing; frame count/runtime ticks
+  must stay frozen for 260 ms and then resume (14 → 16 frames, 29 → 32 ticks in
+  the 2026-12-21 run); restart must use a fresh stream; stopping must download
+  `host-frame-player.webm` (`WebM 已下载 (4 bytes, video/webm;codecs=vp9)`); and
+  idle hide/show must restore the capability summary with zero page errors. The
+  rebuilt `_site` totals 5,149,567 B across 135 files (+790 B); the showcase
+  index stays 45,076 B, Host Frame Player repackages at 30,291 B
+  (`b4a8bed7…`), and the other thirteen Toys stay byte-identical across two
+  runs. Browser smoke (14 entries), accessibility smoke (axe
+  serious/critical=0), performance smoke, link smoke, `moon fmt --check`,
+  `moon check`, and native/wasm-gc tests pass. Updated `docs/video.md`,
+  `docs/performance.md`, `docs/roadmap.md`, `docs/compatibility.md`,
+  `examples/frame_player/README.md`, and `README.mbt.md`. No MoonBit package
+  symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root `README.md`
+  remains untouched.
 - Reduced-motion sessions had no in-page resume control on Moon Runner, Star
   Merge, Meteor Break, Moon Snake, Platformer Lab, and Typography Playground,
   and `docs/accessibility.md` still described Typography as having a visible

@@ -420,6 +420,30 @@ after resume, that manual pause survives hide/show transitions, that persisted
 shared-runtime `pagehide` tick stop check still runs after the video probe.
 This is a resource/lifecycle guard rather than a new FPS gate.
 
+### 2026-12-21 frame export lifecycle check
+
+The Frame Player Toy now mirrors Video Player's `pagehide` recording cleanup
+and restores bfcache state. When `pagehide` fires during a WebM recording, the
+browser-host recorder is disposed, the capture track is ended, the button
+returns to `录制 WebM`, and the status becomes
+`页面隐藏或卸载，WebM 录制已中止` with `data-state="limited"`; `webmRecording`
+no longer stays `true`, so a later click cannot hit a disposed recorder. A
+persisted `pageshow` resets `lastFrameNow`/`lastUploadMs`, refreshes export
+controls, preserves the interrupted status, and allows a fresh recorder and
+capture stream on restart; an idle hide/show restores the capability summary.
+
+Browser smoke's dedicated frame-export lifecycle page injects a fake VP9
+`MediaRecorder` before load. In the 2026-12-21 local run, the first recorder
+stopped once (one capture track `ended`, zero downloads) while persisted
+`pagehide` kept frame count and runtime ticks frozen over 260 ms; persisted
+`pageshow` moved runtime state back to `running` and advanced 14 → 16 frames
+and 29 → 32 ticks. Restarting created a second recorder with a fresh capture
+stream; stopping downloaded a 4-byte fake WebM as `host-frame-player.webm`
+(`WebM 已下载 (4 bytes, video/webm;codecs=vp9)`), and an idle hide/show
+restored `PNG 快照可用 · WebM 录制可用 (video/webm;codecs=vp9)` without stale
+interrupted text. The probe requires zero uncaught page errors. This is a
+lifecycle/resource guard, not an FPS or export-quality gate.
+
 ### Running it locally
 
 ```sh

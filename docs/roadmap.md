@@ -588,6 +588,42 @@ MoonBit capabilities. No dates are promised.
   and `moon check` pass. No MoonBit package symbol, `.mbti`, showcase URL,
   state key, or Toy ABI changed; root `README.md` remains untouched.
 
+### P2.13: Frame Player export lifecycle
+
+- Fixed Frame Player's persisted `pagehide` → `pageshow` (bfcache) WebM path:
+  `pagehide` disposed the recorder without clearing `webmRecording`, restoring
+  `录制 WebM`, or updating status, so the UI kept `停止并下载 WebM` and
+  `正在录制 WebM…` while the next click failed with
+  `WebM 录制失败：WebM recorder has been disposed`. The host now disposes and
+  nulls the recorder, clears the recording flag, restores the label and
+  capability-based disabled state, and reports
+  `页面隐藏或卸载，WebM 录制已中止` (`data-state="limited"`) when a recording
+  was active. Persisted `pageshow` resets `lastFrameNow`/`lastUploadMs`,
+  refreshes export controls, preserves the interrupted message, and clears the
+  interruption flag; idle hide/show restores the capability summary without a
+  stale interrupted message, and a retry creates a fresh recorder/capture
+  stream.
+- Browser smoke adds `frameExportLifecycle` for Frame Player: a dedicated page
+  installs a fake VP9 `MediaRecorder` before load and drives the real
+  `#export-webm` control through start, persisted `pagehide`, frozen
+  frame/runtime ticks over 260 ms, persisted `pageshow`, fresh restart, stop and
+  download as `host-frame-player.webm`, and idle hide/show. The recorder is
+  required to become inactive after one stop call with its capture track ended
+  and zero downloads, the button to return to `录制 WebM`, status text/state to
+  report the interruption, runtime state to return to `running` with advancing
+  frame count/ticks (14 → 16 frames, 29 → 32 ticks in the 2026-12-21 run), and
+  the 4-byte fake recording download plus clean idle capability summary. Zero
+  uncaught page errors are required. Actual recording remains browser-dependent.
+- Rebuilt `_site` totals 5,149,567 B across 135 files (+790 B from the
+  5,148,777 B reduced-motion build); the 45,076 B showcase index and all other
+  entry pages stay unchanged, and Host Frame Player repackages at 30,291 B
+  (`b4a8bed7…`, +176 B over 30,115 B). The other thirteen Toys repackage
+  byte-identically across two runs. Browser smoke (14 entries), accessibility
+  smoke (axe serious/critical=0), performance smoke (14 entries), link smoke,
+  `moon fmt --check`, `moon check`, and native/wasm-gc tests pass. No MoonBit
+  package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2

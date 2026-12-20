@@ -1787,6 +1787,353 @@ async function inspectExportTools(page, label) {
   };
 }
 
+async function inspectFrameExportLifecycle(context, origin, entry) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    await page.addInitScript(() => {
+      const probe = { instances: [], downloads: [] };
+      window.__frameExportLifecycleProbe = probe;
+      class FakeMediaRecorder extends EventTarget {
+        static supportedType = "video/webm;codecs=vp9";
+        static isTypeSupported(type) {
+          return type === FakeMediaRecorder.supportedType;
+        }
+        constructor(stream, options = {}) {
+          super();
+          this.stream = stream;
+          this.mimeType = options.mimeType ?? "";
+          this.state = "inactive";
+          this.stopCalls = 0;
+          this.startedTimes = [];
+          probe.instances.push(this);
+        }
+        start(timeslice) {
+          if (this.state !== "inactive") {
+            throw new DOMException("already started", "InvalidStateError");
+          }
+          this.state = "recording";
+          this.startedTimes.push(timeslice);
+        }
+        stop() {
+          this.stopCalls += 1;
+          if (this.state === "inactive") {
+            throw new DOMException("not active", "InvalidStateError");
+          }
+          this.state = "inactive";
+          const event = new Event("dataavailable");
+          event.data = new Blob([new Uint8Array([1, 2, 3, 4])], {
+            type: this.mimeType || "video/webm;codecs=vp9",
+          });
+          const stopEvent = new Event("stop");
+          queueMicrotask(() => {
+            this.dispatchEvent(event);
+            this.dispatchEvent(stopEvent);
+          });
+        }
+      }
+      window.MediaRecorder = FakeMediaRecorder;
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download) {
+          probe.downloads.push(this.download);
+        }
+      };
+    });
+
+    const read = () =>
+      page.evaluate(() => {
+        const button = document.querySelector("#export-webm");
+        const status = document.querySelector("#export-status");
+        const probe = window.__frameExportLifecycleProbe;
+        const instances = probe?.instances ?? [];
+        const first = instances[0];
+        const current = instances.at(-1);
+        return {
+          support: window.__framePlayerExportSupport ?? null,
+          buttonText: button?.textContent?.trim() ?? "",
+          buttonDisabled: Boolean(button?.disabled),
+          statusText:
+            status?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+          statusState: status?.dataset.state ?? "",
+          instanceCount: instances.length,
+          currentState: current?.state ?? null,
+          currentStopCalls: current?.stopCalls ?? 0,
+          startedTimes: current?.startedTimes ?? [],
+          freshStream:
+            instances.length > 1 && first.stream !== current.stream,
+          firstTrackStates: first
+            ? first.stream.getTracks().map(track => track.readyState)
+            : [],
+          downloads: [...(probe?.downloads ?? [])],
+          frameCount: window.__framePlayerFrameCount ?? 0,
+          ticks: window.__moCreativeRuntimeTickCount ?? 0,
+          runtimeState: window.__framePlayerState ?? "",
+        };
+      });
+
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${entry.title}: frame export lifecycle expected HTTP 200, got ` +
+          `${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      key => window[key] === "running",
+      entry.stateKey,
+      { timeout: 30_000 },
+    );
+    await page.waitForFunction(
+      () => window.__framePlayerExportSupport?.webm === true,
+      null,
+      { timeout: 10_000 },
+    );
+    const initial = await read();
+    if (
+      !initial.support?.webm ||
+      initial.buttonText !== "录制 WebM" ||
+      initial.buttonDisabled ||
+      initial.statusState !== "ready" ||
+      !initial.statusText.includes("WebM 录制可用")
+    ) {
+      fail(
+        `${entry.title}: frame export lifecycle initial controls are inconsistent: ` +
+          JSON.stringify(initial),
+      );
+    }
+
+    await page.locator("#export-webm").click();
+    const started = await read();
+    if (
+      started.instanceCount !== 1 ||
+      started.currentState !== "recording" ||
+      started.buttonText !== "停止并下载 WebM" ||
+      started.buttonDisabled ||
+      started.statusText !== "正在录制 WebM…" ||
+      started.statusState !== "busy" ||
+      started.downloads.length !== 0
+    ) {
+      fail(
+        `${entry.title}: frame WebM recording did not start cleanly: ` +
+          JSON.stringify(started),
+      );
+    }
+
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      );
+    });
+    const hidden = await read();
+    if (
+      hidden.instanceCount !== 1 ||
+      hidden.currentState !== "inactive" ||
+      hidden.currentStopCalls !== 1 ||
+      hidden.buttonText !== "录制 WebM" ||
+      hidden.buttonDisabled ||
+      !hidden.statusText.includes("已中止") ||
+      hidden.statusState !== "limited" ||
+      hidden.downloads.length !== 0 ||
+      hidden.firstTrackStates.length === 0 ||
+      hidden.firstTrackStates.some(state => state !== "ended") ||
+      hidden.runtimeState !== "hidden"
+    ) {
+      fail(
+        `${entry.title}: persisted pagehide left stale frame export state: ` +
+          JSON.stringify(hidden),
+      );
+    }
+
+    await page.waitForTimeout(260);
+    const hiddenAfterWait = await read();
+    if (
+      hiddenAfterWait.frameCount !== hidden.frameCount ||
+      hiddenAfterWait.ticks !== hidden.ticks ||
+      hiddenAfterWait.currentState !== "inactive" ||
+      hiddenAfterWait.buttonText !== "录制 WebM" ||
+      !hiddenAfterWait.statusText.includes("已中止") ||
+      hiddenAfterWait.downloads.length !== 0
+    ) {
+      fail(
+        `${entry.title}: persisted pagehide did not freeze frame export state: ` +
+          JSON.stringify({ hidden, hiddenAfterWait }),
+      );
+    }
+
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+    });
+    await page.waitForFunction(
+      baseline => {
+        return (
+          window.__framePlayerState === "running" &&
+          (window.__framePlayerFrameCount ?? 0) > baseline.frameCount &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        frameCount: hiddenAfterWait.frameCount,
+        ticks: hiddenAfterWait.ticks,
+      },
+      { timeout: 8_000 },
+    );
+    const shown = await read();
+    if (
+      shown.runtimeState !== "running" ||
+      shown.instanceCount !== 1 ||
+      shown.buttonText !== "录制 WebM" ||
+      shown.buttonDisabled ||
+      !shown.statusText.includes("已中止") ||
+      shown.statusState !== "limited" ||
+      shown.downloads.length !== 0
+    ) {
+      fail(
+        `${entry.title}: persisted pageshow did not restore frame export controls: ` +
+          JSON.stringify(shown),
+      );
+    }
+
+    await page.locator("#export-webm").click();
+    const restarted = await read();
+    if (
+      restarted.instanceCount !== 2 ||
+      restarted.currentState !== "recording" ||
+      !restarted.freshStream ||
+      restarted.buttonText !== "停止并下载 WebM" ||
+      restarted.buttonDisabled ||
+      restarted.statusText !== "正在录制 WebM…" ||
+      restarted.statusState !== "busy" ||
+      restarted.downloads.length !== 0
+    ) {
+      fail(
+        `${entry.title}: frame export could not restart with a fresh recorder after bfcache: ` +
+          JSON.stringify(restarted),
+      );
+    }
+
+    await page.locator("#export-webm").click();
+    await page.waitForFunction(
+      () => {
+        const status = document.querySelector("#export-status");
+        const button = document.querySelector("#export-webm");
+        return (
+          (status?.textContent ?? "").includes("WebM 已下载") &&
+          button?.textContent?.trim() === "录制 WebM" &&
+          button.disabled === false
+        );
+      },
+      null,
+      { timeout: 5_000 },
+    );
+    const finished = await read();
+    if (
+      finished.currentState !== "inactive" ||
+      finished.currentStopCalls !== 1 ||
+      finished.downloads.length !== 1 ||
+      finished.downloads[0] !== "host-frame-player.webm" ||
+      !finished.statusText.includes("WebM 已下载") ||
+      !finished.statusText.includes("video/webm;codecs=vp9") ||
+      finished.statusState !== "ready" ||
+      finished.buttonText !== "录制 WebM" ||
+      finished.buttonDisabled
+    ) {
+      fail(
+        `${entry.title}: stopped frame WebM recording did not download cleanly after restart: ` +
+          JSON.stringify(finished),
+      );
+    }
+
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      );
+    });
+    const idleHidden = await read();
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      );
+    });
+    const idleShown = await read();
+    if (
+      idleHidden.buttonText !== "录制 WebM" ||
+      idleHidden.buttonDisabled ||
+      idleHidden.statusText.includes("已中止") ||
+      idleHidden.downloads.length !== 1 ||
+      idleShown.runtimeState !== "running" ||
+      idleShown.buttonText !== "录制 WebM" ||
+      idleShown.buttonDisabled ||
+      idleShown.statusText.includes("已中止") ||
+      idleShown.statusState !== "ready" ||
+      !idleShown.statusText.includes("WebM 录制可用") ||
+      idleShown.downloads.length !== 1
+    ) {
+      fail(
+        `${entry.title}: idle frame export lifecycle did not reset controls cleanly: ` +
+          JSON.stringify({ idleHidden, idleShown }),
+      );
+    }
+
+    if (pageErrors.length > 0) {
+      fail(
+        `${entry.title}: frame export lifecycle page error: ${pageErrors.join("; ")}`,
+      );
+    }
+
+    return {
+      support: initial.support,
+      started: {
+        buttonText: started.buttonText,
+        statusText: started.statusText,
+        statusState: started.statusState,
+      },
+      hidden: {
+        buttonText: hidden.buttonText,
+        buttonDisabled: hidden.buttonDisabled,
+        statusText: hidden.statusText,
+        statusState: hidden.statusState,
+        recorderState: hidden.currentState,
+        stopCalls: hidden.currentStopCalls,
+        trackStates: hidden.firstTrackStates,
+        downloads: hidden.downloads.length,
+      },
+      resume: {
+        frameCountBefore: hiddenAfterWait.frameCount,
+        frameCountAfter: shown.frameCount,
+        ticksBefore: hiddenAfterWait.ticks,
+        ticksAfter: shown.ticks,
+      },
+      restarted: {
+        instances: restarted.instanceCount,
+        freshStream: restarted.freshStream,
+        statusText: restarted.statusText,
+      },
+      finished: {
+        statusText: finished.statusText,
+        statusState: finished.statusState,
+        downloads: finished.downloads,
+      },
+      idleLifecycle: {
+        hiddenStatus: idleHidden.statusText,
+        shownStatus: idleShown.statusText,
+        shownStatusState: idleShown.statusState,
+      },
+    };
+  } finally {
+    await page.close();
+  }
+}
+
 async function inspectRuntimeHostInputs(page, label) {
   const result = await page.evaluate(() => {
     const runtime = window.__moCreativeRuntime;
@@ -8980,6 +9327,10 @@ window.toy = {
           entry.id === "frame-player"
             ? await inspectCanvasHostBoundary(page, entry.title)
             : undefined;
+        const frameExportLifecycle =
+          entry.id === "frame-player"
+            ? await inspectFrameExportLifecycle(context, origin, entry)
+            : undefined;
         const videoUi =
           entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
         const imageUi =
@@ -9020,6 +9371,7 @@ window.toy = {
           ...(exportTools ? { exportTools } : {}),
           ...(runtimeHostInputs ? { runtimeHostInputs } : {}),
           ...(canvasHostBoundary ? { canvasHostBoundary } : {}),
+          ...(frameExportLifecycle ? { frameExportLifecycle } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),
