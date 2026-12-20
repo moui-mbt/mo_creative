@@ -564,6 +564,26 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Video Player now follows live `prefers-reduced-motion: reduce` changes
+  instead of reading the preference only at startup. Turning reduce on while
+  the video is playing cancels the `requestVideoFrameCallback` chain and pauses
+  the source `<video>`, shows the reduced-motion gate and limited status, and
+  publishes `motionPaused`/`resumeAfterMotion`; uploads, perf samples, runtime
+  ticks, and media time stay frozen. Explicit play under reduce resumes and
+  hides the gate while `reducedMotion` stays true; clearing the preference
+  auto-resumes playback only when the motion preference caused the pause,
+  preserves a user pause, and resumes after a hidden lifecycle handoff once
+  visible. Browser smoke adds `videoReducedMotion` with no-preference playback
+  (9 frames/16 ticks) → live reduce freeze (10 frames, 10 perf samples, 18
+  ticks, `currentTime` 0.4958 over 280 ms) → explicit resume under reduce
+  (13 frames/24 ticks) → clear while playing (15 frames/30 ticks) → user
+  pause/reduce/clear stays paused (19 frames/42 ticks) → auto-pause/auto-resume
+  (23 frames/49 ticks) → hidden preference handoff frozen at 24 frames/51 ticks,
+  visible under reduce still paused, then clear resumes (25 frames/53 ticks)
+  with zero page errors. The rebuilt `_site` totals 5,153,368 B across 135
+  files (+3,801 B); Video Player
+  repackages at 68,132 B (`f8bfe734…`, +501 B over 67,631 B) and the other
+  thirteen Toys stay byte-identical across two runs.
 - Frame Player now cleans up WebM export lifecycle state on `pagehide` and
   persisted `pageshow` instead of leaving stale recording controls after
   bfcache. `pagehide` previously only called `webmRecorder?.dispose()`, so

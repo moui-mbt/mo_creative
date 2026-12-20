@@ -92,6 +92,15 @@ not part of the published `0.1.4` snapshot:
   `lifecyclePaused`, `resumeAfterLifecycle`) are example-local host state; the
   video Toy ABI, showcase URL, lifecycle state key, and MoonBit package surface
   are unchanged.
+- Video Player's browser Toy now also listens for live
+  `prefers-reduced-motion` changes: turning reduce on pauses active playback,
+  cancels the frame callback chain, shows the reduced-motion gate and limited
+  status, and publishes additive example-local `motionPaused` and
+  `resumeAfterMotion` diagnostics. Explicit playback under reduced motion is
+  allowed; clearing the preference auto-resumes playback that the preference
+  paused, preserves a user pause, and resumes after a hidden lifecycle handoff
+  once visible. The video Toy ABI, showcase URL, lifecycle state key, and
+  MoonBit package surface are unchanged.
 - Frame Player's browser Toy now resets WebM export lifecycle state on
   `pagehide` and restores it on persisted `pageshow`: an active recorder is
   disposed, `webmRecording` and the button label/disabled state are cleared, and

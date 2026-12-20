@@ -624,6 +624,39 @@ MoonBit capabilities. No dates are promised.
   package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
   `README.md` remains untouched.
 
+### P2.14: Video Player live reduced-motion handling
+
+- Video Player previously captured `prefers-reduced-motion: reduce` only once
+  at startup, so changing the preference at runtime stopped the shared rAF loop
+  while the source `<video>` and `requestVideoFrameCallback` chain kept
+  uploading frames, ticking, and showing `正在播放`/`暂停` with a hidden gate.
+  The Toy now listens to `change`, serializes preference and visibility/pagehide
+  transitions through the existing promise queue, cancels frame callbacks and
+  pauses active playback when reduce activates, shows the reduced-motion gate
+  and limited status, and publishes `motionPaused`/`resumeAfterMotion`.
+  Explicit play under reduce hides the gate and allows playback; clearing the
+  preference auto-resumes motion-paused playback unless the user paused it, and
+  playback the user started under reduce continues when the preference clears.
+  If reduce activates while a playing video is hidden, lifecycle resume intent
+  is converted so returning visible under reduce stays paused; clearing the
+  preference resumes once visible.
+- Browser smoke adds a dedicated `videoReducedMotion` page probe covering
+  no-preference playback (9 frames/16 ticks) → live reduce freeze (10 frames,
+  10 perf samples, 18 ticks, `currentTime` 0.4958 over 280 ms) → explicit
+  resume under reduce (13 frames/24 ticks) → clear while playing (15
+  frames/30 ticks) → user pause and reduce/clear remaining paused (19
+  frames/42 ticks) → auto-pause/auto-resume (23 frames/49 ticks) → hidden
+  preference handoff frozen at 24 frames/51 ticks, visible under reduce still
+  paused, then clear resumes to 25 frames/53 ticks, with zero uncaught page
+  errors. `_site` grows to 5,153,368 B across 135 files (+3,801 B for the
+  staged video Toy); the showcase index stays 45,076 B and Video Player
+  repackages at 68,132 B
+  (`f8bfe734…`, +501 B over 67,631 B), while the other thirteen Toys stay
+  byte-identical across two runs. Browser smoke (14 entries), accessibility
+  smoke, performance smoke, link smoke, `moon fmt --check`, and `moon check`
+  pass. No MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI
+  changed; root `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2

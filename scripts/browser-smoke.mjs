@@ -4329,6 +4329,630 @@ async function inspectVideoPlayer(page, label) {
   };
 }
 
+async function inspectVideoReducedMotion(context, origin, entry) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const read = () =>
+      page.evaluate(() => {
+        const video = document.querySelector("#video-source");
+        const button = document.querySelector("#play-toggle");
+        const status = document.querySelector("#video-status");
+        const gate = document.querySelector("#autoplay-gate");
+        const message = document.querySelector("#autoplay-message");
+        const state = window.__videoPlayerState ?? null;
+        return {
+          paused: video?.paused ?? true,
+          readyState: video?.readyState ?? 0,
+          currentTime: video?.currentTime ?? 0,
+          frameCount: window.__videoPlayerFrameCount ?? 0,
+          samples: window.__videoPlayerPerfStats?.samples ?? 0,
+          ticks: window.__moCreativeRuntimeTickCount ?? 0,
+          buttonText: button?.textContent?.trim() ?? "",
+          buttonPressed: button?.getAttribute("aria-pressed") ?? "",
+          statusText: status?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+          statusState: status?.dataset.state ?? "",
+          gateHidden: Boolean(gate?.hidden),
+          gateMessage:
+            message?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+          reducedMotion: state?.reducedMotion ?? null,
+          motionPaused: state?.motionPaused ?? null,
+          resumeAfterMotion: state?.resumeAfterMotion ?? null,
+          lifecycleHidden: state?.lifecycleHidden ?? null,
+          lifecyclePaused: state?.lifecyclePaused ?? null,
+          resumeAfterLifecycle: state?.resumeAfterLifecycle ?? null,
+          runtimeReduced: window.__moCreativeMotion?.reduced ?? null,
+          runtimePaused: window.__moCreativeMotion?.paused ?? null,
+        };
+      });
+    const waitFor = async (predicate, argument, message) => {
+      try {
+        await page.waitForFunction(predicate, argument, { timeout: 8_000 });
+      } catch {
+        const snapshot = await read();
+        fail(`${entry.title}: ${message}: ${JSON.stringify(snapshot)}`);
+      }
+    };
+    const assertFrozen = (before, after, label) => {
+      if (
+        before.paused !== true ||
+        after.paused !== true ||
+        before.frameCount !== after.frameCount ||
+        before.samples !== after.samples ||
+        before.ticks !== after.ticks ||
+        Math.abs(after.currentTime - before.currentTime) > 0.02
+      ) {
+        fail(
+          `${entry.title}: ${label} did not freeze video playback and uploads: ` +
+            JSON.stringify({ before, after }),
+        );
+      }
+    };
+
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${entry.title}: reduced-motion live probe expected HTTP 200, got ` +
+          `${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      () => window.__videoPlayerState?.readyState >= 2,
+      null,
+      { timeout: 15_000 },
+    );
+    const gateHiddenAtReady = await page.evaluate(
+      () => Boolean(document.querySelector("#autoplay-gate")?.hidden),
+    );
+    if (!gateHiddenAtReady) {
+      await page.locator("#start-playback").click();
+    }
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === false &&
+          state?.reducedMotion === false &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          document.querySelector("#autoplay-gate")?.hidden === true &&
+          button?.getAttribute("aria-pressed") === "true" &&
+          (status?.textContent ?? "").includes("正在播放")
+        );
+      },
+      null,
+      "no-preference playback did not start cleanly",
+    );
+    const initialPlaying = await read();
+    await waitFor(
+      counts =>
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__videoPlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks,
+      initialPlaying,
+      "no-preference playback did not advance frames and ticks",
+    );
+    const playing = await read();
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const gate = document.querySelector("#autoplay-gate");
+        const message = document.querySelector("#autoplay-message");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === true &&
+          state?.reducedMotion === true &&
+          state?.motionPaused === true &&
+          state?.resumeAfterMotion === true &&
+          state?.lifecycleHidden === false &&
+          state?.lifecyclePaused === false &&
+          window.__moCreativeMotion?.reduced === true &&
+          window.__moCreativeMotion?.paused === true &&
+          gate?.hidden === false &&
+          (message?.textContent ?? "").includes("reduced motion") &&
+          button?.textContent?.trim() === "播放" &&
+          button?.getAttribute("aria-pressed") === "false" &&
+          status?.dataset.state === "limited" &&
+          (status?.textContent ?? "").includes("reduced motion")
+        );
+      },
+      null,
+      "live reduced-motion preference did not pause active playback",
+    );
+    const reducedPaused = await read();
+    await page.waitForTimeout(280);
+    const reducedPausedAfterWait = await read();
+    assertFrozen(reducedPaused, reducedPausedAfterWait, "live reduce pause");
+
+    await page.locator("#play-toggle").click();
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === false &&
+          state?.reducedMotion === true &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          state?.lifecyclePaused === false &&
+          state?.resumeAfterLifecycle === false &&
+          document.querySelector("#autoplay-gate")?.hidden === true &&
+          button?.textContent?.trim() === "暂停" &&
+          button?.getAttribute("aria-pressed") === "true" &&
+          window.__moCreativeMotion?.paused === false &&
+          (status?.textContent ?? "").includes("正在播放")
+        );
+      },
+      null,
+      "explicit playback under reduced motion did not resume",
+    );
+    const explicitResumed = await read();
+    await waitFor(
+      counts =>
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__videoPlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks &&
+        document.querySelector("#video-source")?.currentTime >
+          counts.currentTime + 0.02,
+      explicitResumed,
+      "explicit playback under reduced motion did not advance",
+    );
+    const explicitAdvanced = await read();
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === false &&
+          state?.reducedMotion === false &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          document.querySelector("#autoplay-gate")?.hidden === true &&
+          button?.getAttribute("aria-pressed") === "true" &&
+          window.__moCreativeMotion?.reduced === false &&
+          window.__moCreativeMotion?.paused === false &&
+          (status?.textContent ?? "").includes("正在播放")
+        );
+      },
+      null,
+      "clearing reduced motion interrupted playing playback",
+    );
+    const noPreferencePlaying = await read();
+    await waitFor(
+      counts =>
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks,
+      noPreferencePlaying,
+      "playback did not continue after reduced motion cleared",
+    );
+    const noPreferenceAdvanced = await read();
+
+    await page.locator("#play-toggle").click();
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === true &&
+          state?.reducedMotion === false &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          document.querySelector("#autoplay-gate")?.hidden === true &&
+          button?.textContent?.trim() === "播放" &&
+          button?.getAttribute("aria-pressed") === "false" &&
+          (status?.textContent ?? "").includes("已暂停") &&
+          !(status?.textContent ?? "").includes("正在播放")
+        );
+      },
+      null,
+      "manual pause did not expose paused state",
+    );
+    const userPaused = await read();
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const gate = document.querySelector("#autoplay-gate");
+        const message = document.querySelector("#autoplay-message");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === true &&
+          state?.reducedMotion === true &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          window.__moCreativeMotion?.paused === true &&
+          gate?.hidden === false &&
+          (message?.textContent ?? "").includes("reduced motion") &&
+          button?.textContent?.trim() === "播放" &&
+          button?.getAttribute("aria-pressed") === "false" &&
+          status?.dataset.state === "limited" &&
+          (status?.textContent ?? "").includes("reduced motion")
+        );
+      },
+      null,
+      "reduce preference while user-paused did not expose reduced-motion state",
+    );
+    const pausedUnderReduce = await read();
+    await page.waitForTimeout(280);
+    const pausedUnderReduceAfterWait = await read();
+    assertFrozen(pausedUnderReduce, pausedUnderReduceAfterWait, "user-paused reduce");
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const gate = document.querySelector("#autoplay-gate");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === true &&
+          state?.reducedMotion === false &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          window.__moCreativeMotion?.paused === true &&
+          gate?.hidden === true &&
+          button?.textContent?.trim() === "播放" &&
+          button?.getAttribute("aria-pressed") === "false" &&
+          status?.dataset.state === "ready" &&
+          (status?.textContent ?? "").includes("已暂停 paused")
+        );
+      },
+      null,
+      "clearing reduced motion resumed a user-paused video",
+    );
+    const pausedAfterReduceCleared = await read();
+    await page.waitForTimeout(240);
+    const pausedAfterReduceClearedWait = await read();
+    assertFrozen(
+      pausedAfterReduceCleared,
+      pausedAfterReduceClearedWait,
+      "user pause after clearing reduce",
+    );
+
+    await page.locator("#play-toggle").click();
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const status = document.querySelector("#video-status");
+        return (
+          video?.paused === false &&
+          document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+            "true" &&
+          (status?.textContent ?? "").includes("正在播放")
+        );
+      },
+      null,
+      "video did not resume before automatic reduced-motion pause",
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        return (
+          video?.paused === true &&
+          state?.reducedMotion === true &&
+          state?.motionPaused === true &&
+          state?.resumeAfterMotion === true &&
+          document.querySelector("#autoplay-gate")?.hidden === false &&
+          document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+            "false"
+        );
+      },
+      null,
+      "active playback was not auto-paused by reduce",
+    );
+    const autoPaused = await read();
+    await page.waitForTimeout(240);
+    const autoPausedAfterWait = await read();
+    assertFrozen(autoPaused, autoPausedAfterWait, "automatic reduced-motion pause");
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === false &&
+          state?.reducedMotion === false &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          state?.lifecycleHidden === false &&
+          state?.lifecyclePaused === false &&
+          document.querySelector("#autoplay-gate")?.hidden === true &&
+          button?.textContent?.trim() === "暂停" &&
+          button?.getAttribute("aria-pressed") === "true" &&
+          window.__moCreativeMotion?.paused === false &&
+          (status?.textContent ?? "").includes("正在播放")
+        );
+      },
+      null,
+      "clearing reduced motion did not auto-resume motion-paused playback",
+    );
+    await waitFor(
+      counts =>
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__videoPlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks &&
+        document.querySelector("#video-source")?.currentTime >
+          counts.currentTime + 0.02,
+      autoPausedAfterWait,
+      "automatic resume after clearing reduce did not advance playback",
+    );
+    const autoResumedAdvanced = await read();
+
+    const mockVisibility = hidden =>
+      page.evaluate(hiddenValue => {
+        window.__videoMotionVisibilityDescriptors ??= {
+          hidden: Object.getOwnPropertyDescriptor(document, "hidden"),
+          visibilityState: Object.getOwnPropertyDescriptor(
+            document,
+            "visibilityState",
+          ),
+        };
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          get: () => hiddenValue,
+        });
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => (hiddenValue ? "hidden" : "visible"),
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    await mockVisibility(true);
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        return (
+          video?.paused === true &&
+          state?.lifecycleHidden === true &&
+          state?.lifecyclePaused === true &&
+          state?.resumeAfterLifecycle === true &&
+          state?.reducedMotion === false
+        );
+      },
+      null,
+      "hiding the page did not suspend active playback before preference change",
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        return (
+          video?.paused === true &&
+          state?.lifecycleHidden === true &&
+          state?.lifecyclePaused === false &&
+          state?.resumeAfterLifecycle === false &&
+          state?.reducedMotion === true &&
+          state?.motionPaused === true &&
+          state?.resumeAfterMotion === true &&
+          document.querySelector("#autoplay-gate")?.hidden === false &&
+          status?.dataset.state === "limited" &&
+          (status?.textContent ?? "").includes("reduced motion")
+        );
+      },
+      null,
+      "reduced motion while hidden did not hand off lifecycle resume intent",
+    );
+    const hiddenReduced = await read();
+    await page.waitForTimeout(260);
+    const hiddenReducedAfterWait = await read();
+    assertFrozen(hiddenReduced, hiddenReducedAfterWait, "hidden reduced-motion pause");
+
+    await mockVisibility(false);
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        return (
+          video?.paused === true &&
+          state?.lifecycleHidden === false &&
+          state?.lifecyclePaused === false &&
+          state?.resumeAfterLifecycle === false &&
+          state?.reducedMotion === true &&
+          state?.motionPaused === true &&
+          state?.resumeAfterMotion === true &&
+          document.querySelector("#autoplay-gate")?.hidden === false
+        );
+      },
+      null,
+      "returning visible under reduced motion resumed video playback",
+    );
+    const visibleReduced = await read();
+    await page.waitForTimeout(240);
+    const visibleReducedAfterWait = await read();
+    assertFrozen(visibleReduced, visibleReducedAfterWait, "visible reduced-motion pause");
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await waitFor(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const status = document.querySelector("#video-status");
+        const button = document.querySelector("#play-toggle");
+        return (
+          video?.paused === false &&
+          state?.lifecycleHidden === false &&
+          state?.lifecyclePaused === false &&
+          state?.resumeAfterLifecycle === false &&
+          state?.reducedMotion === false &&
+          state?.motionPaused === false &&
+          state?.resumeAfterMotion === false &&
+          document.querySelector("#autoplay-gate")?.hidden === true &&
+          button?.getAttribute("aria-pressed") === "true" &&
+          window.__moCreativeMotion?.paused === false &&
+          (status?.textContent ?? "").includes("正在播放")
+        );
+      },
+      null,
+      "clearing reduced motion did not resume after visibility handoff",
+    );
+    await waitFor(
+      counts =>
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__videoPlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks &&
+        document.querySelector("#video-source")?.currentTime >
+          counts.currentTime + 0.02,
+      visibleReducedAfterWait,
+      "resume after visibility handoff did not advance playback",
+    );
+    const visibleResumedAdvanced = await read();
+
+    const restoredVisibility = await page.evaluate(() => {
+      const descriptors = window.__videoMotionVisibilityDescriptors;
+      for (const key of ["hidden", "visibilityState"]) {
+        const descriptor = descriptors?.[key];
+        if (descriptor) {
+          Object.defineProperty(document, key, descriptor);
+        } else {
+          delete document[key];
+        }
+      }
+      delete window.__videoMotionVisibilityDescriptors;
+      document.dispatchEvent(new Event("visibilitychange"));
+      return {
+        hidden: document.hidden,
+        visibilityState: document.visibilityState,
+      };
+    });
+    if (
+      restoredVisibility.hidden !== false ||
+      restoredVisibility.visibilityState !== "visible"
+    ) {
+      fail(
+        `${entry.title}: reduced-motion visibility mock did not restore document state: ` +
+          JSON.stringify(restoredVisibility),
+      );
+    }
+    if (pageErrors.length > 0) {
+      fail(
+        `${entry.title}: video reduced-motion live probe page error: ${pageErrors.join("; ")}`,
+      );
+    }
+
+    return {
+      initial: {
+        frameCount: playing.frameCount,
+        samples: playing.samples,
+        ticks: playing.ticks,
+      },
+      autoPause: {
+        statusText: reducedPausedAfterWait.statusText,
+        statusState: reducedPausedAfterWait.statusState,
+        buttonText: reducedPausedAfterWait.buttonText,
+        buttonPressed: reducedPausedAfterWait.buttonPressed,
+        gateMessage: reducedPausedAfterWait.gateMessage,
+        frozen: {
+          frameCount: reducedPausedAfterWait.frameCount,
+          samples: reducedPausedAfterWait.samples,
+          ticks: reducedPausedAfterWait.ticks,
+          currentTime: reducedPausedAfterWait.currentTime,
+        },
+      },
+      explicitResume: {
+        frameCount: explicitAdvanced.frameCount,
+        samples: explicitAdvanced.samples,
+        ticks: explicitAdvanced.ticks,
+        statusText: explicitAdvanced.statusText,
+        gateHidden: explicitAdvanced.gateHidden,
+      },
+      clearWhilePlaying: {
+        frameCount: noPreferenceAdvanced.frameCount,
+        ticks: noPreferenceAdvanced.ticks,
+        paused: noPreferenceAdvanced.paused,
+      },
+      userPaused: {
+        statusText: userPaused.statusText,
+        buttonText: userPaused.buttonText,
+      },
+      reducedWhilePaused: {
+        statusText: pausedUnderReduceAfterWait.statusText,
+        gateHidden: pausedUnderReduceAfterWait.gateHidden,
+        motionPaused: pausedUnderReduceAfterWait.motionPaused,
+        frozen: {
+          frameCount: pausedUnderReduceAfterWait.frameCount,
+          ticks: pausedUnderReduceAfterWait.ticks,
+          currentTime: pausedUnderReduceAfterWait.currentTime,
+        },
+      },
+      clearAfterUserPause: {
+        paused: pausedAfterReduceClearedWait.paused,
+        statusText: pausedAfterReduceClearedWait.statusText,
+        gateHidden: pausedAfterReduceClearedWait.gateHidden,
+        frozen: {
+          frameCount: pausedAfterReduceClearedWait.frameCount,
+          ticks: pausedAfterReduceClearedWait.ticks,
+        },
+      },
+      autoResume: {
+        pausedBefore: autoPausedAfterWait.paused,
+        pausedAfter: autoResumedAdvanced.paused,
+        statusText: autoResumedAdvanced.statusText,
+        gateHidden: autoResumedAdvanced.gateHidden,
+        frameCount: autoResumedAdvanced.frameCount,
+        ticks: autoResumedAdvanced.ticks,
+      },
+      hiddenHandoff: {
+        hiddenReducedMotion: hiddenReduced.motionPaused,
+        hiddenResumeAfterMotion: hiddenReduced.resumeAfterMotion,
+        hiddenAfterWait: {
+          frameCount: hiddenReducedAfterWait.frameCount,
+          ticks: hiddenReducedAfterWait.ticks,
+          currentTime: hiddenReducedAfterWait.currentTime,
+        },
+        visibleWhileReduced: {
+          paused: visibleReducedAfterWait.paused,
+          statusText: visibleReducedAfterWait.statusText,
+          gateHidden: visibleReducedAfterWait.gateHidden,
+        },
+        resumedAfterClear: {
+          paused: visibleResumedAdvanced.paused,
+          statusText: visibleResumedAdvanced.statusText,
+          frameCount: visibleResumedAdvanced.frameCount,
+          ticks: visibleResumedAdvanced.ticks,
+        },
+      },
+    };
+  } finally {
+    await page.close();
+  }
+}
+
 async function sampleCanvasHash(page) {
   return page.evaluate(() => {
     const canvas = document.querySelector("#game");
@@ -9333,6 +9957,10 @@ window.toy = {
             : undefined;
         const videoUi =
           entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
+        const videoReducedMotion =
+          entry.id === "video-player"
+            ? await inspectVideoReducedMotion(context, origin, entry)
+            : undefined;
         const imageUi =
           entry.id === "image-playground"
             ? await inspectImagePlayground(page, entry.title)
@@ -9373,6 +10001,7 @@ window.toy = {
           ...(canvasHostBoundary ? { canvasHostBoundary } : {}),
           ...(frameExportLifecycle ? { frameExportLifecycle } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
+          ...(videoReducedMotion ? { videoReducedMotion } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),
           ...(assetLoader ? { assetLoader } : {}),
