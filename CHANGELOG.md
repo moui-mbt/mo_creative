@@ -388,6 +388,27 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- p5 sketch lifecycle and state are now reset and sanitized consistently.
+  `Sketch::reset_sketch` reruns `setup` on the next frame and restores default
+  drawing, loop, frame-rate, surface transform/blend/smoothing, timing, and
+  input state (including held pointer and key state), unwinds unmatched
+  `push()` surface saves, and clears the graphics recorder while keeping
+  callbacks and canvas dimensions. `Sketch::frame` reports zero delta for
+  backwards timestamps and does not move the last draw timestamp backwards,
+  and extreme finite timestamp gaps saturate instead of overflowing into
+  non-finite elapsed or delta values. `Sketch::new` and `resize_canvas` clamp
+  non-finite or negative canvas axes to `0.0`, and `background`/`clear`
+  sanitize canvas dimensions before forwarding. Image drawing sanitizes source
+  dimensions and clamps opacity (`NaN` to `0.0`) for `Sketch::image`, direct
+  `ImageSource::draw_as_image` calls, and offscreen replay; replay ignores
+  zero, negative, or non-finite target or recorded dimensions and composes
+  nested image opacity through the same clamp. `RecordingSurface::clear`
+  restores default smoothing state. Native and wasm-gc `p5` tests cover reset
+  defaults, clock clamping, negative canvas axes, image/replay input guards,
+  and mutated-state white-box cases; P5 Playground white-box tests verify reset
+  clears held pointer/key state before the next frame. Updated `docs/api.md`,
+  `docs/p5.md`, `docs/compatibility.md`, and `README.mbt.md`. No public symbol,
+  signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Root math and vector inputs are now contained so non-finite or overflowing
   values cannot poison `Vec2`, interpolation, or easing results. `Vec2::new`
   normalizes non-finite components to `0.0`; methods normalize raw public

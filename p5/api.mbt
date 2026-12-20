@@ -105,7 +105,9 @@ pub fn[T : ImageSource] Sketch::image(
   opacity~ : Double = 1.0,
   tint~ : Color? = None,
 ) -> Unit {
-  let (source_width, source_height) = source.image_size()
+  let (raw_source_width, raw_source_height) = source.image_size()
+  let source_width = finite_or(raw_source_width, 0.0).max(0.0)
+  let source_height = finite_or(raw_source_height, 0.0).max(0.0)
   let x = finite_or_zero(x)
   let y = finite_or_zero(y)
   let width = if width.is_finite() && width >= 0.0 {
@@ -122,15 +124,7 @@ pub fn[T : ImageSource] Sketch::image(
     Some(_) => normalize_tint(tint)
     None => self.style.tint
   }
-  source.draw_as_image(
-    self,
-    x,
-    y,
-    width,
-    height,
-    opacity.max(0.0).min(1.0),
-    tint,
-  )
+  source.draw_as_image(self, x, y, width, height, clamp01(opacity), tint)
 }
 
 ///|

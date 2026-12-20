@@ -212,11 +212,19 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
 - **Sketch lifecycle:** `Sketch`, setup/draw callbacks, frame/delta/millis,
   loop/redraw control, pointer/touch/key/text state, and frame timing.
   `Sketch::frame(now_ms)` returns `false` without starting or advancing state
-  for non-finite timestamps, and `Sketch::frame_rate` ignores non-finite or
-  non-positive values. `Sketch::new` sanitizes canvas dimensions (non-finite
-  axes become `0.0`), and `resize_canvas` updates only finite axes;
-  `background`/`clear` forward finite dimensions. `stroke_weight` and spline
-  tightness setters ignore non-finite values and retain previous state;
+  for non-finite timestamps; backwards timestamps report a zero delta and do
+  not move the last draw timestamp backwards, while extreme finite gaps
+  saturate instead of overflowing. `Sketch::frame_rate` ignores non-finite or
+  non-positive values. `Sketch::reset_sketch` reruns `setup` on the next frame,
+  restores default drawing, loop, frame-rate, and surface transform/blend/
+  smoothing state, unwinds unmatched `push()` saves, and clears pointer,
+  touch, key, focus, text-input, shape, spline, and graphics-recorder state
+  while keeping callbacks and canvas dimensions. `Sketch::new` sanitizes canvas
+  dimensions (non-finite or negative axes become `0.0`), `resize_canvas`
+  ignores non-finite axes and clamps finite negative axes to `0.0`, and
+  `background`/`clear` forward sanitized non-negative dimensions.
+  `stroke_weight` and spline tightness setters ignore non-finite values and
+  retain previous state;
   rectangle/ellipse frames, corner radii, circle fast paths, curves, splines,
   and pushed spline vertices sanitize or saturate geometry. Pointer, click,
   double-click, and wheel inputs sanitize non-finite coordinates or deltas, and
@@ -248,9 +256,12 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   `Sketch::create_graphics`, the `ImageSource` trait, and
   `Sketch::image`. Offscreen graphics record vector operations and replay them
   through the parent transform, clip, blend, tint, and opacity state. No PNG
-  codec is involved. Recorded pixel-image ops snapshot the source at record
-  time and share the frozen buffer across nested replay until the source is
-  mutated.
+  codec is involved. Replay ignores zero, negative, or non-finite target or
+  recorded dimensions, clamps opacity (`NaN` to `0.0`) and nested image
+  opacity through the same clamp, and `Sketch::reset_sketch` clears the
+  recorder and restores its default blend/smoothing state. Recorded pixel-image
+  ops snapshot the source at record time and share the frozen buffer across
+  nested replay until the source is mutated.
 - **Image tint:** `Sketch::tint`/`no_tint`/`get_tint`; `Sketch::image`
   forwards the composed tint to `Surface::draw_image`, with an explicit
   `tint=` argument taking precedence. Explicit tints and
@@ -266,9 +277,12 @@ The public API in [`p5/pkg.generated.mbti`](../p5/pkg.generated.mbti) covers:
   budgeted helper documented in [`assets.md`](assets.md).
 - **Image drawing:** `Sketch::image(image, x, y, ...)` defaults its size to the
   image dimensions when width/height are negative or non-finite, applies the
-  current transform/blend mode, clamps opacity, and forwards an optional tint
-  to `Surface::draw_image`. Non-finite anchors sanitize to `0.0`. Backends
-  scale actual pixel data using their smoothing setting.
+  current transform/blend mode, clamps opacity (mapping `NaN` to `0.0`), and
+  forwards an optional tint to `Surface::draw_image`. Non-finite anchors
+  sanitize to `0.0`, source dimensions sanitize to finite non-negative values,
+  and direct `ImageSource::draw_as_image` calls sanitize anchors, sizes, and
+  opacity the same way. Backends scale actual pixel data using their smoothing
+  setting.
 - **Text and layout:** `FontSpec` stores family, size, weight, italic, leading,
   and letter spacing; `TextMetrics` stores width, height, ascent, descent, and
   line gap. `Sketch::measure_text`, `text_width`, `text_metrics`, `text_height`,

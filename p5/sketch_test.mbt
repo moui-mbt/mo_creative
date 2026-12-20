@@ -278,6 +278,11 @@ test "invalid colors and transforms keep sketch state finite" {
   let second_events = recorder.take()
   let second_draw = second_events[second_events.length() - 1]
   assert_true(second_draw.contains("tint=rgba(0,255,0,0)"))
+  image.draw_as_image(sketch, nan, infinity, infinity, nan, nan, Some(raw))
+  let third_events = recorder.take()
+  let third_draw = third_events[third_events.length() - 1]
+  assert_true(third_draw.contains("at 0,0 size=0x0 opacity=0"))
+  assert_true(sketch_event_is_finite(third_draw))
 }
 
 ///|
@@ -517,4 +522,131 @@ test "pointer touch and wheel inputs sanitize non-finite geometry" {
   assert_eq(touch.win_x, 0.0)
   assert_eq(touch.win_y, 0.0)
   assert_eq(touch.pressure, 1.0)
+}
+
+///|
+test "reset restores defaults and clears lifecycle and input state" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 200.0, 100.0)
+  let mut setups = 0
+  sketch.setup(fn(_) { setups = setups + 1 })
+  assert_true(sketch.frame(1000.0))
+  assert_true(sketch.frame(1016.0))
+  sketch.pointer_down(15.0, 25.0)
+  sketch.pointer_move(40.0, 50.0)
+  sketch.key_down("a", code="KeyA", key_code=65)
+  sketch.touch_started_at(7, 10.0, 20.0)
+  sketch.text_input("draft")
+  sketch.composition_start()
+  sketch.composition_update("preedit")
+  sketch.focus_changed(false)
+  sketch.no_loop()
+  sketch.frame_rate(30.0)
+  sketch.no_smooth()
+  sketch.blend_mode(@p5.BlendMode::Screen)
+  sketch.no_fill()
+  sketch.no_stroke()
+  sketch.text_size(28.0)
+  sketch.text_letter_spacing(3.0)
+  sketch.translate(12.0, 34.0)
+  sketch.push()
+  let epoch = sketch.canvas_epoch()
+  ignore(recorder.take())
+  sketch.reset_sketch()
+  let reset_log = recorder.take().join("\n")
+  assert_true(reset_log.contains("restore"))
+  assert_true(reset_log.contains("blend blend"))
+  assert_true(reset_log.contains("smooth true"))
+  assert_eq(setups, 1)
+  assert_true(sketch.is_looping())
+  assert_true(close(sketch.get_frame_rate(), 60.0))
+  assert_eq(sketch.frame_count, 0)
+  assert_true(sketch.delta_time == 0.0)
+  assert_true(sketch.millis() == 0.0)
+  assert_eq(sketch.mouse_x, 0.0)
+  assert_eq(sketch.mouse_y, 0.0)
+  assert_eq(sketch.pmouse_x, 0.0)
+  assert_eq(sketch.pmouse_y, 0.0)
+  assert_eq(sketch.moved_x, 0.0)
+  assert_eq(sketch.moved_y, 0.0)
+  assert_false(sketch.mouse_is_pressed)
+  assert_eq(sketch.mouse_button, 0)
+  assert_true(sketch.key == "")
+  assert_true(sketch.code == "")
+  assert_eq(sketch.key_code, 0)
+  assert_false(sketch.key_is_pressed)
+  assert_false(sketch.key_is_down("a"))
+  assert_true(sketch.focused)
+  assert_true(sketch.touches.is_empty())
+  assert_false(sketch.composing)
+  assert_eq(sketch.composition_text, "")
+  assert_eq(sketch.last_input_text, "")
+  assert_true(sketch.get_matrix().is_identity())
+  assert_true(sketch.get_fill() == Some(@p5.Color::rgb(255.0, 255.0, 255.0)))
+  assert_true(sketch.get_stroke() == Some(@p5.Color::rgb(0.0, 0.0, 0.0)))
+  assert_true(close(sketch.get_text_size(), 14.0))
+  assert_true(close(sketch.get_text_leading(), 17.0))
+  assert_true(close(sketch.get_text_letter_spacing(), 0.0))
+  assert_eq(sketch.canvas_epoch(), epoch + 1)
+  ignore(recorder.take())
+  assert_true(sketch.frame(2000.0))
+  assert_eq(setups, 2)
+  assert_eq(sketch.frame_count, 1)
+  sketch.line(0.0, 0.0, 10.0, 10.0)
+  let draw_log = recorder.take().join("\n")
+  assert_true(draw_log.contains("stroke rgb(0,0,0) w=1 M0,0 L10,10"))
+}
+
+///|
+test "frame keeps elapsed and delta finite and never reports negative delta" {
+  let max = 1.7976931348623157e308
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 100.0, 100.0)
+  let mut draws = 0
+  sketch.draw(fn(_) { draws = draws + 1 })
+  assert_true(sketch.frame(-max))
+  assert_true(sketch.millis() == 0.0)
+  assert_true(sketch.frame(max))
+  assert_eq(draws, 2)
+  assert_true(sketch.millis().is_finite())
+  assert_true(sketch.millis() > 0.0)
+  assert_true(sketch.delta_time.is_finite())
+  assert_true(sketch.delta_time > 0.0)
+
+  let backward_recorder = @p5.Recorder::new()
+  let backward = @p5.Sketch::new(
+    backward_recorder as &@p5.Surface,
+    100.0,
+    100.0,
+  )
+  assert_true(backward.frame(1000.0))
+  assert_true(backward.frame(1016.0))
+  assert_true(close(backward.delta_time, 16.0))
+  backward.request_redraw()
+  assert_true(backward.frame(1000.0))
+  assert_true(backward.delta_time == 0.0)
+  assert_true(close(backward.millis(), 16.0))
+  assert_true(backward.frame(1032.0))
+  assert_true(close(backward.delta_time, 16.0))
+  assert_true(close(backward.millis(), 32.0))
+}
+
+///|
+test "canvas dimensions clamp negative finite axes and background uses zero" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, -10.0, -20.0)
+  assert_eq(sketch.width, 0.0)
+  assert_eq(sketch.height, 0.0)
+  sketch.resize_canvas(320.0, 180.0)
+  sketch.resize_canvas(-10.0, 120.0)
+  assert_eq(sketch.width, 0.0)
+  assert_eq(sketch.height, 120.0)
+  sketch.resize_canvas(1.0 / 0.0, 40.0)
+  assert_eq(sketch.width, 0.0)
+  assert_eq(sketch.height, 40.0)
+  sketch.resize_canvas(-5.0, 40.0)
+  ignore(recorder.take())
+  sketch.background(@p5.Color::white())
+  let log = recorder.snapshot().join("\n")
+  assert_true(log.contains("fill_rect rgb(255,255,255) 0,0,0,40"))
 }

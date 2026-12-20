@@ -129,3 +129,23 @@ test "reset is harmless on the self-playing introduction" {
     log.contains("Three ideas, one kit") || log.contains("Mo Creative"),
   )
 }
+
+///|
+test "reset clears held pointer and key state before the next frame" {
+  let recorder = @p5.Recorder::new()
+  let playground = P5Playground::new(recorder as &@p5.Surface, 960.0, 540.0)
+  ignore(playground.frame(0.0))
+  ignore(recorder.take())
+  playground.pointer_down(120.0, 140.0)
+  playground.key_down("n")
+  assert_true(playground.shapes.mouse_is_pressed)
+  assert_true(playground.shapes.key_is_down("n"))
+  ignore(playground.frame(1000.0))
+  assert_true(playground.shapes_state.trail.length() > 0)
+  playground.reset()
+  assert_false(playground.shapes.mouse_is_pressed)
+  assert_false(playground.shapes.key_is_down("n"))
+  ignore(recorder.take())
+  assert_true(playground.frame(1000.0))
+  assert_eq(playground.shapes_state.trail.length(), 0)
+}

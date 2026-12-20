@@ -62,6 +62,7 @@ fn RecordingSurface::clear(self : RecordingSurface) -> Unit {
   self.ops.clear()
   self.matrix = Matrix::identity()
   self.blend = Blend
+  self.smoothing = true
   self.clip_depth = 0
 }
 
