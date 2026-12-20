@@ -380,12 +380,24 @@ hit testing stay in MoonBit.
 The shared runtime fails closed on invalid host inputs: `text_append` ignores
 non-integer, out-of-range, or surrogate Unicode values instead of throwing;
 non-finite color channels normalize to `0` instead of retaining a stale
-Canvas2D style; non-finite font sizes use the `1px` fallback; `draw_image`
-requires finite coordinates and positive finite dimensions; and pointer mapping
+Canvas2D style; non-finite font sizes use the `1px` fallback and finite sizes,
+weights, and letter spacing are clamped to safe host bounds; non-finite or zero
+stroke widths use the `1` fallback and finite widths are clamped; invalid or
+out-of-range `set_transform` components reset to the DPR base transform instead
+of keeping a stale matrix; `begin_frame` replaces non-finite or non-positive
+dimensions with the logical canvas size and clamps finite dimensions;
+rectangles, rounded rectangles, `draw_image`, and `fill_text` require finite
+in-range geometry, with invalid rounded rectangles becoming no-ops; an invalid
+path command marks the path failed so `fill_path`, `stroke_path`, and
+`clip_path` do not paint partial geometry, and invalid clips use the empty
+clip region; selector indices fall back to default options; non-finite wheel
+deltas become `0`; malformed digit key codes are rejected; and pointer mapping
 returns `null` for zero, negative, or non-finite canvas rectangles or client
 coordinates, skipping capture and forwarding instead of sending `NaN` into
 MoonBit. `window.__moCreativeRuntime.localPoint` exposes that mapping to browser
-diagnostics.
+diagnostics, and browser smoke's `canvasHostBoundary` probe checks the
+transform, stroke, text, geometry, path, clip, `draw_image`, and `fill_text`
+guards alongside finite-input rendering parity.
 
 `examples/browser_canvas` is wasm-gc-only because its surface delegates to
 JavaScript imports. Its focused test checks that `new()` keeps 960×540 and that

@@ -18,6 +18,64 @@ function boundedNumber(value, fallback, minimum, maximum) {
   }
   return Math.max(minimum, Math.min(maximum, parsed));
 }
+
+const MAX_HOST_FRAME_DIMENSION = 8192;
+const MAX_HOST_TRANSFORM_VALUE = 1_000_000;
+const MAX_HOST_COORDINATE = 10_000_000;
+const MAX_HOST_STROKE_WIDTH = 1024;
+const MAX_HOST_FONT_SIZE = 2048;
+const MAX_HOST_LETTER_SPACING = 1024;
+
+function finiteOr(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function finiteCoordinate(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && Math.abs(parsed) <= MAX_HOST_COORDINATE
+    ? parsed
+    : null;
+}
+
+function finiteTransformComponent(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && Math.abs(parsed) <= MAX_HOST_TRANSFORM_VALUE
+    ? parsed
+    : null;
+}
+
+function safeFrameDimension(value, fallback) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return Math.min(MAX_HOST_FRAME_DIMENSION, parsed);
+}
+
+function normalizedStrokeWidth(value, fallback = 1) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  if (parsed === 0) {
+    return fallback;
+  }
+  return Math.max(0.01, Math.min(MAX_HOST_STROKE_WIDTH, parsed));
+}
+
+function safeEnumIndex(value, count) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed < count
+    ? parsed
+    : null;
+}
+
+function enumOption(value, options, fallback) {
+  const index = safeEnumIndex(value, options.length);
+  return index === null ? fallback : options[index];
+}
+
 const LOGICAL_WIDTH = boundedNumber(config.logicalWidth, 960, 320, 1920);
 const LOGICAL_HEIGHT = boundedNumber(config.logicalHeight, 540, 240, 1920);
 const MAX_DPR = boundedNumber(config.maxDpr, 2, 1, 2);
@@ -30,6 +88,7 @@ const ctx = canvas.getContext("2d", {
   alpha: false,
   desynchronized: true,
 });
+let currentPathInvalid = false;
 const hostTextMetricsState = {
   engine: "Canvas2D measureText",
   calls: 0,
@@ -322,14 +381,21 @@ function fontStackFor(familyCode) {
 }
 
 function textSize(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? Math.max(1, number) : 1;
+  return boundedNumber(value, 1, 1, MAX_HOST_FONT_SIZE);
+}
+
+function normalizedFontWeight(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed === 0) {
+    return 400;
+  }
+  return Math.max(100, Math.min(900, parsed));
 }
 
 function applyTextFont(fontSize, fontWeight, italic, familyCode) {
   const family = fontStackFor(familyCode);
   const style = Number(italic) ? "italic " : "";
-  const weight = Math.max(100, Math.min(900, Number(fontWeight) || 400));
+  const weight = normalizedFontWeight(fontWeight);
   ctx.font = `${style}${weight} ${textSize(fontSize)}px ${family.stack}`;
   hostTextMetricsState.fontStack = family.name;
   return family;
@@ -340,17 +406,31 @@ function canvasLetterSpacingSupported() {
 }
 
 function setCanvasLetterSpacing(spacing) {
-  const value = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
+  const value = boundedNumber(
+    spacing,
+    0,
+    -MAX_HOST_LETTER_SPACING,
+    MAX_HOST_LETTER_SPACING,
+  );
   if (canvasLetterSpacingSupported()) {
     ctx.letterSpacing = `${value}px`;
   }
   return value;
 }
 
+function measuredWidth(width) {
+  return Number.isFinite(width) ? Math.max(0, width) : 0;
+}
+
 function measureTextWidth(value, spacing) {
-  const letterSpacing = Number.isFinite(Number(spacing)) ? Number(spacing) : 0;
+  const letterSpacing = boundedNumber(
+    spacing,
+    0,
+    -MAX_HOST_LETTER_SPACING,
+    MAX_HOST_LETTER_SPACING,
+  );
   if (letterSpacing === 0 || canvasLetterSpacingSupported()) {
-    return Math.max(0, ctx.measureText(value).width);
+    return measuredWidth(ctx.measureText(value).width);
   }
   const parts = Array.from(value);
   if (parts.length === 0) {
@@ -358,60 +438,73 @@ function measureTextWidth(value, spacing) {
   }
   let width = 0;
   for (const part of parts) {
-    width += ctx.measureText(part).width;
+    width += measuredWidth(ctx.measureText(part).width);
   }
-  return Math.max(0, width + Math.max(0, parts.length - 1) * letterSpacing);
+  width += Math.max(0, parts.length - 1) * letterSpacing;
+  return measuredWidth(width);
 }
 
 function textMetricValues(fontSize) {
   const probe = ctx.measureText("Mg");
   const size = textSize(fontSize);
-  const ascent = Math.max(
-    0,
-    Number.isFinite(probe.fontBoundingBoxAscent)
-      ? probe.fontBoundingBoxAscent
-      : Number.isFinite(probe.actualBoundingBoxAscent)
-        ? probe.actualBoundingBoxAscent
-        : size * 0.8,
-  );
-  const descent = Math.max(
-    0,
-    Number.isFinite(probe.fontBoundingBoxDescent)
-      ? probe.fontBoundingBoxDescent
-      : Number.isFinite(probe.actualBoundingBoxDescent)
-        ? probe.actualBoundingBoxDescent
-        : size * 0.2,
-  );
-  const lineGap = Math.max(0, size * 1.2 - ascent - descent);
+  const rawAscent = Number.isFinite(probe.fontBoundingBoxAscent)
+    ? probe.fontBoundingBoxAscent
+    : Number.isFinite(probe.actualBoundingBoxAscent)
+      ? probe.actualBoundingBoxAscent
+      : size * 0.8;
+  const ascent = Math.max(0, finiteOr(rawAscent, 0));
+  const rawDescent = Number.isFinite(probe.fontBoundingBoxDescent)
+    ? probe.fontBoundingBoxDescent
+    : Number.isFinite(probe.actualBoundingBoxDescent)
+      ? probe.actualBoundingBoxDescent
+      : size * 0.2;
+  const descent = Math.max(0, finiteOr(rawDescent, 0));
+  const rawLineGap = size * 1.2 - ascent - descent;
+  const lineGap = Number.isFinite(rawLineGap) ? Math.max(0, rawLineGap) : 0;
   return { ascent, descent, lineGap };
 }
 
 function roundedRectPath(x, y, width, height, radius) {
-  const maximum = Math.max(0, Math.min(Math.abs(width), Math.abs(height)) / 2);
-  const r = Math.max(0, Math.min(radius, maximum));
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(x, y, width, height, r);
-    return;
+  const px = finiteCoordinate(x);
+  const py = finiteCoordinate(y);
+  const pw = finiteCoordinate(width);
+  const ph = finiteCoordinate(height);
+  const pr = finiteCoordinate(radius);
+  if (px === null || py === null || pw === null || ph === null || pr === null) {
+    return false;
   }
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
+  const maximum = Math.max(0, Math.min(Math.abs(pw), Math.abs(ph)) / 2);
+  const r = Math.max(0, Math.min(pr, maximum));
+  ctx.beginPath();
+  currentPathInvalid = false;
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(px, py, pw, ph, r);
+    return true;
+  }
+  ctx.moveTo(px + r, py);
+  ctx.lineTo(px + pw - r, py);
+  ctx.quadraticCurveTo(px + pw, py, px + pw, py + r);
+  ctx.lineTo(px + pw, py + ph - r);
+  ctx.quadraticCurveTo(px + pw, py + ph, px + pw - r, py + ph);
+  ctx.lineTo(px + r, py + ph);
+  ctx.quadraticCurveTo(px, py + ph, px, py + ph - r);
+  ctx.lineTo(px, py + r);
+  ctx.quadraticCurveTo(px, py, px + r, py);
   ctx.closePath();
+  return true;
 }
+
+const strokeCaps = ["round", "square", "butt"];
+const strokeJoins = ["miter", "bevel", "round"];
+const horizontalAlignments = ["left", "center", "right"];
+const verticalAlignments = ["top", "middle", "bottom", "alphabetic"];
 
 function setStrokeStyle(r, g, b, a, lineWidth, cap, join) {
   ctx.strokeStyle = colorChannels(r, g, b);
   ctx.globalAlpha = alpha(a);
-  ctx.lineWidth = Math.max(0.01, Number(lineWidth) || 1);
-  ctx.lineCap = ["round", "square", "butt"][Number(cap) || 0] || "round";
-  ctx.lineJoin = ["miter", "bevel", "round"][Number(join) || 0] || "miter";
+  ctx.lineWidth = normalizedStrokeWidth(lineWidth);
+  ctx.lineCap = enumOption(cap, strokeCaps, "round");
+  ctx.lineJoin = enumOption(join, strokeJoins, "miter");
 }
 
 const compositeModes = [
@@ -432,13 +525,15 @@ const compositeModes = [
 
 const canvasImports = {
   begin_frame(width, height) {
+    const frameWidth = safeFrameDimension(width, LOGICAL_WIDTH);
+    const frameHeight = safeFrameDimension(height, LOGICAL_HEIGHT);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     if (canvasLetterSpacingSupported()) {
       ctx.letterSpacing = "0px";
     }
-    ctx.clearRect(0, 0, width * dpr, height * dpr);
+    ctx.clearRect(0, 0, frameWidth * dpr, frameHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   },
 
@@ -472,7 +567,41 @@ const canvasImports = {
   },
 
   set_transform(a, b, c, d, tx, ty) {
-    ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, tx * dpr, ty * dpr);
+    const pa = finiteTransformComponent(a);
+    const pb = finiteTransformComponent(b);
+    const pc = finiteTransformComponent(c);
+    const pd = finiteTransformComponent(d);
+    const ptx = finiteTransformComponent(tx);
+    const pty = finiteTransformComponent(ty);
+    if (
+      pa === null ||
+      pb === null ||
+      pc === null ||
+      pd === null ||
+      ptx === null ||
+      pty === null
+    ) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return;
+    }
+    const sa = pa * dpr;
+    const sb = pb * dpr;
+    const sc = pc * dpr;
+    const sd = pd * dpr;
+    const stx = ptx * dpr;
+    const sty = pty * dpr;
+    if (
+      !Number.isFinite(sa) ||
+      !Number.isFinite(sb) ||
+      !Number.isFinite(sc) ||
+      !Number.isFinite(sd) ||
+      !Number.isFinite(stx) ||
+      !Number.isFinite(sty)
+    ) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return;
+    }
+    ctx.setTransform(sa, sb, sc, sd, stx, sty);
   },
 
   save() {
@@ -484,26 +613,44 @@ const canvasImports = {
   },
 
   fill_rect(x, y, width, height, r, g, b, a) {
+    const px = finiteCoordinate(x);
+    const py = finiteCoordinate(y);
+    const pw = finiteCoordinate(width);
+    const ph = finiteCoordinate(height);
+    if (px === null || py === null || pw === null || ph === null) {
+      return;
+    }
     ctx.fillStyle = colorChannels(r, g, b);
     ctx.globalAlpha = alpha(a);
-    ctx.fillRect(x, y, width, height);
+    ctx.fillRect(px, py, pw, ph);
   },
 
   fill_rounded_rect(x, y, width, height, radius, r, g, b, a) {
-    roundedRectPath(x, y, width, height, radius);
+    if (!roundedRectPath(x, y, width, height, radius)) {
+      return;
+    }
     ctx.fillStyle = colorChannels(r, g, b);
     ctx.globalAlpha = alpha(a);
     ctx.fill();
   },
 
   stroke_rounded_rect(x, y, width, height, radius, widthOfStroke, r, g, b, a) {
-    roundedRectPath(x, y, width, height, radius);
+    if (!roundedRectPath(x, y, width, height, radius)) {
+      return;
+    }
     setStrokeStyle(r, g, b, a, widthOfStroke, 0, 0);
     ctx.stroke();
   },
 
   clear_rect(x, y, width, height) {
-    ctx.clearRect(x, y, width, height);
+    const px = finiteCoordinate(x);
+    const py = finiteCoordinate(y);
+    const pw = finiteCoordinate(width);
+    const ph = finiteCoordinate(height);
+    if (px === null || py === null || pw === null || ph === null) {
+      return;
+    }
+    ctx.clearRect(px, py, pw, ph);
   },
 
   begin_image(width, height) {
@@ -674,16 +821,16 @@ const canvasImports = {
 
   draw_image(handle, x, y, width, height, opacity, hasTint, tr, tg, tb, ta) {
     const entry = imageHandles.get(handle);
-    const drawX = Number(x);
-    const drawY = Number(y);
-    const drawWidth = Number(width);
-    const drawHeight = Number(height);
+    const drawX = finiteCoordinate(x);
+    const drawY = finiteCoordinate(y);
+    const drawWidth = finiteCoordinate(width);
+    const drawHeight = finiteCoordinate(height);
     if (
       !entry ||
-      !Number.isFinite(drawX) ||
-      !Number.isFinite(drawY) ||
-      !Number.isFinite(drawWidth) ||
-      !Number.isFinite(drawHeight) ||
+      drawX === null ||
+      drawY === null ||
+      drawWidth === null ||
+      drawHeight === null ||
       drawWidth <= 0 ||
       drawHeight <= 0
     ) {
@@ -745,41 +892,106 @@ const canvasImports = {
 
   begin_path() {
     ctx.beginPath();
+    currentPathInvalid = false;
   },
 
   path_move_to(x, y) {
-    ctx.moveTo(x, y);
+    if (currentPathInvalid) {
+      return;
+    }
+    const px = finiteCoordinate(x);
+    const py = finiteCoordinate(y);
+    if (px === null || py === null) {
+      currentPathInvalid = true;
+      return;
+    }
+    ctx.moveTo(px, py);
   },
 
   path_line_to(x, y) {
-    ctx.lineTo(x, y);
+    if (currentPathInvalid) {
+      return;
+    }
+    const px = finiteCoordinate(x);
+    const py = finiteCoordinate(y);
+    if (px === null || py === null) {
+      currentPathInvalid = true;
+      return;
+    }
+    ctx.lineTo(px, py);
   },
 
   path_quad_to(cx, cy, x, y) {
-    ctx.quadraticCurveTo(cx, cy, x, y);
+    if (currentPathInvalid) {
+      return;
+    }
+    const pcx = finiteCoordinate(cx);
+    const pcy = finiteCoordinate(cy);
+    const px = finiteCoordinate(x);
+    const py = finiteCoordinate(y);
+    if (pcx === null || pcy === null || px === null || py === null) {
+      currentPathInvalid = true;
+      return;
+    }
+    ctx.quadraticCurveTo(pcx, pcy, px, py);
   },
 
   path_cubic_to(c1x, c1y, c2x, c2y, x, y) {
-    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+    if (currentPathInvalid) {
+      return;
+    }
+    const pc1x = finiteCoordinate(c1x);
+    const pc1y = finiteCoordinate(c1y);
+    const pc2x = finiteCoordinate(c2x);
+    const pc2y = finiteCoordinate(c2y);
+    const px = finiteCoordinate(x);
+    const py = finiteCoordinate(y);
+    if (
+      pc1x === null ||
+      pc1y === null ||
+      pc2x === null ||
+      pc2y === null ||
+      px === null ||
+      py === null
+    ) {
+      currentPathInvalid = true;
+      return;
+    }
+    ctx.bezierCurveTo(pc1x, pc1y, pc2x, pc2y, px, py);
   },
 
   path_close() {
+    if (currentPathInvalid) {
+      return;
+    }
     ctx.closePath();
   },
 
   fill_path(r, g, b, a) {
+    if (currentPathInvalid) {
+      return;
+    }
     ctx.fillStyle = colorChannels(r, g, b);
     ctx.globalAlpha = alpha(a);
     ctx.fill();
   },
 
   stroke_path(r, g, b, a, strokeWidth, cap, join) {
+    if (currentPathInvalid) {
+      return;
+    }
     setStrokeStyle(r, g, b, a, strokeWidth, cap, join);
     ctx.stroke();
   },
 
   clip_path() {
     ctx.save();
+    if (currentPathInvalid) {
+      ctx.beginPath();
+      ctx.clip();
+      currentPathInvalid = false;
+      return;
+    }
     ctx.clip();
   },
 
@@ -821,20 +1033,21 @@ const canvasImports = {
     applyTextFont(fontSize, fontWeight, italic, familyCode);
     const spacing = setCanvasLetterSpacing(letterSpacing);
     let result = 0;
-    if (Number(field) === 0) {
+    const fieldNumber = Number(field);
+    if (fieldNumber === 0) {
       result = measureTextWidth(value, spacing);
       hostTextMetricsState.lastWidth = result;
     } else {
       const metrics = textMetricValues(fontSize);
-      if (Number(field) === 1) result = metrics.ascent;
-      if (Number(field) === 2) result = metrics.descent;
-      if (Number(field) === 3) result = metrics.lineGap;
+      if (fieldNumber === 1) result = metrics.ascent;
+      if (fieldNumber === 2) result = metrics.descent;
+      if (fieldNumber === 3) result = metrics.lineGap;
     }
     hostTextMetricsState.calls += 1;
     hostTextMetricsState.letterSpacingApi = canvasLetterSpacingSupported()
       ? "canvas2d"
       : "manual-per-glyph";
-    return result;
+    return Number.isFinite(result) ? result : 0;
   },
 
   end_text(handle) {
@@ -868,47 +1081,56 @@ const canvasImports = {
     if (value.length === 0) {
       return;
     }
+    const drawX = finiteCoordinate(x);
+    const drawY = finiteCoordinate(y);
+    if (drawX === null || drawY === null) {
+      return;
+    }
     applyTextFont(fontSize, fontWeight, italic, familyCode);
     const spacing = setCanvasLetterSpacing(letterSpacing);
-    ctx.textAlign = ["left", "center", "right"][Number(alignH) || 0] ?? "left";
-    ctx.textBaseline =
-      ["top", "middle", "bottom", "alphabetic"][Number(alignV) || 0] ??
-      "alphabetic";
+    const alignHIndex = safeEnumIndex(alignH, horizontalAlignments.length);
+    ctx.textAlign =
+      alignHIndex === null ? "left" : horizontalAlignments[alignHIndex];
+    ctx.textBaseline = enumOption(
+      alignV,
+      verticalAlignments,
+      "alphabetic",
+    );
     ctx.fillStyle = colorChannels(r, g, b);
     ctx.globalAlpha = alpha(a);
     const manualSpacing = spacing !== 0 && !canvasLetterSpacingSupported();
     if (manualSpacing) {
       const total = measureTextWidth(value, spacing);
       let cursor =
-        x -
-        (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
+        drawX -
+        (alignHIndex === 1 ? total / 2 : alignHIndex === 2 ? total : 0);
       ctx.textAlign = "left";
       for (const part of Array.from(value)) {
-        ctx.fillText(part, cursor, y);
-        cursor += ctx.measureText(part).width + spacing;
+        ctx.fillText(part, cursor, drawY);
+        cursor += measuredWidth(ctx.measureText(part).width) + spacing;
       }
       if (Number(hasStroke)) {
         setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
         cursor =
-          x -
-          (Number(alignH) === 1 ? total / 2 : Number(alignH) === 2 ? total : 0);
+          drawX -
+          (alignHIndex === 1 ? total / 2 : alignHIndex === 2 ? total : 0);
         for (const part of Array.from(value)) {
-          ctx.strokeText(part, cursor, y);
-          cursor += ctx.measureText(part).width + spacing;
+          ctx.strokeText(part, cursor, drawY);
+          cursor += measuredWidth(ctx.measureText(part).width) + spacing;
         }
       }
     } else {
-      ctx.fillText(value, x, y);
+      ctx.fillText(value, drawX, drawY);
       if (Number(hasStroke)) {
         setStrokeStyle(sr, sg, sb, sa, strokeWidth, 0, 0);
-        ctx.strokeText(value, x, y);
+        ctx.strokeText(value, drawX, drawY);
       }
     }
   },
 
   set_blend_mode(mode) {
     ctx.globalCompositeOperation =
-      compositeModes[Number(mode) || 0] ?? "source-over";
+      enumOption(mode, compositeModes, "source-over");
   },
 
   set_smoothing(enabled) {
@@ -969,7 +1191,15 @@ function keyCodeFor(event) {
     return code;
   }
   if (event.code?.startsWith("Digit")) {
-    return 48 + Number(event.code.slice(5));
+    const digit = Number(event.code.slice(5));
+    if (
+      event.code.length === 6 &&
+      Number.isInteger(digit) &&
+      digit >= 0 &&
+      digit <= 9
+    ) {
+      return 48 + digit;
+    }
   }
   return KEY_CODES[event.code] ?? 0;
 }
@@ -1131,7 +1361,8 @@ function bindInput() {
   canvas.addEventListener(
     "wheel",
     event => {
-      const consumed = instance?.exports.runtime_wheel?.(event.deltaY) === 1;
+      const consumed =
+        instance?.exports.runtime_wheel?.(finiteOr(event.deltaY, 0)) === 1;
       if (consumed) {
         event.preventDefault();
       }
