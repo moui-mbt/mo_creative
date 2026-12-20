@@ -388,6 +388,25 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Root math and vector inputs are now contained so non-finite or overflowing
+  values cannot poison `Vec2`, interpolation, or easing results. `Vec2::new`
+  normalizes non-finite components to `0.0`; methods normalize raw public
+  fields the same way; `length` and `distance` use overflow-safe hypot math and
+  saturate at `1.7976931348623157e308`; non-finite scales are ignored; and
+  overflowing component additions or scales retain the previous finite
+  component. `clamp` saturates non-finite values and bounds (`NaN` to `0.0`,
+  infinities to finite double bounds) so its result is always finite; `lerp`
+  sanitizes endpoints, clamps the amount, and falls back to weighted
+  interpolation when `stop - start` overflows; `ease_out_cubic` stays finite
+  for non-finite inputs; and `smoothstep` sanitizes edges/value, handles
+  overflowing numerators, and scales the ratio when the edge span overflows,
+  so a wide finite span reaches `0.5` at its midpoint instead of overflowing
+  to `0.0`. Native and wasm-gc root tests cover the guards. Ordinary finite
+  inputs whose intermediate arithmetic does not overflow keep their previous
+  behavior; wide finite spans that previously overflowed now interpolate
+  correctly. Updated `docs/api.md`, `docs/compatibility.md`, and
+  `README.mbt.md`. No public symbol, signature, `.mbti`, showcase URL, state
+  key, or Toy ABI changed.
 - Canvas2D host-boundary inputs are now guarded in the shared browser runtime.
   `set_transform` rejects non-finite or out-of-range components and resets to
   the DPR base transform instead of retaining a stale matrix or overflowing

@@ -129,6 +129,49 @@ test "math helpers clamp, interpolate, and wrap" {
 }
 
 ///|
+test "math helpers sanitize non-finite and overflowing inputs" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max_finite = 1.7976931348623157e308
+
+  assert_eq(clamp(nan, 0.0, 3.0), 0.0)
+  assert_eq(clamp(5.0, nan, 3.0), 3.0)
+  assert_eq(clamp(5.0, 0.0, nan), 0.0)
+  assert_eq(clamp(infinity, 0.0, 3.0), 3.0)
+  assert_eq(clamp(-infinity, 0.0, 3.0), 0.0)
+  assert_eq(clamp(5.0, -infinity, 3.0), 3.0)
+  assert_eq(clamp(5.0, 0.0, infinity), 5.0)
+  assert_eq(clamp(5.0, infinity, 3.0), max_finite)
+  assert_eq(clamp(5.0, 3.0, 1.0), 3.0)
+
+  assert_eq(lerp(1.0e308, -1.0e308, 0.5), 0.0)
+  assert_eq(lerp(-1.0e308, 1.0e308, 0.25), -5.0e307)
+  assert_eq(lerp(-1.0e308, 1.0e308, 0.75), 5.0e307)
+  assert_eq(lerp(nan, 10.0, 0.5), 5.0)
+  assert_eq(lerp(0.0, infinity, 0.5), max_finite / 2.0)
+  assert_eq(lerp(infinity, -infinity, 0.5), 0.0)
+  assert_eq(lerp(0.0, 10.0, nan), 0.0)
+  assert_eq(lerp(0.0, 10.0, infinity), 10.0)
+  assert_eq(lerp(0.0, 10.0, -infinity), 0.0)
+  assert_eq(lerp(0.0, 10.0, 1.0e308), 10.0)
+  assert_eq(lerp(0.0, 10.0, -1.0e308), 0.0)
+
+  assert_eq(ease_out_cubic(nan), 0.0)
+  assert_eq(ease_out_cubic(infinity), 1.0)
+  assert_eq(ease_out_cubic(-infinity), 0.0)
+
+  assert_eq(smoothstep(nan, 1.0, 0.5), 0.5)
+  assert_eq(smoothstep(1.0, nan, 0.5), 0.0)
+  assert_eq(smoothstep(0.0, 1.0, nan), 0.0)
+  assert_eq(smoothstep(0.0, 1.0, infinity), 1.0)
+  assert_eq(smoothstep(0.0, 1.0, -infinity), 0.0)
+  assert_eq(smoothstep(-1.0e308, 1.0e308, 0.0), 0.5)
+  assert_eq(smoothstep(-1.0e308, 1.0e308, -5.0e307), 0.15625)
+  assert_eq(smoothstep(-infinity, infinity, 0.0), 0.5)
+  assert_eq(smoothstep(-1.0e308, 0.0, 1.0e308), 1.0)
+}
+
+///|
 test "vec2 supports vector arithmetic and distances" {
   let a = Vec2::new(3.0, 4.0)
   let b = Vec2::new(1.0, -1.0)
@@ -137,6 +180,45 @@ test "vec2 supports vector arithmetic and distances" {
   assert_eq(b.scale(2.0), Vec2::new(2.0, -2.0))
   assert_eq(a.length(), 5.0)
   assert_eq(Vec2::new(0.0, 0.0).distance(a), 5.0)
+}
+
+///|
+test "vec2 normalizes invalid components and saturates overflow" {
+  let infinity = 1.0e309
+  let nan = infinity - infinity
+  let max_finite = 1.7976931348623157e308
+
+  let invalid = Vec2::new(nan, infinity)
+  assert_eq(invalid, Vec2::zero())
+  assert_eq(invalid.length(), 0.0)
+  assert_eq(invalid.add(Vec2::new(3.0, 4.0)), Vec2::new(3.0, 4.0))
+  assert_eq(invalid.scale(2.0), Vec2::zero())
+
+  let raw : Vec2 = { x: nan, y: infinity, }
+  assert_eq(raw.length(), 0.0)
+  assert_eq(raw.add(Vec2::new(3.0, 4.0)), Vec2::new(3.0, 4.0))
+  assert_eq(raw.scale(2.0), Vec2::zero())
+  assert_eq(raw.distance(Vec2::new(3.0, 4.0)), 5.0)
+
+  let huge = Vec2::new(1.0e308, 2.0)
+  assert_eq(huge.add(Vec2::new(1.0e308, 3.0)), Vec2::new(1.0e308, 5.0))
+  assert_eq(huge.scale(2.0), Vec2::new(1.0e308, 4.0))
+  assert_eq(huge.scale(nan), huge)
+  assert_eq(huge.scale(infinity), huge)
+
+  let large_length = Vec2::new(1.0e308, 1.0e308).length()
+  assert_true(large_length.is_finite())
+  assert_true(large_length > 1.4e308)
+  assert_eq(Vec2::new(max_finite, max_finite).length(), max_finite)
+  assert_eq(
+    Vec2::new(-max_finite, 0.0).distance(Vec2::new(max_finite, 0.0)),
+    max_finite,
+  )
+  assert_eq(
+    Vec2::new(-1.0e308, 0.0).distance(Vec2::new(1.0e308, 0.0)),
+    max_finite,
+  )
+  assert_eq(Vec2::new(3.0, 4.0).distance(Vec2::new(3.0, 4.0)), 0.0)
 }
 
 ///|

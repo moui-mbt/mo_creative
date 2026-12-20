@@ -56,6 +56,11 @@ The root public surface is grouped as follows. The exact signatures are in
 ### Math, geometry, and camera
 
 - `Vec2`, `Aabb`, and `Circle` with overlap and distance helpers.
+  `Vec2::new` normalizes non-finite components to `0.0`, and vector methods
+  normalize raw public fields the same way. Vector arithmetic ignores
+  non-finite scales and retains the previous finite component when an addition
+  or scale overflows; `length` and `distance` use `@cmath.hypot` and saturate
+  overflowing results at `1.7976931348623157e308`.
   `Aabb::new` and `Circle::new` normalize invalid input rather than storing it:
   non-finite coordinates become `0.0`, negative or non-finite widths, heights,
   or radii become `0.0`, and a finite extent whose far edge would overflow is
@@ -66,6 +71,13 @@ The root public surface is grouped as follows. The exact signatures are in
   `@cmath.hypot` distances and treat zero-radius circles and zero-extent boxes
   as never overlapping.
 - `clamp`, `lerp`, `ease_out_cubic`, `smoothstep`, and `parallax_offset`.
+  `clamp` saturates non-finite inputs (`NaN` to `0.0`, infinities to finite
+  double bounds) and returns the normalized lower bound for reversed bounds,
+  so its result is always finite. `lerp` sanitizes endpoints, clamps the amount
+  to `[0, 1]`, and uses weighted interpolation when `stop - start` overflows,
+  so opposite-sign finite extremes stay finite. `ease_out_cubic` resolves
+  non-finite progress to `0.0` or `1.0`, and `smoothstep` sanitizes edges and
+  values and uses a scaled ratio when the edge span overflows.
   `parallax_offset` returns `0.0` for non-finite or overflowing products or
   non-positive layer widths, while finite negative scrolls keep wrapping into
   the layer.

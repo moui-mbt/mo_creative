@@ -490,7 +490,9 @@ They remain examples and do not define the kit's public API.
 The root package exposes:
 
 - `Aabb`, `Circle`, `Vec2`, `clamp`, `lerp`, `ease_out_cubic`, `smoothstep`,
-  and `parallax_offset`;
+  and `parallax_offset`, with non-finite input normalization and overflow-safe
+  `Vec2` length/distance, interpolation, and smoothstep math that keeps results
+  finite;
 - `Camera` and its deterministic decaying shake;
 - `FixedStep`, including host-stall clamping, an adaptive finite frame-cap
   ceiling (at least 1000 ms), bounded retained leftover time, and

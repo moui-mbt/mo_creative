@@ -157,6 +157,23 @@ Ordinary finite inputs, default motion tuning, Platformer Lab, function names,
 signatures, `.mbti`, showcase URLs, state keys, and the Toy ABI are unchanged;
 hosts do not need to migrate.
 
+The root math and vector hardening changes only non-finite, overflowing, or
+pathological inputs: `Vec2::new` normalizes non-finite components to `0.0`,
+methods normalize raw public fields the same way, non-finite scales are
+ignored, overflowing component additions or scales retain the previous finite
+component, and `length`/`distance` saturate overflowing hypot results at the
+finite double maximum. `clamp` saturates non-finite values and bounds (`NaN` to
+`0.0`, infinities to finite double bounds) and returns a finite normalized
+lower bound for reversed bounds; `lerp` sanitizes endpoints, clamps the amount,
+and falls back to weighted interpolation when `stop - start` overflows; and
+`smoothstep` sanitizes edges/value and uses a scaled ratio when the edge span
+overflows. `ease_out_cubic` resolves non-finite progress to `0.0` or `1.0`.
+Ordinary finite inputs whose intermediate arithmetic does not overflow keep
+their previous behavior; wide finite `smoothstep` spans and opposite-sign
+`lerp` endpoints that previously overflowed now return finite interpolation
+values. Function names, signatures, `.mbti`, showcase URLs, state keys, and
+the Toy ABI are unchanged; hosts do not need to migrate.
+
 The p5 color and transform hardening changes only invalid, overflowing, or
 pathological inputs: raw non-finite `Color` or `ColorRanges` fields normalize
 to finite stored channels and bounds across accessors, conversion, `ColorArg`,
