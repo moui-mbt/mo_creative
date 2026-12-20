@@ -388,6 +388,29 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Video Player now suspends browser video playback in background tabs and
+  unload/bfcache transitions, and resumes cleanly when visible again.
+  `visibilitychange` hidden and `pagehide` pause an actively playing `<video>`,
+  cancel the `requestVideoFrameCallback` chain, stop decoded-frame uploads and
+  shared `runtime_tick`, preserve a user pause, and dispose any active WebM
+  recorder on `pagehide`; visible transitions and persisted `pageshow` resume
+  only playback that was active before suspension, re-register frame callbacks,
+  and keep the source and seek position instead of reloading media. Lifecycle
+  transitions are serialized through a promise queue so rapid hide/show events
+  cannot leave stale callbacks or unintended play, and `video.play()`
+  `AbortError` interruptions are caught without showing the autoplay gate or
+  becoming page errors. Playback status now distinguishes `正在播放`,
+  `已暂停 paused`, and `已挂起（页面隐藏 hidden）`, fixing stale playing text
+  after an ordinary pause. Diagnostics add `lifecycleHidden`, `lifecyclePaused`,
+  and `resumeAfterLifecycle` to `window.__videoPlayerState`. Browser smoke
+  covers hidden suspension with frozen frame count/perf samples/runtime ticks,
+  visible resume without reload, preserved user pause, persisted
+  `pagehide`/`pageshow` parity, non-persisted `pagehide` suspension, and zero
+  page errors. Updated `docs/video.md`, `docs/compatibility.md`,
+  `docs/performance.md`, `examples/video_player/README.md`, and `README.mbt.md`,
+  including correcting the example README's stale `toy_frame_*` /
+  `toy_set_media_time` names to the `runtime_*` ABI. No public MoonBit symbol,
+  signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Audio Reactive Visualizer now stops background Web Audio when the page is
   hidden or unloaded, and resumes cleanly when visible again.
   `visibilitychange` hidden and `pagehide` clear the 220 ms synth pattern

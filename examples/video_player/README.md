@@ -37,6 +37,15 @@ canvas。加载或解码失败时，页面按 `MediaError` 给出 codec、文件
 在 `prefers-reduced-motion: reduce` 下默认暂停并保留第一帧静态画面，用户可
 显式播放。
 
+页面隐藏（`visibilitychange` hidden）或触发 `pagehide` 时，若视频正在播放，
+Toy 会记录恢复意图并暂停 `<video>`，取消 `requestVideoFrameCallback` 链，
+停止帧上传与共享 `runtime_tick`；用户主动暂停的视频保持暂停且不会在可见后
+自动恢复。`pagehide` 还会 dispose 正在使用的 WebM 录制器并中止未完成录制。
+`visibilitychange` 回到可见或持久化的 `pageshow` 只恢复此前正在播放的视频，
+重新注册帧回调，不重新加载媒体或重置进度；用户暂停的视频保持暂停。状态行
+区分 `正在播放`、`已暂停 paused` 与 `已挂起（页面隐藏 hidden）`，快速隐藏/显示
+切换通过 promise 队列串行处理。
+
 PNG/WebM 导出复用
 [`examples/creative_canvas/export-tools.js`](../creative_canvas/export-tools.js)。
 若浏览器缺少 `MediaRecorder`、`captureStream` 或支持的 WebM MIME 类型，
@@ -49,10 +58,11 @@ PNG/WebM 导出复用
 - 优先使用 `requestVideoFrameCallback`，不支持时退化为节流到约 30 fps 的
   `requestAnimationFrame`；
 - 视频帧先绘制到 320×180 的 offscreen Canvas2D，再读取 RGBA8；
-- 浏览器通过 `toy_frame_begin` / `toy_frame_chunk` / `toy_frame_end` 上传，
-  每 chunk 携带 32 字节（8 个小端 word），由 RGBA buffer 的 `Uint32Array`
+- 浏览器通过 `runtime_frame_begin` / `runtime_frame_chunk` /
+  `runtime_frame_end` 上传，每 chunk 携带 32 字节（8 个小端 word），由
+  RGBA buffer 的 `Uint32Array`
   视图直接读取而非逐字节打包，不足 8 word 的尾帧补零；
-- `toy_set_media_time` 传入浏览器媒体时钟；MoonBit 侧 `VideoPlayer` 保存
+- `runtime_set_media_time` 传入浏览器媒体时钟；MoonBit 侧 `VideoPlayer` 保存
   最新 `p5.Image`、frame count、媒体时间与 FNV-1a digest；
 - 失败时保留旧帧并返回错误码，不崩溃。
 
@@ -95,7 +105,13 @@ loop 与导出控件，并把首帧和播放期间的 capture/upload/commit 平�
 25 ms 预算；它还通过相同的 32 位 word 上传序列发送 31×2 合成帧，检查尾部
 padding 与 Canvas 像素保持 `(17, 34, 51, 255)`，并通过
 `runtime_set_media_time` 直接验证 `Infinity`、`-Infinity`、`NaN` 归一化为
-`0`、负值 clamp 为 `0`、有限值保留。perf/a11y 动态覆盖全部 14 个入口。
+`0`、负值 clamp 为 `0`、有限值保留。smoke 还验证隐藏页面暂停正在播放的视频、
+冻结 `frameCount`/`__videoPlayerPerfStats.samples`/runtime ticks，重新可见时
+恢复并推进计数且不重新加载源；验证手动暂停显示 `已暂停 paused` 并在隐藏/可见
+切换后保持暂停；验证持久化 `pagehide`/`pageshow` 的挂起与恢复、非持久化
+`pagehide` 的挂起与冻结，以及生命周期诊断
+`lifecycleHidden`/`lifecyclePaused`/`resumeAfterLifecycle` 与零页面错误。
+perf/a11y 动态覆盖全部 14 个入口。
 
 ## 限制
 

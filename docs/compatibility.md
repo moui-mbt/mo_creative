@@ -80,6 +80,18 @@ not part of the published `0.1.4` snapshot:
   Lifecycle diagnostics (`lifecycleHidden`, `patternTimerActive`,
   `patternStep`) are example-local host state; the audio Toy ABI, showcase URL,
   lifecycle state key, and MoonBit package surface are unchanged.
+- Video Player's browser Toy suspends playback on `visibilitychange` hidden and
+  `pagehide`: it pauses an actively playing `<video>`, cancels the
+  `requestVideoFrameCallback` chain, stops decoded-frame uploads and shared
+  runtime ticks, preserves a user-initiated pause, and disposes an active WebM
+  recorder on `pagehide`. Visible and persisted `pageshow` transitions resume
+  playback only when it was active before suspension, re-register frame
+  callbacks, and retry `video.play()` without reloading the source or resetting
+  the seek position. Status text distinguishes `正在播放`, `已暂停 paused`, and
+  `已挂起（页面隐藏 hidden）`. Lifecycle diagnostics (`lifecycleHidden`,
+  `lifecyclePaused`, `resumeAfterLifecycle`) are example-local host state; the
+  video Toy ABI, showcase URL, lifecycle state key, and MoonBit package surface
+  are unchanged.
 
 The shared browser-host asset contract adds `asset-loader.js`, the Node-side
 `asset-contract.mjs`, per-kind byte budgets, stable host error codes, and

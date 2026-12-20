@@ -2550,6 +2550,69 @@ async function inspectCanvasHostBoundary(page, label) {
 }
 
 async function inspectVideoPlayer(page, label) {
+  const pageErrors = [];
+  const onPageError = error => pageErrors.push(error.message);
+  page.on("pageerror", onPageError);
+  const readVideoLifecycle = () =>
+    page.evaluate(() => {
+      const video = document.querySelector("#video-source");
+      const playToggle = document.querySelector("#play-toggle");
+      const status = document.querySelector("#video-status");
+      const gate = document.querySelector("#autoplay-gate");
+      return {
+        state: window.__videoPlayerState ?? null,
+        paused: video?.paused ?? true,
+        readyState: video?.readyState ?? 0,
+        currentTime: video?.currentTime ?? 0,
+        src: video?.currentSrc ?? video?.src ?? "",
+        frameCount: window.__videoPlayerFrameCount ?? 0,
+        perf: window.__videoPlayerPerfStats
+          ? { ...window.__videoPlayerPerfStats }
+          : null,
+        ticks: window.__moCreativeRuntimeTickCount ?? 0,
+        playText: playToggle?.textContent?.trim() ?? "",
+        playPressed: playToggle?.getAttribute("aria-pressed") ?? "",
+        status: status?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+        gateHidden: Boolean(gate?.hidden),
+      };
+    });
+  const mockVideoVisibility = hidden =>
+    page.evaluate(hiddenValue => {
+      window.__videoLifecycleVisibilityDescriptors ??= {
+        hidden: Object.getOwnPropertyDescriptor(document, "hidden"),
+        visibilityState: Object.getOwnPropertyDescriptor(
+          document,
+          "visibilityState",
+        ),
+      };
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => hiddenValue,
+      });
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (hiddenValue ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  const restoreVisibility = () =>
+    page.evaluate(() => {
+      const descriptors = window.__videoLifecycleVisibilityDescriptors;
+      for (const key of ["hidden", "visibilityState"]) {
+        const descriptor = descriptors?.[key];
+        if (descriptor) {
+          Object.defineProperty(document, key, descriptor);
+        } else {
+          delete document[key];
+        }
+      }
+      delete window.__videoLifecycleVisibilityDescriptors;
+      document.dispatchEvent(new Event("visibilitychange"));
+      return {
+        hidden: document.hidden,
+        visibilityState: document.visibilityState,
+      };
+    });
   const ui = await page.evaluate(() => {
     const video = document.querySelector("#video-source");
     const sourceLabel = document.querySelector("#video-source-label");
@@ -2839,12 +2902,544 @@ async function inspectVideoPlayer(page, label) {
         JSON.stringify(wordUpload),
     );
   }
+
+  await page.locator("#play-toggle").click();
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      const status = document.querySelector("#video-status");
+      return (
+        video?.paused === false &&
+        state?.lifecycleHidden === false &&
+        state?.lifecyclePaused === false &&
+        state?.resumeAfterLifecycle === false &&
+        document.querySelector("#autoplay-gate")?.hidden === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "true" &&
+        (status?.textContent ?? "").includes("正在播放")
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const playingStart = await readVideoLifecycle();
+  await page.waitForFunction(
+    counts => {
+      return (
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks
+      );
+    },
+    { frameCount: playingStart.frameCount, ticks: playingStart.ticks },
+    { timeout: 8_000 },
+  );
+  const playingUi = await readVideoLifecycle();
+  if (
+    playingUi.paused !== false ||
+    playingUi.state?.lifecycleHidden !== false ||
+    playingUi.state?.lifecyclePaused !== false ||
+    playingUi.state?.resumeAfterLifecycle !== false ||
+    playingUi.playPressed !== "true" ||
+    !playingUi.status.includes("正在播放") ||
+    playingUi.frameCount <= playingStart.frameCount ||
+    playingUi.ticks <= playingStart.ticks
+  ) {
+    fail(
+      `${label}: video lifecycle did not start playback cleanly: ` +
+        JSON.stringify({ playingStart, playingUi }),
+    );
+  }
+
+  await mockVideoVisibility(true);
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      return (
+        video?.paused === true &&
+        state?.lifecycleHidden === true &&
+        state?.lifecyclePaused === true &&
+        state?.resumeAfterLifecycle === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "false"
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const hiddenUi = await readVideoLifecycle();
+  if (
+    hiddenUi.paused !== true ||
+    hiddenUi.state?.lifecycleHidden !== true ||
+    hiddenUi.state?.lifecyclePaused !== true ||
+    hiddenUi.state?.resumeAfterLifecycle !== true ||
+    hiddenUi.playPressed !== "false" ||
+    !hiddenUi.status.includes("已挂起") ||
+    !hiddenUi.status.includes("hidden") ||
+    hiddenUi.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: hiding the page did not suspend video playback: ` +
+        JSON.stringify(hiddenUi),
+    );
+  }
+  const hiddenCounts = {
+    frameCount: hiddenUi.frameCount,
+    samples: hiddenUi.perf?.samples ?? 0,
+    ticks: hiddenUi.ticks,
+  };
+  await page.waitForTimeout(260);
+  const hiddenAfterWait = await readVideoLifecycle();
+  if (
+    hiddenAfterWait.paused !== true ||
+    hiddenAfterWait.state?.lifecycleHidden !== true ||
+    hiddenAfterWait.frameCount !== hiddenCounts.frameCount ||
+    (hiddenAfterWait.perf?.samples ?? 0) !== hiddenCounts.samples ||
+    hiddenAfterWait.ticks !== hiddenCounts.ticks ||
+    hiddenAfterWait.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: hidden video lifecycle kept uploading frames or ticking: ` +
+        JSON.stringify({ hiddenCounts, hiddenAfterWait }),
+    );
+  }
+
+  await mockVideoVisibility(false);
+  const hiddenBaseline = {
+    frameCount: hiddenAfterWait.frameCount,
+    samples: hiddenAfterWait.perf?.samples ?? 0,
+    ticks: hiddenAfterWait.ticks,
+  };
+  await page.waitForFunction(
+    counts => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      const status = document.querySelector("#video-status");
+      return (
+        video?.paused === false &&
+        state?.lifecycleHidden === false &&
+        state?.lifecyclePaused === false &&
+        state?.resumeAfterLifecycle === false &&
+        document.querySelector("#autoplay-gate")?.hidden === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "true" &&
+        (status?.textContent ?? "").includes("正在播放") &&
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__videoPlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks
+      );
+    },
+    hiddenBaseline,
+    { timeout: 8_000 },
+  );
+  const resumedUi = await readVideoLifecycle();
+  if (
+    resumedUi.paused !== false ||
+    resumedUi.state?.lifecycleHidden !== false ||
+    resumedUi.state?.lifecyclePaused !== false ||
+    resumedUi.state?.resumeAfterLifecycle !== false ||
+    resumedUi.playPressed !== "true" ||
+    resumedUi.gateHidden !== true ||
+    resumedUi.readyState < 2 ||
+    resumedUi.src !== ui.src ||
+    resumedUi.frameCount <= hiddenBaseline.frameCount ||
+    (resumedUi.perf?.samples ?? 0) <= hiddenBaseline.samples ||
+    resumedUi.ticks <= hiddenBaseline.ticks ||
+    !resumedUi.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: showing the page again did not resume video playback: ` +
+        JSON.stringify({ hiddenBaseline, resumedUi }),
+    );
+  }
+
+  await page.locator("#play-toggle").click();
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const status = document.querySelector("#video-status");
+      return (
+        video?.paused === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "false" &&
+        (status?.textContent ?? "").includes("已暂停")
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const pausedUi = await readVideoLifecycle();
+  if (
+    pausedUi.paused !== true ||
+    pausedUi.state?.lifecycleHidden !== false ||
+    pausedUi.state?.lifecyclePaused !== false ||
+    pausedUi.state?.resumeAfterLifecycle !== false ||
+    pausedUi.playPressed !== "false" ||
+    !pausedUi.status.includes("已暂停") ||
+    !pausedUi.status.includes("paused") ||
+    pausedUi.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: ordinary pause left stale playback status: ` +
+        JSON.stringify(pausedUi),
+    );
+  }
+
+  await mockVideoVisibility(true);
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      return (
+        video?.paused === true &&
+        state?.lifecycleHidden === true &&
+        state?.lifecyclePaused === false &&
+        state?.resumeAfterLifecycle === false
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const pausedHidden = await readVideoLifecycle();
+  await page.waitForTimeout(260);
+  const pausedHiddenAfterWait = await readVideoLifecycle();
+  if (
+    pausedHidden.paused !== true ||
+    pausedHidden.state?.lifecycleHidden !== true ||
+    pausedHidden.state?.lifecyclePaused !== false ||
+    pausedHidden.state?.resumeAfterLifecycle !== false ||
+    pausedHiddenAfterWait.paused !== true ||
+    pausedHiddenAfterWait.frameCount !== pausedHidden.frameCount ||
+    (pausedHiddenAfterWait.perf?.samples ?? 0) !==
+      (pausedHidden.perf?.samples ?? 0) ||
+    pausedHiddenAfterWait.ticks !== pausedHidden.ticks ||
+    !pausedHiddenAfterWait.status.includes("已暂停") ||
+    pausedHiddenAfterWait.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: user-paused video did not stay paused while hidden: ` +
+        JSON.stringify({ pausedUi, pausedHidden, pausedHiddenAfterWait }),
+    );
+  }
+
+  await mockVideoVisibility(false);
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      const status = document.querySelector("#video-status");
+      return (
+        video?.paused === true &&
+        state?.lifecycleHidden === false &&
+        state?.lifecyclePaused === false &&
+        state?.resumeAfterLifecycle === false &&
+        (status?.textContent ?? "").includes("已暂停")
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const pausedVisible = await readVideoLifecycle();
+  await page.waitForTimeout(200);
+  const pausedVisibleAfterWait = await readVideoLifecycle();
+  if (
+    pausedVisible.state?.lifecycleHidden !== false ||
+    pausedVisible.state?.lifecyclePaused !== false ||
+    pausedVisible.state?.resumeAfterLifecycle !== false ||
+    pausedVisible.paused !== true ||
+    pausedVisible.playPressed !== "false" ||
+    pausedVisibleAfterWait.paused !== true ||
+    pausedVisibleAfterWait.frameCount !== pausedVisible.frameCount ||
+    (pausedVisibleAfterWait.perf?.samples ?? 0) !==
+      (pausedVisible.perf?.samples ?? 0) ||
+    pausedVisibleAfterWait.ticks !== pausedVisible.ticks ||
+    pausedVisibleAfterWait.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: user-paused video resumed on visibility return: ` +
+        JSON.stringify({ pausedVisible, pausedVisibleAfterWait }),
+    );
+  }
+
+  const restoredVisibility = await restoreVisibility();
+  if (
+    restoredVisibility.hidden !== false ||
+    restoredVisibility.visibilityState !== "visible"
+  ) {
+    fail(
+      `${label}: visibility mock did not restore document state: ` +
+        JSON.stringify(restoredVisibility),
+    );
+  }
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      return (
+        video?.paused === true &&
+        state?.lifecycleHidden === false &&
+        state?.lifecyclePaused === false &&
+        state?.resumeAfterLifecycle === false
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+
+  await page.locator("#play-toggle").click();
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      const status = document.querySelector("#video-status");
+      return (
+        video?.paused === false &&
+        state?.lifecycleHidden === false &&
+        state?.lifecyclePaused === false &&
+        state?.resumeAfterLifecycle === false &&
+        document.querySelector("#autoplay-gate")?.hidden === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "true" &&
+        (status?.textContent ?? "").includes("正在播放")
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const persistedStart = await readVideoLifecycle();
+  await page.waitForFunction(
+    counts => {
+      return (
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks
+      );
+    },
+    { frameCount: persistedStart.frameCount, ticks: persistedStart.ticks },
+    { timeout: 8_000 },
+  );
+  const persistedPlaying = await readVideoLifecycle();
+  if (
+    persistedPlaying.paused !== false ||
+    persistedPlaying.frameCount <= persistedStart.frameCount ||
+    persistedPlaying.ticks <= persistedStart.ticks
+  ) {
+    fail(
+      `${label}: video did not resume before persisted pagehide probe: ` +
+        JSON.stringify({ persistedStart, persistedPlaying }),
+    );
+  }
+
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    );
+  });
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      return (
+        video?.paused === true &&
+        state?.lifecycleHidden === true &&
+        state?.lifecyclePaused === true &&
+        state?.resumeAfterLifecycle === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "false"
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const persistedHidden = await readVideoLifecycle();
+  if (
+    persistedHidden.paused !== true ||
+    persistedHidden.state?.lifecycleHidden !== true ||
+    persistedHidden.state?.lifecyclePaused !== true ||
+    persistedHidden.state?.resumeAfterLifecycle !== true ||
+    persistedHidden.playPressed !== "false" ||
+    !persistedHidden.status.includes("已挂起") ||
+    !persistedHidden.status.includes("hidden") ||
+    persistedHidden.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: persisted pagehide did not suspend video playback: ` +
+        JSON.stringify(persistedHidden),
+    );
+  }
+  await page.waitForTimeout(260);
+  const persistedHiddenAfterWait = await readVideoLifecycle();
+  if (
+    persistedHiddenAfterWait.paused !== true ||
+    persistedHiddenAfterWait.state?.lifecycleHidden !== true ||
+    persistedHiddenAfterWait.frameCount !== persistedHidden.frameCount ||
+    (persistedHiddenAfterWait.perf?.samples ?? 0) !==
+      (persistedHidden.perf?.samples ?? 0) ||
+    persistedHiddenAfterWait.ticks !== persistedHidden.ticks ||
+    persistedHiddenAfterWait.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: persisted pagehide kept uploading video frames or ticking: ` +
+        JSON.stringify({ persistedHidden, persistedHiddenAfterWait }),
+    );
+  }
+
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  const persistedBaseline = {
+    frameCount: persistedHiddenAfterWait.frameCount,
+    samples: persistedHiddenAfterWait.perf?.samples ?? 0,
+    ticks: persistedHiddenAfterWait.ticks,
+  };
+  await page.waitForFunction(
+    counts => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      const status = document.querySelector("#video-status");
+      return (
+        video?.paused === false &&
+        state?.lifecycleHidden === false &&
+        state?.lifecyclePaused === false &&
+        state?.resumeAfterLifecycle === false &&
+        document.querySelector("#autoplay-gate")?.hidden === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "true" &&
+        (status?.textContent ?? "").includes("正在播放") &&
+        (window.__videoPlayerFrameCount ?? 0) > counts.frameCount &&
+        (window.__videoPlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks
+      );
+    },
+    persistedBaseline,
+    { timeout: 8_000 },
+  );
+  const persistedVisible = await readVideoLifecycle();
+  if (
+    persistedVisible.paused !== false ||
+    persistedVisible.state?.lifecycleHidden !== false ||
+    persistedVisible.state?.lifecyclePaused !== false ||
+    persistedVisible.state?.resumeAfterLifecycle !== false ||
+    persistedVisible.playPressed !== "true" ||
+    persistedVisible.gateHidden !== true ||
+    persistedVisible.readyState < 2 ||
+    persistedVisible.src !== ui.src ||
+    persistedVisible.frameCount <= persistedBaseline.frameCount ||
+    (persistedVisible.perf?.samples ?? 0) <= persistedBaseline.samples ||
+    persistedVisible.ticks <= persistedBaseline.ticks ||
+    !persistedVisible.status.includes("正在播放") ||
+    persistedVisible.status.includes("已挂起")
+  ) {
+    fail(
+      `${label}: persisted pageshow did not resume video playback: ` +
+        JSON.stringify({ persistedBaseline, persistedVisible }),
+    );
+  }
+
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: false }),
+    );
+  });
+  await page.waitForFunction(
+    () => {
+      const video = document.querySelector("#video-source");
+      const state = window.__videoPlayerState;
+      return (
+        video?.paused === true &&
+        state?.lifecycleHidden === true &&
+        state?.lifecyclePaused === true &&
+        state?.resumeAfterLifecycle === true &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "false"
+      );
+    },
+    null,
+    { timeout: 8_000 },
+  );
+  const finalHidden = await readVideoLifecycle();
+  const finalCounts = {
+    frameCount: finalHidden.frameCount,
+    samples: finalHidden.perf?.samples ?? 0,
+    ticks: finalHidden.ticks,
+  };
+  await page.waitForTimeout(260);
+  const finalHiddenAfterWait = await readVideoLifecycle();
+  if (
+    finalHidden.paused !== true ||
+    finalHidden.state?.lifecycleHidden !== true ||
+    finalHidden.state?.lifecyclePaused !== true ||
+    finalHidden.state?.resumeAfterLifecycle !== true ||
+    finalHiddenAfterWait.paused !== true ||
+    finalHiddenAfterWait.frameCount !== finalCounts.frameCount ||
+    (finalHiddenAfterWait.perf?.samples ?? 0) !== finalCounts.samples ||
+    finalHiddenAfterWait.ticks !== finalCounts.ticks ||
+    !finalHiddenAfterWait.status.includes("已挂起") ||
+    !finalHiddenAfterWait.status.includes("hidden") ||
+    finalHiddenAfterWait.status.includes("正在播放")
+  ) {
+    fail(
+      `${label}: unloading pagehide did not suspend video and freeze ticks: ` +
+        JSON.stringify({ finalCounts, finalHiddenAfterWait }),
+    );
+  }
+  if (pageErrors.length > 0) {
+    fail(`${label}: video player lifecycle page error: ${pageErrors.join("; ")}`);
+  }
+  page.off("pageerror", onPageError);
+
   return {
     ...ui,
     currentTimeAfterPlay: afterPlay.currentTime,
     seekTarget,
     mediaClockGuard,
     wordUpload,
+    lifecycle: {
+      playing: {
+        frameCount: playingUi.frameCount,
+        ticks: playingUi.ticks,
+      },
+      hidden: {
+        frameCount: hiddenUi.frameCount,
+        samples: hiddenCounts.samples,
+        ticks: hiddenCounts.ticks,
+        status: hiddenUi.status,
+      },
+      resumed: {
+        frameCount: resumedUi.frameCount,
+        samples: resumedUi.perf?.samples ?? 0,
+        ticks: resumedUi.ticks,
+        currentTime: resumedUi.currentTime,
+        readyState: resumedUi.readyState,
+      },
+      paused: {
+        frameCount: pausedHiddenAfterWait.frameCount,
+        samples: pausedHiddenAfterWait.perf?.samples ?? 0,
+        ticks: pausedHiddenAfterWait.ticks,
+        status: pausedHiddenAfterWait.status,
+      },
+      persistedHidden: {
+        frameCount: persistedHiddenAfterWait.frameCount,
+        samples: persistedHiddenAfterWait.perf?.samples ?? 0,
+        ticks: persistedHiddenAfterWait.ticks,
+        status: persistedHiddenAfterWait.status,
+      },
+      persistedResumed: {
+        frameCount: persistedVisible.frameCount,
+        samples: persistedVisible.perf?.samples ?? 0,
+        ticks: persistedVisible.ticks,
+        currentTime: persistedVisible.currentTime,
+        readyState: persistedVisible.readyState,
+      },
+      finalHidden: {
+        frameCount: finalHiddenAfterWait.frameCount,
+        samples: finalHiddenAfterWait.perf?.samples ?? 0,
+        ticks: finalHiddenAfterWait.ticks,
+        status: finalHiddenAfterWait.status,
+      },
+    },
   };
 }
 
