@@ -160,6 +160,7 @@ pub fn frame_end() -> Unit {
     }
   }
   bridge.last_frame_ok = true
+  sketch.request_redraw(frames=1)
 }
 
 ///|
@@ -191,7 +192,7 @@ pub fn set_filter(kind : Int32, strength : Double) -> Int32 {
     }
   }
   bridge.last_filter_ok = true
-  draw_frame(0.0)
+  request_draw()
   return 1
 }
 
@@ -205,7 +206,7 @@ pub fn reset_filter() -> Int32 {
     }
   }
   bridge.last_filter_ok = true
-  draw_frame(0.0)
+  request_draw()
   return 1
 }
 
@@ -261,15 +262,27 @@ pub fn has_image() -> Int32 {
 
 ///|
 fn draw_frame(now_ms : Double) -> Unit {
-  surface.begin_frame()
   ignore(sketch.frame(now_ms))
+}
+
+///|
+fn draw_scene(s : @p5.Sketch) -> Unit {
+  surface.begin_frame()
+  player.draw(s)
   surface.end_frame()
+}
+
+///|
+fn request_draw() -> Unit {
+  sketch.request_redraw(frames=1)
+  draw_frame(0.0)
 }
 
 ///|
 #export_name("_start")
 pub fn start() -> Unit {
-  sketch.draw(fn(s) { player.draw(s) })
+  sketch.no_loop()
+  sketch.draw(draw_scene)
   draw_frame(0.0)
 }
 

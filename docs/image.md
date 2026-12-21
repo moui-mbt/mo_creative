@@ -152,6 +152,11 @@ four written pixels. The additive report fields are
 `littleEndianWordView`, `fullChunkDataViewCalls`, `fullChunkPixelsMatch`, and
 `partialFallbackDataViewCalls`.
 
+The existing 700 ms settled image-cache gate now requires uploads and cache
+hits not to grow during idle while enforcing entry/byte and free-list bounds;
+initial `uploads < 1` and `hits < 1` still fail, and the later filter-strength
+cycle still proves new digests upload and evict entries.
+
 A fresh-page Image Playground probe installed before load spies on
 `DataView.prototype.setInt32` while the real Toy → `runtime_frame_chunk` →
 MoonBit → shared host upload runs, and records `imageWordViewUpload`: host,
@@ -162,6 +167,23 @@ chunks, 0 DataView writes for the initial upload plus its host-side draw, and
 big-endian fallback hosts must report `mode` `"pack-word"` with positive
 DataView calls. The spy is restored before the fresh page closes, and page
 errors fail the probe.
+
+The fresh-page `idleRedraw` probe installs a pre-load spy on
+`CanvasRenderingContext2D.prototype.drawImage` that counts only calls targeting
+the `#game` canvas and restores the original property descriptor in a `finally`
+(a restore failure fails the probe). After
+`window.__imagePlaygroundState.ready === true` and the initial committed upload,
+it waits 200 ms for the pending initial draw to settle, snapshots cache
+uploads/hits, drawImage calls, canvas hash, and cache bounds, then waits 400 ms
+and requires uploads, hits, drawImage calls, and canvas pixels to stay
+identical. Selecting filter `"2"` must perform exactly one synchronous host
+redraw, grow uploads by one digest (a cache miss, so hits stay flat), keep hits
+non-decreasing, change the canvas hash, and then settle for another 400 ms.
+Clicking `#reset-filter` must reuse the cached initial Grayscale digest (hits
+grow by one), keep uploads flat, perform exactly one synchronous draw, restore
+the initial canvas hash, and then settle for a third 400 ms window. Cache
+entry/byte and free-list bounds are enforced in every phase, page errors fail
+the probe, and the spy is restored before the fresh page closes.
 
 ## MoonBit `Image` API
 
@@ -277,6 +299,28 @@ drawn through one transient staging entry instead of being retained in the
 persistent digest cache. Recycled staging entries are zero-filled before a new
 handle starts, so partial chunk writes keep blank-buffer semantics.
 
+Image Playground renders on demand rather than looping its sketch. In
+`examples/image_playground/toy_wasm/main.mbt`, `_start` calls
+`sketch.no_loop()` and installs `draw_scene` with `sketch.draw(draw_scene)`;
+`draw_scene` brackets `surface.begin_frame()`, `player.draw(s)`, and
+`surface.end_frame()`, while the exported `runtime_tick(now_ms)` only calls
+`ignore(sketch.frame(now_ms))`. The initial `draw_frame(0.0)` draws the first
+frame. A successful `runtime_frame_end` marks one pending redraw with
+`sketch.request_redraw(frames=1)`, so the Toy's subsequent
+`runtime_tick(performance.now())` draws the uploaded image once; invalid frames
+do not request a redraw. A private `request_draw()` calls
+`sketch.request_redraw(frames=1)` followed by synchronous `draw_frame(0.0)`, and
+successful `runtime_set_filter` and `runtime_reset_filter` use it, so filter,
+strength, and reset updates render during the interaction even while the shared
+rAF loop is idle, paused, or reduced. Once settled, shared rAF ticks continue to
+call `runtime_tick` cheaply, but `sketch.frame` does not enter `draw_scene` or
+call `player.draw`; no host image-cache lookup or settled-image draw occurs.
+Upload, filter/strength, and reset are the only wake points. `player.draw`
+output, background color, filter semantics, PNG snapshot contents,
+`window.__imagePlaygroundState` fields, the additive
+`window.__imagePlaygroundUpload` diagnostics, and the shared
+visibility/reduced-motion lifecycle are preserved.
+
 The page exposes a filter `<select>`, a strength/parameter range, a reset
 button, and a PNG export button. All are native keyboard-focusable controls
 with accessible names. The filter mapping is:
@@ -300,14 +344,18 @@ PNG export uses `downloadCanvasPng` from
 `toBlob(..., "image/png")` with a `toDataURL` fallback. Export stays on the
 browser host; MoonBit has no PNG encoder.
 
-Under `prefers-reduced-motion: reduce`, the page starts paused and only redraws
-on explicit filter/reset changes. A visible play/pause control can resume the
-normal rAF loop; the loading spinner animation is disabled. The page also
-follows live preference changes: `window.__imagePlaygroundState.reducedMotion`
-updates on every `change` event, reduce pauses a running loop, clearing
-auto-resumes only a preference-caused pause, and explicit pause/play choices
-survive preference changes. A page that starts under reduce stays paused after
-the preference clears until resumed from the visible control.
+Under `prefers-reduced-motion: reduce`, the page starts paused: the initial
+upload draw completes through the Toy's synchronous
+`runtime_tick(performance.now())`, explicit filter/strength/reset changes render
+synchronously through `request_draw()`, and the shared rAF loop stays paused
+until resumed. A visible play/pause control can resume the normal rAF loop; the
+loading spinner animation is disabled. The page also follows live preference
+changes:
+`window.__imagePlaygroundState.reducedMotion` updates on every `change` event,
+reduce pauses a running loop, clearing auto-resumes only a preference-caused
+pause, and explicit pause/play choices survive preference changes. A page that
+starts under reduce stays paused after the preference clears until resumed from
+the visible control.
 
 ## Sample asset
 

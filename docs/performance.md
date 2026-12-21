@@ -856,6 +856,212 @@ the deterministic pixel/path checks: full-chunk word-view parity, 0 DataView
 writes on a little-endian host, 8 on big-endian fallback, 4 for a partial tail,
 the unchanged partial-tail/big-endian semantics, and zero page errors.
 
+### 2026-12-22 image playground on-demand redraw
+
+Image Playground's Toy now uses `sketch.no_loop()`, moves the surface frame
+brackets into a `draw_scene` callback, and wakes rendering only on upload
+completion, filter/strength changes, or reset. A private `request_draw()` calls
+`sketch.request_redraw(frames=1)` followed by synchronous `draw_frame(0.0)`, so
+`runtime_set_filter` and `runtime_reset_filter` update pixels immediately even
+when shared motion is paused or reduced. A successful `runtime_frame_end` marks
+one pending redraw for the Toy's synchronous `runtime_tick(performance.now())`;
+invalid frames do not wake a redraw. Shared `runtime_tick` continues to run each
+rAF, but when no redraw is pending and the sketch is no longer looping,
+`sketch.frame` does not enter `draw_scene`, so `player.draw` and the host image
+cache lookup do not run.
+
+The controlled measurement compared PR #113 merge
+`896ab412e79d613e2befa08b1f280643da4cb440` (baseline built in a temporary
+worktree) with the modified build in headless Chromium against local static
+servers, outside the repository. The host was Linux 6.8.0-147-generic x64 on an
+Intel Xeon Gold 5218 at 2.30 GHz (32 CPUs), Node v26.13.0, Playwright 1.66.0,
+and Headless Chromium 160.0.8195.19 at 1280×720, device scale factor 1, with
+`prefers-reduced-motion: no-preference` and a 960×540 canvas. Three alternating
+rounds (baseline → modified, modified → baseline, baseline → modified) ran five
+warm-ups plus nine measured samples per case/build, for 27 measured samples per
+build and case (108 measured samples, 168 validated including warm-ups). The
+temporary baseline worktree, copied baseline site, and Node harness were removed
+after measurement.
+
+Case A opened Image Playground, waited for ready plus the initial committed
+upload and draw, waited 200 ms to settle, then measured a 2,000 ms idle window.
+It read `CanvasRenderingContext2D.prototype.drawImage` calls targeting `#game`,
+host image cache hit/upload deltas, shared runtime tick deltas, and canvas hash
+before and after. Case B started from a settled ready page, dispatched filter
+`"2"` or clicked `#reset-filter`, timed the synchronous in-page turn from
+dispatch start to handler return, then waited until deterministic result pixels
+were present (filter uploads 2 and a changed digest; reset canvas digest equal to
+the initial Grayscale digest after a cached-digest hit). `responseMs` runs from
+dispatch start through result pixels. Baseline performs the result draw on the
+next shared rAF; the modified build performs it inside the synchronous turn.
+
+| Case | Baseline median (sample range) | Modified median (sample range) | Delta | Change | Reliable across rounds |
+| --- | ---: | ---: | ---: | ---: | --- |
+| A idle: `drawImage` calls over 2,000 ms | 121 (121–122) | 0 (0–0) | -121 | -100% | yes |
+| A idle: host image cache hits | 121 (121–122) | 0 (0–0) | -121 | -100% | yes |
+| A idle: shared runtime ticks | 121 (121–122) | 121 (120–121) | 0 | 0% | no tick reduction claimed |
+| A idle: cache uploads | 0 (0–0) | 0 (0–0) | 0 | 0% | unchanged |
+| B filter `"2"`: synchronous turn | 4.8 ms (4.4–6.5) | 11.5 ms (10.8–13.9) | +6.7 ms | +139.6% | no turn reduction claimed |
+| B filter `"2"`: post-turn result wait | 28.3 ms (25.9–32.8) | 0 ms (0–0) | -28.3 ms | -100% | yes |
+| B filter `"2"`: dispatch→result response | 33.1 ms (30.3–39.3) | 11.5 ms (10.8–13.9) | -21.6 ms | -65.3% | yes |
+| B reset: synchronous turn | 6.3 ms (6.0–7.1) | 6.6 ms (6.1–9.4) | +0.3 ms | +4.8% | no turn reduction claimed |
+| B reset: post-turn result wait | 21.7 ms (20.3–24.9) | 0 ms (0–0) | -21.7 ms | -100% | yes |
+| B reset: dispatch→result response | 27.9 ms (26.3–31.7) | 6.6 ms (6.1–9.4) | -21.3 ms | -76.3% | yes |
+
+The synchronous-turn columns are descriptive, not work-reduction claims:
+baseline's turn updates selection and publishes DOM state while clearing the
+canvas, and defers the expensive filtered draw to the next shared rAF; the
+modified build moves filter rebuild/selection, cache lookup (miss for filter `"2"`,
+hit for reset), and `draw_scene` into the synchronous turn. The filter turn is
+therefore higher, while reset's synchronous turn is roughly similar because it
+reuses the cached Grayscale digest. End-to-end response is faster in all three
+alternating rounds. Shared ticks continue in both builds (about 121 ticks per
+2,000 ms), so no tick reduction is claimed.
+
+Per-round medians and sample ranges (columns always show baseline → modified;
+the order column records which build ran first):
+
+| Round (measurement order) | Baseline → modified `drawImage` | Baseline → modified hits | Baseline → modified ticks |
+| --- | ---: | ---: | ---: |
+| 1 (baseline → modified) | 121 (121–121) → 0 (0–0) | 121 (121–121) → 0 (0–0) | 121 (121–121) → 121 (120–121) |
+| 2 (modified → baseline) | 121 (121–121) → 0 (0–0) | 121 (121–121) → 0 (0–0) | 121 (121–121) → 121 (120–121) |
+| 3 (baseline → modified) | 121 (121–122) → 0 (0–0) | 121 (121–122) → 0 (0–0) | 121 (121–122) → 121 (120–121) |
+
+| Round (measurement order) | Filter turn baseline → modified | Filter wait baseline → modified | Filter response baseline → modified | Reset turn baseline → modified | Reset wait baseline → modified | Reset response baseline → modified |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 (baseline → modified) | 4.7 (4.4–6.4) → 11.6 (10.8–12.6) | 27.2 (25.9–30.5) → 0 (0–0) | 32.0 (30.3–36.9) → 11.6 (10.8–12.6) | 6.3 (6.0–6.4) → 6.6 (6.3–7.0) | 21.2 (20.3–23.2) → 0 (0–0) | 27.4 (26.3–29.6) → 6.6 (6.3–7.0) |
+| 2 (modified → baseline) | 4.9 (4.6–5.4) → 11.5 (10.9–13.9) | 29.4 (27.5–29.8) → 0 (0–0) | 34.4 (32.5–34.6) → 11.5 (10.9–13.9) | 6.4 (6.1–7.1) → 6.7 (6.1–9.2) | 21.8 (21.2–24.6) → 0 (0–0) | 28.0 (27.5–31.7) → 6.7 (6.1–9.2) |
+| 3 (baseline → modified) | 4.9 (4.6–6.5) → 11.1 (10.8–13.8) | 28.4 (26.8–32.8) → 0 (0–0) | 33.0 (31.5–39.3) → 11.1 (10.8–13.8) | 6.3 (6.0–6.9) → 6.5 (6.1–9.4) | 21.7 (20.8–24.9) → 0 (0–0) | 28.6 (26.9–31.1) → 6.5 (6.1–9.4) |
+
+All times are milliseconds; ranges are minimum–maximum across the nine samples
+in that round, with overall ranges across 27 samples in the summary table.
+Case A's idle draw and cache-hit elimination held in every measured sample and
+round: baseline drew and hit the cache 121 times per 2,000 ms (121–122), while
+the modified build recorded zero `drawImage` calls and zero hit growth (0–0)
+in all 54 measured idle samples, with shared ticks still advancing. Case B pixel
+parity held across all samples: the initial Grayscale/idle/reset canvas SHA-256
+was
+`ebc317164736930b59bf3723b7a16127df1d05c31e861ffb47b9b7cd84b70b8f`,
+and filter `"2"` was
+`3eaa7503ce3420037657331b91a8cd87762f36cb78c7b440ef97a92037253942`
+on both builds. Upload counts were consistent (initial 1, filter 2 with one new
+digest, reset 2 with none); filter `"2"` had zero hit growth (cache miss), reset
+had exactly one hit growth (cached Grayscale digest), every filter/reset drew
+exactly once, baseline deferred result pixels by one awaited rAF while modified
+produced them in the synchronous turn, and every spy restored. There were zero
+parity failures across 168 validated samples.
+
+The deterministic local browser smoke run (13 entries, coarse-pointer, and the
+real Bilibili Typography host) recorded:
+
+- Existing 700 ms settled cache gate: before/after cache hits remained `1 → 1`
+  with `uploads: 3`, `entries: 3`, `cachedBytes: 2,764,800`; forced eviction
+  recorded `hits: 1`, `uploads: 12`, `evictions: 4`, `entries: 8`,
+  `cachedBytes: 7,372,800`, `freeEntries: 1`, `freeBytes: 921,600`, with
+  unchanged limits (`maxEntries: 8`, `maxBytes: 33,554,432`,
+  `maxFreeEntries: 4`, `maxFreeBytes: 4,194,304`).
+- `idleRedraw`: baseline `uploads: 1`, `hits: 0`, `drawImageCalls: 1`,
+  `canvasHash: 1220937089`, `distinctColors: 29`, cache
+  `{entries: 1, cachedBytes: 921600, freeEntries: 0, freeBytes: 0}`. The 400 ms
+  idle window kept all fields stable (deltas 0/0/0, `hashStable: true`, cache
+  unchanged). Filter `"2"` synchronously produced `uploads: 2` (+1), `hits: 0`
+  (+0, flat cache miss), `drawImageCalls: 2` (+1), `filterKind: 2`,
+  `canvasHash: 376173629`, `canvasChanged: true`, cache
+  `{entries: 2, cachedBytes: 1843200, freeEntries: 0, freeBytes: 0}`, then
+  settled with zero deltas and stable hash. Reset synchronously produced
+  `uploads: 2` (+0), `hits: 1` (+1 cached Grayscale hit), `drawImageCalls: 3`
+  (+1), `filterKind: 1`, `strength: 1`, `canvasHash: 1220937089`,
+  `hashMatchesBaseline: true`, cache entries 2 / cachedBytes 1,843,200, then
+  settled with zero deltas and stable hash. The spy restored cleanly
+  (`spyRestored: true`) and `pageErrors` was `[]`. Cache bounds were enforced on
+  the initial baseline, synchronous filter/reset snapshots, and all three
+  settled windows.
+- `imageHostAbi`: `image640x360Chunks: 28800`, `image640x360Samples: 9`,
+  `invalidDimensionsRejected: 13`, `littleEndianWordView: true`,
+  `fullChunkDataViewCalls: 0`, `fullChunkPixelsMatch: true`,
+  `partialFallbackDataViewCalls: 4`, and every existing gate true
+  (`cacheStatsUnchanged`, `partialChunkZeroFill`, `trailingWordsIgnored`,
+  `invalidChunkNoOp`, `invalidDrawNoOp`, `invalidHandleNoOp`,
+  `reusedBufferCleared`, `cachedImageUpload`).
+- `imageWordViewUpload`: host, runtime, and Toy `littleEndianWordView` all true;
+  initial `mode: "typed-word-view"`, `wordCount: 230400`,
+  `chunkCount: 28800`, `dataViewSetInt32Calls: 0`, `uploads: 1`, `hits: 0`;
+  after selecting filter `"2"` the mode/word/chunk fields stayed
+  `typed-word-view` / 230400 / 28800, `dataViewSetInt32Calls` stayed 0
+  (`dataViewSetInt32CallGrowth: 0`), `uploads` reached 2 (`uploadsDelta: 1`),
+  and `dataViewSpyRestored: true`.
+- Existing `chunkUpload` (31×2 partial and 24×2 boundary frames, invalid
+  offsets), `assetLoader` budgets/error codes/streaming limits, PNG export
+  capability, reduced-motion/lifecycle, and shared host probes all passed; the
+  image playground's 120-frame performance sample recorded 59.5 fps, 16.8 ms
+  p95, 33.3 ms maximum, and 0 B wasm linear-memory growth.
+
+Rebuilt `_site` totals 5,259,998 B across 129 files, +89 B over the 5,259,909 B
+`896ab412` baseline. Only two staged files differ from baseline:
+`demos/image-playground/app.wasm` grows 26,804 → 26,893 B (+89 B), and
+`games.json` keeps its 6,006 B size with normalized `toySha256`. The showcase
+index stays 44,134 B; the 390×844 mobile home shell stays 90,577 B across three
+requests (44,134 B documents, 33,200 B stylesheets, 13,243 B scripts); scrolled
+640w posters stay 128,832 B across nine WebPs (zero PNG).
+
+All 13 Toy ZIPs were byte-identical across two `npm run package:toys` runs and
+total 798,807 B, +40 B over the 798,767 B baseline after PR #113. Only Image
+Playground changes (`64,338 → 64,378 B`, +40 B); the other twelve keep their
+PR #113 sizes and hashes.
+
+| Toy | Baseline (#113) bytes | Modified bytes | Delta | Modified SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| Moon Runner | 47,872 | 47,872 | 0 | `8ff4ee0ea723e39cebf00a9e606872478cea4e8810347ec8a88e54e662f2a025` |
+| Star Merge | 41,412 | 41,412 | 0 | `e98718e8284d0d5cb93df3f726269d0a529a7fcdde168e74a905e3659f8cbe3a` |
+| Meteor Break | 42,596 | 42,596 | 0 | `e5c9b8cdbde7a29f62d25917ba789d24d7e240831d9447ab8adb1a8ff9e17a44` |
+| Moon Snake | 41,373 | 41,373 | 0 | `1588caa17632a30f0bd097a9155c72b86b24e1e323b45bbe05082840b1e3e9d2` |
+| Platformer Lab | 43,477 | 43,477 | 0 | `59afe69376e6901f4b5fd0b5a945039a72b9911c1e12b58cf973afe3ba275992` |
+| Generative Orbit | 39,194 | 39,194 | 0 | `3ad8729b7b7cbfae20b1415393dee4a093ac9203c287bbf4ed007f740825053e` |
+| Particle Type | 39,509 | 39,509 | 0 | `f1944480fa86592402bd21cade3fe0cfc164d6410102d1fd0ce4fff5e82c9234` |
+| P5 Playground | 52,217 | 52,217 | 0 | `2bdf28651e568a295d7c5ed71bf0b285dfb1c2c49858dbb526eecc2949d56f7e` |
+| Host Frame Player | 37,491 | 37,491 | 0 | `54f17b9b114e1fe017d5d57a32cfa38d60a08719a8c1b58aa60e1068311538a6` |
+| Video Player | 74,060 | 74,060 | 0 | `57f3a11d581b016fd52939391ee3de21be3a50164aaf42ffa30e86d6ee1be2f0` |
+| Image Playground | 64,338 | 64,378 | +40 | `b2611e1acac349ec8d41030267772dfd7d73880cf7a65fb573bc8205706e5e93` |
+| Typography Playground | 50,773 | 50,773 | 0 | `e105e84f17b66ec8eed5512d3dc24474aa3e2e7e6e67607aa4e825cd9f8c02ca` |
+| Audio Reactive Visualizer | 224,455 | 224,455 | 0 | `3fd31c98a0f44f495fb061e9355067bb090f9bbc7be42d88fdb1f7df1824a33d` |
+| Total (13) | 798,767 | 798,807 | +40 | reproducible across two runs |
+
+Local validation passed `node --check` for
+`examples/browser_canvas/runtime.js`,
+`examples/image_playground/toy_source/toy.js`, and `scripts/browser-smoke.mjs`,
+`git diff --check`, `moon fmt --check`, `moon check`, `moon doc`, root tests
+270/270 native and 276/276 wasm-gc, `p5` 123/123 on both targets,
+`examples/browser_canvas` 6/6 wasm-gc, `examples/image_playground/sketch` 7/7
+on both targets, `examples/p5_playground/sketch` 8/8 on both targets, and the
+full CI native/wasm-gc package matrix (root, `sketch` 3/3, `p5`, `browser_canvas`,
+`moon_runner/game` 11/11, `moon_runner/sketch` 2/2, `star_merge/game` 11/11,
+`meteor_break/game` 13/13, `moon_snake/game` 11/11,
+`generative_orbit/sketch` 4/4, `particle_type/sketch` 4/4,
+`frame_player/sketch` 4/4, `video_player/sketch` 4/4,
+`image_playground/sketch` 7/7,
+`typography_playground/sketch` 6/6, `audio_reactive/sketch` 6/6,
+`platformer_lab/game` 12/12, `platformer_lab/sketch` 2/2,
+`p5_playground/sketch` 8/8, all with zero failures). Browser smoke passed 13
+entries plus coarse-pointer and real Bilibili Typography host; accessibility
+smoke passed home desktop/mobile/landscape and 13 entries with axe
+serious/critical=0; performance smoke passed 13 entries; link smoke passed 14
+pages, 13 local links, 14 GitHub README pictures, 14 Mooncakes README images,
+and 27 poster candidates; memory smoke passed native peaks
+2.50/2.75/66.75/3.75 MiB and 13/13 wasm modules with exported memory handles.
+No public MoonBit package symbol, `.mbti`, showcase URL, lifecycle/game-state
+key, shared host ABI, or Toy import/export changed.
+
+These headless Chromium medians and ranges are local measurements, not CI
+gates; wall-clock results vary with host CPU contention, browser build, and rAF
+scheduling. The CI gates are deterministic: the fresh-page `idleRedraw` probe's
+stable uploads/hits/drawImage/hash windows and synchronous filter/reset draws,
+pixel change and cache-miss/hit expectations, cache bounds, pixel parity, the
+existing image host/word-view/chunk/asset/export/reduced-motion probes, and zero
+page errors. The benchmark's response-time gain was consistent across all three
+alternating rounds; its idle draw/hit elimination is structural and observed on
+every measured idle sample. No gain is claimed for synchronous turn work or
+idle shared-tick counts.
+
 ### Running it locally
 
 ```sh

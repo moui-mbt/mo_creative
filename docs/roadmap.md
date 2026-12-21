@@ -1174,6 +1174,77 @@ MoonBit capabilities. No dates are promised.
   key, MoonBit package symbol or `.mbti`, or Toy import/export changed; root
   `README.md` remains untouched.
 
+### P2.24: Image Playground on-demand redraw
+
+- Image Playground's Toy now schedules rendering on demand instead of keeping
+  the shared sketch looping. `examples/image_playground/toy_wasm/main.mbt` calls
+  `sketch.no_loop()` in `_start` before the initial `draw_frame(0.0)`, moves
+  `surface.begin_frame()` / `surface.end_frame()` into a `draw_scene` callback
+  passed to `sketch.draw`, and leaves exported `runtime_tick(now_ms)` as only
+  `ignore(sketch.frame(now_ms))`. A private `request_draw()` calls
+  `sketch.request_redraw(frames=1)` followed by synchronous `draw_frame(0.0)`;
+  successful `runtime_set_filter` and `runtime_reset_filter` use it so filter,
+  strength, and reset updates draw immediately even while shared-runtime motion
+  is paused or reduced. A successful `runtime_frame_end` marks one pending
+  redraw for the Toy's synchronous `runtime_tick(performance.now())`; invalid
+  frames do not request redraw. Settled idle shared ticks still call
+  `runtime_tick` cheaply but no longer enter `draw_scene`, call `player.draw`, or
+  look up the host image cache. `player.draw` output, background color, filter
+  semantics, PNG snapshots, `window.__imagePlaygroundState` fields, the additive
+  `window.__imagePlaygroundUpload` diagnostics, and shared
+  visibility/reduced-motion lifecycle are unchanged; every Toy import/export
+  name and signature is unchanged.
+- Browser smoke's existing 700 ms settled cache gate now requires uploads,
+  drawImage calls, and cache hits to stay stable during idle while enforcing
+  cache bounds and preserving the initial upload/hit failures. Fresh-page
+  `inspectImageIdleRedraw` records `idleRedraw` with a pre-load `#game`-only
+  `CanvasRenderingContext2D.prototype.drawImage` spy restored in `finally`:
+  400 ms idle windows require uploads/hits/drawImage calls/hash to stay stable;
+  filter `"2"` performs one synchronous draw, commits one new digest, and
+  changes pixels with hits flat (cache miss), then settles; reset hits the cached
+  Grayscale digest, performs one synchronous draw with no upload, restores the
+  initial hash, then settles again; page errors and spy-restore failures fail.
+  Existing cache-eviction, `imageHostAbi` DataView-count, `imageWordViewUpload`,
+  chunk-upload, asset-loader, PNG export, reduced-motion, and lifecycle probes
+  remain passing.
+- A controlled headless Chromium benchmark against PR #113 merge `896ab412`
+  (three alternating rounds, five warm-ups plus nine measured samples per
+  case/build, 2,000 ms idle windows) measured baseline → modified idle:
+  `drawImage` calls 121 (121–122) → 0 (0–0), cache hits 121 (121–122) → 0
+  (0–0), and runtime ticks 121 (121–122) → 121 (120–121). Filter `"2"`
+  dispatch-to-result response 33.1 → 11.5 ms median and reset 27.9 → 6.6 ms
+  median were lower in all three alternating rounds; synchronous turn work was
+  4.8 → 11.5 ms and 6.3 → 6.6 ms because the modified turn performs the draw
+  baseline defers to the next rAF, so no turn reduction is claimed. All 54
+  measured idle and 54 measured filter samples (168 validated including
+  warm-ups) matched deterministic digests (idle/reset SHA-256 `ebc31716…`,
+  filter-2 `3eaa7503…`) with uploads 1 → 2 → 2 and one draw per filter/reset.
+  Wall-clock medians are local diagnostics, not CI gates.
+- Rebuilt `_site` totals 5,259,998 B across 129 files (+89 B over 5,259,909 B at
+  `896ab412`; only Image Playground `app.wasm` 26,804 → 26,893 B changes, plus
+  normalized `games.json` digest). Showcase index stays 44,134 B, mobile home
+  shell stays 90,577 B across three requests (44,134 B documents, 33,200 B
+  stylesheets, 13,243 B scripts), and scrolled 640w posters stay 128,832 B
+  across nine WebPs. All 13 Toys package reproducibly across two runs and total
+  798,807 B (+40 B over 798,767 B): only Image Playground changes to 64,378 B
+  (`b2611e1a…`), while the other twelve ZIPs keep their sizes and hashes.
+  Validation passed `node --check`, `git diff --check`, `moon fmt --check`,
+  `moon check`, `moon doc`, root tests 270/270 native and 276/276 wasm-gc,
+  `p5` 123/123 both targets, `examples/browser_canvas` 6/6 wasm-gc,
+  `examples/image_playground/sketch` 7/7 both targets,
+  `examples/p5_playground/sketch` 8/8 both targets, the full native/wasm-gc
+  package matrix, browser smoke (13 entries, coarse-pointer, real Bilibili
+  Typography host), accessibility smoke (home desktop/mobile/landscape plus 13
+  entries, axe serious/critical=0), performance smoke (13 entries; Image
+  Playground 59.5 fps, p95 16.8 ms, max 33.3 ms, 0 B wasm growth), link smoke
+  (14 pages, 13 local links, 14 GitHub README pictures, 14 Mooncakes README
+  images, 27 poster candidates), and memory smoke (native peaks
+  2.50/2.75/66.75/3.75 MiB, 13/13 wasm modules with exported memory handles).
+  Updated `CHANGELOG.md`, `docs/image.md`, `docs/performance.md`,
+  `docs/compatibility.md`, `docs/roadmap.md`, and `README.mbt.md`. No showcase
+  URL, lifecycle/game-state key, MoonBit package symbol or `.mbti`, shared host
+  ABI, or Toy import/export changed; root `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -1246,6 +1317,12 @@ These items are candidates, not commitments. Their order is indicative.
   `window.__moCreativeImageCacheStats.littleEndianWordView` and
   `window.__imagePlaygroundUpload` diagnostics. Keep all 13 showcase URLs,
   state keys, and Toy imports/exports unchanged.
+- Image Playground now settles to zero idle image draws and zero idle cache-hit
+  growth while shared runtime ticks continue cheaply. Future changes must
+  preserve the upload-completion pending-redraw wake, the synchronous
+  filter/strength/reset `request_draw()` wake, and the shared
+  visibility/reduced-motion lifecycle; keep all 13 showcase URLs, state keys,
+  and Toy imports/exports unchanged.
 - The shared Canvas2D ambient score lifecycle (#68), cue/storage ABI (#61), and
   command deck/fullscreen bindings (#71) now have deterministic Moon Runner
   browser-smoke coverage alongside the existing viewport (#76) and local-date
