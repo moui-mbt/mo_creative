@@ -109,6 +109,20 @@ not part of the published `0.1.4` snapshot:
   interrupted status, and a retry creates a fresh recorder and capture stream.
   These are example-local host UI/lifecycle details; the Frame Player Toy ABI,
   showcase URL, lifecycle state key, and MoonBit package surface are unchanged.
+- Frame Player's browser Toy now also honors `visibilitychange`: hidden
+  visibility resets host-frame timestamps, suspends frame uploads and runtime
+  ticks, aborts an active WebM recording through the disposal path, and records
+  a `limited` interruption; visible restore clears visibility suspension,
+  refreshes export capability controls, preserves the interrupted status once,
+  and resumes only playback that is still active and not paused by reduced
+  motion. `pagehide` adds `pageHideSuspended` without duplicating a visibility
+  interruption, and persisted `pageshow` clears it while refreshing
+  host-frame timing and export controls. Additive example-local diagnostics are
+  published at `window.__framePlayerLifecycle` with `visibilityHidden`,
+  `pageHideSuspended`, `lifecycleHidden`, `exportInterrupted`, and `playing`.
+  The showcase URL, shared `window.__framePlayerState` lifecycle state key,
+  frame Toy ABI and imports/exports, and MoonBit package surface remain
+  unchanged.
 - The shared browser runtime now tracks whether a pause came from a live
   `prefers-reduced-motion` transition. Turning reduce on while motion is
   running stops the rAF loop and records that preference pause; clearing reduce

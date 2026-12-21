@@ -479,6 +479,41 @@ restored `PNG 快照可用 · WebM 录制可用 (video/webm;codecs=vp9)` without
 interrupted text. The probe requires zero uncaught page errors. This is a
 lifecycle/resource guard, not an FPS or export-quality gate.
 
+### 2026-12-21 frame visibility lifecycle check
+
+Host Frame Player now suspends host-frame uploads and shared runtime ticks on
+`visibilitychange` hidden and `pagehide`, resets `lastFrameNow`/`lastUploadMs`
+so visible recovery advances zero hidden-gap time instead of the capped 250 ms
+delta, and disposes an active WebM recorder on either lifecycle transition.
+The additive `window.__framePlayerLifecycle` snapshot records
+`visibilityHidden`, `pageHideSuspended`, `lifecycleHidden`, `exportInterrupted`,
+and `playing` without changing the shared `window.__framePlayerState` string or
+MoonBit playback intent.
+
+In the 2026-12-21 local browser-smoke run, playing baseline counts were 8
+frames, 8 perf samples, and 17 runtime ticks; hiding kept all three frozen
+over 260 ms while diagnostics reported
+`visibilityHidden=true`, `pageHideSuspended=false`, `lifecycleHidden=true`,
+`exportInterrupted=false`, `playing=true`, and the button stayed `暂停`.
+Visible restore advanced to 9/9/19 with all lifecycle flags clear and playback
+still active. User pause froze at 12/12/26 through hidden and visible 260 ms
+periods, kept `播放` and `playing=false`, and did not auto-resume.
+
+During an active WebM recording, hidden visibility left the fake recorder
+`inactive` after one stop call, ended all capture tracks, produced zero
+downloads, restored `录制 WebM` enabled, and showed
+`页面隐藏或卸载，WebM 录制已中止`/`limited` with `exportInterrupted=true`; frame
+counts stayed frozen at 16/16/36 over 260 ms. Visible restore advanced to
+17/17/38, cleared lifecycle flags, and preserved the interrupted status once
+with no stale `正在录制 WebM…` state. Retrying created a second recorder with a
+fresh capture stream and live track; stopping it downloaded one 4-byte
+`host-frame-player.webm` (`WebM 已下载 (4 bytes, video/webm;codecs=vp9)`/
+`ready`). Idle hide/show froze at 21/21/49, resumed to 22/22/51, kept the one
+prior download, and restored
+`PNG 快照可用 · WebM 录制可用 (video/webm;codecs=vp9)` without an interrupted
+message. The probe restored the mocked visibility descriptors and observed
+zero uncaught page errors. This is a lifecycle/resource guard, not an FPS gate.
+
 ### 2026-12-21 video reduced-motion live check
 
 Video Player's Toy now listens to `matchMedia(...).change` instead of reading

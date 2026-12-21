@@ -314,10 +314,22 @@ atan2, and orbit-distance tables; a 240×135 Chromium benchmark reduced average
 Gradient/Plasma/Orbit generation to 0.58/1.53/2.13 ms, and sampled Gradient
 pixels matched the prior generator exactly while Plasma and Orbit differed by
 at most one channel byte.
-On `pagehide`, an active WebM recording is disposed and reset to `录制 WebM`
-with an interrupted status; a persisted `pageshow` refreshes export controls and
-host-frame timing so the next recording uses a fresh recorder and capture
-stream.
+On `visibilitychange` hidden and `pagehide`, host-frame uploads and
+`runtime_tick` are suspended and `lastFrameNow`/`lastUploadMs` are reset, so the
+first visible frame advances zero hidden-gap time instead of the capped 250 ms
+delta. An active WebM recording is disposed through the existing teardown path,
+the button returns to `录制 WebM` with capability-based disabled state, and
+`页面隐藏或卸载，WebM 录制已中止`/`limited` is reported only when a recording
+was interrupted. MoonBit playback intent and `resumeAfterMotion` are preserved;
+visible restore refreshes export controls, preserves the interrupted status
+once, and resumes frames only when playback is still active and not paused by
+reduced motion, so a user-paused player stays paused. `pagehide` sets
+`pageHideSuspended` without duplicating a visibility interruption, and a
+persisted `pageshow` clears it, refreshes timing and controls, and allows a
+fresh recorder and capture stream. Additive diagnostics at
+`window.__framePlayerLifecycle` report `visibilityHidden`, `pageHideSuspended`,
+`lifecycleHidden`, `exportInterrupted`, and `playing`; the shared
+`window.__framePlayerState` string remains unchanged.
 
 APIs: `Image::from_rgba`, `Image::to_rgba`, `Image::content_digest`,
 `Image::get_pixel`, `Image::set_pixel`, `Rgba`, `Sketch::image`, and the shared
@@ -715,6 +727,12 @@ CI jobs:
   label, playback control, export capability detection, and a 320×180
   Gradient/Plasma/Orbit timing gate (12 fresh samples, average generation below
   12 ms, average total below 25 ms, advancing frames/ticks), and probes the
+  frame-visibility lifecycle (`results["frame-player"].frameVisibilityLifecycle`)
+  with a fake VP9 `MediaRecorder` installed before load: playing freeze/resume
+  over 260 ms, user pause preserved across hide/show, active recording hidden
+  teardown and fresh recorder/stream retry with one `host-frame-player.webm`
+  download, idle capability-summary recovery without stale interruptions, and
+  restored visibility descriptors with zero page errors; it also probes the
   shared Canvas2D host boundary for invalid Unicode, colors, pointer rectangles,
   transforms, stroke and text styles, geometry, paths, clips, image draws, and
   text coordinates while preserving finite-input rendering; the video

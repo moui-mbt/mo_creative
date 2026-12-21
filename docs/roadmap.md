@@ -964,6 +964,73 @@ MoonBit capabilities. No dates are promised.
   `.mbti`, showcase URL, lifecycle state key, or Toy import/export changed; root
   `README.md` remains untouched.
 
+### P2.21: Frame Player visibility lifecycle
+
+- Host Frame Player now tracks `visibilityHidden = Boolean(document.hidden)`
+  and `pageHideSuspended`, and both `hostFrame` and `renderHostFrame` return
+  without uploading or calling `runtime_tick` while `visibilityHidden ||
+  pageHideSuspended`. Hidden `visibilitychange` and `pagehide` reset
+  `lastFrameNow`/`lastUploadMs`, abort an active WebM recording through the
+  existing disposal path, clear `webmRecording`, restore `录制 WebM` with its
+  capability-based disabled state, and report a `limited` interruption only
+  when a recording was active; MoonBit `playing` and `resumeAfterMotion` stay
+  untouched. Visible `visibilitychange` and persisted `pageshow` refresh export
+  controls, reset host-frame timing, preserve the interrupted status once before
+  clearing `exportInterrupted`, and allow a fresh recorder and capture stream;
+  resumed frames advance zero hidden-gap time instead of the capped 250 ms
+  delta, and a user-paused or reduced-motion-paused player does not auto-resume.
+  `pagehide` never overwrites or duplicates an interruption already recorded by
+  hidden visibility. Additive example-local diagnostics at
+  `window.__framePlayerLifecycle` report `visibilityHidden`,
+  `pageHideSuspended`, `lifecycleHidden`, `exportInterrupted`, and `playing`
+  while `window.__framePlayerState` remains the shared runtime string.
+- Browser smoke adds `inspectFrameVisibilityLifecycle`, recorded as
+  `results["frame-player"].frameVisibilityLifecycle`, on a fresh page with a
+  fake VP9 `MediaRecorder` installed before load and descriptor-preserving
+  mocks for `document.hidden`/`document.visibilityState` that dispatch
+  `visibilitychange`. The 2026-12-21 local run kept playing at 8 frames / 8
+  perf samples / 17 runtime ticks over 260 ms hidden, then advanced to 9 / 9 /
+  19 after visible restore; user pause stayed frozen at 12 / 12 / 26 through
+  hidden and visible 260 ms periods with `播放` and `playing=false`; active WebM
+  recording hidden teardown left the recorder inactive after one stop call with
+  ended capture tracks, zero downloads, enabled `录制 WebM`, and
+  `页面隐藏或卸载，WebM 录制已中止`/`limited` while counts stayed 16 / 16 / 36,
+  then visible restore advanced to 17 / 17 / 38 with the status preserved once
+  and no stale `正在录制 WebM…`; retry created a second fresh recorder/stream
+  and stopped to one 4-byte `host-frame-player.webm` download (`WebM 已下载`/
+  `ready`); idle hide/show froze at 21 / 21 / 49, resumed to 22 / 22 / 51,
+  kept no new download or interrupted message, and restored the capability
+  summary. The probe restored visibility descriptors and observed zero page
+  errors.
+- Rebuilt `_site` totals 5,326,070 B across 135 files (+1,484 B over the
+  5,324,586 B current-main baseline): the showcase index stays 45,076 B and
+  the mobile home shell stays 91,519 B across 3 requests (45,076 B documents,
+  33,200 B stylesheets, 13,243 B scripts). All 14 ZIPs are byte-identical across
+  two `npm run package:toys` runs, totaling 843,820 B against the 843,601 B
+  baseline; only Host Frame Player changes, repackaging at 34,855 B
+  (SHA-256
+  `ad8b382c815a527fde69f418f2729f4943ecac548ca467caee4b07266b9ef0b4`, +219 B),
+  and the other 13 ZIPs remain byte-identical.
+- Validation passes `node --check` for both JavaScript files, `git diff
+  --check`, `moon fmt --check`, `moon check`, root tests 285/285 native and
+  286/286 wasm-gc, Frame sketch 4/4 on both targets, the full native/wasm-gc
+  package matrix (`p5` 123/123 and `sketch` 3/3 on both targets,
+  `browser_canvas` wasm-gc 1/1), and all 14 examples. Browser smoke passes 14
+  entries plus the coarse-pointer loop and real Bilibili Typography host;
+  accessibility smoke passes the home at desktop/mobile/landscape and 14
+  entries with axe serious/critical=0; performance smoke passes 14 entries
+  (all 60 fps with 16.7–16.8 ms p95 and 16.8 ms max; Host Frame Player 60 fps /
+  16.7 ms p95 / 16.8 ms max, 0 B wasm linear-memory growth across all 14); link
+  smoke passes 15 pages, 14 local links, 15 GitHub README
+  pictures, 15 Mooncakes README images, and 27 poster candidates; memory smoke
+  passes native peaks of 2.50 / 2.75 / 66.75 / 3.75 MiB and audits 14/14 wasm
+  modules.
+- Updated `CHANGELOG.md`, `docs/video.md`, `docs/performance.md`,
+  `docs/compatibility.md`, `docs/roadmap.md`, `README.mbt.md`, and
+  `examples/frame_player/README.md`. No public MoonBit package symbol, `.mbti`,
+  showcase URL, lifecycle state key, or Toy import/export changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -1023,7 +1090,11 @@ These items are candidates, not commitments. Their order is indicative.
   guarded partial-tail/out-of-range fallback (controlled 320×180 microbench
   chunk-only 0.645 → 0.410 ms median, cache-miss full frame 1.835 → 1.605
   ms), and the earlier 33.4 ms p95 was traced to Canvas2D resampling and fixed
-  by `medium` smoothing. Keep the 32-byte ABI unless a batched replacement has
+  by `medium` smoothing. Frame Player now matches Video Player and Audio
+  Reactive Visualizer's visibility lifecycle, so future frame timing, pattern,
+  or cache work must preserve `visibilitychange`/`pagehide`/`pageshow` guards,
+  timestamp resets, WebM interruption/recovery, and user-pause plus
+  reduced-motion intent. Keep the 32-byte ABI unless a batched replacement has
   a clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
 - Host text measurement now keeps one live browser text handle and appends only

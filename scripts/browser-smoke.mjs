@@ -2484,6 +2484,933 @@ async function inspectFrameExportLifecycle(context, origin, entry) {
   }
 }
 
+async function inspectFrameVisibilityLifecycle(context, origin, entry) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(() => {
+      const probe = { instances: [], downloads: [] };
+      window.__frameVisibilityLifecycleProbe = probe;
+      class FakeMediaRecorder extends EventTarget {
+        static supportedType = "video/webm;codecs=vp9";
+        static isTypeSupported(type) {
+          return type === FakeMediaRecorder.supportedType;
+        }
+        constructor(stream, options = {}) {
+          super();
+          this.stream = stream;
+          this.mimeType = options.mimeType ?? "";
+          this.state = "inactive";
+          this.stopCalls = 0;
+          this.startedTimes = [];
+          probe.instances.push(this);
+        }
+        start(timeslice) {
+          if (this.state !== "inactive") {
+            throw new DOMException("already started", "InvalidStateError");
+          }
+          this.state = "recording";
+          this.startedTimes.push(timeslice);
+        }
+        stop() {
+          this.stopCalls += 1;
+          if (this.state === "inactive") {
+            throw new DOMException("not active", "InvalidStateError");
+          }
+          this.state = "inactive";
+          const event = new Event("dataavailable");
+          event.data = new Blob([new Uint8Array([1, 2, 3, 4])], {
+            type: this.mimeType || "video/webm;codecs=vp9",
+          });
+          const stopEvent = new Event("stop");
+          queueMicrotask(() => {
+            this.dispatchEvent(event);
+            this.dispatchEvent(stopEvent);
+          });
+        }
+      }
+      window.MediaRecorder = FakeMediaRecorder;
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download) {
+          probe.downloads.push(this.download);
+        }
+      };
+      window.__frameVisibilitySnapshot = () => {
+        const playToggle = document.querySelector("#play-toggle");
+        const webmButton = document.querySelector("#export-webm");
+        const status = document.querySelector("#export-status");
+        const instances = probe.instances;
+        const first = instances[0];
+        const current = instances.at(-1);
+        return {
+          lifecycle: window.__framePlayerLifecycle ?? null,
+          runtimeState: window.__framePlayerState ?? "",
+          frameCount: window.__framePlayerFrameCount ?? 0,
+          samples: window.__framePlayerPerfStats?.samples ?? 0,
+          ticks: window.__moCreativeRuntimeTickCount ?? 0,
+          playText: playToggle?.textContent?.trim() ?? "",
+          playPressed: playToggle?.getAttribute("aria-pressed") ?? "",
+          webmText: webmButton?.textContent?.trim() ?? "",
+          webmDisabled: Boolean(webmButton?.disabled),
+          statusText:
+            status?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+          statusState: status?.dataset.state ?? "",
+          support: window.__framePlayerExportSupport ?? null,
+          instanceCount: instances.length,
+          currentState: current?.state ?? null,
+          currentStopCalls: current?.stopCalls ?? 0,
+          freshStream:
+            instances.length > 1 && first.stream !== current.stream,
+          firstTrackStates: first
+            ? first.stream.getTracks().map(track => track.readyState)
+            : [],
+          currentTrackStates: current
+            ? current.stream.getTracks().map(track => track.readyState)
+            : [],
+          downloads: [...probe.downloads],
+        };
+      };
+    });
+
+    const read = () =>
+      page.evaluate(() => window.__frameVisibilitySnapshot());
+    const hideWithBaseline = () =>
+      page.evaluate(() => {
+        const baseline = window.__frameVisibilitySnapshot();
+        window.__frameVisibilityDescriptors ??= {
+          hidden: Object.getOwnPropertyDescriptor(document, "hidden"),
+          visibilityState: Object.getOwnPropertyDescriptor(
+            document,
+            "visibilityState",
+          ),
+        };
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          get: () => true,
+        });
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => "hidden",
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+        return {
+          baseline,
+          hidden: window.__frameVisibilitySnapshot(),
+        };
+      });
+    const hideVisibility = () =>
+      page.evaluate(() => {
+        window.__frameVisibilityDescriptors ??= {
+          hidden: Object.getOwnPropertyDescriptor(document, "hidden"),
+          visibilityState: Object.getOwnPropertyDescriptor(
+            document,
+            "visibilityState",
+          ),
+        };
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          get: () => true,
+        });
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => "hidden",
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+        return window.__frameVisibilitySnapshot();
+      });
+    const restoreVisibility = () =>
+      page.evaluate(() => {
+        const descriptors = window.__frameVisibilityDescriptors;
+        for (const key of ["hidden", "visibilityState"]) {
+          const descriptor = descriptors?.[key];
+          if (descriptor) {
+            Object.defineProperty(document, key, descriptor);
+          } else {
+            delete document[key];
+          }
+        }
+        delete window.__frameVisibilityDescriptors;
+        document.dispatchEvent(new Event("visibilitychange"));
+        return {
+          hidden: document.hidden,
+          visibilityState: document.visibilityState,
+        };
+      });
+    const assertDescriptorsRestored = restored => {
+      if (restored.hidden !== false || restored.visibilityState !== "visible") {
+        fail(
+          `${entry.title}: visibility descriptors were not restored: ` +
+            JSON.stringify(restored),
+        );
+      }
+    };
+    const assertNoPageErrors = where => {
+      if (pageErrors.length > 0) {
+        fail(
+          `${entry.title}: frame visibility lifecycle page error at ${where}: ` +
+            pageErrors.join("; "),
+        );
+      }
+    };
+    const assertLifecycle = (snapshot, expected, where) => {
+      const lifecycle = snapshot.lifecycle;
+      if (!lifecycle) {
+        fail(
+          `${entry.title}: frame visibility lifecycle diagnostics missing at ${where}: ` +
+            JSON.stringify(snapshot),
+        );
+      }
+      for (const [key, value] of Object.entries(expected)) {
+        if (lifecycle[key] !== value) {
+          fail(
+            `${entry.title}: frame visibility lifecycle ${key} mismatch at ${where}: ` +
+              `expected ${JSON.stringify(value)}, got ` +
+              JSON.stringify(lifecycle[key]),
+          );
+        }
+      }
+    };
+    const assertFrozenCounts = (before, after, where) => {
+      if (
+        after.frameCount !== before.frameCount ||
+        after.samples !== before.samples ||
+        after.ticks !== before.ticks
+      ) {
+        fail(
+          `${entry.title}: frame visibility lifecycle counts moved at ${where}: ` +
+            JSON.stringify({ before, after }),
+        );
+      }
+    };
+    const assertAdvancing = (before, after, where) => {
+      if (
+        after.frameCount <= before.frameCount ||
+        after.samples <= before.samples ||
+        after.ticks <= before.ticks
+      ) {
+        fail(
+          `${entry.title}: frame visibility lifecycle counts did not advance at ${where}: ` +
+            JSON.stringify({ before, after }),
+        );
+      }
+    };
+
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${entry.title}: frame visibility lifecycle expected HTTP 200, got ` +
+          `${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      key => window[key] === "running",
+      entry.stateKey,
+      { timeout: 30_000 },
+    );
+    await page.waitForFunction(
+      () =>
+        window.__framePlayerExportSupport?.webm === true &&
+        window.__framePlayerLifecycle?.lifecycleHidden === false &&
+        window.__framePlayerLifecycle?.playing === true &&
+        (window.__framePlayerFrameCount ?? 0) > 0 &&
+        (window.__framePlayerPerfStats?.samples ?? 0) > 0 &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > 0,
+      null,
+      { timeout: 10_000 },
+    );
+    const initial = await read();
+    if (
+      !initial.support?.webm ||
+      initial.webmText !== "录制 WebM" ||
+      initial.webmDisabled ||
+      initial.statusState !== "ready" ||
+      !initial.statusText.includes("WebM 录制可用") ||
+      initial.lifecycle?.visibilityHidden !== false ||
+      initial.lifecycle?.pageHideSuspended !== false ||
+      initial.lifecycle?.lifecycleHidden !== false ||
+      initial.lifecycle?.exportInterrupted !== false ||
+      initial.lifecycle?.playing !== true ||
+      initial.playText !== "暂停" ||
+      initial.playPressed !== "true"
+    ) {
+      fail(
+        `${entry.title}: frame visibility lifecycle initial state is inconsistent: ` +
+          JSON.stringify(initial),
+      );
+    }
+
+    const { baseline: playingBaseline, hidden: playingHidden } =
+      await hideWithBaseline();
+    assertLifecycle(
+      playingHidden,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "playing hidden",
+    );
+    if (
+      playingHidden.playText !== "暂停" ||
+      playingHidden.playPressed !== "true" ||
+      playingHidden.runtimeState !== playingBaseline.runtimeState
+    ) {
+      fail(
+        `${entry.title}: playing frame visibility lifecycle kept stale UI/state: ` +
+          JSON.stringify(playingHidden),
+      );
+    }
+    assertFrozenCounts(playingBaseline, playingHidden, "playing hidden dispatch");
+    await page.waitForTimeout(260);
+    const playingFrozen = await read();
+    assertFrozenCounts(playingHidden, playingFrozen, "playing hidden 260 ms");
+    assertLifecycle(
+      playingFrozen,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "playing hidden after wait",
+    );
+    if (playingFrozen.playText !== "暂停") {
+      fail(
+        `${entry.title}: playing frame visibility lifecycle changed play label while hidden: ` +
+          JSON.stringify(playingFrozen),
+      );
+    }
+    assertNoPageErrors("playing hidden");
+
+    const playingRestored = await restoreVisibility();
+    assertDescriptorsRestored(playingRestored);
+    await page.waitForFunction(
+      baseline => {
+        return (
+          window.__framePlayerLifecycle?.visibilityHidden === false &&
+          window.__framePlayerLifecycle?.pageHideSuspended === false &&
+          window.__framePlayerLifecycle?.lifecycleHidden === false &&
+          window.__framePlayerLifecycle?.exportInterrupted === false &&
+          window.__framePlayerLifecycle?.playing === true &&
+          (window.__framePlayerFrameCount ?? 0) > baseline.frameCount &&
+          (window.__framePlayerPerfStats?.samples ?? 0) > baseline.samples &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        frameCount: playingFrozen.frameCount,
+        samples: playingFrozen.samples,
+        ticks: playingFrozen.ticks,
+      },
+      { timeout: 8_000 },
+    );
+    const playingResumed = await read();
+    assertAdvancing(playingFrozen, playingResumed, "playing visible resume");
+    assertLifecycle(
+      playingResumed,
+      {
+        visibilityHidden: false,
+        pageHideSuspended: false,
+        lifecycleHidden: false,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "playing visible resume",
+    );
+    if (
+      playingResumed.playText !== "暂停" ||
+      playingResumed.playPressed !== "true" ||
+      playingResumed.runtimeState !== playingBaseline.runtimeState
+    ) {
+      fail(
+        `${entry.title}: playing frame visibility lifecycle did not resume cleanly: ` +
+          JSON.stringify(playingResumed),
+      );
+    }
+    assertNoPageErrors("playing visible");
+
+    await page.locator("#play-toggle").click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#play-toggle")?.textContent?.trim() === "播放" &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "false" &&
+        window.__framePlayerLifecycle?.playing === false,
+      null,
+      { timeout: 8_000 },
+    );
+    const { baseline: pausedBaseline, hidden: pausedHidden } =
+      await hideWithBaseline();
+    if (
+      pausedBaseline.playText !== "播放" ||
+      pausedBaseline.playPressed !== "false" ||
+      pausedBaseline.lifecycle?.playing !== false
+    ) {
+      fail(
+        `${entry.title}: user pause did not publish paused intent: ` +
+          JSON.stringify(pausedBaseline),
+      );
+    }
+    assertLifecycle(
+      pausedHidden,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: false,
+        playing: false,
+      },
+      "user-paused hidden",
+    );
+    if (pausedHidden.playText !== "播放" || pausedHidden.playPressed !== "false") {
+      fail(
+        `${entry.title}: user-paused frame visibility lifecycle changed play intent while hidden: ` +
+          JSON.stringify(pausedHidden),
+      );
+    }
+    assertFrozenCounts(pausedBaseline, pausedHidden, "user-paused hidden dispatch");
+    await page.waitForTimeout(260);
+    const pausedFrozenHidden = await read();
+    assertFrozenCounts(pausedHidden, pausedFrozenHidden, "user-paused hidden 260 ms");
+    assertLifecycle(
+      pausedFrozenHidden,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: false,
+        playing: false,
+      },
+      "user-paused hidden after wait",
+    );
+    assertNoPageErrors("user-paused hidden");
+
+    const pausedRestored = await restoreVisibility();
+    assertDescriptorsRestored(pausedRestored);
+    await page.waitForTimeout(260);
+    const pausedVisible = await read();
+    assertFrozenCounts(
+      pausedBaseline,
+      pausedVisible,
+      "user-paused visible 260 ms",
+    );
+    assertLifecycle(
+      pausedVisible,
+      {
+        visibilityHidden: false,
+        pageHideSuspended: false,
+        lifecycleHidden: false,
+        exportInterrupted: false,
+        playing: false,
+      },
+      "user-paused visible",
+    );
+    if (
+      pausedVisible.playText !== "播放" ||
+      pausedVisible.playPressed !== "false"
+    ) {
+      fail(
+        `${entry.title}: user-paused player auto-resumed on visibility restore: ` +
+          JSON.stringify(pausedVisible),
+      );
+    }
+    assertNoPageErrors("user-paused visible");
+
+    await page.locator("#play-toggle").click();
+    await page.waitForFunction(
+      baseline => {
+        return (
+          document.querySelector("#play-toggle")?.textContent?.trim() === "暂停" &&
+          window.__framePlayerLifecycle?.playing === true &&
+          (window.__framePlayerFrameCount ?? 0) > baseline.frameCount &&
+          (window.__framePlayerPerfStats?.samples ?? 0) > baseline.samples &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        frameCount: pausedVisible.frameCount,
+        samples: pausedVisible.samples,
+        ticks: pausedVisible.ticks,
+      },
+      { timeout: 8_000 },
+    );
+    const resumedPlaying = await read();
+    assertLifecycle(
+      resumedPlaying,
+      {
+        visibilityHidden: false,
+        pageHideSuspended: false,
+        lifecycleHidden: false,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "resumed before recording",
+    );
+    if (resumedPlaying.playText !== "暂停") {
+      fail(
+        `${entry.title}: playback did not resume before recording: ` +
+          JSON.stringify(resumedPlaying),
+      );
+    }
+
+    await page.locator("#export-webm").click();
+    const recordingStarted = await read();
+    if (
+      recordingStarted.instanceCount !== 1 ||
+      recordingStarted.currentState !== "recording" ||
+      recordingStarted.webmText !== "停止并下载 WebM" ||
+      recordingStarted.webmDisabled ||
+      recordingStarted.statusText !== "正在录制 WebM…" ||
+      recordingStarted.statusState !== "busy" ||
+      recordingStarted.downloads.length !== 0 ||
+      recordingStarted.lifecycle?.exportInterrupted !== false ||
+      recordingStarted.lifecycle?.playing !== true
+    ) {
+      fail(
+        `${entry.title}: frame visibility lifecycle WebM recording did not start cleanly: ` +
+          JSON.stringify(recordingStarted),
+      );
+    }
+
+    const recordingHidden = await hideVisibility();
+    assertLifecycle(
+      recordingHidden,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: true,
+        playing: true,
+      },
+      "recording hidden",
+    );
+    if (
+      recordingHidden.instanceCount !== 1 ||
+      recordingHidden.currentState !== "inactive" ||
+      recordingHidden.currentStopCalls !== 1 ||
+      recordingHidden.firstTrackStates.length === 0 ||
+      recordingHidden.firstTrackStates.some(state => state !== "ended") ||
+      recordingHidden.downloads.length !== 0 ||
+      recordingHidden.webmText !== "录制 WebM" ||
+      recordingHidden.webmDisabled ||
+      recordingHidden.statusText !== "页面隐藏或卸载，WebM 录制已中止" ||
+      recordingHidden.statusState !== "limited" ||
+      recordingHidden.playText !== "暂停"
+    ) {
+      fail(
+        `${entry.title}: hidden visibility left stale WebM recording state: ` +
+          JSON.stringify(recordingHidden),
+      );
+    }
+    await page.waitForTimeout(260);
+    const recordingFrozen = await read();
+    assertFrozenCounts(recordingHidden, recordingFrozen, "recording hidden 260 ms");
+    assertLifecycle(
+      recordingFrozen,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: true,
+        playing: true,
+      },
+      "recording hidden after wait",
+    );
+    if (
+      recordingFrozen.currentState !== "inactive" ||
+      recordingFrozen.currentStopCalls !== 1 ||
+      recordingFrozen.downloads.length !== 0 ||
+      recordingFrozen.webmText !== "录制 WebM" ||
+      recordingFrozen.webmDisabled ||
+      recordingFrozen.statusText !== "页面隐藏或卸载，WebM 录制已中止" ||
+      recordingFrozen.statusState !== "limited"
+    ) {
+      fail(
+        `${entry.title}: recording state changed while hidden: ` +
+          JSON.stringify(recordingFrozen),
+      );
+    }
+    assertNoPageErrors("recording hidden");
+
+    const recordingRestored = await restoreVisibility();
+    assertDescriptorsRestored(recordingRestored);
+    await page.waitForFunction(
+      baseline => {
+        return (
+          window.__framePlayerLifecycle?.visibilityHidden === false &&
+          window.__framePlayerLifecycle?.pageHideSuspended === false &&
+          window.__framePlayerLifecycle?.lifecycleHidden === false &&
+          window.__framePlayerLifecycle?.exportInterrupted === false &&
+          window.__framePlayerLifecycle?.playing === true &&
+          (window.__framePlayerFrameCount ?? 0) > baseline.frameCount &&
+          (window.__framePlayerPerfStats?.samples ?? 0) > baseline.samples &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        frameCount: recordingFrozen.frameCount,
+        samples: recordingFrozen.samples,
+        ticks: recordingFrozen.ticks,
+      },
+      { timeout: 8_000 },
+    );
+    const recordingResumed = await read();
+    assertAdvancing(recordingFrozen, recordingResumed, "recording visible resume");
+    assertLifecycle(
+      recordingResumed,
+      {
+        visibilityHidden: false,
+        pageHideSuspended: false,
+        lifecycleHidden: false,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "recording visible resume",
+    );
+    if (
+      recordingResumed.webmText !== "录制 WebM" ||
+      recordingResumed.webmDisabled ||
+      recordingResumed.statusText !== "页面隐藏或卸载，WebM 录制已中止" ||
+      recordingResumed.statusState !== "limited" ||
+      recordingResumed.statusText.includes("正在录制 WebM") ||
+      recordingResumed.instanceCount !== 1 ||
+      recordingResumed.currentState !== "inactive" ||
+      recordingResumed.downloads.length !== 0 ||
+      recordingResumed.playText !== "暂停"
+    ) {
+      fail(
+        `${entry.title}: visible restore did not preserve recording interruption cleanly: ` +
+          JSON.stringify(recordingResumed),
+      );
+    }
+    assertNoPageErrors("recording visible");
+
+    await page.locator("#export-webm").click();
+    const recordingRestarted = await read();
+    if (
+      recordingRestarted.instanceCount !== 2 ||
+      recordingRestarted.currentState !== "recording" ||
+      !recordingRestarted.freshStream ||
+      recordingRestarted.currentTrackStates.length === 0 ||
+      recordingRestarted.webmText !== "停止并下载 WebM" ||
+      recordingRestarted.webmDisabled ||
+      recordingRestarted.statusText !== "正在录制 WebM…" ||
+      recordingRestarted.statusState !== "busy" ||
+      recordingRestarted.downloads.length !== 0 ||
+      recordingRestarted.lifecycle?.exportInterrupted !== false
+    ) {
+      fail(
+        `${entry.title}: frame visibility lifecycle could not restart WebM recording: ` +
+          JSON.stringify(recordingRestarted),
+      );
+    }
+    assertNoPageErrors("recording restart");
+
+    await page.locator("#export-webm").click();
+    await page.waitForFunction(
+      () => {
+        const status = document.querySelector("#export-status");
+        const button = document.querySelector("#export-webm");
+        return (
+          (status?.textContent ?? "").includes("WebM 已下载") &&
+          button?.textContent?.trim() === "录制 WebM" &&
+          button.disabled === false
+        );
+      },
+      null,
+      { timeout: 5_000 },
+    );
+    const recordingFinished = await read();
+    if (
+      recordingFinished.instanceCount !== 2 ||
+      recordingFinished.currentState !== "inactive" ||
+      recordingFinished.currentStopCalls !== 1 ||
+      recordingFinished.downloads.length !== 1 ||
+      recordingFinished.downloads[0] !== "host-frame-player.webm" ||
+      !recordingFinished.statusText.includes("WebM 已下载") ||
+      !recordingFinished.statusText.includes("video/webm;codecs=vp9") ||
+      recordingFinished.statusState !== "ready" ||
+      recordingFinished.webmText !== "录制 WebM" ||
+      recordingFinished.webmDisabled ||
+      recordingFinished.lifecycle?.exportInterrupted !== false ||
+      recordingFinished.lifecycle?.lifecycleHidden !== false
+    ) {
+      fail(
+        `${entry.title}: restarted frame WebM recording did not finish cleanly: ` +
+          JSON.stringify(recordingFinished),
+      );
+    }
+
+    const idleHidden = await hideVisibility();
+    assertLifecycle(
+      idleHidden,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "idle hidden",
+    );
+    if (
+      idleHidden.statusText.includes("已中止") ||
+      idleHidden.statusText.includes("正在录制 WebM") ||
+      idleHidden.downloads.length !== 1 ||
+      idleHidden.webmText !== "录制 WebM" ||
+      idleHidden.webmDisabled
+    ) {
+      fail(
+        `${entry.title}: idle hidden frame visibility lifecycle left stale export state: ` +
+          JSON.stringify(idleHidden),
+      );
+    }
+    await page.waitForTimeout(260);
+    const idleFrozen = await read();
+    assertFrozenCounts(idleHidden, idleFrozen, "idle hidden 260 ms");
+    assertLifecycle(
+      idleFrozen,
+      {
+        visibilityHidden: true,
+        pageHideSuspended: false,
+        lifecycleHidden: true,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "idle hidden after wait",
+    );
+    assertNoPageErrors("idle hidden");
+
+    const idleRestored = await restoreVisibility();
+    assertDescriptorsRestored(idleRestored);
+    await page.waitForFunction(
+      baseline => {
+        return (
+          window.__framePlayerLifecycle?.visibilityHidden === false &&
+          window.__framePlayerLifecycle?.pageHideSuspended === false &&
+          window.__framePlayerLifecycle?.lifecycleHidden === false &&
+          window.__framePlayerLifecycle?.exportInterrupted === false &&
+          window.__framePlayerLifecycle?.playing === true &&
+          (window.__framePlayerFrameCount ?? 0) > baseline.frameCount &&
+          (window.__framePlayerPerfStats?.samples ?? 0) > baseline.samples &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        frameCount: idleFrozen.frameCount,
+        samples: idleFrozen.samples,
+        ticks: idleFrozen.ticks,
+      },
+      { timeout: 8_000 },
+    );
+    const idleShown = await read();
+    assertAdvancing(idleFrozen, idleShown, "idle visible restore");
+    assertLifecycle(
+      idleShown,
+      {
+        visibilityHidden: false,
+        pageHideSuspended: false,
+        lifecycleHidden: false,
+        exportInterrupted: false,
+        playing: true,
+      },
+      "idle visible",
+    );
+    if (
+      idleShown.statusText === "页面隐藏或卸载，WebM 录制已中止" ||
+      idleShown.statusState !== "ready" ||
+      !idleShown.statusText.includes("PNG 快照可用") ||
+      !idleShown.statusText.includes("WebM 录制可用") ||
+      idleShown.downloads.length !== 1 ||
+      idleShown.webmText !== "录制 WebM" ||
+      idleShown.webmDisabled ||
+      idleShown.playText !== "暂停"
+    ) {
+      fail(
+        `${entry.title}: idle visible restore did not recover capability summary: ` +
+          JSON.stringify(idleShown),
+      );
+    }
+    assertNoPageErrors("idle visible");
+
+    return {
+      initial: {
+        frameCount: initial.frameCount,
+        samples: initial.samples,
+        ticks: initial.ticks,
+        runtimeState: initial.runtimeState,
+        lifecycle: initial.lifecycle,
+      },
+      playing: {
+        baseline: {
+          frameCount: playingBaseline.frameCount,
+          samples: playingBaseline.samples,
+          ticks: playingBaseline.ticks,
+          runtimeState: playingBaseline.runtimeState,
+        },
+        hidden: {
+          frameCount: playingHidden.frameCount,
+          samples: playingHidden.samples,
+          ticks: playingHidden.ticks,
+          lifecycle: playingHidden.lifecycle,
+          playText: playingHidden.playText,
+          runtimeState: playingHidden.runtimeState,
+        },
+        frozen: {
+          frameCount: playingFrozen.frameCount,
+          samples: playingFrozen.samples,
+          ticks: playingFrozen.ticks,
+        },
+        resumed: {
+          frameCount: playingResumed.frameCount,
+          samples: playingResumed.samples,
+          ticks: playingResumed.ticks,
+          lifecycle: playingResumed.lifecycle,
+          playText: playingResumed.playText,
+          runtimeState: playingResumed.runtimeState,
+        },
+      },
+      userPause: {
+        paused: {
+          frameCount: pausedBaseline.frameCount,
+          samples: pausedBaseline.samples,
+          ticks: pausedBaseline.ticks,
+          lifecycle: pausedBaseline.lifecycle,
+          playText: pausedBaseline.playText,
+        },
+        hidden: {
+          frameCount: pausedHidden.frameCount,
+          samples: pausedHidden.samples,
+          ticks: pausedHidden.ticks,
+          lifecycle: pausedHidden.lifecycle,
+          playText: pausedHidden.playText,
+        },
+        frozenHidden: {
+          frameCount: pausedFrozenHidden.frameCount,
+          samples: pausedFrozenHidden.samples,
+          ticks: pausedFrozenHidden.ticks,
+        },
+        visible: {
+          frameCount: pausedVisible.frameCount,
+          samples: pausedVisible.samples,
+          ticks: pausedVisible.ticks,
+          lifecycle: pausedVisible.lifecycle,
+          playText: pausedVisible.playText,
+        },
+      },
+      recording: {
+        started: {
+          instanceCount: recordingStarted.instanceCount,
+          currentState: recordingStarted.currentState,
+          webmText: recordingStarted.webmText,
+          statusText: recordingStarted.statusText,
+          statusState: recordingStarted.statusState,
+          downloads: recordingStarted.downloads.length,
+        },
+        hidden: {
+          frameCount: recordingHidden.frameCount,
+          samples: recordingHidden.samples,
+          ticks: recordingHidden.ticks,
+          lifecycle: recordingHidden.lifecycle,
+          instanceCount: recordingHidden.instanceCount,
+          currentState: recordingHidden.currentState,
+          currentStopCalls: recordingHidden.currentStopCalls,
+          trackStates: recordingHidden.firstTrackStates,
+          downloads: recordingHidden.downloads.length,
+          webmText: recordingHidden.webmText,
+          webmDisabled: recordingHidden.webmDisabled,
+          statusText: recordingHidden.statusText,
+          statusState: recordingHidden.statusState,
+        },
+        frozen: {
+          frameCount: recordingFrozen.frameCount,
+          samples: recordingFrozen.samples,
+          ticks: recordingFrozen.ticks,
+          recorderState: recordingFrozen.currentState,
+          downloads: recordingFrozen.downloads.length,
+        },
+        resumed: {
+          frameCount: recordingResumed.frameCount,
+          samples: recordingResumed.samples,
+          ticks: recordingResumed.ticks,
+          lifecycle: recordingResumed.lifecycle,
+          webmText: recordingResumed.webmText,
+          webmDisabled: recordingResumed.webmDisabled,
+          statusText: recordingResumed.statusText,
+          statusState: recordingResumed.statusState,
+          currentState: recordingResumed.currentState,
+        },
+        restarted: {
+          instanceCount: recordingRestarted.instanceCount,
+          currentState: recordingRestarted.currentState,
+          freshStream: recordingRestarted.freshStream,
+          trackStates: recordingRestarted.currentTrackStates,
+          webmText: recordingRestarted.webmText,
+          statusText: recordingRestarted.statusText,
+          statusState: recordingRestarted.statusState,
+          downloads: recordingRestarted.downloads.length,
+        },
+        finished: {
+          instanceCount: recordingFinished.instanceCount,
+          currentState: recordingFinished.currentState,
+          currentStopCalls: recordingFinished.currentStopCalls,
+          downloads: recordingFinished.downloads,
+          statusText: recordingFinished.statusText,
+          statusState: recordingFinished.statusState,
+          webmText: recordingFinished.webmText,
+          webmDisabled: recordingFinished.webmDisabled,
+          lifecycle: recordingFinished.lifecycle,
+        },
+      },
+      idle: {
+        hidden: {
+          frameCount: idleHidden.frameCount,
+          samples: idleHidden.samples,
+          ticks: idleHidden.ticks,
+          lifecycle: idleHidden.lifecycle,
+          statusText: idleHidden.statusText,
+          statusState: idleHidden.statusState,
+          downloads: idleHidden.downloads.length,
+          webmText: idleHidden.webmText,
+          webmDisabled: idleHidden.webmDisabled,
+        },
+        frozenHidden: {
+          frameCount: idleFrozen.frameCount,
+          samples: idleFrozen.samples,
+          ticks: idleFrozen.ticks,
+        },
+        shown: {
+          frameCount: idleShown.frameCount,
+          samples: idleShown.samples,
+          ticks: idleShown.ticks,
+          lifecycle: idleShown.lifecycle,
+          statusText: idleShown.statusText,
+          statusState: idleShown.statusState,
+          downloads: idleShown.downloads.length,
+          webmText: idleShown.webmText,
+          webmDisabled: idleShown.webmDisabled,
+        },
+      },
+      descriptorsRestored: true,
+      errors: pageErrors,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
 async function inspectRuntimeHostInputs(page, label) {
   const result = await page.evaluate(() => {
     const runtime = window.__moCreativeRuntime;
@@ -11599,6 +12526,10 @@ window.toy = {
           entry.id === "frame-player"
             ? await inspectFrameExportLifecycle(context, origin, entry)
             : undefined;
+        const frameVisibilityLifecycle =
+          entry.id === "frame-player"
+            ? await inspectFrameVisibilityLifecycle(context, origin, entry)
+            : undefined;
         const videoUi =
           entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
         const videoReducedMotion =
@@ -11652,6 +12583,7 @@ window.toy = {
           ...(runtimeHostInputs ? { runtimeHostInputs } : {}),
           ...(canvasHostBoundary ? { canvasHostBoundary } : {}),
           ...(frameExportLifecycle ? { frameExportLifecycle } : {}),
+          ...(frameVisibilityLifecycle ? { frameVisibilityLifecycle } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(videoReducedMotion ? { videoReducedMotion } : {}),
           ...(sharedMotionRecovery ? { sharedMotionRecovery } : {}),

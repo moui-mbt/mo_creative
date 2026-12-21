@@ -216,15 +216,31 @@ Playback status text distinguishes `正在播放`, `已暂停 paused`, and
 `lifecyclePaused`, and `resumeAfterLifecycle` alongside the existing frame,
 media, and error fields.
 
-For `examples/frame_player`, `pagehide` disposes any active WebM recorder,
-clears the recording flag, restores the `录制 WebM` label and capability-based
-disabled state, and reports `页面隐藏或卸载，WebM 录制已中止` with
-`data-state="limited"` when a recording was active. A persisted `pageshow`
-resets the host-frame clock and upload timestamps, refreshes export controls,
-preserves the interrupted message, and starts a fresh recorder and capture
-stream on the next click; an idle hide/show restores the capability summary
-without a stale interrupted message. Partial WebM chunks are discarded rather
-than downloaded.
+For `examples/frame_player`, `visibilitychange` hidden and `pagehide` suspend
+host-frame updates and reset `lastFrameNow`/`lastUploadMs`, so the first frame
+after returning advances zero time instead of adding the old hidden-gap delta
+(capped at 250 ms). While hidden, `hostFrame` and `renderHostFrame` skip frame
+uploads and `runtime_tick`; an active WebM recorder is disposed through the
+existing teardown path, its capture track ends, `webmRecording` clears, the
+button returns to `录制 WebM` with capability-based disabled state, and
+`页面隐藏或卸载，WebM 录制已中止` with `data-state="limited"` appears only when
+a recording was interrupted. MoonBit `playing` and `resumeAfterMotion` are not
+changed, preserving both user-pause and reduced-motion pause intent. Visible
+`visibilitychange` clears visibility suspension, refreshes export controls from
+`exportSupport`, preserves the interrupted status once before clearing the
+flag, and resumes frame updates only while playback is still active and not
+paused by reduced motion; a user-paused player stays paused. `pagehide` sets
+`pageHideSuspended`, refreshes `visibilityHidden`, and avoids overwriting or
+duplicating an interruption already recorded by hidden visibility. A persisted
+`pageshow` clears `pageHideSuspended`, refreshes visibility and host-frame
+timestamps, refreshes export controls, preserves the interrupted status once,
+and starts a fresh recorder and capture stream on the next click; an idle
+hide/show restores the capability summary without a stale interrupted message.
+Partial WebM chunks are discarded rather than downloaded. The additive
+example-local diagnostics object `window.__framePlayerLifecycle` reports
+`visibilityHidden`, `pageHideSuspended`, `lifecycleHidden`, `exportInterrupted`,
+and `playing`; the shared runtime `window.__framePlayerState` string remains
+unchanged.
 
 ## Asset provenance and codec prerequisites
 
@@ -380,6 +396,28 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   `host-frame-player.webm` with a 4-byte result, and an idle hide/show that
   restores the capability summary without an interrupted message. The probe
   also requires zero uncaught page errors.
+- A separate frame-visibility lifecycle probe,
+  `results["frame-player"].frameVisibilityLifecycle`, runs on a fresh page
+  with a fake VP9 `MediaRecorder` installed before load and descriptor-preserving
+  mocks for `document.hidden` and `document.visibilityState` that dispatch
+  `visibilitychange`. Playing → hidden → visible must report
+  `visibilityHidden=true`, `pageHideSuspended=false`, `lifecycleHidden=true`,
+  and `playing=true` while hiding, keep the button at `暂停`, and freeze frame
+  count, `window.__framePlayerPerfStats.samples`, and
+  `window.__moCreativeRuntimeTickCount` over 260 ms before all three advance on
+  visible restore. A user pause must stay `播放` with `playing=false` across
+  hidden and visible and keep counts frozen. Starting WebM recording must show
+  one `recording` instance, `停止并下载 WebM`, `正在录制 WebM…`/`busy`, and
+  zero downloads; hiding must leave it `inactive` after one stop call, end the
+  capture tracks, keep zero downloads, restore `录制 WebM` enabled, show
+  `已中止`/`limited` with `exportInterrupted=true`, and freeze frames/ticks
+  over 260 ms. Visible restore must clear lifecycle flags, resume playback and
+  counters, preserve the interrupted status once, and remove stale `busy`
+  recording state; retrying must create a second recorder with a fresh capture
+  stream and stop to one `host-frame-player.webm` download (`WebM 已下载`/
+  `ready`). Idle hide/show must leave no interrupted message or new download and
+  restore the capability summary. The probe requires restored visibility
+  descriptors and zero uncaught page errors.
 - Performance smoke measures the video player with the same CI floor as other
   entries. Frame uploads follow the decoded video cadence, so the player may
   report about 30 FPS in headless Chromium rather than 60 FPS.
@@ -402,8 +440,8 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
 - No automatic codec/container negotiation or bundled fallback asset.
 - WebM recording can be unavailable or unstable in some headless/CI browsers;
   unsupported states must be surfaced, never hidden.
-- An aborted WebM recording during `pagehide`/bfcache is discarded rather than
-  finalized; partial chunks are not downloaded.
+- An aborted WebM recording during hidden visibility, `pagehide`, or bfcache is
+  discarded rather than finalized; partial chunks are not downloaded.
 
 For deterministic native coverage, `examples/frame_player/sketch` and
 `examples/video_player/sketch` supply synthetic RGBA frames and assert

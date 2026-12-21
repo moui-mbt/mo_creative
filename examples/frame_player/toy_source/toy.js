@@ -88,6 +88,24 @@ let exportSupport = null;
 let webmRecorder = null;
 let webmRecording = false;
 let exportInterrupted = false;
+let visibilityHidden = Boolean(document.hidden);
+let pageHideSuspended = false;
+
+function isLifecycleHidden() {
+  return visibilityHidden || pageHideSuspended;
+}
+
+function publishLifecycleState() {
+  window.__framePlayerLifecycle = {
+    visibilityHidden,
+    pageHideSuspended,
+    lifecycleHidden: isLifecycleHidden(),
+    exportInterrupted,
+    playing,
+  };
+}
+
+publishLifecycleState();
 
 function setExportStatus(message, state = "idle") {
   if (!exportStatus) {
@@ -353,6 +371,7 @@ function syncPlayButton() {
     playToggle.setAttribute("aria-pressed", String(playing));
   }
   window.__moCreativeSetMotionPaused?.(!playing);
+  publishLifecycleState();
 }
 
 function syncSpeedLabel() {
@@ -362,6 +381,9 @@ function syncSpeedLabel() {
 }
 
 function renderHostFrame(drawNow = false) {
+  if (isLifecycleHidden()) {
+    return;
+  }
   if (!uploadFrame()) {
     setExportStatus("MoonBit 未能接收当前 host 帧", "error");
   } else if (drawNow) {
@@ -377,7 +399,7 @@ function readFrameSize() {
 }
 
 function hostFrame(now) {
-  if (!api) {
+  if (!api || isLifecycleHidden()) {
     return;
   }
   const nextPlaying = api.runtime_is_playing?.() === 1;
@@ -520,6 +542,8 @@ function bindExportControls() {
       try {
         webmRecorder.start();
         webmRecording = true;
+        exportInterrupted = false;
+        publishLifecycleState();
         webmButton.textContent = "停止并下载 WebM";
         setExportStatus("正在录制 WebM…", "busy");
       } catch (error) {
@@ -558,15 +582,22 @@ function clearWebmRecording(message = "") {
   }
 }
 
-window.addEventListener("pagehide", () => {
-  exportInterrupted = webmRecording;
-  clearWebmRecording(
-    exportInterrupted ? "页面隐藏或卸载，WebM 录制已中止" : "",
-  );
-});
+function interruptWebmRecording() {
+  if (!webmRecording) {
+    return;
+  }
+  exportInterrupted = true;
+  clearWebmRecording("页面隐藏或卸载，WebM 录制已中止");
+  publishLifecycleState();
+}
 
-window.addEventListener("pageshow", event => {
-  if (!event.persisted) {
+document.addEventListener("visibilitychange", () => {
+  visibilityHidden = Boolean(document.hidden);
+  if (visibilityHidden) {
+    lastFrameNow = -1;
+    lastUploadMs = 0;
+    interruptWebmRecording();
+    publishLifecycleState();
     return;
   }
   lastFrameNow = -1;
@@ -576,8 +607,40 @@ window.addEventListener("pageshow", event => {
   }
   if (exportInterrupted) {
     setExportStatus("页面隐藏或卸载，WebM 录制已中止", "limited");
+  }
+  exportInterrupted = false;
+  publishLifecycleState();
+});
+
+window.addEventListener("pagehide", () => {
+  pageHideSuspended = true;
+  visibilityHidden = Boolean(document.hidden);
+  lastFrameNow = -1;
+  lastUploadMs = 0;
+  if (webmRecording) {
+    interruptWebmRecording();
+  } else {
+    clearWebmRecording();
+  }
+  publishLifecycleState();
+});
+
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) {
+    return;
+  }
+  pageHideSuspended = false;
+  visibilityHidden = Boolean(document.hidden);
+  lastFrameNow = -1;
+  lastUploadMs = 0;
+  if (exportSupport) {
+    updateExportControls(exportSupport);
+  }
+  if (exportInterrupted) {
+    setExportStatus("页面隐藏或卸载，WebM 录制已中止", "limited");
     exportInterrupted = false;
   }
+  publishLifecycleState();
 });
 
 window.__moCreativeRegisterFrameHook?.(hostFrame);
