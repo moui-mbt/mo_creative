@@ -60,6 +60,19 @@ fn text_bench_layout(
 }
 
 ///|
+fn text_bench_truncated_layout(text : String) -> @p5.TextLayout {
+  let font = @p5.FontSpec::new(size=42.0, leading=58.0)
+  @p5.layout_text(
+    text,
+    font,
+    text_bench_metrics(),
+    text_bench_measure,
+    max_width=680.0,
+    max_height=230.0,
+  )
+}
+
+///|
 test "bench layout_text word 300 words x 5 chars" (it : @bench.T) {
   let text = text_bench_words(300, 5)
   it.bench(fn() { it.keep(text_bench_layout(text, 48.0, @p5.TextWrap::Word)) })
@@ -99,4 +112,12 @@ test "bench layout_text near-full-width word 1800 words" (it : @bench.T) {
   it.bench(fn() {
     it.keep(text_bench_layout(text, max_width, @p5.TextWrap::Word))
   })
+}
+
+///|
+test "bench layout_text truncated paragraph 3600 words x 10 chars" (
+  it : @bench.T,
+) {
+  let text = text_bench_words(3600, 10)
+  it.bench(fn() { it.keep(text_bench_truncated_layout(text)) })
 }

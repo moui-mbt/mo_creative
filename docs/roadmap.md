@@ -774,6 +774,75 @@ MoonBit capabilities. No dates are promised.
   symbol, `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed; root
   `README.md` remains untouched.
 
+### P2.18: Bounded text truncation early stop
+
+- `p5.layout_text` previously wrapped and measured every explicit line and
+  every wrapped candidate before dropping lines past `max_height`, so a long
+  paragraph retained only three lines while still paying for all of its words.
+  The layout now computes the finite line budget
+  `floor(max_height / line_height).max(1)` before wrapping, stops explicit
+  lines and wrapped candidate production once that budget is filled and one
+  extra line is proven, and measures final widths only for retained lines.
+  `WordWrapCursor` streams words as boundaries are reached instead of building
+  a unit array for the whole line; `split_chars_by_width` stops at the line
+  limit and reports whether more pieces exist; `split_explicit_lines` avoids
+  copying content without LF/CR. Exact whole-candidate measurement,
+  kerning/ligature decisions, non-monotonic first-overflow breaks, whitespace
+  handling, and `truncated` semantics stay unchanged.
+- `p5/text_layout_test.mbt` updates the existing truncated char-wrap call count
+  from `11` to `4` and adds word/character truncation call bounds (`5` and
+  `10` calls for two retained words and three retained character lines
+  respectively), a fitting wrapped paragraph that sets `truncated=false`,
+  non-monotonic first-overflow truncation (`5` calls), all-space truncation
+  (`4` calls), and CR behavior in explicit-newline coverage.
+  `p5/text_layout_bench_test.mbt` adds a 3,600-word × 10-character truncated
+  paragraph case at the final benchmark index.
+- Three pinned (`taskset -c 31`) native benchmark runs against the `7b7f4f5`
+  baseline reduced the 3,600-word × 10-character truncated paragraph with font
+  size 42, leading 58, `max_width=680`, and `max_height=230` (three retained
+  lines) from a 1.70 ms median (1.68–1.84 ms) to 161.78 µs (156.44–171.09 µs),
+  about 10.5× faster (90.5% lower). The 300-word and character controls lowered
+  modestly (107.69 → 87.15 µs; 900 chars 134.50 → 121.91 µs) because
+  no-newline content is no longer copied; near-full-width word cases stayed
+  comparable (4.24 → 4.17 ms; 17.02 → 16.52 ms) and remain superlinear.
+- Browser smoke gates the 1,200-word, 13,199 B Typography Playground fixture
+  at `measuredDelta <= longTextBytes * 2` and records finite positive append,
+  measure, reuse, and call deltas. The final local run measured 13,741
+  characters (73% less than the previous 51,299), 14,067 appended code points,
+  6 incremental reuses, 55 measure calls, and 49 ms end-to-end while retaining
+  three truncated lines at 560.29×174 px.
+- Rebuilt `_site` totals 5,195,315 B across 135 files (+6,816 B over
+  5,188,499 B), and the showcase index stays 45,076 B. The shared `p5` layout
+  compiles into eleven `app.wasm` files, which grow by 191–1,414 B each
+  (6,816 B total, exactly the staged site delta); Host Frame Player, Video
+  Player, and Image Playground keep identical `app.wasm` bytes. All 14 Toys
+  repackage byte-identically across two runs: Moon Runner 42,621 B
+  (`1aae42dd…`, +135 B), Star Merge 36,162 B (`0de525d0…`, +188 B), Meteor
+  Break 37,346 B (`50728841…`, +72 B), Moon Snake 36,122 B (`71bfdb8e…`,
+  +134 B), Platformer Lab 38,227 B (`6e9bd947…`, +143 B), Yiren Autochess
+  77,121 B (`8f16b084…`, +182 B), Generative Orbit 33,943 B (`b01218b1…`,
+  +103 B), Particle Type 34,259 B (`7b709358…`, +135 B), P5 Playground
+  46,968 B (`3d75ea5b…`, +161 B), Host Frame Player 32,022 B (`84264299…`,
+  unchanged), Video Player 68,811 B (`b410de31…`, unchanged), Image Playground
+  58,673 B (`8f0fc4d6…`, unchanged), Typography Playground 45,523 B
+  (`ad840a4a…`, +138 B), and Audio Reactive Visualizer 219,202 B
+  (`a6abdab4…`, +37 B); ZIP bytes total 807,000 B (+1,428 B).
+- `node --check scripts/browser-smoke.mjs`, `moon fmt --check`, `moon check`,
+  and `git diff --check` pass. `moon test --target native` passes 285/285 and
+  `moon test --target wasm-gc` passes 286/286. `npm run smoke` passes 14
+  entries plus the coarse-pointer loop and the real Bilibili Typography host;
+  `npm run a11y` passes the showcase home and 14 entries with axe
+  serious/critical=0; `npm run perf` passes 14 entries at 59.9–60 fps with
+  16.7–16.8 ms p95, home payload 88,542 B across 3 requests, 0 deferred
+  posters, and 129,764 B of scrolled 640w WebP posters; `npm run links` passes
+  15 pages, 14 local links, 15 GitHub README pictures, 15 Mooncakes README
+  images, and 27 poster candidates; `npm run memory` passes native soak peaks
+  (2.50 / 2.75 / 66.75 / 3.75 MiB) and audits 14/14 wasm modules.
+- Updated `CHANGELOG.md`, `docs/performance.md`, `docs/typography.md`,
+  `docs/roadmap.md`, and `README.mbt.md`. No public MoonBit package symbol,
+  `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -836,10 +905,12 @@ These items are candidates, not commitments. Their order is indicative.
   the new suffix for prefix-extending candidates, while Canvas2D still measures
   every exact whole candidate (a controlled 300/900/1800-word Chromium probe
   recorded 37,341,034 measured characters against 110,500 appended code
-  points). Near-full-width word wrapping remains superlinear; additive width
-  caching alone would change kerning/ligature decisions, so further asymptotic
-  gain needs a host-provided incremental measurement contract that accounts for
-  shaping.
+  points). Finite `max_height` truncation now stops at the retained-line budget
+  and measures only retained lines (the 1,200-word Typography fixture measured
+  13,741 characters with 55 calls, down from 51,299 characters). Near-full-width
+  word wrapping remains superlinear; additive width caching alone would change
+  kerning/ligature decisions, so further asymptotic gain needs a host-provided
+  incremental measurement contract that accounts for shaping.
 - Native soak peak RSS is now gated by `scripts/memory-smoke.mjs`;
   allocator-internal profiling, real-device memory pressure, and long-running
   native process residency remain future work. wasm linear-memory growth

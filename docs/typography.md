@@ -77,8 +77,10 @@ end, or fill. `window.__moCreativeHostTextMetrics` exposes additive diagnostics:
 `appendedCodePoints`, `measuredCharacters`, and `incrementalMeasureReuses`.
 Browser smoke compares an incrementally extended handle's width against a fresh
 handle holding the same text, and gates positive `appendedCodePoints`,
-`measuredCharacters`, and `incrementalMeasureReuses` deltas after a 1,200-word
-Typography Playground layout.
+`measuredCharacters`, `incrementalMeasureReuses`, and host call deltas after a
+1,200-word Typography Playground layout. It also fails when the truncated
+layout measures more than twice the fixture's bytes; the local run measured
+13,741 characters for the 13,199-byte fixture.
 
 ## Style and metrics types
 
@@ -201,7 +203,9 @@ metrics height is normally `1.2 * size`.
 - `TextWrap::Char` splits every line by character.
 - A non-positive or non-finite `max_width` disables wrapping.
 - A non-positive or non-finite `max_height` disables truncation. Otherwise
-  complete lines that do not fit are removed and `truncated` becomes true.
+  layout stops once the retained lines are filled and one extra line is
+  proven, removes complete lines that do not fit, sets `truncated`, and
+  measures final widths only for retained lines.
 - For finite positive `max_height`, the retained line count is
   `floor(max_height / line_height)` clamped to `[1, raw_line_count]`. A
   non-finite quotient (for example from tiny positive leading or huge
@@ -308,6 +312,43 @@ candidates, so the modified build still grew about 2.9× from 900 to 1800 words
 (109.0 → 314.7 ms); further asymptotic improvement needs a host-provided
 incremental measurement contract that accounts for shaping, not additive width
 caching.
+
+The 2026-12-21 truncation follow-up keeps the same public semantics and exact
+whole-candidate measurement while bounding work by the finite `max_height`
+line budget. `layout_text` computes `floor(max_height / line_height).max(1)`
+before wrapping, stops explicit lines and wrapped candidate production once
+that budget is filled and one extra line is proven, and measures final widths
+only for retained lines. `WordWrapCursor` streams words as their boundaries are
+reached instead of building a unit array for the remaining text;
+`split_chars_by_width` stops at the retained-line limit and reports whether
+more pieces exist; `split_explicit_lines` avoids copying content without LF or
+CR. `p5/text_layout_test.mbt` covers word/character truncation call bounds,
+no-false-truncation fitting lines, non-monotonic first-overflow breaks,
+all-space truncation, and CR behavior.
+
+Three pinned (`taskset -c 31`) before/after runs against the `7b7f4f5`
+baseline with `moon bench --target native --release p5/text_layout_bench_test.mbt`
+gave:
+
+| Input | Before median (run range) | After median (run range) | Change |
+| --- | ---: | ---: | ---: |
+| 300 words × 5 chars | 107.69 µs (107.01–110.02 µs) | 87.15 µs (85.99–87.93 µs) | 19% lower |
+| 900 chars, char wrapping | 134.50 µs (129.89–136.36 µs) | 121.91 µs (119.62–123.93 µs) | 9% lower |
+| 1800 chars, char wrapping | 259.63 µs (245.44–269.48 µs) | 238.12 µs (236.35–245.12 µs) | 8% lower |
+| 3600 chars, char wrapping | 535.43 µs (526.97–555.01 µs) | 483.54 µs (471.21–558.59 µs) | 10% lower |
+| 900 near-full-width words | 4.24 ms (4.16–4.34 ms) | 4.17 ms (4.16–4.92 ms) | comparable |
+| 1800 near-full-width words | 17.02 ms (16.73–17.06 ms) | 16.52 ms (15.85–18.16 ms) | comparable |
+| 3600 words × 10 chars, `max_height=230`, 3 retained lines | 1.70 ms (1.68–1.84 ms) | 161.78 µs (156.44–171.09 µs) | about 10.5× faster |
+
+Near-full-width word cases stayed comparable because exact layout still
+measures whole candidates; bounding truncation does not change that superlinear
+path, which still needs a host-provided incremental measurement contract that
+accounts for shaping. Browser smoke now gates the 1,200-word, 13,199 B
+Typography Playground fixture at `measuredDelta <= longTextBytes * 2` and
+records finite positive append, measure, reuse, and call deltas; the local run
+recorded 13,741 measured characters (73% less than the previous 51,299), 14,067
+appended code points, 6 incremental measure reuses, 55 measure calls, and
+49 ms end-to-end while retaining three truncated lines.
 
 ## Native fallback
 

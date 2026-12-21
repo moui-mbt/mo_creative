@@ -183,6 +183,30 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `p5.layout_text` now stops finite `max_height` truncation before measuring or
+  wrapping lines that cannot be retained. It computes the line budget
+  `floor(max_height / line_height).max(1)` before wrapping, stops explicit
+  lines and wrapped candidate production once that budget is filled and one
+  extra line is proven, and measures final widths only for retained lines.
+  `split_chars_by_width` stops at the limit and reports whether more pieces
+  exist, `WordWrapCursor` streams word boundaries without building a unit
+  array for the whole line, and `split_explicit_lines` avoids copying content
+  without LF/CR. Exact whole-candidate measurement, kerning/ligatures,
+  non-monotonic first-overflow breaks, whitespace, and `truncated` semantics
+  stay unchanged. `p5/text_layout_test.mbt` updates the truncated character
+  call count (11 → 4) and adds word/character truncation bounds, fitting
+  non-truncation, non-monotonic truncation, all-space truncation, and CR
+  coverage. Three pinned (`taskset -c 31`) native runs against `7b7f4f5`
+  reduced the 3,600-word × 10-character truncated paragraph median from
+  1.70 ms (1.68–1.84 ms) to 161.78 µs (156.44–171.09 µs), about 10.5× faster;
+  word/char controls were 107.69 → 87.15 µs and 134.50 → 121.91 µs, and
+  near-full-width controls stayed comparable (4.24 → 4.17 ms, 17.02 →
+  16.52 ms). Browser smoke gates `measuredDelta <= longTextBytes * 2` and
+  records positive append/measure/reuse/call deltas; the local 1,200-word
+  fixture measured 13,741 characters (73% less than 51,299), 14,067 appended
+  code points, 6 incremental reuses, 55 calls, and 49 ms while retaining
+  three truncated lines. No public MoonBit package API, `.mbti`, showcase URL,
+  state key, or Toy ABI changed.
 - `p5` character wrapping now builds candidates by direct `String` concatenation
   instead of materializing a `StringBuilder` on every step. Three pinned
   (`taskset -c 31`) `moon bench --target native --release

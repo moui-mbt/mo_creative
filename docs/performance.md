@@ -756,6 +756,45 @@ and 230 px preview limit, and records end-to-end `elapsedMs` in
 threshold. The 2026-12-19 local run measured 145.6 ms including the staged text
 upload, layout, and redraw; a second final run measured 151.6 ms.
 
+A further 2026-12-21 layout change bounds finite `max_height` truncation. The
+previous implementation wrapped and measured every explicit line and every
+wrapped piece before dropping lines past `max_height`; a 3,600-word
+10-character paragraph retained only three lines but still paid for the whole
+paragraph. `layout_text` now computes `floor(max_height / line_height).max(1)`
+before wrapping, stops explicit lines and wrapped candidate production once
+that budget is filled and one extra line is proven, and measures final widths
+only for retained lines. `WordWrapCursor` streams words without building a unit
+array for the whole line, `split_chars_by_width` stops at the line limit and
+reports whether more pieces exist, and `split_explicit_lines` avoids copying
+content without LF or CR. Kerning/ligature whole-candidate decisions,
+non-monotonic first-overflow breaks, whitespace handling, and `truncated`
+semantics stay exact.
+
+Three pinned (`taskset -c 31`) before/after runs against the `7b7f4f5`
+baseline gave:
+
+| Input | Before median (run range) | After median (run range) | Change |
+| --- | ---: | ---: | ---: |
+| 300 words × 5 chars | 107.69 µs (107.01–110.02 µs) | 87.15 µs (85.99–87.93 µs) | 19% lower |
+| 900 chars, char wrapping | 134.50 µs (129.89–136.36 µs) | 121.91 µs (119.62–123.93 µs) | 9% lower |
+| 1800 chars, char wrapping | 259.63 µs (245.44–269.48 µs) | 238.12 µs (236.35–245.12 µs) | 8% lower |
+| 3600 chars, char wrapping | 535.43 µs (526.97–555.01 µs) | 483.54 µs (471.21–558.59 µs) | 10% lower |
+| 900 near-full-width words | 4.24 ms (4.16–4.34 ms) | 4.17 ms (4.16–4.92 ms) | comparable |
+| 1800 near-full-width words | 17.02 ms (16.73–17.06 ms) | 16.52 ms (15.85–18.16 ms) | comparable |
+| 3600 words × 10 chars, `max_height=230`, 3 retained lines | 1.70 ms (1.68–1.84 ms) | 161.78 µs (156.44–171.09 µs) | about 10.5× faster |
+
+The near-full-width word controls remain superlinear because exact layout still
+measures whole candidate strings; the truncation early stop only avoids work
+for lines that `max_height` discards. Further asymptotic gain still needs a
+host-provided incremental measurement contract that accounts for shaping.
+
+Browser smoke now adds host diagnostics to the 1,200-word fixture, requires
+finite positive append, measure, reuse, and call deltas, and fails when the
+truncated layout measures more than twice the fixture's 13,199 bytes. The local
+run recorded 13,741 measured characters (73% less than the previous 51,299),
+14,067 appended code points, 6 incremental reuses, 55 measure calls, and
+49 ms end-to-end while still truncating to three lines within 560.29×174 px.
+
 ### Opt-in graphics image recording measurement
 
 `RecordingSurface::draw_image` previously called `Image::copy()` for every
