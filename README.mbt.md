@@ -384,7 +384,9 @@ appends only the new suffix for prefix-extending candidates while Canvas2D
 still measures the exact whole candidate. MoonBit stores
 `FontSpec`/`TextMetrics`, wraps by word or character, preserves explicit
 newlines, applies left/center/right alignment, line height, and letter spacing,
-and never reads a font file or performs shaping.
+and never reads a font file or performs shaping. When `max_height` clips a long
+paragraph, layout stops once the retained lines are filled and avoids measuring
+discarded text.
 
 The page exposes editable text, font size, line height, letter spacing, wrap
 width, alignment, family, and weight controls, plus PNG snapshot export. Empty

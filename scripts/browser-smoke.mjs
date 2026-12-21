@@ -7283,7 +7283,8 @@ async function inspectTypographyPlayground(page, label) {
   }
 
   const longText = Array.from({ length: 1200 }, () => "typography").join(" ");
-  if (Buffer.byteLength(longText, "utf8") > 16_384) {
+  const longTextBytes = Buffer.byteLength(longText, "utf8");
+  if (longTextBytes > 16_384) {
     fail(`${label}: long-text fixture exceeded the playground byte limit`);
   }
   await page.locator("#text-input").fill(longText);
@@ -7321,13 +7322,16 @@ async function inspectTypographyPlayground(page, label) {
     hostAfterLong.measuredCharacters - hostBeforeLong.measuredCharacters;
   const reuseDelta =
     hostAfterLong.incrementalMeasureReuses - hostBeforeLong.incrementalMeasureReuses;
+  const callDelta = hostAfterLong.calls - hostBeforeLong.calls;
   if (
     !Number.isFinite(appendedDelta) ||
     !Number.isFinite(measuredDelta) ||
     !Number.isFinite(reuseDelta) ||
+    !Number.isFinite(callDelta) ||
     appendedDelta <= 0 ||
     measuredDelta <= 0 ||
-    reuseDelta <= 0
+    reuseDelta <= 0 ||
+    callDelta <= 0
   ) {
     fail(
       `${label}: long-text layout did not exercise incremental host text handles: ` +
@@ -7335,7 +7339,14 @@ async function inspectTypographyPlayground(page, label) {
           appendedDelta,
           measuredDelta,
           reuseDelta,
+          callDelta,
         }),
+    );
+  }
+  if (measuredDelta > longTextBytes * 2) {
+    fail(
+      `${label}: truncated long-text layout measured too many characters: ` +
+        JSON.stringify({ measuredDelta, longTextBytes }),
     );
   }
   if (
@@ -7431,7 +7442,7 @@ async function inspectTypographyPlayground(page, label) {
     canvas: { before, afterText, afterRestore, afterFontSize, afterAlign },
     longText: {
       words: 1200,
-      bytes: Buffer.byteLength(longText, "utf8"),
+      bytes: longTextBytes,
       elapsedMs: Number(longTextMs.toFixed(1)),
       lineCount: longTextResult.state.lineCount,
       truncated: longTextResult.state.truncated,
@@ -7440,6 +7451,7 @@ async function inspectTypographyPlayground(page, label) {
       hostIncrementalReuses: reuseDelta,
       hostAppendedCodePoints: appendedDelta,
       hostMeasuredCharacters: measuredDelta,
+      hostMeasureCalls: callDelta,
     },
     emptyState: {
       lineCount: emptyState.state.lineCount,

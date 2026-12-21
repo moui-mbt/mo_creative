@@ -198,7 +198,118 @@ test "layout_text reuses candidate widths without duplicate measurement" {
   )
   assert_eq(char_clipped.lines.length(), 1)
   assert_eq(char_clipped.lines[0].text, "ab")
-  assert_eq(char_clipped_calls, 11)
+  assert_eq(char_clipped_calls, 4)
+}
+
+///|
+test "layout_text stops word wrapping after retained max-height lines" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let mut calls = 0
+  let measure = fn(text) {
+    calls = calls + 1
+    fixed_measure(text)
+  }
+  let text = "aa bb cc dd ee ff gg hh ii jj kk ll mm nn oo pp"
+  let layout = @p5.layout_text(
+    text,
+    font,
+    fixed_metrics(),
+    measure,
+    max_width=40.0,
+    max_height=30.0,
+  )
+  assert_eq(layout.lines.length(), 2)
+  assert_eq(layout.lines[0].text, "aa")
+  assert_eq(layout.lines[1].text, "bb")
+  assert_true(layout.truncated)
+  assert_eq(calls, 5)
+}
+
+///|
+test "layout_text stops character wrapping at the truncation boundary" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let mut calls = 0
+  let measure = fn(text) {
+    calls = calls + 1
+    fixed_measure(text)
+  }
+  let layout = @p5.layout_text(
+    "abcdefghijklmnopqrst",
+    font,
+    fixed_metrics(),
+    measure,
+    max_width=20.0,
+    max_height=45.0,
+    wrap=@p5.TextWrap::Char,
+  )
+  assert_eq(layout.lines.length(), 3)
+  assert_eq(layout.lines[0].text, "ab")
+  assert_eq(layout.lines[1].text, "cd")
+  assert_eq(layout.lines[2].text, "ef")
+  assert_true(layout.truncated)
+  assert_eq(calls, 10)
+}
+
+///|
+test "layout_text does not truncate when wrapped lines fit max height" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let layout = @p5.layout_text(
+    "aa bb",
+    font,
+    fixed_metrics(),
+    fixed_measure,
+    max_width=40.0,
+    max_height=30.0,
+  )
+  assert_eq(layout.lines.length(), 2)
+  assert_eq(layout.lines[0].text, "aa")
+  assert_eq(layout.lines[1].text, "bb")
+  assert_false(layout.truncated)
+}
+
+///|
+test "layout_text keeps first-overflow truncation for non-monotonic measures" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let mut calls = 0
+  let measure = fn(text) {
+    calls = calls + 1
+    wave_word_measure(text)
+  }
+  let layout = @p5.layout_text(
+    "a b c d",
+    font,
+    fixed_metrics(),
+    measure,
+    max_width=25.0,
+    max_height=30.0,
+  )
+  assert_eq(layout.lines.length(), 2)
+  assert_eq(layout.lines[0].text, "a")
+  assert_eq(layout.lines[1].text, "b")
+  assert_true(layout.truncated)
+  assert_eq(calls, 5)
+}
+
+///|
+test "layout_text truncates all-space lines without scanning extra pieces" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let mut calls = 0
+  let measure = fn(text) {
+    calls = calls + 1
+    fixed_measure(text)
+  }
+  let layout = @p5.layout_text(
+    "   ",
+    font,
+    fixed_metrics(),
+    measure,
+    max_width=10.0,
+    max_height=15.0,
+  )
+  assert_eq(layout.lines.length(), 1)
+  assert_eq(layout.lines[0].text, " ")
+  assert_true(layout.truncated)
+  assert_eq(calls, 4)
 }
 
 ///|
@@ -254,6 +365,15 @@ test "layout_text preserves explicit newlines and handles empty content" {
   assert_eq(mixed.lines.length(), 3)
   assert_eq(mixed.lines[1].text, "")
   assert_true(close(mixed.height, 45.0))
+  let carriage = @p5.layout_text(
+    "a\rb\r\nc\r",
+    font,
+    fixed_metrics(),
+    fixed_measure,
+  )
+  assert_eq(carriage.lines.length(), 2)
+  assert_eq(carriage.lines[0].text, "ab")
+  assert_eq(carriage.lines[1].text, "c")
 }
 
 ///|
