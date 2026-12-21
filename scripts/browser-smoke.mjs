@@ -1790,6 +1790,199 @@ async function inspectToyChunkUploadOnFreshPage(context, origin, entry) {
   }
 }
 
+async function inspectLocalDateKey(context, origin, entry) {
+  const label = `${entry.title} local date key`;
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
+  });
+  try {
+    await page.addInitScript(() => {
+      const nativeDate = window.Date;
+      let mode = "fixed";
+      let fixedTime = new nativeDate(2024, 1, 29, 12, 0, 0).getTime();
+      function SmokeDate(...args) {
+        if (!new.target) {
+          if (mode === "invalid") {
+            return new nativeDate(Number.NaN).toString();
+          }
+          if (mode === "fixed") {
+            return new nativeDate(fixedTime).toString();
+          }
+          return nativeDate();
+        }
+        if (mode === "invalid" && args.length === 0) {
+          return new nativeDate(Number.NaN);
+        }
+        if (mode === "fixed" && args.length === 0) {
+          return new nativeDate(fixedTime);
+        }
+        return new nativeDate(...args);
+      }
+      Object.setPrototypeOf(SmokeDate, nativeDate);
+      SmokeDate.prototype = nativeDate.prototype;
+      SmokeDate.now = () =>
+        mode === "invalid"
+          ? Number.NaN
+          : mode === "fixed"
+            ? fixedTime
+            : nativeDate.now();
+      window.Date = SmokeDate;
+      window.__localDateSmoke = {
+        set(year, month, day) {
+          mode = "fixed";
+          fixedTime = new nativeDate(year, month - 1, day, 12, 0, 0).getTime();
+        },
+        setInvalid() {
+          mode = "invalid";
+          fixedTime = Number.NaN;
+        },
+        restore() {
+          mode = "native";
+          window.Date = nativeDate;
+        },
+        isRestored() {
+          return window.Date === nativeDate;
+        },
+      };
+    });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${label}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    try {
+      await page.waitForFunction(
+        key =>
+          window[key] === "running" &&
+          typeof window.__moCreativeRuntime?.localDateKey === "function",
+        entry.stateKey,
+        { timeout: 30_000 },
+      );
+    } catch {
+      fail(
+        `${label}: runtime did not reach running state with a localDateKey; ` +
+          `pageErrors=${pageErrors.join("; ") || "none"}; ` +
+          `consoleErrors=${consoleErrors.join("; ") || "none"}`,
+      );
+    }
+    const fixedLeapDay = await page.evaluate(() => {
+      const date = new Date();
+      return {
+        day: date.getDate(),
+        key: window.__moCreativeRuntime.localDateKey(),
+        month: date.getMonth() + 1,
+        year: date.getFullYear(),
+      };
+    });
+    const fixedLeapDayKey = fixedLeapDay.key;
+    if (
+      fixedLeapDay.year !== 2024 ||
+      fixedLeapDay.month !== 2 ||
+      fixedLeapDay.day !== 29 ||
+      fixedLeapDay.key !== 20240229
+    ) {
+      fail(
+        `${label}: fixed local leap date failed: ${JSON.stringify(fixedLeapDay)}, expected 20240229`,
+      );
+    }
+    if (fixedLeapDayKey !== 20240229) {
+      fail(
+        `${label}: fixed local leap date returned ${fixedLeapDayKey}, expected 20240229`,
+      );
+    }
+    const rotatedDateKey = await page.evaluate(() => {
+      window.__localDateSmoke.set(2023, 1, 1);
+      return window.__moCreativeRuntime.localDateKey();
+    });
+    if (rotatedDateKey !== 20230101) {
+      fail(
+        `${label}: rotated local date returned ${rotatedDateKey}, expected 20230101`,
+      );
+    }
+    const invalid = await page.evaluate(() => {
+      window.__localDateSmoke.setInvalid();
+      const date = new Date();
+      return {
+        invalidDate: Number.isNaN(date.getTime()),
+        key: window.__moCreativeRuntime.localDateKey(),
+      };
+    });
+    if (!invalid.invalidDate || invalid.key !== 19700101) {
+      fail(
+        `${label}: invalid Date fallback failed: ${JSON.stringify(invalid)}`,
+      );
+    }
+    const restored = await page.evaluate(stateKey => {
+      window.__localDateSmoke.restore();
+      const now = new Date();
+      const expected =
+        now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+      return {
+        expected,
+        key: window.__moCreativeRuntime.localDateKey(),
+        restoredDate: window.__localDateSmoke.isRestored(),
+        state: window[stateKey],
+      };
+    }, entry.stateKey);
+    if (
+      restored.state !== "running" ||
+      !restored.restoredDate ||
+      restored.key !== restored.expected
+    ) {
+      fail(
+        `${label}: restoring the normal Date failed: ${JSON.stringify(restored)}`,
+      );
+    }
+    const tickBefore = await page.evaluate(
+      () => window.__moCreativeRuntimeTickCount ?? 0,
+    );
+    if (!Number.isFinite(tickBefore) || tickBefore < 1) {
+      fail(`${label}: runtime was not ticking after Date restoration`);
+    }
+    await page.waitForFunction(
+      before => (window.__moCreativeRuntimeTickCount ?? 0) > before,
+      tickBefore,
+      { timeout: 5_000 },
+    );
+    const tickAfterRestore = await page.evaluate(
+      () => window.__moCreativeRuntimeTickCount ?? 0,
+    );
+    if (pageErrors.length > 0) {
+      fail(`${label}: uncaught page error: ${pageErrors.join("; ")}`);
+    }
+    if (consoleErrors.length > 0) {
+      fail(`${label}: console error: ${consoleErrors.join("; ")}`);
+    }
+    return {
+      entry: entry.id,
+      fixedLocalDate: fixedLeapDay,
+      fixedLeapDayKey,
+      rotatedDateKey,
+      invalidDateKey: invalid.key,
+      invalidDateObserved: invalid.invalidDate,
+      restoredDateKey: restored.key,
+      restoredDateExpected: restored.expected,
+      restoredDateIsNative: restored.restoredDate,
+      restoredState: restored.state,
+      tickAfterRestore,
+      pageErrors: pageErrors.length,
+      consoleErrors: consoleErrors.length,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
 async function inspectFramePlayer(page, label) {
   const ui = await page.evaluate(() => {
     const sourceLabel = document.querySelector("#frame-source-label");
@@ -13904,6 +14097,17 @@ window.toy = {
       "Yiren Autochess (touch)",
     );
     results["yiren-autochess"].touchViewport = touchViewport;
+
+    const localDateEntry = entries.find(item => item.id === "moon-runner");
+    if (!localDateEntry) {
+      fail("manifest is missing the Canvas2D moon-runner entry for local date smoke");
+    }
+    console.log("Smoke: Moon Runner (local date key)");
+    results[localDateEntry.id].localDateKey = await inspectLocalDateKey(
+      context,
+      origin,
+      localDateEntry,
+    );
 
     const toyHostPage = await context.newPage();
     try {

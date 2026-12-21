@@ -195,6 +195,9 @@ extern "wasm" fn host_announce_text(handle : Int32) = "moon_game_canvas" "announ
 extern "wasm" fn host_prefers_reduced_motion() -> Int32 = "moon_game_canvas" "prefers_reduced_motion"
 
 ///|
+extern "wasm" fn host_local_date_key() -> Int32 = "moon_game_canvas" "local_date_key"
+
+///|
 extern "wasm" fn host_play_sound(kind : Int32) = "moon_game_canvas" "play_sound"
 
 ///|
@@ -250,6 +253,46 @@ extern "wasm" fn host_set_blend_mode(mode : Int32) = "moon_game_canvas" "set_ble
 
 ///|
 extern "wasm" fn host_set_smoothing(enabled : Int32) = "moon_game_canvas" "set_smoothing"
+
+///|
+const LOCAL_DATE_FALLBACK : Int32 = 19700101
+
+///|
+/// Pure Gregorian leap-year rule used by the local date sanitizer.
+fn is_leap_year(year : Int32) -> Bool {
+  year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+///|
+/// Pure calendar month length for a Gregorian year. Invalid months return 0.
+fn days_in_month(year : Int32, month : Int32) -> Int32 {
+  match month {
+    2 => if is_leap_year(year) { 29 } else { 28 }
+    4 | 6 | 9 | 11 => 30
+    1 | 3 | 5 | 7 | 8 | 10 | 12 => 31
+    _ => 0
+  }
+}
+
+///|
+/// Pure `YYYYMMDD` calendar validator and fallback sanitizer.
+fn sanitize_local_date_key(key : Int32) -> Int32 {
+  if key < 19700101 || key > 99991231 {
+    return LOCAL_DATE_FALLBACK
+  }
+  let year = key / 10000
+  let month = key % 10000 / 100
+  let day = key % 100
+  if year < 1970 ||
+    year > 9999 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > days_in_month(year, month) {
+    return LOCAL_DATE_FALLBACK
+  }
+  key
+}
 
 ///|
 /// Pure width clamp shared by `new_sized` and `set_logical_size`.
@@ -408,6 +451,17 @@ pub fn announce(text : String) -> Unit {
 /// Returns 1 when the host reports `prefers-reduced-motion: reduce`.
 pub fn prefers_reduced_motion() -> Bool {
   host_prefers_reduced_motion() != 0
+}
+
+///|
+/// Returns the browser's current local calendar date as a `YYYYMMDD` integer.
+/// The host reads local year, month, and day from one fresh `new Date()` call;
+/// MoonBit validates the key against year `1970..9999` and Gregorian calendar
+/// month/day bounds, including leap years. Invalid, malformed, out-of-range,
+/// or host-fallback values return `19700101`. This capability returns a
+/// calendar key only; games own daily seed derivation and persistence.
+pub fn local_date_key() -> Int32 {
+  sanitize_local_date_key(host_local_date_key())
 }
 
 ///|

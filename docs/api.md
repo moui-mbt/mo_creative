@@ -386,6 +386,8 @@ historical surface is unchanged, and the following capabilities are additive:
 - `storage_int(key, fallback)` and `set_storage_int(key, value)` read and write
   small namespaced integers in the page's `localStorage`. Invalid, unavailable,
   or blocked storage falls back instead of failing the game.
+- `local_date_key()` returns the browser's current local calendar day as a
+  validated `YYYYMMDD` integer; see the contract below.
 
 ### Live viewport metrics and dynamic logical size
 
@@ -424,6 +426,36 @@ canvas dimensions or page errors. This does not mutate an existing
 `BrowserCanvasSurface`: a game switching coordinate systems should construct a
 surface with dimensions matching the new logical size.
 
+### Local calendar date key
+
+```moonbit
+pub fn local_date_key() -> Int32
+```
+
+`local_date_key()` returns the browser's current local calendar day as a
+`YYYYMMDD` integer, for example `20240229`. JavaScript obtains the local year,
+month, and day from one fresh `new Date()` call in the browser's current local
+timezone. It does not cache the result, override the timezone, or call the
+network. MoonBit validates that the value is a real local calendar date with
+year `1970..9999`, month `1..12`, and a valid day for that month including
+Gregorian leap years: `20240229` and `20000229` are valid, while `20230229` and
+`21000229` are not. Invalid, out-of-range, malformed, missing, or
+host-fallback values return `19700101`; `19700101` itself is a valid date and
+is preserved.
+
+The runtime defines the matching `moon_game_canvas.local_date_key` ABI import
+for every page. `window.__moCreativeRuntime.localDateKey()` is exposed after
+boot and calls the same fresh JavaScript helper as the ABI import, so browser
+tests can exercise the production diagnostic path. An invalid `Date`, missing
+getters, or out-of-range parts degrade to `19700101` without throwing, caching,
+or disturbing the frame loop.
+
+This capability returns a calendar key only. It does not derive daily seeds,
+run timers, or persist records; games own daily seed derivation and
+persistence. Pages that never call `local_date_key()` are unchanged: adding
+the unused import does not alter logical size, DPR, lifecycle keys, historical
+defaults, or any of the 14 showcase entries.
+
 ### Browser runtime attributes
 
 `examples/browser_canvas/runtime.js` reads these optional attributes from its
@@ -448,9 +480,10 @@ DPR 1.5, lifecycle `__yirenLifecycleState`, and game-state
 
 The shared runtime defines matching `moon_game_canvas` imports for every page:
 `viewport_css_width`, `viewport_css_height`, `canvas_css_width`,
-`canvas_css_height`, `coarse_pointer`, and `set_logical_size`. They call the
-same live measurement helpers as the browser diagnostics below. No existing
-showcase page calls these imports, so the capability remains opt-in.
+`canvas_css_height`, `coarse_pointer`, `set_logical_size`, and
+`local_date_key`. They call the same live measurement and fresh local-date
+helpers as the browser diagnostics below. No existing showcase page calls
+these imports, so the capability remains opt-in.
 
 Mutable `logicalWidth` / `logicalHeight` initialize from `data-logical-width` /
 `data-logical-height` with the historical 960×540 defaults and clamps.
@@ -486,15 +519,19 @@ exposed after boot and invokes the same clamped configuration path as the
 `{ cssWidth, cssHeight, canvasWidth, canvasHeight, coarsePointer, portrait }`
 snapshot assembled from the runtime's `canvasImports` queries, allowing browser
 tests to verify that the MoonBit `viewport()` ABI and diagnostic state agree.
+`window.__moCreativeRuntime.localDateKey()`, exposed after boot, returns the
+same fresh local `YYYYMMDD` key used by the `moon_game_canvas.local_date_key`
+ABI import, including its documented `19700101` fallback.
 
 **Opt-in compatibility guarantee:** A page that never calls `viewport()`,
-`set_logical_size()`, or `window.__moCreativeRuntime.setLogicalSize()` keeps
-its historical logical size/aspect, pointer mapping, 960×540 default surface,
-DPR defaults, `"running"` lifecycle, and existing showcase sizing. The runtime
-still defines the ABI and publishes passive diagnostics and CSS custom
-properties, but it never resizes or relayouts a page based on them unless the
-page opts in. All 14 showcase URLs, ids, titles, and default behavior remain
-unchanged.
+`set_logical_size()`, `local_date_key()`, or
+`window.__moCreativeRuntime.setLogicalSize()` keeps its historical logical
+size/aspect, pointer mapping, 960×540 default surface, DPR defaults,
+`"running"` lifecycle, and existing showcase sizing. The runtime still defines
+the ABI, including the unused `local_date_key` import, and publishes passive
+diagnostics and CSS custom properties, but it never resizes or relayouts a
+page and the unused date import has no effect unless the page opts in. All 14
+showcase URLs, ids, titles, and default behavior remain unchanged.
 
 The host is still presentation-only: it loads wasm, executes Canvas2D imports,
 drives rAF, forwards raw pointer/key events, tracks size/DPR, publishes state,
@@ -526,17 +563,26 @@ guards alongside finite-input rendering parity.
 
 `examples/browser_canvas` is wasm-gc-only because its surface delegates to
 JavaScript imports. Its focused tests cover the pure width/height clamp
-helpers and that `new()` keeps 960×540 while `new_sized` clamps explicit
-dimensions; browser smoke exercises live diagnostics, CSS custom properties,
-pointer mapping against current logical dimensions, a real coarse-pointer touch
-context with a reversible coarse-pointer media toggle, live canvas-rect and
-hidden-canvas zero-rect updates, fractional-DPR backing sizing, full-backing
-pixel clearing/content after dynamic resize, invalid fallbacks, and reversible
+helpers, the pure local-date sanitizer (leap and non-leap days, month/day
+boundaries, year bounds, zero/negative/malformed keys, and `19700101`), and
+that `new()` keeps 960×540 while `new_sized` clamps explicit dimensions; browser
+smoke exercises live diagnostics, CSS custom properties, pointer mapping
+against current logical dimensions, a real coarse-pointer touch context with a
+reversible coarse-pointer media toggle, live canvas-rect and hidden-canvas
+zero-rect updates, fractional-DPR backing sizing, full-backing pixel
+clearing/content after dynamic resize, invalid fallbacks, and reversible
 720×1080 → 1280×720 restore as well as `publish_state`, `announce`, reduced
 motion, and the separate lifecycle/game state keys end to end. Audio and
 storage are optional host behavior: a page without the wasm imports still
 renders, and blocked audio or storage degrades to no-op cues and fallback
 integers.
+
+Browser smoke also exercises the local date key through the production
+diagnostic path on an existing Canvas2D entry. A Playwright init script
+installed before runtime execution mocks local fixed dates for leap day and a
+rotated local day, forces an invalid `Date` to confirm the `19700101` fallback,
+and restores the normal `Date` before confirming the page remains running with
+zero page or console errors.
 
 The ambient score is also opt-in. A page that sets `data-ambient-score` starts
 the synthesizer after its first `pointerdown` or `keydown`, so browser autoplay
