@@ -164,6 +164,12 @@ synth and `Web Audio AnalyserNode · assets/sample.wav loop` when the fixture
 loop is driving the analyser. These are browser diagnostics, not a public
 MoonBit API.
 
+Games that opt in through `data-ambient-score` also get a shared procedural
+pentatonic score: a soft drone plus patterned triangle notes, with intensity
+driven by the published game state (`music_level` and `muted`). It starts only
+after a user gesture and reports `window.__moCreativeScore`. The synthesizer
+uses no audio files and stays off unless the page asks for it.
+
 ## MoonBit state and drawing
 
 `examples/audio_reactive/sketch` exports:
