@@ -5301,6 +5301,430 @@ async function inspectVideoReducedMotion(context, origin, entry) {
   }
 }
 
+async function inspectSharedMotionRecovery(context, origin, entry) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  const motionSelector =
+    entry.id === "frame-player" || entry.id === "audio-reactive-visualizer"
+      ? "#play-toggle"
+      : "[data-motion-toggle]";
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${entry.title}: shared reduced-motion probe expected HTTP 200, got ` +
+          `${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", { state: "attached", timeout: 20_000 });
+    const read = () =>
+      page.evaluate(entryId => {
+        const motion = window.__moCreativeMotion ?? null;
+        const toggle =
+          document.querySelector("[data-motion-toggle]") ??
+          document.querySelector("#play-toggle");
+        const p5State =
+          entryId === "p5-playground" ? window.__p5PlaygroundState ?? null : null;
+        const imageState =
+          entryId === "image-playground"
+            ? window.__imagePlaygroundState ?? null
+            : null;
+        const typographyState =
+          entryId === "typography-playground"
+            ? window.__typographyPlaygroundState ?? null
+            : null;
+        const audioState =
+          entryId === "audio-reactive-visualizer"
+            ? window.__audioReactiveInfo ?? null
+            : null;
+        const exports = window.__moCreativeRuntime?.exports ?? null;
+        return {
+          motion: motion
+            ? { reduced: motion.reduced, paused: motion.paused }
+            : null,
+          ticks: window.__moCreativeRuntimeTickCount ?? 0,
+          toggle: toggle
+            ? {
+                text: toggle.textContent?.trim() ?? "",
+                pressed: toggle.getAttribute("aria-pressed"),
+              }
+            : null,
+          framePlaying:
+            entryId === "frame-player"
+              ? exports?.runtime_is_playing?.() ?? null
+              : null,
+          frameCount:
+            entryId === "frame-player"
+              ? window.__framePlayerFrameCount ?? null
+              : null,
+          p5: p5State
+            ? {
+                paused: p5State.paused ?? null,
+                reducedMotion: p5State.reducedMotion ?? null,
+              }
+            : null,
+          image: imageState
+            ? { reducedMotion: imageState.reducedMotion ?? null }
+            : null,
+          typography: typographyState
+            ? { reducedMotion: typographyState.reducedMotion ?? null }
+            : null,
+          audio: audioState
+            ? {
+                paused: audioState.paused ?? null,
+                reduced: audioState.reduced ?? null,
+              }
+            : null,
+        };
+      }, entry.id);
+    const waitFor = async (predicate, argument, message) => {
+      try {
+        await page.waitForFunction(predicate, argument, { timeout: 8_000 });
+      } catch {
+        const snapshot = await read();
+        fail(`${entry.title}: ${message}: ${JSON.stringify(snapshot)}`);
+      }
+    };
+    const waitForState = (baseline, expected, label) =>
+      waitFor(
+        desired => {
+          const motion = window.__moCreativeMotion;
+          const toggle =
+            document.querySelector("[data-motion-toggle]") ??
+            document.querySelector("#play-toggle");
+          if (
+            motion?.reduced !== desired.reduced ||
+            motion?.paused !== desired.paused ||
+            toggle?.textContent?.trim() !==
+              (desired.paused ? "播放" : "暂停") ||
+            toggle?.getAttribute("aria-pressed") !==
+              (desired.paused ? "false" : "true")
+          ) {
+            return false;
+          }
+          if (
+            desired.ticksAdvance &&
+            (window.__moCreativeRuntimeTickCount ?? 0) <= desired.ticksBaseline
+          ) {
+            return false;
+          }
+          if (desired.entryId === "frame-player") {
+            const playing =
+              window.__moCreativeRuntime?.exports?.runtime_is_playing?.();
+            if (playing !== (desired.paused ? 0 : 1)) {
+              return false;
+            }
+            if (
+              desired.frameAdvance &&
+              (window.__framePlayerFrameCount ?? 0) <= desired.frameBaseline
+            ) {
+              return false;
+            }
+          }
+          if (desired.entryId === "p5-playground") {
+            const state = window.__p5PlaygroundState;
+            if (
+              state?.paused !== desired.paused ||
+              state?.reducedMotion !== desired.reduced
+            ) {
+              return false;
+            }
+          }
+          if (desired.entryId === "image-playground") {
+            if (
+              window.__imagePlaygroundState?.reducedMotion !== desired.reduced
+            ) {
+              return false;
+            }
+          }
+          if (desired.entryId === "typography-playground") {
+            if (
+              window.__typographyPlaygroundState?.reducedMotion !==
+              desired.reduced
+            ) {
+              return false;
+            }
+          }
+          if (desired.entryId === "audio-reactive-visualizer") {
+            const state = window.__audioReactiveInfo;
+            if (
+              state?.paused !== desired.paused ||
+              state?.reduced !== desired.reduced
+            ) {
+              return false;
+            }
+          }
+          return true;
+        },
+        {
+          entryId: entry.id,
+          ticksBaseline: baseline.ticks,
+          ticksAdvance: expected.ticksAdvance ?? false,
+          frameBaseline: baseline.frameCount,
+          frameAdvance: expected.frameAdvance ?? false,
+          reduced: expected.reduced,
+          paused: expected.paused,
+        },
+        label,
+      );
+    const assertToggle = (snapshot, paused, label) => {
+      if (
+        !snapshot.toggle ||
+        snapshot.toggle.text !== (paused ? "播放" : "暂停") ||
+        snapshot.toggle.pressed !== (paused ? "false" : "true")
+      ) {
+        fail(
+          `${entry.title}: ${label} toggle state mismatch: ` +
+            JSON.stringify(snapshot.toggle),
+        );
+      }
+    };
+    const assertFrozen = (before, after, label) => {
+      if (
+        after.ticks !== before.ticks ||
+        (entry.id === "frame-player" &&
+          (after.frameCount !== before.frameCount ||
+            after.framePlaying !== 0))
+      ) {
+        fail(
+          `${entry.title}: ${label} did not freeze runtime ticks or host frames: ` +
+            JSON.stringify({
+              before: {
+                ticks: before.ticks,
+                frameCount: before.frameCount,
+                framePlaying: before.framePlaying,
+              },
+              after: {
+                ticks: after.ticks,
+                frameCount: after.frameCount,
+                framePlaying: after.framePlaying,
+              },
+            }),
+        );
+      }
+    };
+    const expectEntryState = (snapshot, paused, reduced, label) => {
+      if (entry.id === "frame-player" && snapshot.framePlaying !== (paused ? 0 : 1)) {
+        fail(
+          `${entry.title}: ${label} runtime_is_playing mismatch: ${JSON.stringify(snapshot)}`,
+        );
+      }
+      if (
+        entry.id === "p5-playground" &&
+        (snapshot.p5?.paused !== paused ||
+          snapshot.p5?.reducedMotion !== reduced)
+      ) {
+        fail(`${entry.title}: ${label} p5 state mismatch: ${JSON.stringify(snapshot)}`);
+      }
+      if (
+        entry.id === "image-playground" &&
+        snapshot.image?.reducedMotion !== reduced
+      ) {
+        fail(
+          `${entry.title}: ${label} image state mismatch: ${JSON.stringify(snapshot)}`,
+        );
+      }
+      if (
+        entry.id === "typography-playground" &&
+        snapshot.typography?.reducedMotion !== reduced
+      ) {
+        fail(
+          `${entry.title}: ${label} typography state mismatch: ${JSON.stringify(snapshot)}`,
+        );
+      }
+      if (
+        entry.id === "audio-reactive-visualizer" &&
+        (snapshot.audio?.paused !== paused ||
+          snapshot.audio?.reduced !== reduced)
+      ) {
+        fail(
+          `${entry.title}: ${label} audio state mismatch: ${JSON.stringify(snapshot)}`,
+        );
+      }
+    };
+
+    await waitForState(
+      { ticks: 0, frameCount: 0 },
+      { reduced: false, paused: false, ticksAdvance: true },
+      "no-preference startup did not run motion",
+    );
+    const initial = await read();
+    assertToggle(initial, false, "initial");
+    expectEntryState(initial, false, false, "initial");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitForState(
+      initial,
+      { reduced: true, paused: true },
+      "live reduced motion did not pause motion",
+    );
+    await page.waitForTimeout(80);
+    const reducedBefore = await read();
+    assertToggle(reducedBefore, true, "live reduce");
+    expectEntryState(reducedBefore, true, true, "live reduce");
+    await page.waitForTimeout(280);
+    const reducedAfter = await read();
+    assertFrozen(reducedBefore, reducedAfter, "live reduce");
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await waitForState(
+      reducedAfter,
+      {
+        reduced: false,
+        paused: false,
+        ticksAdvance: true,
+        frameAdvance: entry.id === "frame-player",
+      },
+      "clearing reduced motion did not auto-resume preference-paused motion",
+    );
+    const cleared = await read();
+    assertToggle(cleared, false, "auto-resume clear");
+    expectEntryState(cleared, false, false, "auto-resume clear");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitForState(
+      cleared,
+      { reduced: true, paused: true },
+      "second live reduced motion did not pause motion",
+    );
+    await page.waitForTimeout(80);
+    const reducedAgain = await read();
+    assertToggle(reducedAgain, true, "second live reduce");
+    await page.locator(motionSelector).click();
+    await waitForState(
+      reducedAgain,
+      {
+        reduced: true,
+        paused: false,
+        ticksAdvance: true,
+        frameAdvance: entry.id === "frame-player",
+      },
+      "explicit resume under reduced motion did not start motion",
+    );
+    const explicitResumed = await read();
+    assertToggle(explicitResumed, false, "explicit resume under reduce");
+    expectEntryState(explicitResumed, false, true, "explicit resume under reduce");
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await waitForState(
+      explicitResumed,
+      {
+        reduced: false,
+        paused: false,
+        ticksAdvance: true,
+        frameAdvance: entry.id === "frame-player",
+      },
+      "clearing reduced motion interrupted explicit playback",
+    );
+    const explicitCleared = await read();
+    assertToggle(explicitCleared, false, "clear after explicit resume");
+    expectEntryState(explicitCleared, false, false, "clear after explicit resume");
+
+    await page.locator(motionSelector).click();
+    await waitForState(
+      explicitCleared,
+      { reduced: false, paused: true },
+      "explicit pause did not stop motion",
+    );
+    await page.waitForTimeout(80);
+    const explicitPausedBefore = await read();
+    assertToggle(explicitPausedBefore, true, "explicit pause");
+    await page.waitForTimeout(220);
+    const explicitPausedAfter = await read();
+    assertFrozen(explicitPausedBefore, explicitPausedAfter, "explicit pause");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await waitForState(
+      explicitPausedAfter,
+      { reduced: true, paused: true },
+      "reduce preference while user paused exposed wrong state",
+    );
+    await page.waitForTimeout(80);
+    const userPausedReducedBefore = await read();
+    assertToggle(userPausedReducedBefore, true, "user pause under reduce");
+    expectEntryState(userPausedReducedBefore, true, true, "user pause under reduce");
+    await page.waitForTimeout(220);
+    const userPausedReducedAfter = await read();
+    assertFrozen(
+      userPausedReducedBefore,
+      userPausedReducedAfter,
+      "user pause under reduce",
+    );
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await waitForState(
+      userPausedReducedAfter,
+      { reduced: false, paused: true },
+      "clearing reduced motion resumed a user pause",
+    );
+    await page.waitForTimeout(80);
+    const userPausedClearedBefore = await read();
+    assertToggle(userPausedClearedBefore, true, "clear after user pause");
+    expectEntryState(userPausedClearedBefore, true, false, "clear after user pause");
+    await page.waitForTimeout(220);
+    const userPausedClearedAfter = await read();
+    assertFrozen(
+      userPausedClearedBefore,
+      userPausedClearedAfter,
+      "clear after user pause",
+    );
+    if (pageErrors.length > 0) {
+      fail(
+        `${entry.title}: shared reduced-motion probe page error: ${pageErrors.join("; ")}`,
+      );
+    }
+    return {
+      initial: {
+        ticks: initial.ticks,
+        toggle: initial.toggle,
+        framePlaying: initial.framePlaying,
+      },
+      liveReduce: {
+        ticks: reducedAfter.ticks,
+        frameCount: reducedAfter.frameCount,
+        toggle: reducedAfter.toggle,
+      },
+      autoResumeClear: {
+        ticks: cleared.ticks,
+        frameCount: cleared.frameCount,
+        toggle: cleared.toggle,
+      },
+      explicitResumeUnderReduce: {
+        ticks: explicitResumed.ticks,
+        frameCount: explicitResumed.frameCount,
+        toggle: explicitResumed.toggle,
+      },
+      clearAfterExplicitResume: {
+        ticks: explicitCleared.ticks,
+        frameCount: explicitCleared.frameCount,
+        toggle: explicitCleared.toggle,
+      },
+      userPauseFrozen: {
+        ticksBefore: explicitPausedBefore.ticks,
+        ticksAfter: explicitPausedAfter.ticks,
+        frameCountBefore: explicitPausedBefore.frameCount,
+        frameCountAfter: explicitPausedAfter.frameCount,
+      },
+      userPauseReduced: {
+        ticks: userPausedReducedAfter.ticks,
+        toggle: userPausedReducedAfter.toggle,
+      },
+      userPauseCleared: {
+        ticks: userPausedClearedAfter.ticks,
+        toggle: userPausedClearedAfter.toggle,
+      },
+      pageErrors,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
 async function sampleCanvasHash(page) {
   return page.evaluate(() => {
     const canvas = document.querySelector("#game");
@@ -10346,6 +10770,10 @@ window.toy = {
           entry.id === "video-player"
             ? await inspectVideoReducedMotion(context, origin, entry)
             : undefined;
+        const sharedMotionRecovery =
+          entry.id !== "video-player" && entry.id !== "yiren-autochess"
+            ? await inspectSharedMotionRecovery(context, origin, entry)
+            : undefined;
         const imageUi =
           entry.id === "image-playground"
             ? await inspectImagePlayground(page, entry.title)
@@ -10391,6 +10819,7 @@ window.toy = {
           ...(frameExportLifecycle ? { frameExportLifecycle } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(videoReducedMotion ? { videoReducedMotion } : {}),
+          ...(sharedMotionRecovery ? { sharedMotionRecovery } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),
           ...(assetLoader ? { assetLoader } : {}),

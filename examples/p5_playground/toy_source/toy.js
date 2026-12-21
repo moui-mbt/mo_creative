@@ -122,6 +122,7 @@ function bindControls() {
 
 bindControls();
 publishState();
+reduceMotionMedia?.addEventListener?.("change", () => publishState());
 
 window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
   api = instance.exports;

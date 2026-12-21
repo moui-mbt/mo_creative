@@ -213,7 +213,11 @@ intensity slider, and palette selector.
 `prefers-reduced-motion: reduce` starts the visualizer paused. The initial
 wasm frame is still painted, and the visible playback control can resume
 explicitly. Creating the `AudioContext` remains a user action and is not
-triggered by reduced-motion startup.
+triggered by reduced-motion startup. Live preference changes update
+`window.__audioReactiveInfo.paused` and `reduced`: reduce pauses running visual
+motion, clearing auto-resumes only preference-caused pauses, and explicit
+pause/play choices survive preference changes. A startup under reduce remains
+paused after a later clear until resumed from the visible control.
 
 ## Test coverage
 

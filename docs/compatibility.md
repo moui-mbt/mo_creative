@@ -109,6 +109,20 @@ not part of the published `0.1.4` snapshot:
   interrupted status, and a retry creates a fresh recorder and capture stream.
   These are example-local host UI/lifecycle details; the Frame Player Toy ABI,
   showcase URL, lifecycle state key, and MoonBit package surface are unchanged.
+- The shared browser runtime now tracks whether a pause came from a live
+  `prefers-reduced-motion` transition. Turning reduce on while motion is
+  running stops the rAF loop and records that preference pause; clearing reduce
+  auto-resumes only that preference-caused pause. An explicit user pause
+  survives reduce/clear transitions, explicit playback under reduce continues
+  after clear, and pages that start under reduce remain paused after clear
+  until resumed from their visible control. Host Frame Player mirrors the
+  contract by toggling MoonBit `runtime_is_playing()`, freezing host frame
+  uploads under reduce, and auto-resuming preference-paused playback. P5
+  Playground, Image Playground, and Typography Playground publish the current
+  media-query state on every `change` event, and Audio Reactive Visualizer keeps
+  updating its pause/reduced snapshots. Yiren Autochess preserves its
+  reload-to-change contract and does not auto-resume. No MoonBit package symbol,
+  `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed.
 
 The shared browser-host asset contract adds `asset-loader.js`, the Node-side
 `asset-contract.mjs`, per-kind byte budgets, stable host error codes, and

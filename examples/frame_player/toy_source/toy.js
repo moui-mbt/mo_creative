@@ -22,7 +22,7 @@ const FRAME_SIZES = {
 };
 const FRAME_INTERVAL_MS = 1000 / 30;
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-const reducedMotion = Boolean(reduceMotionMedia?.matches);
+let reducedMotion = Boolean(reduceMotionMedia?.matches);
 const LUT_SIN_SIZE = 4096;
 const LUT_SIN_MASK = LUT_SIN_SIZE - 1;
 const LUT_SIN_SCALE = LUT_SIN_SIZE / (Math.PI * 2);
@@ -54,6 +54,7 @@ for (let index = 0; index <= ORBIT_DISTANCE_SIZE; index += 1) {
 
 let api = null;
 let playing = !reducedMotion;
+let resumeAfterMotion = false;
 let speed = 1;
 let pattern = 0;
 let frameWidth = 240;
@@ -402,6 +403,7 @@ function hostFrame(now) {
 function bindControls() {
   playToggle?.addEventListener("click", () => {
     playing = api?.runtime_toggle_playing?.() === 1;
+    resumeAfterMotion = false;
     syncPlayButton();
     lastFrameNow = -1;
     lastUploadMs = 0;
@@ -428,15 +430,35 @@ function bindControls() {
     if (!api) {
       return;
     }
-    playing = api.runtime_is_playing?.() === 1;
+    const nextPlaying = api.runtime_is_playing?.() === 1;
+    if (nextPlaying !== playing) {
+      playing = nextPlaying;
+      resumeAfterMotion = false;
+    }
     syncPlayButton();
   });
 
   reduceMotionMedia?.addEventListener?.("change", event => {
-    if (event.matches && playing) {
+    reducedMotion = Boolean(event.matches);
+    if (event.matches) {
+      if (!playing) {
+        return;
+      }
       playing = api?.runtime_toggle_playing?.() === 1;
+      resumeAfterMotion = !playing;
+      lastFrameNow = -1;
+      lastUploadMs = 0;
       syncPlayButton();
+      return;
     }
+    if (!resumeAfterMotion) {
+      return;
+    }
+    resumeAfterMotion = false;
+    playing = api?.runtime_toggle_playing?.() === 1;
+    lastFrameNow = -1;
+    lastUploadMs = 0;
+    syncPlayButton();
   });
 }
 
@@ -563,6 +585,7 @@ window.__moCreativeRegisterFrameHook?.(hostFrame);
 window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
   api = instance.exports;
   readFrameSize();
+  reducedMotion = Boolean(reduceMotionMedia?.matches);
   playing = api.runtime_is_playing?.() === 1;
   if (playing && reducedMotion) {
     playing = api.runtime_toggle_playing?.() === 1;

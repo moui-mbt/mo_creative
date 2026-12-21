@@ -157,6 +157,7 @@ const lifecycleController = new AbortController();
 const consumedKeys = new Set();
 let activePointerId = null;
 let motionPaused = Boolean(reduceMotionMedia?.matches);
+let motionPreferencePause = false;
 let frameLoopStarted = false;
 let frameLoopStopped = false;
 let pageHidden = Boolean(document.hidden);
@@ -227,8 +228,9 @@ function startFrameLoop() {
   rafId = requestAnimationFrame(frame);
 }
 
-function setMotionPaused(paused) {
+function setMotionPaused(paused, preferencePause = false) {
   motionPaused = paused;
+  motionPreferencePause = Boolean(paused && preferencePause);
   publishMotionState();
   syncMotionControl();
   if (motionPaused && !runWhenReduced) {
@@ -1416,8 +1418,15 @@ function bindInput() {
     "change",
     event => {
       if (event.matches) {
-        setMotionPaused(true);
+        if (!motionPaused) {
+          setMotionPaused(true, true);
+        } else {
+          publishMotionState(true);
+        }
+      } else if (motionPreferencePause && !runWhenReduced) {
+        setMotionPaused(false);
       } else {
+        motionPreferencePause = false;
         publishMotionState(false);
       }
     },

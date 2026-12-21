@@ -199,7 +199,13 @@ checkbox targets through their wrapping label. Its dedicated `videoReducedMotion
 page probe also checks live reduced-motion changes: pause and frozen uploads/ticks,
 explicit resume under reduce, auto-resume only when the preference paused
 playback, preservation of a user pause, and hidden preference handoff, with zero
-page errors.
+page errors. Its `sharedMotionRecovery` probe covers the other twelve entries
+(all except Video Player and Yiren Autochess): no-preference startup runs
+motion; a live reduce transition pauses and freezes runtime ticks and Host Frame
+Player frames while updating the motion toggle and P5/Image/Typography/Audio
+state snapshots; clearing auto-resumes; explicit resume under reduce survives
+clear; explicit pause freezes and remains paused across reduce and clear; and
+zero uncaught page errors are allowed.
 
 The report is written to `artifacts/a11y-smoke.json` and uploaded by CI with the
 performance and browser evidence. Any listed failure exits the command
@@ -275,36 +281,51 @@ Enter on every skip link and verifies that focus lands on `main#main-content`.
 
 All pages query `matchMedia("(prefers-reduced-motion: reduce)")` at startup and
 publish the resulting state through `window.__moCreativeMotion`. The shared
-runtime also listens for live preference changes and stops its rAF loop when
-reduce becomes active. Video Player additionally follows live changes for its
-source `<video>` and frame callback chain: turning reduce on pauses active
-playback, cancels callbacks, shows the reduced-motion gate and limited status,
-and publishes `motionPaused`/`resumeAfterMotion`; clearing the preference
-auto-resumes playback that the preference paused, while an explicit user pause
-stays paused and explicit playback under reduced motion remains allowed. CSS
-reduced-motion rules remove decorative transitions and load-spinner animation.
+runtime also listens for live preference changes: turning reduce on while
+motion is running stops its rAF loop and records that the preference caused
+the pause, and clearing reduce auto-resumes only that preference-caused pause.
+An explicit user pause survives reduce and clear transitions; explicit playback
+started under reduce continues when the preference clears. Pages that start
+under reduce remain paused after a later clear and resume only from their
+visible control. Host Frame Player follows the same contract in MoonBit by
+toggling `runtime_is_playing()`, pausing host frame uploads under reduce, and
+auto-resuming only preference-paused playback. Video Player additionally
+follows live changes for its source `<video>` and frame callback chain: turning
+reduce on pauses active playback, cancels callbacks, shows the reduced-motion
+gate and limited status, and publishes `motionPaused`/`resumeAfterMotion`;
+clearing the preference auto-resumes playback that the preference paused, while
+an explicit user pause stays paused and explicit playback under reduced motion
+remains allowed. P5 Playground, Image Playground, and Typography Playground
+recompute their published reduced-motion state from the live media query; Audio
+Reactive Visualizer updates its published pause/reduced state from the shared
+runtime. Yiren Autochess keeps its frozen presentation under reduce and does
+not auto-resume when the preference clears. CSS reduced-motion rules remove
+decorative transitions and load-spinner animation.
 
 - Generative Orbit, Particle Type, P5 Playground, Host Frame Player, Video
   Player, Image Playground, Typography Playground, and Audio Reactive Visualizer
-  start paused. Video Player also pauses the source video and frame uploads if
-  reduce becomes active at runtime, rather than only at startup.
-  Their visible controls switch to `播放` with `aria-pressed="false"`, and they
-  can be resumed explicitly. The video player uploads the first decoded frame,
-  the image playground uploads and filters the PNG once, the typography
-  playground lays out its default text once, and the audio visualizer paints its
-  initial silent/synthetic frame without starting an `AudioContext`, so their
-  reduced-motion canvas is not blank.
+  start paused. Video Player also pauses the source video and frame callbacks if
+  reduce becomes active at runtime, rather than only at startup. Their visible
+  controls switch to `播放` with `aria-pressed="false"`, and they can be resumed
+  explicitly. Clearing the preference after a reduced-motion startup does not
+  auto-resume these pages; use their visible controls. The video player uploads
+  the first decoded frame, the image playground uploads and filters the PNG
+  once, the typography playground lays out its default text once, and the audio
+  visualizer paints its initial silent/synthetic frame without starting an
+  `AudioContext`, so their reduced-motion canvas is not blank.
 - Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer Lab do not
   start their rAF game loop when reduced motion is active, so their initial
   canvas stays static. Each now exposes a visible `播放` button beside the game
   hint that resumes the shared runtime frame loop. On Moon Runner, `P` and
   `Escape` control the game's own pause state instead of the motion loop, so the
-  visible button is the reduced-motion resume control.
+  visible button is the reduced-motion resume control. A later preference clear
+  preserves the startup pause until that control is used.
 - Yiren Autochess keeps a paint loop while freezing all time-based presentation
   (shake, clouds, particles, and title motion), so its canvas remains static
   across reads and turn-based play stays available. It intentionally has no
-  in-page motion toggle; after changing the operating-system preference, reload
-  the page to start a normal-motion session.
+  in-page motion toggle; clearing reduce does not auto-resume its presentation,
+  so reload the page after changing the operating-system preference to start a
+  normal-motion session.
 
 The automated check verifies the reported state, the disabled loading animation,
 and a non-empty canvas sample that remains unchanged across two reads under
@@ -345,9 +366,10 @@ complete audit of every in-canvas status cue or game mechanic.
 - Gameplay accessibility is not fully audited. Keyboard paths exist, but audio
   cues, screen-reader announcements, alternative gameplay modes, and complete
   input equivalence are out of scope.
-- Reduced-motion support pauses animation and resumes only when the user
-  explicitly clicks a visible control; it does not provide a reduced-motion
-  gameplay mode for the games, and Yiren Autochess has no in-page motion toggle.
+- Reduced-motion support pauses animation and auto-resumes only a pause caused
+  by a live preference change; it does not provide a reduced-motion gameplay
+  mode for the games, and Yiren Autochess keeps its reload-to-change contract
+  with no in-page motion toggle.
 - The browser gate runs only Chromium in CI. Safari/Firefox behavior, mobile
   screen readers, switch control, and OS-level accessibility settings beyond
   reduced motion have not been exhaustively tested.

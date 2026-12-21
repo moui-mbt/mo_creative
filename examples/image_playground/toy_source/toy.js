@@ -22,7 +22,6 @@ const pngButton = document.querySelector("#export-png");
 const imageStatus = document.querySelector("#image-status");
 const exportStatus = document.querySelector("#export-status");
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-const reducedMotion = Boolean(reduceMotionMedia?.matches);
 
 let api = null;
 let decodedImage = null;
@@ -61,7 +60,7 @@ function publishState() {
     strength:
       api?.runtime_filter_strength?.() ?? Number(strengthInput?.value ?? 1),
     lastFrameError,
-    reducedMotion,
+    reducedMotion: Boolean(reduceMotionMedia?.matches),
     error: failureMessage,
   };
 }
@@ -215,6 +214,7 @@ function bindControls() {
 
 syncStrengthOutput();
 publishState();
+reduceMotionMedia?.addEventListener?.("change", () => publishState());
 
 window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
   api = instance.exports;
