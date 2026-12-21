@@ -67,6 +67,29 @@ persisted `pageshow` 会清除 `pageHideSuspended`、刷新可见性、host 帧�
 走上传快路径，尾部不足 32 字节或负/越界偏移仍走保护回退（见下文）。细节见
 [`docs/video.md`](../../docs/video.md)。
 
+## 按需绘制
+
+Toy 通过 `sketch.no_loop()` 停止共享 sketch 循环：`_start` 在初始
+`draw_frame(0.0)` 前调用 `sketch.no_loop()`，并把
+`surface.begin_frame()` / `surface.end_frame()` 移入传给 `sketch.draw` 的
+`draw_scene` 回调，回调内保留 `player.advance(s.delta_time)` 与
+`player.draw(s)`；`draw_frame(now_ms)` 只执行 `ignore(sketch.frame(now_ms))`。
+成功的 `runtime_frame_end` 调用 `sketch.request_redraw(frames=1)` 标记一次待
+绘制：30 Hz host 帧上传由随后的共享 runtime tick 完成绘制，`renderHostFrame(true)`
+则在初始 ready 帧、图案变化与帧尺寸变化时同步调用
+`runtime_tick(performance.now())`，即使播放或共享 motion 已暂停也会立即绘制。
+非法尺寸/长度或 `set_frame` 失败保留旧帧、报告既有失败标志/错误，并且不请求
+重绘。停稳后，暂停时的直接 `runtime_tick` 调用与空闲共享 tick 仍可计数，但不再
+进入 `draw_scene`、调用 `player.draw` 或触发 host `#game` 的 `drawImage`。
+
+`pointer`/`blur` 处理、`runtime_toggle_playing`、`runtime_set_speed`、
+`runtime_set_pattern`、`runtime_frame_count`、`runtime_is_playing`、
+`runtime_last_frame_ok`、`window.__framePlayerState`、
+`window.__framePlayerFrameCount`、`window.__framePlayerPerfStats`、
+`window.__framePlayerLifecycle`、导出支持、WebM 中断/恢复、可见性生命周期与
+reduced-motion 行为保持不变；Toy 导入/导出名称、签名与 32 字节 host ABI 也未
+改变。
+
 ## 图案生成
 
 Gradient 按列/行缓存三角项并用和角公式组合；Plasma 和 Orbit 使用预计算的
@@ -120,7 +143,19 @@ stop、结束 capture track、下载数为 0、按钮恢复为 enabled 的 `录�
 全新 recorder 与 capture stream，停止后下载一个 4-byte
 `host-frame-player.webm`（`WebM 已下载`/`ready`）；空闲 hide/show 在
 21 / 21 / 49 冻结后恢复至 22 / 22 / 51，无新增下载或残留中止提示，并恢复
-能力摘要。探针要求 visibility 描述符恢复且 page error 为 0。浏览器 smoke 还会在
+能力摘要。探针要求 visibility 描述符恢复且 page error 为 0。新增的 fresh-page
+`results["frame-player"].hostFrameOnDemand` 探针在加载前安装只统计
+`this?.canvas?.id === "game"` 的
+`CanvasRenderingContext2D.prototype.drawImage` spy，并在 `finally` 恢复与校验
+描述符。无偏好 motion 下等待初始 ready/running、frameCount/sample 与非空
+canvas，记录初始绘制；通过 `#play-toggle` 暂停并要求共享 motion 停止，150 ms
+settle 后记录快照；暂停时以严格递增时间戳直接调用 exported `runtime_tick` 8
+次并等待 400 ms，要求 drawImage 调用、samples、frameCount、ticks、canvas hash
+与 distinct colors 不变（idle tick draw delta 0）。暂停时选择图案 `"1"` 与帧
+尺寸 `"320x180"` 各要求一次新 upload/frame、一次同步 draw、非空且变化的
+canvas，并在随后 400 ms 保持稳定；恢复播放后测量约 600 ms，要求 samples/ticks
+前进、`drawImageDelta === samplesDelta`、canvas 变化且至少 6 种 distinct
+colors；spy 恢复失败或 page error 使探针失败。浏览器 smoke 还会在
 320×180 下依次选择 Gradient、Plasma、Orbit，等待 12 个新采样，断言所选
 图案与尺寸、帧数和 runtime ticks 前进，并要求平均生成时间低于 12 ms、
 平均总计低于 25 ms，最后恢复 Gradient。chunk 上传探针（记录在

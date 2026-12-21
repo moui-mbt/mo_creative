@@ -672,8 +672,10 @@ function handleSourceReady() {
       `VP9 WebM 已解码 · ${video.videoWidth}×${video.videoHeight} · ${video.duration.toFixed(2)}s · ${FRAME_WIDTH}×${FRAME_HEIGHT} RGBA 上传`,
       "ready",
     );
+    uploadDecodedFrame();
+  } else if (!video.paused && !video.ended) {
+    uploadDecodedFrame();
   }
-  uploadDecodedFrame();
   startInitialPlayback();
   publishState();
 }

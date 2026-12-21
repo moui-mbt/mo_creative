@@ -68,6 +68,88 @@ project follows the 0.x compatibility policy in
   No public MoonBit API or `.mbti`, showcase URL, lifecycle/game-state state key,
   shared Canvas2D host ABI, or Toy import/export changed; root `README.md`
   remains untouched.
+- Host Frame Player and Video Player now render on demand instead of looping
+  the shared sketch. Both Toy `main.mbt` files call `sketch.no_loop()` in
+  `_start` before the initial `draw_frame(0.0)`, move
+  `surface.begin_frame()` / `surface.end_frame()` into a `draw_scene` callback
+  passed to `sketch.draw` (Frame keeps `player.advance(s.delta_time)` and
+  `player.draw(s)` inside; Video keeps `player.draw(s)`), and make
+  `draw_frame(now_ms)` only call `ignore(sketch.frame(now_ms))`. A successful
+  `runtime_frame_end` marks one pending redraw with
+  `sketch.request_redraw(frames=1)`; invalid dimensions or lengths and
+  `set_frame` errors keep the previous frame intact, report the existing
+  failure flags/errors, and request no redraw. Frame Player draws on the
+  subsequent shared-runtime tick after each 30 Hz host upload, or synchronously
+  through `runtime_tick(performance.now())` in `renderHostFrame(true)` for
+  initial readiness, pattern changes, and frame-size changes, so those updates
+  draw immediately even while playback or shared motion is paused. Video
+  Player's `uploadDecodedFrame()` draws synchronously through
+  `api.runtime_tick(performance.now())` for initial readiness, seeks, resumed
+  playback, `requestVideoFrameCallback` frames, and the throttled rAF fallback;
+  a small example-local `handleSourceReady()` guard uploads on initial readiness
+  and while playing, skipping later `loadeddata`/`canplay` re-uploads while
+  paused so a paused Chromium seek commits and draws once. Settled paused direct
+  `runtime_tick` calls and idle shared ticks still count cheaply but do not enter
+  `draw_scene`, call `player.draw`, or invoke the host `#game` `drawImage`.
+  Pattern/frame-size/seek synchronous wakes, pointer/blur handlers, export
+  support, WebM interruption/recovery, visibility/lifecycle and reduced-motion
+  behavior, `window.__framePlayerState`, `window.__framePlayerFrameCount`,
+  `window.__framePlayerPerfStats`, `window.__framePlayerLifecycle`,
+  `window.__videoPlayerState`, `window.__videoPlayerFrameCount`,
+  `window.__videoPlayerPerfStats`, and `window.__videoPlayerExportSupport` remain
+  unchanged. Browser smoke adds fresh-page deterministic `hostFrameOnDemand`
+  probes under `results["frame-player"].hostFrameOnDemand` and
+  `results["video-player"].hostFrameOnDemand` (written as `entries[...]` in the
+  JSON artifact): each installs a pre-load `#game`-only
+  `CanvasRenderingContext2D.prototype.drawImage` spy restored and verified in
+  `finally`, requires eight direct paused `runtime_tick` calls and a 400 ms idle
+  window to draw nothing while uploads/frame counts/hashes stay stable, requires
+  pattern/frame-size/seek wakes to commit one upload and one synchronous draw
+  with changed non-blank pixels, and requires a ~600 ms playing window to show
+  `drawImageDelta === samplesDelta`, positive samples/ticks, and changed pixels
+  with at least six distinct colors; spy-restore failures or page errors fail.
+  A controlled headless Chromium benchmark against PR #114 merge `0a6054b1`
+  (three alternating rounds, five 500 ms warm-ups plus nine 2,000 ms windows per
+  playing case/build/round, and nine paused/wake samples per build/round)
+  measured playing `#game` `drawImage` calls Frame 121 (121–122) → 44 (43–47)
+  and Video 121 (120–122) → 61 (59–62), both tracking committed uploads while
+  shared ticks stayed about 121 (no tick reduction claimed). Twelve paused idle
+  ticks drew 12 (12–12) baseline → 0 (0–0) modified in both players; paused
+  wakes drew once for Frame and once for Video (baseline Video drew twice after
+  delayed `loadeddata`/`canplay` re-uploads) with one new upload and frame.
+  Video's fixed 2.2 s seek matched pixels across all baseline/modified samples
+  (`2355528459`, 1,456 colors), while Frame pattern hashes vary with pause-time
+  host phase and cross-build parity is not claimed. Every one of the 27 playing
+  windows per build/case ended non-blank after bounded observation, every spy
+  restored, and page errors stayed zero; baseline Video's immediate end snapshot
+  was non-blank only 13/27 because legacy `begin_frame` cleared the canvas on
+  skipped draws, while modified Video was 27/27. Rebuilt `_site` totals
+  5,260,238 B across 129 files (+240 B over 5,259,998 B at `0a6054b1`: Frame
+  Player `app.wasm` 21,836 → 21,924 B (+88), Video Player `app.wasm`
+  21,896 → 21,974 B (+78), Video Player `toy.js` 25,418 → 25,492 B (+74), plus
+  normalized `games.json` digest), with an unchanged 44,134 B showcase index,
+  90,577 B mobile home shell across three requests (44,134 B documents,
+  33,200 B stylesheets, 13,243 B scripts), and 128,832 B scrolled 640w posters.
+  All 13 Toys package byte-identically across two runs and total 798,895 B
+  (+88 B over 798,807 B): Frame Player 37,491 → 37,528 B (+37, `3594f488…`),
+  Video Player 74,060 → 74,111 B (+51, `6ea6695d…`), while the other eleven keep
+  their P2.24 sizes and hashes. Validation passed `node --check` for the shared
+  runtime, both Toy JS files, and browser smoke, `git diff --check`,
+  `moon fmt --check`, `moon check`, `moon doc`, root tests 270/270 native and
+  276/276 wasm-gc, `p5` 123/123 both targets, `examples/browser_canvas` 6/6
+  wasm-gc, `examples/frame_player/sketch` and
+  `examples/video_player/sketch` 4/4 on both targets, the full native/wasm-gc
+  package matrix, browser smoke (13 entries, coarse-pointer, real Bilibili
+  Typography host), accessibility smoke (home desktop/mobile/landscape plus 13
+  entries, axe serious/critical=0), performance smoke (13 entries; Frame and
+  Video 60 fps shared rAF, p95 16.8 ms, max 16.8 ms, 0 B wasm growth), link
+  smoke (14 pages, 13 local links, 14 GitHub README pictures, 14 Mooncakes
+  README images, 27 poster candidates), and memory smoke (native peaks
+  2.25/2.75/66.75/3.75 MiB, 13/13 wasm modules with exported memory handles).
+  No public MoonBit package symbol or `.mbti`, showcase URL, lifecycle/game-state
+  state key, shared Canvas2D host ABI (including
+  `examples/browser_canvas/runtime.js`), or Toy import/export name or signature
+  changed; root `README.md` remains untouched.
 - Packaging now appends a standard wasm `memory` export to every built Toy
   `app.wasm` before staging. MoonBit wasm-gc declares one internal linear memory
   but exposes no handle for it, so the packager finds the module's memory and

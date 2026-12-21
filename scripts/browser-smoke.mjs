@@ -11054,6 +11054,1007 @@ async function inspectImageIdleRedraw(context, origin, entry) {
   }
 }
 
+async function installGameDrawImageSpy(page, spyName) {
+  await page.addInitScript(name => {
+    const prototype = CanvasRenderingContext2D.prototype;
+    const nativeDrawImage = prototype.drawImage;
+    const nativeDescriptor = Object.getOwnPropertyDescriptor(
+      prototype,
+      "drawImage",
+    );
+    let calls = 0;
+    window[name] = {
+      count() {
+        return calls;
+      },
+      restore() {
+        if (nativeDescriptor) {
+          Object.defineProperty(prototype, "drawImage", nativeDescriptor);
+        } else {
+          prototype.drawImage = nativeDrawImage;
+        }
+      },
+      isRestored() {
+        if (prototype.drawImage !== nativeDrawImage) {
+          return false;
+        }
+        if (!nativeDescriptor) {
+          return true;
+        }
+        const current = Object.getOwnPropertyDescriptor(
+          prototype,
+          "drawImage",
+        );
+        return (
+          Boolean(current) &&
+          current.value === nativeDescriptor.value &&
+          current.writable === nativeDescriptor.writable &&
+          current.enumerable === nativeDescriptor.enumerable &&
+          current.configurable === nativeDescriptor.configurable
+        );
+      },
+    };
+    const countingDrawImage = function (...args) {
+      if (this?.canvas?.id === "game") {
+        calls += 1;
+      }
+      return nativeDrawImage.apply(this, args);
+    };
+    if (nativeDescriptor) {
+      Object.defineProperty(prototype, "drawImage", {
+        ...nativeDescriptor,
+        value: countingDrawImage,
+      });
+    } else {
+      prototype.drawImage = countingDrawImage;
+    }
+  }, spyName);
+}
+
+async function restoreGameDrawImageSpy(page, spyName) {
+  return page
+    .evaluate(name => {
+      const spy = window[name];
+      if (!spy) {
+        return false;
+      }
+      spy.restore();
+      return spy.isRestored();
+    }, spyName)
+    .catch(() => false);
+}
+
+async function snapshotFrameHostOnDemand(page, spyName) {
+  return page.evaluate(name => {
+    const canvas = document.querySelector("#game");
+    const drawingContext = canvas?.getContext("2d");
+    let available = false;
+    let hash = 0;
+    let distinctColors = 0;
+    if (canvas && drawingContext) {
+      available = true;
+      const data = drawingContext.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      ).data;
+      let value = 2166136261;
+      for (let index = 0; index < data.length; index += 97) {
+        value ^= data[index];
+        value = Math.imul(value, 16777619);
+      }
+      hash = value >>> 0;
+      const step = Math.max(1, Math.floor(canvas.width / 240));
+      const colors = new Set();
+      for (let y = 0; y < canvas.height; y += step) {
+        for (let x = 0; x < canvas.width; x += step) {
+          const offset = (y * canvas.width + x) * 4;
+          colors.add(
+            ((data[offset] >> 3) << 10) |
+              ((data[offset + 1] >> 3) << 5) |
+              (data[offset + 2] >> 3),
+          );
+        }
+      }
+      distinctColors = colors.size;
+    }
+    const spy = window[name] ?? null;
+    const playToggle = document.querySelector("#play-toggle");
+    const pattern = document.querySelector("#pattern");
+    const frameSize = document.querySelector("#frame-size");
+    const lifecycle = window.__framePlayerLifecycle ?? null;
+    const motion = window.__moCreativeMotion ?? null;
+    return {
+      available,
+      canvasWidth: canvas?.width ?? null,
+      canvasHeight: canvas?.height ?? null,
+      hash,
+      distinctColors,
+      drawImageCalls: spy?.count?.() ?? -1,
+      spyPresent: Boolean(spy),
+      samples: window.__framePlayerPerfStats?.samples ?? 0,
+      frameCount: window.__framePlayerFrameCount ?? 0,
+      ticks: window.__moCreativeRuntimeTickCount ?? 0,
+      playText: playToggle?.textContent?.trim() ?? "",
+      playPressed: playToggle?.getAttribute("aria-pressed") ?? "",
+      playing: lifecycle?.playing ?? null,
+      runtimeState: window.__framePlayerState ?? "",
+      lifecycle: lifecycle
+        ? {
+            visibilityHidden: lifecycle.visibilityHidden,
+            pageHideSuspended: lifecycle.pageHideSuspended,
+            lifecycleHidden: lifecycle.lifecycleHidden,
+            exportInterrupted: lifecycle.exportInterrupted,
+            playing: lifecycle.playing,
+          }
+        : null,
+      motion: motion
+        ? { reduced: motion.reduced ?? null, paused: motion.paused ?? null }
+        : null,
+      pattern: pattern?.value ?? "",
+      frameSize: frameSize?.value ?? "",
+    };
+  }, spyName);
+}
+
+async function snapshotVideoHostOnDemand(page, spyName) {
+  return page.evaluate(name => {
+    const canvas = document.querySelector("#game");
+    const drawingContext = canvas?.getContext("2d");
+    let available = false;
+    let hash = 0;
+    let distinctColors = 0;
+    if (canvas && drawingContext) {
+      available = true;
+      const data = drawingContext.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      ).data;
+      let value = 2166136261;
+      for (let index = 0; index < data.length; index += 97) {
+        value ^= data[index];
+        value = Math.imul(value, 16777619);
+      }
+      hash = value >>> 0;
+      const step = Math.max(1, Math.floor(canvas.width / 240));
+      const colors = new Set();
+      for (let y = 0; y < canvas.height; y += step) {
+        for (let x = 0; x < canvas.width; x += step) {
+          const offset = (y * canvas.width + x) * 4;
+          colors.add(
+            ((data[offset] >> 3) << 10) |
+              ((data[offset + 1] >> 3) << 5) |
+              (data[offset + 2] >> 3),
+          );
+        }
+      }
+      distinctColors = colors.size;
+    }
+    const spy = window[name] ?? null;
+    const video = document.querySelector("#video-source");
+    const playToggle = document.querySelector("#play-toggle");
+    const gate = document.querySelector("#autoplay-gate");
+    const state = window.__videoPlayerState ?? null;
+    const motion = window.__moCreativeMotion ?? null;
+    return {
+      available,
+      canvasWidth: canvas?.width ?? null,
+      canvasHeight: canvas?.height ?? null,
+      hash,
+      distinctColors,
+      drawImageCalls: spy?.count?.() ?? -1,
+      spyPresent: Boolean(spy),
+      samples: window.__videoPlayerPerfStats?.samples ?? 0,
+      frameCount: window.__videoPlayerFrameCount ?? 0,
+      ticks: window.__moCreativeRuntimeTickCount ?? 0,
+      videoPaused: video?.paused ?? true,
+      readyState: video?.readyState ?? 0,
+      currentTime: Number.isFinite(video?.currentTime) ? video.currentTime : null,
+      duration: Number.isFinite(video?.duration) ? video.duration : null,
+      playText: playToggle?.textContent?.trim() ?? "",
+      playPressed: playToggle?.getAttribute("aria-pressed") ?? "",
+      gateHidden: Boolean(gate?.hidden),
+      runtimeState: window.__videoPlayerRunState ?? "",
+      seekedObserved: Boolean(window.__videoHostFrameOnDemandSeeked),
+      state: state
+        ? {
+            readyState: state.readyState,
+            paused: state.paused,
+            ended: state.ended,
+            frameCount: state.frameCount,
+            lastFrameError: state.lastFrameError,
+            reducedMotion: state.reducedMotion,
+            motionPaused: state.motionPaused,
+            resumeAfterMotion: state.resumeAfterMotion,
+            lifecycleHidden: state.lifecycleHidden,
+            lifecyclePaused: state.lifecyclePaused,
+            resumeAfterLifecycle: state.resumeAfterLifecycle,
+          }
+        : null,
+      motion: motion
+        ? { reduced: motion.reduced ?? null, paused: motion.paused ?? null }
+        : null,
+    };
+  }, spyName);
+}
+
+async function invokePausedIdleRuntimeTicks(page, spyName) {
+  return page.evaluate(name => {
+    const runtime = window.__moCreativeRuntime?.exports;
+    if (!runtime?.runtime_tick) {
+      return { supported: false, timestamps: [], drawImageCalls: -1 };
+    }
+    const baseMs = performance.now() + 100;
+    const timestamps = [];
+    for (let index = 1; index <= 8; index += 1) {
+      const timestamp = baseMs + index * 10;
+      timestamps.push(timestamp);
+      runtime.runtime_tick(timestamp);
+    }
+    const spy = window[name];
+    return {
+      supported: true,
+      baseMs,
+      timestamps,
+      idleTickCount: 8,
+      strictlyIncreasing: timestamps.every(
+        (timestamp, index) =>
+          index === 0 || timestamp > timestamps[index - 1],
+      ),
+      drawImageCalls: spy?.count?.() ?? -1,
+    };
+  }, spyName);
+}
+
+function assertPausedSnapshotStable(before, after, label, windowLabel) {
+  if (after.drawImageCalls !== before.drawImageCalls) {
+    fail(
+      `${label}: host drawImage calls grew during ${windowLabel}: ` +
+        `${before.drawImageCalls} -> ${after.drawImageCalls}`,
+    );
+  }
+  if (after.samples !== before.samples) {
+    fail(
+      `${label}: frame timing samples grew during ${windowLabel}: ` +
+        `${before.samples} -> ${after.samples}`,
+    );
+  }
+  if (after.frameCount !== before.frameCount) {
+    fail(
+      `${label}: frame count grew during ${windowLabel}: ` +
+        `${before.frameCount} -> ${after.frameCount}`,
+    );
+  }
+  if (after.ticks !== before.ticks) {
+    fail(
+      `${label}: shared runtime ticks grew during ${windowLabel}: ` +
+        `${before.ticks} -> ${after.ticks}`,
+    );
+  }
+  if (!after.available || after.hash !== before.hash) {
+    fail(
+      `${label}: canvas pixels changed during ${windowLabel}: ` +
+        `${before.hash} -> ${after.hash}`,
+    );
+  }
+  if (after.distinctColors !== before.distinctColors) {
+    fail(
+      `${label}: canvas distinct colors changed during ${windowLabel}: ` +
+        `${before.distinctColors} -> ${after.distinctColors}`,
+    );
+  }
+}
+
+async function inspectFrameHostFrameOnDemand(context, origin, entry) {
+  const label = `${entry.title} host frame on-demand`;
+  const spyName = "__frameHostFrameOnDemandDrawImageSpy";
+  const pauseSettleMs = 150;
+  const idleSettleMs = 120;
+  const idleWindowMs = 400;
+  const playingWindowMs = 600;
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  let spyRestored = false;
+  let probe = null;
+  try {
+    await installGameDrawImageSpy(page, spyName);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(`${label}: expected HTTP 200, got ${response?.status() ?? "none"}`);
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      () =>
+        window.__framePlayerState === "running" &&
+        window.__framePlayerLifecycle?.playing === true &&
+        (window.__framePlayerFrameCount ?? 0) >= 1 &&
+        (window.__framePlayerPerfStats?.samples ?? 0) >= 1,
+      null,
+      { timeout: 30_000 },
+    );
+    const initial = await snapshotFrameHostOnDemand(page, spyName);
+    if (!initial.available || initial.distinctColors < 6) {
+      fail(`${label}: initial frame canvas is blank: ${JSON.stringify(initial)}`);
+    }
+    if (initial.drawImageCalls < 1) {
+      fail(`${label}: initial host frame draw was not observed: ${JSON.stringify(initial)}`);
+    }
+    if (initial.frameCount < 1 || initial.samples < 1) {
+      fail(`${label}: initial frame upload counters are missing: ${JSON.stringify(initial)}`);
+    }
+    if (initial.playing !== true || initial.playPressed !== "true") {
+      fail(`${label}: initial playing state is unexpected: ${JSON.stringify(initial)}`);
+    }
+
+    await page.locator("#play-toggle").click();
+    await page.waitForFunction(
+      () =>
+        window.__framePlayerLifecycle?.playing === false &&
+        window.__moCreativeMotion?.paused === true &&
+        document.querySelector("#play-toggle")?.textContent?.trim() === "播放" &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "false",
+      null,
+      { timeout: 5_000 },
+    );
+    const pausedAfterStop = await snapshotFrameHostOnDemand(page, spyName);
+    await page.waitForTimeout(pauseSettleMs);
+    const paused = await snapshotFrameHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(
+      pausedAfterStop,
+      paused,
+      label,
+      "pause settle",
+    );
+    if (
+      paused.playing !== false ||
+      paused.motion?.paused !== true ||
+      paused.playText !== "播放" ||
+      paused.playPressed !== "false"
+    ) {
+      fail(`${label}: paused state is unexpected: ${JSON.stringify(paused)}`);
+    }
+
+    const directTicks = await invokePausedIdleRuntimeTicks(page, spyName);
+    if (!directTicks.supported || !directTicks.strictlyIncreasing) {
+      fail(`${label}: exported runtime_tick is unavailable or timestamps are invalid`);
+    }
+    await page.waitForTimeout(idleSettleMs);
+    const idleTicks = await snapshotFrameHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(paused, idleTicks, label, "paused idle ticks");
+    if (idleTicks.drawImageCalls !== directTicks.drawImageCalls) {
+      fail(`${label}: idle runtime_tick changed host drawImage calls`);
+    }
+    await page.waitForTimeout(idleWindowMs);
+    const idle = await snapshotFrameHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(idleTicks, idle, label, "paused idle window");
+
+    await page.locator("#pattern").selectOption("1");
+    await page.waitForFunction(
+      counts =>
+        (window.__framePlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__framePlayerFrameCount ?? 0) > counts.frameCount,
+      { samples: idle.samples, frameCount: idle.frameCount },
+      { timeout: 5_000 },
+    );
+    const patternWake = await snapshotFrameHostOnDemand(page, spyName);
+    const patternSamplesDelta = patternWake.samples - idle.samples;
+    const patternFrameDelta = patternWake.frameCount - idle.frameCount;
+    const patternDrawDelta =
+      patternWake.drawImageCalls - idle.drawImageCalls;
+    if (
+      patternWake.pattern !== "1" ||
+      patternSamplesDelta !== 1 ||
+      patternFrameDelta !== 1 ||
+      patternDrawDelta !== 1
+    ) {
+      fail(
+        `${label}: paused pattern change did not produce one upload and one ` +
+          `synchronous draw: ${JSON.stringify({ patternWake, idle })}`,
+      );
+    }
+    if (!patternWake.available || patternWake.distinctColors < 6) {
+      fail(`${label}: paused pattern wake canvas is blank: ${JSON.stringify(patternWake)}`);
+    }
+    if (patternWake.hash === idle.hash) {
+      fail(`${label}: paused pattern wake did not change canvas pixels`);
+    }
+    await page.waitForTimeout(idleWindowMs);
+    const patternIdle = await snapshotFrameHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(
+      patternWake,
+      patternIdle,
+      label,
+      "pattern wake idle window",
+    );
+
+    await page.locator("#frame-size").selectOption("320x180");
+    await page.waitForFunction(
+      counts =>
+        (window.__framePlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__framePlayerFrameCount ?? 0) > counts.frameCount,
+      { samples: patternIdle.samples, frameCount: patternIdle.frameCount },
+      { timeout: 5_000 },
+    );
+    const frameSizeWake = await snapshotFrameHostOnDemand(page, spyName);
+    const frameSizeSamplesDelta = frameSizeWake.samples - patternIdle.samples;
+    const frameSizeFrameDelta =
+      frameSizeWake.frameCount - patternIdle.frameCount;
+    const frameSizeDrawDelta =
+      frameSizeWake.drawImageCalls - patternIdle.drawImageCalls;
+    if (
+      frameSizeWake.frameSize !== "320x180" ||
+      frameSizeSamplesDelta !== 1 ||
+      frameSizeFrameDelta !== 1 ||
+      frameSizeDrawDelta !== 1
+    ) {
+      fail(
+        `${label}: paused frame-size change did not produce one upload and ` +
+          `one synchronous draw: ${JSON.stringify({ frameSizeWake, patternIdle })}`,
+      );
+    }
+    if (!frameSizeWake.available || frameSizeWake.distinctColors < 6) {
+      fail(`${label}: paused frame-size wake canvas is blank: ${JSON.stringify(frameSizeWake)}`);
+    }
+    await page.waitForTimeout(idleWindowMs);
+    const frameSizeIdle = await snapshotFrameHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(
+      frameSizeWake,
+      frameSizeIdle,
+      label,
+      "frame-size wake idle window",
+    );
+
+    await page.locator("#play-toggle").click();
+    await page.waitForFunction(
+      counts =>
+        window.__framePlayerLifecycle?.playing === true &&
+        window.__moCreativeMotion?.paused === false &&
+        document.querySelector("#play-toggle")?.textContent?.trim() === "暂停" &&
+        document.querySelector("#play-toggle")?.getAttribute("aria-pressed") ===
+          "true" &&
+        (window.__framePlayerPerfStats?.samples ?? 0) > counts.samples &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks,
+      { samples: frameSizeIdle.samples, ticks: frameSizeIdle.ticks },
+      { timeout: 8_000 },
+    );
+    const playingStart = await snapshotFrameHostOnDemand(page, spyName);
+    await page.waitForTimeout(playingWindowMs);
+    const playingEnd = await snapshotFrameHostOnDemand(page, spyName);
+    const playingSamplesDelta = playingEnd.samples - playingStart.samples;
+    const playingFrameDelta = playingEnd.frameCount - playingStart.frameCount;
+    const playingDrawDelta = playingEnd.drawImageCalls - playingStart.drawImageCalls;
+    const playingTicksDelta = playingEnd.ticks - playingStart.ticks;
+    if (
+      playingSamplesDelta <= 0 ||
+      playingTicksDelta <= 0 ||
+      playingDrawDelta !== playingSamplesDelta
+    ) {
+      fail(
+        `${label}: playing draws did not track committed uploads: ` +
+          `samples ${playingStart.samples} -> ${playingEnd.samples}, ` +
+          `drawImage ${playingStart.drawImageCalls} -> ${playingEnd.drawImageCalls}, ` +
+          `ticks ${playingStart.ticks} -> ${playingEnd.ticks}`,
+      );
+    }
+    if (!playingEnd.available || playingEnd.distinctColors < 6) {
+      fail(`${label}: playing canvas is blank: ${JSON.stringify(playingEnd)}`);
+    }
+    if (playingEnd.hash === playingStart.hash) {
+      fail(`${label}: playing window did not change canvas pixels`);
+    }
+    if (
+      playingStart.playing !== true ||
+      playingEnd.playing !== true ||
+      playingEnd.motion?.paused !== false ||
+      playingEnd.playPressed !== "true"
+    ) {
+      fail(`${label}: playing state did not remain active`);
+    }
+
+    probe = {
+      pauseSettleMs,
+      idleSettleMs,
+      idleWindowMs,
+      playingWindowMs,
+      initial,
+      paused,
+      idleTicks: {
+        count: directTicks.idleTickCount,
+        baseMs: directTicks.baseMs,
+        timestamps: directTicks.timestamps,
+        strictlyIncreasing: directTicks.strictlyIncreasing,
+        snapshot: idleTicks,
+        drawImageDelta: idleTicks.drawImageCalls - paused.drawImageCalls,
+        samplesDelta: idleTicks.samples - paused.samples,
+        frameCountDelta: idleTicks.frameCount - paused.frameCount,
+        ticksDelta: idleTicks.ticks - paused.ticks,
+        hashStable: idleTicks.hash === paused.hash,
+      },
+      idle: {
+        snapshot: idle,
+        drawImageDelta: idle.drawImageCalls - idleTicks.drawImageCalls,
+        samplesDelta: idle.samples - idleTicks.samples,
+        frameCountDelta: idle.frameCount - idleTicks.frameCount,
+        ticksDelta: idle.ticks - idleTicks.ticks,
+        hashStable: idle.hash === idleTicks.hash,
+      },
+      pattern: {
+        selected: "1",
+        wake: {
+          snapshot: patternWake,
+          samplesDelta: patternSamplesDelta,
+          frameCountDelta: patternFrameDelta,
+          drawImageDelta: patternDrawDelta,
+          canvasChanged: patternWake.hash !== idle.hash,
+        },
+        settled: {
+          snapshot: patternIdle,
+          samplesDelta: patternIdle.samples - patternWake.samples,
+          frameCountDelta: patternIdle.frameCount - patternWake.frameCount,
+          drawImageDelta: patternIdle.drawImageCalls - patternWake.drawImageCalls,
+          ticksDelta: patternIdle.ticks - patternWake.ticks,
+          hashStable: patternIdle.hash === patternWake.hash,
+        },
+      },
+      frameSize: {
+        selected: "320x180",
+        wake: {
+          snapshot: frameSizeWake,
+          samplesDelta: frameSizeSamplesDelta,
+          frameCountDelta: frameSizeFrameDelta,
+          drawImageDelta: frameSizeDrawDelta,
+          canvasChanged: frameSizeWake.hash !== patternIdle.hash,
+        },
+        settled: {
+          snapshot: frameSizeIdle,
+          samplesDelta: frameSizeIdle.samples - frameSizeWake.samples,
+          frameCountDelta: frameSizeIdle.frameCount - frameSizeWake.frameCount,
+          drawImageDelta:
+            frameSizeIdle.drawImageCalls - frameSizeWake.drawImageCalls,
+          ticksDelta: frameSizeIdle.ticks - frameSizeWake.ticks,
+          hashStable: frameSizeIdle.hash === frameSizeWake.hash,
+        },
+      },
+      playing: {
+        start: playingStart,
+        end: playingEnd,
+        samplesDelta: playingSamplesDelta,
+        frameCountDelta: playingFrameDelta,
+        drawImageDelta: playingDrawDelta,
+        ticksDelta: playingTicksDelta,
+        drawImageEqualsSamples: playingDrawDelta === playingSamplesDelta,
+        canvasChanged: playingEnd.hash !== playingStart.hash,
+        hashStable: playingEnd.hash === playingStart.hash,
+      },
+      spyRestored: false,
+      pageErrors,
+    };
+  } finally {
+    spyRestored = await restoreGameDrawImageSpy(page, spyName);
+    await page.close();
+  }
+  if (!spyRestored) {
+    fail(
+      `${label}: CanvasRenderingContext2D.drawImage spy was not restored`,
+    );
+  }
+  if (pageErrors.length > 0) {
+    fail(`${label}: page error: ${pageErrors.join("; ")}`);
+  }
+  probe.spyRestored = spyRestored;
+  probe.pageErrors = pageErrors;
+  return probe;
+}
+
+async function inspectVideoHostFrameOnDemand(context, origin, entry) {
+  const label = `${entry.title} host frame on-demand`;
+  const spyName = "__videoHostFrameOnDemandDrawImageSpy";
+  const pauseSettleMs = 180;
+  const idleSettleMs = 120;
+  const idleWindowMs = 400;
+  const playingWindowMs = 600;
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  let spyRestored = false;
+  let probe = null;
+  try {
+    await installGameDrawImageSpy(page, spyName);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(`${label}: expected HTTP 200, got ${response?.status() ?? "none"}`);
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      () =>
+        window.__videoPlayerRunState === "running" &&
+        (window.__videoPlayerState?.readyState ?? 0) >= 2 &&
+        (window.__videoPlayerFrameCount ?? 0) >= 1 &&
+        (window.__videoPlayerPerfStats?.samples ?? 0) >= 1 &&
+        window.__videoHostFrameOnDemandDrawImageSpy?.count?.() >= 1,
+      null,
+      { timeout: 30_000 },
+    );
+    const initial = await snapshotVideoHostOnDemand(page, spyName);
+    if (!initial.available || initial.distinctColors < 6) {
+      fail(`${label}: initial video canvas is blank: ${JSON.stringify(initial)}`);
+    }
+    if (initial.drawImageCalls < 1) {
+      fail(`${label}: initial video frame draw was not observed: ${JSON.stringify(initial)}`);
+    }
+    if (initial.frameCount < 1 || initial.samples < 1) {
+      fail(`${label}: initial video upload counters are missing: ${JSON.stringify(initial)}`);
+    }
+
+    await page.waitForFunction(
+      () => {
+        const video = document.querySelector("#video-source");
+        if (!video) {
+          return false;
+        }
+        if (!video.paused) {
+          return true;
+        }
+        return document.querySelector("#autoplay-gate")?.hidden === false;
+      },
+      null,
+      { timeout: 8_000 },
+    );
+    const beforeAutoplayGate = await snapshotVideoHostOnDemand(page, spyName);
+    let autoplayGateClicked = false;
+    if (beforeAutoplayGate.videoPaused) {
+      if (beforeAutoplayGate.gateHidden) {
+        fail(`${label}: autoplay paused without exposing #start-playback`);
+      }
+      await page.locator("#start-playback").click();
+      autoplayGateClicked = true;
+    }
+    await page.waitForFunction(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const playToggle = document.querySelector("#play-toggle");
+        return (
+          video?.paused === false &&
+          state?.paused === false &&
+          playToggle?.textContent?.trim() === "暂停" &&
+          playToggle?.getAttribute("aria-pressed") === "true"
+        );
+      },
+      null,
+      { timeout: 8_000 },
+    );
+    const playingInitial = await snapshotVideoHostOnDemand(page, spyName);
+    if (
+      playingInitial.videoPaused !== false ||
+      playingInitial.state?.paused !== false ||
+      playingInitial.playPressed !== "true"
+    ) {
+      fail(`${label}: initial playback state is unexpected`);
+    }
+
+    await page.locator("#play-toggle").click();
+    await page.waitForFunction(
+      () => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const playToggle = document.querySelector("#play-toggle");
+        return (
+          video?.paused === true &&
+          state?.paused === true &&
+          window.__moCreativeMotion?.paused === true &&
+          playToggle?.textContent?.trim() === "播放" &&
+          playToggle?.getAttribute("aria-pressed") === "false"
+        );
+      },
+      null,
+      { timeout: 5_000 },
+    );
+    const pausedAfterStop = await snapshotVideoHostOnDemand(page, spyName);
+    await page.waitForTimeout(pauseSettleMs);
+    const paused = await snapshotVideoHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(
+      pausedAfterStop,
+      paused,
+      label,
+      "pause settle",
+    );
+    if (
+      paused.videoPaused !== true ||
+      paused.state?.paused !== true ||
+      paused.motion?.paused !== true ||
+      paused.playPressed !== "false"
+    ) {
+      fail(`${label}: video paused state is unexpected: ${JSON.stringify(paused)}`);
+    }
+
+    const directTicks = await invokePausedIdleRuntimeTicks(page, spyName);
+    if (!directTicks.supported || !directTicks.strictlyIncreasing) {
+      fail(`${label}: exported runtime_tick is unavailable or timestamps are invalid`);
+    }
+    await page.waitForTimeout(idleSettleMs);
+    const idleTicks = await snapshotVideoHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(paused, idleTicks, label, "paused idle ticks");
+    if (idleTicks.drawImageCalls !== directTicks.drawImageCalls) {
+      fail(`${label}: idle runtime_tick changed host drawImage calls`);
+    }
+    await page.waitForTimeout(idleWindowMs);
+    const idle = await snapshotVideoHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(idleTicks, idle, label, "paused idle window");
+
+    const seek = await page.evaluate(previous => {
+      const video = document.querySelector("#video-source");
+      const seekInput = document.querySelector("#seek");
+      if (
+        !(video instanceof HTMLVideoElement) ||
+        !(seekInput instanceof HTMLInputElement) ||
+        !Number.isFinite(video.duration) ||
+        video.duration <= 0 ||
+        !Number.isFinite(video.currentTime)
+      ) {
+        return { supported: false, target: null };
+      }
+      const current = video.currentTime;
+      const duration = video.duration;
+      const candidates = [current + 0.8, current - 0.8, duration * 0.5];
+      const target = candidates.find(
+        candidate =>
+          Number.isFinite(candidate) &&
+          candidate >= 0.05 &&
+          candidate <= duration - 0.05 &&
+          Math.abs(candidate - current) >= 0.4,
+      );
+      if (target === undefined) {
+        return { supported: false, target: null };
+      }
+      window.__videoHostFrameOnDemandSeeked = false;
+      const onSeeked = () => {
+        window.__videoHostFrameOnDemandSeeked = true;
+        window.__videoHostFrameOnDemandSeekedAt = video.currentTime;
+        video.removeEventListener("seeked", onSeeked);
+      };
+      video.addEventListener("seeked", onSeeked);
+      seekInput.value = String(target);
+      seekInput.dispatchEvent(new Event("input", { bubbles: true }));
+      return {
+        supported: true,
+        previous: previous,
+        target: Number(target.toFixed(3)),
+        duration,
+      };
+    }, idle.currentTime);
+    if (!seek.supported || !Number.isFinite(seek.target)) {
+      fail(`${label}: could not select a finite paused seek target`);
+    }
+    await page.waitForFunction(
+      ({ target, samples, frameCount }) => {
+        const video = document.querySelector("#video-source");
+        return (
+          window.__videoHostFrameOnDemandSeeked === true &&
+          video &&
+          Math.abs(video.currentTime - target) < 0.35 &&
+          (window.__videoPlayerPerfStats?.samples ?? 0) > samples &&
+          (window.__videoPlayerFrameCount ?? 0) > frameCount
+        );
+      },
+      {
+        target: seek.target,
+        samples: idle.samples,
+        frameCount: idle.frameCount,
+      },
+      { timeout: 5_000 },
+    );
+    const seekWake = await snapshotVideoHostOnDemand(page, spyName);
+    const seekSamplesDelta = seekWake.samples - idle.samples;
+    const seekFrameDelta = seekWake.frameCount - idle.frameCount;
+    const seekDrawDelta = seekWake.drawImageCalls - idle.drawImageCalls;
+    if (
+      !seekWake.seekedObserved ||
+      seekSamplesDelta !== 1 ||
+      seekFrameDelta !== 1 ||
+      seekDrawDelta !== 1
+    ) {
+      fail(
+        `${label}: paused seek did not produce one upload and one draw: ` +
+          JSON.stringify({ seek, seekWake, idle }),
+      );
+    }
+    if (
+      seekWake.videoPaused !== true ||
+      seekWake.state?.paused !== true ||
+      seekWake.motion?.paused !== true
+    ) {
+      fail(`${label}: paused seek unexpectedly resumed playback`);
+    }
+    if (!seekWake.available || seekWake.distinctColors < 6) {
+      fail(`${label}: paused seek wake canvas is blank: ${JSON.stringify(seekWake)}`);
+    }
+    if (seekWake.hash === idle.hash) {
+      fail(`${label}: paused seek did not change canvas pixels`);
+    }
+    await page.waitForTimeout(idleWindowMs);
+    const seekIdle = await snapshotVideoHostOnDemand(page, spyName);
+    assertPausedSnapshotStable(
+      seekWake,
+      seekIdle,
+      label,
+      "seek wake idle window",
+    );
+    if (Math.abs(seekIdle.currentTime - seekWake.currentTime) >= 0.02) {
+      fail(`${label}: paused seek media clock moved during idle window`);
+    }
+
+    await page.locator("#play-toggle").click();
+    await page.waitForFunction(
+      counts => {
+        const video = document.querySelector("#video-source");
+        const state = window.__videoPlayerState;
+        const playToggle = document.querySelector("#play-toggle");
+        return (
+          video?.paused === false &&
+          state?.paused === false &&
+          window.__moCreativeMotion?.paused === false &&
+          playToggle?.textContent?.trim() === "暂停" &&
+          playToggle?.getAttribute("aria-pressed") === "true" &&
+          (window.__videoPlayerPerfStats?.samples ?? 0) > counts.samples &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > counts.ticks
+        );
+      },
+      { samples: seekIdle.samples, ticks: seekIdle.ticks },
+      { timeout: 8_000 },
+    );
+    const playingStart = await snapshotVideoHostOnDemand(page, spyName);
+    await page.waitForTimeout(playingWindowMs);
+    const playingEnd = await snapshotVideoHostOnDemand(page, spyName);
+    const playingSamplesDelta = playingEnd.samples - playingStart.samples;
+    const playingFrameDelta = playingEnd.frameCount - playingStart.frameCount;
+    const playingDrawDelta =
+      playingEnd.drawImageCalls - playingStart.drawImageCalls;
+    const playingTicksDelta = playingEnd.ticks - playingStart.ticks;
+    if (
+      playingSamplesDelta <= 0 ||
+      playingTicksDelta <= 0 ||
+      playingDrawDelta !== playingSamplesDelta
+    ) {
+      fail(
+        `${label}: playing draws did not track committed uploads: ` +
+          `samples ${playingStart.samples} -> ${playingEnd.samples}, ` +
+          `drawImage ${playingStart.drawImageCalls} -> ${playingEnd.drawImageCalls}, ` +
+          `ticks ${playingStart.ticks} -> ${playingEnd.ticks}`,
+      );
+    }
+    if (!playingEnd.available || playingEnd.distinctColors < 6) {
+      fail(`${label}: playing video canvas is blank: ${JSON.stringify(playingEnd)}`);
+    }
+    if (playingEnd.hash === playingStart.hash) {
+      fail(`${label}: playing video window did not change canvas pixels`);
+    }
+    if (
+      playingStart.videoPaused !== false ||
+      playingEnd.videoPaused !== false ||
+      playingEnd.state?.paused !== false ||
+      playingEnd.motion?.paused !== false ||
+      playingEnd.playPressed !== "true"
+    ) {
+      fail(`${label}: video playing state did not remain active`);
+    }
+
+    probe = {
+      pauseSettleMs,
+      idleSettleMs,
+      idleWindowMs,
+      playingWindowMs,
+      initial,
+      autoplayGateClicked,
+      playingInitial,
+      paused,
+      idleTicks: {
+        count: directTicks.idleTickCount,
+        baseMs: directTicks.baseMs,
+        timestamps: directTicks.timestamps,
+        strictlyIncreasing: directTicks.strictlyIncreasing,
+        snapshot: idleTicks,
+        drawImageDelta: idleTicks.drawImageCalls - paused.drawImageCalls,
+        samplesDelta: idleTicks.samples - paused.samples,
+        frameCountDelta: idleTicks.frameCount - paused.frameCount,
+        ticksDelta: idleTicks.ticks - paused.ticks,
+        hashStable: idleTicks.hash === paused.hash,
+      },
+      idle: {
+        snapshot: idle,
+        drawImageDelta: idle.drawImageCalls - idleTicks.drawImageCalls,
+        samplesDelta: idle.samples - idleTicks.samples,
+        frameCountDelta: idle.frameCount - idleTicks.frameCount,
+        ticksDelta: idle.ticks - idleTicks.ticks,
+        hashStable: idle.hash === idleTicks.hash,
+        mediaClockDelta:
+          Number.isFinite(idle.currentTime) && Number.isFinite(idleTicks.currentTime)
+            ? idle.currentTime - idleTicks.currentTime
+            : null,
+      },
+      seek: {
+        target: seek.target,
+        previous: seek.previous,
+        duration: seek.duration,
+        wake: {
+          snapshot: seekWake,
+          samplesDelta: seekSamplesDelta,
+          frameCountDelta: seekFrameDelta,
+          drawImageDelta: seekDrawDelta,
+          canvasChanged: seekWake.hash !== idle.hash,
+          mediaClockTargetDelta:
+            seekWake.currentTime === null
+              ? null
+              : seekWake.currentTime - seek.target,
+        },
+        settled: {
+          snapshot: seekIdle,
+          samplesDelta: seekIdle.samples - seekWake.samples,
+          frameCountDelta: seekIdle.frameCount - seekWake.frameCount,
+          drawImageDelta: seekIdle.drawImageCalls - seekWake.drawImageCalls,
+          ticksDelta: seekIdle.ticks - seekWake.ticks,
+          hashStable: seekIdle.hash === seekWake.hash,
+          mediaClockDelta:
+            seekIdle.currentTime === null || seekWake.currentTime === null
+              ? null
+              : seekIdle.currentTime - seekWake.currentTime,
+        },
+      },
+      playing: {
+        start: playingStart,
+        end: playingEnd,
+        samplesDelta: playingSamplesDelta,
+        frameCountDelta: playingFrameDelta,
+        drawImageDelta: playingDrawDelta,
+        ticksDelta: playingTicksDelta,
+        drawImageEqualsSamples: playingDrawDelta === playingSamplesDelta,
+        canvasChanged: playingEnd.hash !== playingStart.hash,
+        hashStable: playingEnd.hash === playingStart.hash,
+        mediaClockDelta:
+          Number.isFinite(playingStart.currentTime) &&
+          Number.isFinite(playingEnd.currentTime)
+            ? playingEnd.currentTime - playingStart.currentTime
+            : null,
+      },
+      spyRestored: false,
+      pageErrors,
+    };
+  } finally {
+    spyRestored = await restoreGameDrawImageSpy(page, spyName);
+    await page.close();
+  }
+  if (!spyRestored) {
+    fail(
+      `${label}: CanvasRenderingContext2D.drawImage spy was not restored`,
+    );
+  }
+  if (pageErrors.length > 0) {
+    fail(`${label}: page error: ${pageErrors.join("; ")}`);
+  }
+  probe.spyRestored = spyRestored;
+  probe.pageErrors = pageErrors;
+  return probe;
+}
+
 async function inspectImageHostAbi(page, label) {
   const result = await page.evaluate(() => {
     const runtime = window.__moCreativeRuntime;
@@ -16680,11 +17681,19 @@ window.toy = {
           entry.id === "frame-player"
             ? await inspectFrameVisibilityLifecycle(context, origin, entry)
             : undefined;
+        const frameHostFrameOnDemand =
+          entry.id === "frame-player"
+            ? await inspectFrameHostFrameOnDemand(context, origin, entry)
+            : undefined;
         const videoUi =
           entry.id === "video-player" ? await inspectVideoPlayer(page, entry.title) : undefined;
         const videoReducedMotion =
           entry.id === "video-player"
             ? await inspectVideoReducedMotion(context, origin, entry)
+            : undefined;
+        const videoHostFrameOnDemand =
+          entry.id === "video-player"
+            ? await inspectVideoHostFrameOnDemand(context, origin, entry)
             : undefined;
         const sharedMotionRecovery =
           entry.id !== "video-player"
@@ -16738,8 +17747,10 @@ window.toy = {
           ...(canvasHostBoundary ? { canvasHostBoundary } : {}),
           ...(frameExportLifecycle ? { frameExportLifecycle } : {}),
           ...(frameVisibilityLifecycle ? { frameVisibilityLifecycle } : {}),
+          ...(frameHostFrameOnDemand ? { hostFrameOnDemand: frameHostFrameOnDemand } : {}),
           ...(videoUi ? { videoPlayer: videoUi } : {}),
           ...(videoReducedMotion ? { videoReducedMotion } : {}),
+          ...(videoHostFrameOnDemand ? { hostFrameOnDemand: videoHostFrameOnDemand } : {}),
           ...(sharedMotionRecovery ? { sharedMotionRecovery } : {}),
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),

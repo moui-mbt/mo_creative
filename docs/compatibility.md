@@ -107,6 +107,31 @@ snapshot:
   `entries["image-playground"].idleRedraw` in the JSON artifact) and requires
   settled idle uploads, cache hits, drawImage calls, and canvas pixels to stay
   stable; this diagnostic evidence does not change the host ABI.
+- Host Frame Player and Video Player's example-local Toys now render on demand:
+  both sketches stop looping, the surface frame brackets live in the
+  `draw_scene` callback, successful uploads mark one pending redraw for the
+  next shared tick (Frame Player) or the synchronous `runtime_tick` in Video
+  Player's `uploadDecodedFrame()`, and invalid frames request no redraw.
+  Frame Player's initial ready frame, pattern changes, and frame-size changes
+  draw synchronously while paused; Video Player's initial frame, seeked frame,
+  resumed frames, `requestVideoFrameCallback`, and throttled rAF fallback draw
+  synchronously, with an example-local `handleSourceReady()` guard skipping
+  later paused `loadeddata`/`canplay` re-uploads so a paused seek draws once.
+  Settled paused direct `runtime_tick` calls and idle shared ticks do not enter
+  `draw_scene` or call host `#game` `drawImage`. This is a behavior change inside
+  `examples/frame_player` and `examples/video_player` only and does not alter
+  any public MoonBit package symbol or `.mbti` declaration. Showcase URLs,
+  lifecycle/game-state state keys (`window.__framePlayerState`,
+  `window.__framePlayerFrameCount`, `window.__framePlayerPerfStats`,
+  `window.__framePlayerLifecycle`, `window.__videoPlayerState`,
+  `window.__videoPlayerFrameCount`, `window.__videoPlayerPerfStats`, and
+  `window.__videoPlayerExportSupport`), the shared Canvas2D host ABI, and every
+  Toy import/export name and signature remain unchanged. Browser smoke adds the
+  additive in-memory reports
+  `results["frame-player"].hostFrameOnDemand` and
+  `results["video-player"].hostFrameOnDemand` (written as `entries[...]` in the
+  JSON artifact); these deterministic no-idle-draw, wake, and playing draw-count
+  checks are diagnostic evidence and do not change the host ABI.
 - `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
   helpers. Toys that do not call them keep the lifecycle-only state and their
   previous behavior.

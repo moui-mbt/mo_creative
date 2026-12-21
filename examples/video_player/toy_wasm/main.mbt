@@ -171,6 +171,7 @@ pub fn frame_end() -> Unit {
     }
     bridge.last_frame_ok = true
     bridge.last_frame_error = 0
+    sketch.request_redraw(frames=1)
   } else {
     bridge.last_frame_ok = false
     bridge.last_frame_error = 1
@@ -206,16 +207,22 @@ pub fn media_time_ms() -> Double {
 }
 
 ///|
-fn draw_frame(now_ms : Double) -> Unit {
+fn draw_scene(s : @p5.Sketch) -> Unit {
   surface.begin_frame()
-  ignore(sketch.frame(now_ms))
+  player.draw(s)
   surface.end_frame()
+}
+
+///|
+fn draw_frame(now_ms : Double) -> Unit {
+  ignore(sketch.frame(now_ms))
 }
 
 ///|
 #export_name("_start")
 pub fn start() -> Unit {
-  sketch.draw(fn(s) { player.draw(s) })
+  sketch.no_loop()
+  sketch.draw(draw_scene)
   draw_frame(0.0)
 }
 

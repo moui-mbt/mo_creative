@@ -307,6 +307,23 @@ atan2, and orbit-distance tables; a 240×135 Chromium benchmark reduced average
 Gradient/Plasma/Orbit generation to 0.58/1.53/2.13 ms, and sampled Gradient
 pixels matched the prior generator exactly while Plasma and Orbit differed by
 at most one channel byte.
+
+The Toy draws on demand: `_start` calls `sketch.no_loop()` before the initial
+`draw_frame(0.0)` and installs `draw_scene`, whose
+`surface.begin_frame()` / `surface.end_frame()` brackets surround
+`player.advance(s.delta_time)` and `player.draw(s)`. `draw_frame(now_ms)` only
+calls `ignore(sketch.frame(now_ms))`, and a successful `runtime_frame_end`
+marks one pending redraw with `sketch.request_redraw(frames=1)`. A host-frame
+upload wakes the next shared-runtime tick, while initial readiness, pattern
+changes, and frame-size changes call synchronous `runtime_tick` through
+`renderHostFrame(true)` and draw immediately even while playback or shared
+motion is paused. Invalid frames preserve the previous frame, report the
+existing failure flag, and request no redraw. Settled paused direct ticks and
+idle shared ticks do not enter `draw_scene`, call `player.draw`, or invoke the
+host `#game` `drawImage`. Lifecycle, visibility, WebM interruption/recovery,
+user-pause and reduced-motion intent, and Toy import/export names and
+signatures stay unchanged.
+
 On `visibilitychange` hidden and `pagehide`, host-frame uploads and
 `runtime_tick` are suspended and `lastFrameNow`/`lastUploadMs` are reset, so the
 first visible frame advances zero hidden-gap time instead of the capped 250 ms
@@ -337,6 +354,21 @@ a throttled rAF fallback, samples the decoded video into a 320×180 RGBA frame,
 which is uploaded through the same chunk ABI as the frame player. MoonBit stores
 it in `p5.Image` and draws it with `Sketch::image` / `Surface.draw_image`; it
 never opens or decodes the WebM.
+
+Video Player also renders on demand: `_start` calls `sketch.no_loop()` before
+the initial `draw_frame(0.0)`, installs `draw_scene` with the surface frame
+brackets around `player.draw(s)`, and leaves `draw_frame(now_ms)` as only
+`ignore(sketch.frame(now_ms))`. A successful `runtime_frame_end` marks one
+pending redraw, and `uploadDecodedFrame()` wakes it immediately with a
+synchronous `api.runtime_tick(performance.now())`, covering the initial frame,
+seeked frames, resumed playback, `requestVideoFrameCallback` frames, and the
+throttled rAF fallback. Paused direct `runtime_tick` calls and idle shared ticks
+draw nothing until another upload commits. `handleSourceReady()` uploads on
+initial readiness and while playing, skipping later `loadeddata`/`canplay`
+re-uploads while paused so a paused seek draws once. Reduced-motion gate and
+auto-resume, user pause, `lifecycleHidden`/`lifecyclePaused`/
+`resumeAfterLifecycle`, WebM/PNG export behavior, and Toy import/export names
+and signatures remain unchanged.
 
 The page provides play/pause, seek, loop, PNG snapshot, and WebM recording. It
 shows a play entry point when autoplay is blocked, reports codec/load failures,
@@ -762,7 +794,14 @@ CI jobs:
   resume without reload, preserved manual pause, persisted
   `pagehide`/`pageshow` suspend/resume, non-persisted `pagehide` suspension, and
   live `prefers-reduced-motion` pause/resume plus hidden preference handoff with
-  frozen uploads/ticks, and zero lifecycle page errors; the other twelve entries
+  frozen uploads/ticks, and zero lifecycle page errors; fresh-page
+  `hostFrameOnDemand` probes (`results["frame-player"].hostFrameOnDemand` and
+  `results["video-player"].hostFrameOnDemand`) install a pre-load `#game`-only
+  `CanvasRenderingContext2D.prototype.drawImage` spy restored in `finally` and
+  gate paused idle ticks at zero draws, synchronous pattern/frame-size/seek
+  wakes at one upload and one draw, and playing draws equal to committed
+  samples with non-blank changed canvases, failing on spy-restore failures or
+  page errors; the other twelve entries
   also gate shared reduced-motion recovery (no-preference start, live reduce
   freeze, auto-resume on clear, explicit resume/pause preservation, and live
   P5/Image/Typography/Audio snapshots), with zero uncaught page errors; the
