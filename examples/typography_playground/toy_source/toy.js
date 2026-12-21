@@ -31,7 +31,6 @@ const layoutStatus = document.querySelector("#layout-status");
 const exportStatus = document.querySelector("#export-status");
 const inputSafetyStatus = document.querySelector("#input-safety-status");
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-const reducedMotion = Boolean(reduceMotionMedia?.matches);
 
 let api = null;
 let exportSupport = null;
@@ -319,7 +318,7 @@ function publishState() {
     weight: api?.runtime_weight?.() ?? controlNumber(weightSelect, 600),
     frameCount: api?.runtime_frame_count?.() ?? 0,
     truncated: api?.runtime_is_truncated?.() === 1,
-    reducedMotion,
+    reducedMotion: Boolean(reduceMotionMedia?.matches),
     error: failureMessage,
   };
   window.__typographyPlaygroundState = state;
@@ -599,6 +598,7 @@ if (textInput) {
 }
 syncOutputs();
 publishState();
+reduceMotionMedia?.addEventListener?.("change", () => publishState());
 
 window.__moCreativeRegisterReadyHook?.(async ({ instance }) => {
   api = instance.exports;

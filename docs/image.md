@@ -247,7 +247,12 @@ browser host; MoonBit has no PNG encoder.
 
 Under `prefers-reduced-motion: reduce`, the page starts paused and only redraws
 on explicit filter/reset changes. A visible play/pause control can resume the
-normal rAF loop; the loading spinner animation is disabled.
+normal rAF loop; the loading spinner animation is disabled. The page also
+follows live preference changes: `window.__imagePlaygroundState.reducedMotion`
+updates on every `change` event, reduce pauses a running loop, clearing
+auto-resumes only a preference-caused pause, and explicit pause/play choices
+survive preference changes. A page that starts under reduce stays paused after
+the preference clears until resumed from the visible control.
 
 ## Sample asset
 

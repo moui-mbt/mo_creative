@@ -650,6 +650,50 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Clearing a live `prefers-reduced-motion` preference now auto-resumes only
+  motion that the preference paused, instead of leaving shared pages stopped.
+  Previously the shared runtime stopped its rAF loop on reduce changes but did
+  not record why it paused, so clearing reduce kept `__moCreativeMotion` at
+  `{ reduced: false, paused: true }`, the button at `播放`, and ticks frozen;
+  Host Frame Player also kept MoonBit `runtime_is_playing()` at `0`, while P5,
+  Image, and Typography Playgrounds published stale `reducedMotion: false`
+  under reduce and P5 published a stale `paused: false`. The runtime now tracks
+  a preference-caused pause: a live reduce transition pauses running motion,
+  clearing auto-resumes only that pause, explicit user pauses survive reduce and
+  clear, explicit playback under reduce continues after clear, pages that start
+  under reduce stay paused after clear, and Yiren Autochess keeps its
+  reload-to-change contract without auto-resume. Host Frame Player mirrors the
+  contract by toggling `runtime_is_playing()`, resetting host-frame timing, and
+  refreshing startup reduced state; P5, Image, and Typography Playgrounds
+  recompute `reducedMotion` from the live media query, and Audio Reactive
+  Visualizer continues to update its pause/reduced snapshots. Browser smoke
+  adds `sharedMotionRecovery` for the twelve entries except Video Player and
+  Yiren Autochess: no-preference startup → live reduce freeze (ticks frozen,
+  Host Frame Player frames frozen with `runtime_is_playing() = 0`) →
+  auto-resume on clear → explicit resume under reduce surviving clear →
+  explicit pause frozen → reduce/clear preserving the user pause → zero page
+  errors; the existing `videoReducedMotion` probe still passes. The rebuilt
+  `_site` totals 5,188,499 B across 135 files (+5,732 B over the pre-fix
+  `cd1ac1b` sources: 14 × 354 B `runtime.js` copies plus 776 B across four Toy
+  bridges); the showcase index stays 45,076 B. All fourteen Toys repackage
+  reproducibly: Moon Runner 42,486 B (`09179085…`), Star Merge 35,974 B
+  (`5ccc15a7…`), Meteor Break 37,274 B (`4409afb5…`), Moon Snake 35,988 B
+  (`b8942968…`), Platformer Lab 38,084 B (`808ecb91…`), Yiren Autochess
+  76,939 B (`36d54f7c…`), Generative Orbit 33,840 B (`911d8a40…`), Particle
+  Type 34,124 B (`5dc05b05…`), P5 Playground 46,807 B (`bd21552d…`), Host
+  Frame Player 32,022 B (`84264299…`), Video Player 68,811 B
+  (`b410de31…`), Image Playground 58,673 B (`8f0fc4d6…`), Typography Playground
+  45,385 B (`21fbac5d…`), and Audio Reactive Visualizer 219,165 B
+  (`ce32eb50…`); ten runtime-only packages grew 66 B and the four modified Toy
+  bridges grew 79–141 B over re-zipping HEAD sources (1,041 B total).
+  `node --check`, `moon fmt --check`, `moon check`, native tests (280/280),
+  wasm-gc tests (281/281), browser smoke (14 entries), accessibility smoke
+  (axe serious/critical=0 across the home and 14 entries), performance smoke
+  (14 entries, 59.9–60 fps), link smoke, and memory smoke pass. Updated
+  `docs/accessibility.md`, `docs/compatibility.md`, `docs/image.md`,
+  `docs/audio.md`, `docs/roadmap.md`, and `README.mbt.md`. No MoonBit package
+  symbol, `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed; root
+  `README.md` remains untouched.
 - Video Player now follows live `prefers-reduced-motion: reduce` changes
   instead of reading the preference only at startup. Turning reduce on while
   the video is playing cancels the `requestVideoFrameCallback` chain and pauses

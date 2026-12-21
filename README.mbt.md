@@ -707,7 +707,11 @@ CI jobs:
   resume without reload, preserved manual pause, persisted
   `pagehide`/`pageshow` suspend/resume, non-persisted `pagehide` suspension, and
   live `prefers-reduced-motion` pause/resume plus hidden preference handoff with
-  frozen uploads/ticks, and zero lifecycle page errors; the image playground
+  frozen uploads/ticks, and zero lifecycle page errors; the other twelve entries
+  also gate shared reduced-motion recovery (no-preference start, live reduce
+  freeze, auto-resume on clear, explicit resume/pause preservation, and live
+  P5/Image/Typography/Audio snapshots), with zero uncaught page errors; the
+  image playground
   checks the decoded 640×360
   upload, filter controls, canvas pixel changes after filter/strength/reset, and PNG export
   capability, and probes the shared `asset-loader.js` budgets, error codes,

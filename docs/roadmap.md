@@ -726,6 +726,54 @@ MoonBit capabilities. No dates are promised.
   symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
   `README.md` remains untouched.
 
+### P2.17: Shared live reduced-motion recovery
+
+- Shared pages and Host Frame Player previously left live
+  `prefers-reduced-motion` recovery stuck: reducing while running paused the
+  rAF loop and MoonBit Frame playback, but clearing reduce kept `paused: true`,
+  the button at `播放`, and ticks/frames frozen because the runtime did not
+  distinguish a preference pause from a user pause. P5, Image, and Typography
+  Playgrounds also published stale `reducedMotion: false` under reduce, and
+  P5's `paused` snapshot was stale. The runtime now records whether a pause came
+  from a live preference change: clearing auto-resumes only that pause (and
+  skips auto-resume for `runWhenReduced` Yiren Autochess), explicit user pauses
+  survive reduce/clear, explicit playback under reduce continues after clear,
+  and pages that start under reduce remain paused after clear. Host Frame
+  Player mirrors this in MoonBit by toggling `runtime_is_playing()`, resetting
+  host-frame timing, and refreshing startup preference state; P5/Image/
+  Typography publish live media-query state, and Audio Reactive Visualizer
+  updates its pause/reduced snapshots.
+- Browser smoke adds `sharedMotionRecovery` across the twelve entries except
+  Video Player and Yiren Autochess, driving no-preference startup (ticks
+  3–13), live reduce freeze (ticks frozen, Host Frame Player frames frozen with
+  `runtime_is_playing() = 0`), auto-resume on clear (ticks 7–19, Frame frames
+  10), explicit resume under reduce surviving clear (ticks 10–24, Frame frames
+  12), explicit pause frozen (representative Moon Runner 13/13 ticks, Frame
+  32/32 ticks), and preserving a user pause across reduce/clear (toggle returns
+  `播放`), with zero page errors. Video Player's existing `videoReducedMotion`
+  probe continues to pass.
+- Rebuilt `_site` totals 5,188,499 B across 135 files; relative to pre-fix
+  `cd1ac1b` sources the fix adds 5,732 B (14 × 354 B `runtime.js` copies plus
+  776 B across the Frame/P5/Image/Typography bridges), and the 45,076 B
+  showcase index stays unchanged. All 14 Toys repackage reproducibly with the
+  shared `runtime.js` change: ten packages grow 66 B and four modified bridges
+  grow 79–141 B (1,041 B total); Moon Runner 42,486 B (`09179085…`), Star
+  Merge 35,974 B (`5ccc15a7…`), Meteor Break 37,274 B (`4409afb5…`), Moon
+  Snake 35,988 B (`b8942968…`), Platformer Lab 38,084 B (`808ecb91…`), Yiren
+  Autochess 76,939 B (`36d54f7c…`), Generative Orbit 33,840 B (`911d8a40…`),
+  Particle Type 34,124 B (`5dc05b05…`), P5 Playground 46,807 B (`bd21552d…`),
+  Host Frame Player 32,022 B (`84264299…`), Video Player 68,811 B
+  (`b410de31…`), Image Playground 58,673 B (`8f0fc4d6…`), Typography
+  Playground 45,385 B (`21fbac5d…`), and Audio Reactive Visualizer 219,165 B
+  (`ce32eb50…`). `node --check`, `moon fmt --check`, `moon check`, native
+  tests (280/280), wasm-gc tests (281/281), browser smoke (14 entries),
+  accessibility smoke (axe serious/critical=0), performance smoke (14 entries,
+  59.9–60 fps), link smoke, and memory smoke pass. Updated
+  `docs/accessibility.md`, `docs/compatibility.md`, `docs/image.md`,
+  `docs/audio.md`, `docs/roadmap.md`, and `README.mbt.md`. No MoonBit package
+  symbol, `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
