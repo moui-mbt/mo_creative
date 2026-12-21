@@ -24,7 +24,10 @@ loading and codec support; MoonBit owns only the pixel container and drawing.
 `examples/frame_player` produces gradients, plasma, or orbital patterns in
 JavaScript, uploads each frame through the chunk ABI, and stores it as a
 `p5.Image`. This path proves that MoonBit can draw real host-supplied pixels
-without any media file or decoder.
+without any media file or decoder. Pattern generation uses column/row trig
+factoring plus precomputed sine, atan2, and orbit-distance tables; sampled
+Gradient pixels matched the previous generator exactly, while Plasma and Orbit
+differed by at most one channel byte on some pixels.
 
 ### Browser `<video>` decode
 

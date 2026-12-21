@@ -183,6 +183,32 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Host Frame Player now generates Gradient, Plasma, and Orbit frames with
+  precomputed lookup tables and factored column/row terms instead of per-pixel
+  `Math.sin`, `Math.cos`, `Math.atan2`, and `Math.hypot` calls. Gradient
+  combines cached column/row sin and cos values through angle-addition
+  identities; Plasma replaces the distance and color sine calls with a
+  4096-entry sine table, factors the `(u + v) * 9.0` sine term, and uses
+  `Math.sqrt` with cached per-column `dx²`; Orbit uses a 2048-step atan table
+  with quadrant handling, 2048-step red/green/blue distance tables with linear
+  interpolation and endpoint clamping, cached `dx²`, and sin/cos table lookups
+  for the sweep. Column scratch arrays are reallocated only when the host frame
+  size changes, and the 32-byte Toy ABI, runtime imports, and MoonBit drawing
+  path are unchanged. A 240×135 Chromium benchmark over 90 frames reduced
+  average generation from 3.47 → 0.58 ms (Gradient), 10.71 → 1.53 ms (Plasma),
+  and 10.04 → 2.13 ms (Orbit). Across 160×90, 240×135, 320×180, and eight
+  timestamps, Gradient produced 0 differing channel bytes, while Plasma and
+  Orbit differed by at most 1 channel byte on some pixels. Browser smoke adds a
+  320×180 pattern gate that selects each pattern, waits for 12 fresh samples,
+  requires the selected pattern and size, advancing frame count and runtime
+  ticks, average generation below 12 ms, and average generation/upload below 25
+  ms, then restores Gradient; local averages were Gradient 1.42/2.92 ms,
+  Plasma 3.08/5.08 ms, and Orbit 2.33/3.50 ms. The rebuilt `_site` totals
+  5,158,592 B across 135 files (+5,224 B over 5,153,368 B), the showcase index
+  stays 45,076 B, and Host Frame Player repackages at 31,260 B (`289ab3e9…`,
+  +969 B over 30,291 B) while the other thirteen Toys repackage byte-identically
+  across two runs. No MoonBit package symbol, `.mbti`, showcase URL, state key,
+  or Toy ABI changed; root `README.md` remains untouched.
 - Thirteen of the fourteen entries now expose a visible pause/play control.
   Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer Lab wrap
   `#game-hint` and a `#motion-toggle` `<button>` in a `.hint-row`; Typography

@@ -465,6 +465,51 @@ clearing the preference resumed playback to 25 frames/53 ticks. The probe
 requires zero uncaught page errors. This is a lifecycle/preference guard, not
 an FPS gate.
 
+### 2026-12-21 frame-player pattern generation
+
+Host Frame Player's browser host now avoids per-pixel transcendental calls
+when generating Gradient, Plasma, and Orbit RGBA frames:
+
+- Gradient precomputes per-column and per-row `sin`/`cos` terms and combines
+  them with angle-addition identities for the wave and diagonal terms.
+- Plasma precomputes per-column wave terms and `dx²`, factors the
+  `(u + v) * 9.0 + time * 1.1` sine through cached column/row `sin`/`cos`,
+  replaces `Math.hypot` with `Math.sqrt(cached dx² + dy²)`, and serves the
+  distance and final color sines from a 4096-entry `Float32Array` sine table
+  (cosine uses a quarter-turn offset).
+- Orbit precomputes per-column `dx` and `dx²`, serves `atan2` from a
+  2048-step atan table with quadrant handling, interpolates and clamps red,
+  green, and blue intensity tables sampled at 2048 distances, and looks up
+  sweep sines/cosines from the shared sine table.
+
+Column scratch arrays are allocated only in `ensureFrameStorage`, so changing
+the frame size rebuilds them while steady-state frames reuse the buffers. No
+imports, exports, or MoonBit-side drawing code changed.
+
+A 240×135 Chromium benchmark over 90 frames measured average generation time
+(median in parentheses):
+
+| Pattern | Before | After | Change | Sampled pixel parity |
+| --- | ---: | ---: | ---: | --- |
+| Gradient | 3.47 ms (3.50 ms) | 0.58 ms (0.60 ms) | about 6.0× faster | 0 differing channel bytes |
+| Plasma | 10.71 ms (10.00 ms) | 1.53 ms (1.40 ms) | about 7.0× faster | max channel delta 1 |
+| Orbit | 10.04 ms (8.50 ms) | 2.13 ms (2.00 ms) | about 4.7× faster | max channel delta 1 |
+
+Frame parity was checked at 160×90, 240×135, and 320×180 across eight
+timestamps from 0 to 30,000 ms. Gradient produced zero differing channel bytes
+in every sampled case; Plasma and Orbit are table approximations whose channel
+deltas never exceeded 1 byte. Byte-identical output was not claimed for those
+two patterns.
+
+Browser smoke's Frame Player probe selects each pattern at 320×180, waits for
+12 fresh perf samples, verifies the selected pattern and frame size, advancing
+host frame count and runtime ticks, average generation below 12 ms, and average
+generation/upload below 25 ms, then restores Gradient with a 200 ms settle.
+Local averages were Gradient 1.42/2.92 ms, Plasma 3.08/5.08 ms, and Orbit
+2.33/3.50 ms (generation/total). This gate covers host-side generation and
+chunk upload; MoonBit commit, Canvas2D resampling, and export paths remain
+separate checks.
+
 ### Running it locally
 
 ```sh

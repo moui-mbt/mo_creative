@@ -657,6 +657,35 @@ MoonBit capabilities. No dates are promised.
   pass. No MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI
   changed; root `README.md` remains untouched.
 
+### P2.15: Frame Player pattern generation performance
+
+- Host Frame Player previously recomputed `Math.sin`, `Math.cos`, `Math.atan2`,
+  and `Math.hypot` for every pixel of every frame. Its browser host now factors
+  Gradient and Plasma wave terms through column/row trig identities, uses a
+  4096-entry sine table, a 2048-step quadrant-aware atan table, and 2048-step
+  interpolated Orbit distance color tables, replaces `Math.hypot` with cached
+  `dx²`/`dy²` and `Math.sqrt`, and allocates column scratch arrays only when
+  the frame size changes. The 32-byte chunk ABI, Toy imports, and MoonBit side
+  are unchanged.
+- A 240×135 Chromium benchmark over 90 frames reduced average generation from
+  3.47 → 0.58 ms (Gradient), 10.71 → 1.53 ms (Plasma), and 10.04 → 2.13 ms
+  (Orbit). Across 160×90, 240×135, 320×180, and eight timestamps, Gradient had
+  0 differing channel bytes while Plasma and Orbit differed by at most 1 byte.
+- Browser smoke adds a 320×180 pattern gate: each pattern must keep the
+  selected value and size, advance frame count and runtime ticks, average
+  generation below 12 ms across 12 fresh samples, and average total below 25
+  ms before Gradient is restored. Local averages were Gradient 1.42/2.92 ms,
+  Plasma 3.08/5.08 ms, and Orbit 2.33/3.50 ms.
+- Rebuilt `_site` totals 5,158,592 B across 135 files (+5,224 B from the
+  5,153,368 B video reduced-motion build); the 45,076 B showcase index stays
+  unchanged, and Host Frame Player repackages at 31,260 B (`289ab3e9…`, +969 B
+  over 30,291 B) while the other thirteen Toys repackage byte-identically
+  across two runs. Browser smoke (14 entries), accessibility smoke (axe
+  serious/critical=0), performance smoke (14 entries), link smoke, memory
+  smoke, `moon fmt --check`, `moon check`, and native/wasm-gc tests pass. No
+  MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed;
+  root `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -705,10 +734,12 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Remaining host work
 
-- Host Frame Player still generates and uploads a full RGBA frame per host
-  update, though its 33.4 ms p95 was traced to Canvas2D resampling and is fixed
-  by `medium` smoothing. Keep the 32-byte ABI unless a batched replacement has
-  a clear measured gain; any new import must keep explicit size/error contracts
+- Host Frame Player still generates, uploads, and draws a full RGBA frame per
+  host update; generation now uses precomputed trig/atan2/distance tables
+  (240×135 Chromium averages 0.58/1.53/2.13 ms for Gradient/Plasma/Orbit), and
+  the earlier 33.4 ms p95 was traced to Canvas2D resampling and fixed by
+  `medium` smoothing. Keep the 32-byte ABI unless a batched replacement has a
+  clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
 - Evaluate a shaping-preserving incremental text layout measurement. Exact
   whole-candidate reuse reduced near-full-width word wrapping by about 45–46%,

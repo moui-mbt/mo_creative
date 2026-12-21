@@ -306,6 +306,11 @@ into `p5.Image`, and draws them through `Sketch::image` /
 `Surface.draw_image`. It supports play/pause, speed, pattern, and frame-size
 controls. PNG snapshots and WebM recording are browser-host features backed by
 `toBlob` / `captureStream` + `MediaRecorder`; there is no MoonBit decoder.
+Pattern generation factors column/row trig terms and uses precomputed sine,
+atan2, and orbit-distance tables; a 240×135 Chromium benchmark reduced average
+Gradient/Plasma/Orbit generation to 0.58/1.53/2.13 ms, and sampled Gradient
+pixels matched the prior generator exactly while Plasma and Orbit differed by
+at most one channel byte.
 On `pagehide`, an active WebM recording is disposed and reset to `录制 WebM`
 with an interrupted status; a persisted `pageshow` refreshes export controls and
 host-frame timing so the next recording uses a fresh recorder and capture
@@ -688,7 +693,9 @@ CI jobs:
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
   all fourteen manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame
-  label, playback control, and export capability detection, and probes the
+  label, playback control, export capability detection, and a 320×180
+  Gradient/Plasma/Orbit timing gate (12 fresh samples, average generation below
+  12 ms, average total below 25 ms, advancing frames/ticks), and probes the
   shared Canvas2D host boundary for invalid Unicode, colors, pointer rectangles,
   transforms, stroke and text styles, geometry, paths, clips, image draws, and
   text coordinates while preserving finite-input rendering; the video
