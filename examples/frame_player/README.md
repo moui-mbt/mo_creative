@@ -50,6 +50,15 @@ WebM 使用 Canvas2D 的 `captureStream` + `MediaRecorder`。如果浏览器缺�
 上传帧；`runtime_frame_chunk` 每次携带 32 字节（8 个小端 word）。细节见
 [`docs/video.md`](../../docs/video.md)。
 
+## 图案生成
+
+Gradient 按列/行缓存三角项并用和角公式组合；Plasma 和 Orbit 使用预计算的
+4096 项正弦表、2048 步 atan 表与 2048 步轨道颜色表（线性插值并在末端夹紧），
+同时用缓存的 `dx²`/`dy²` 与 `Math.sqrt` 替换 `Math.hypot`。列缓存只在帧尺寸
+变化时重分配。在 160×90、240×135、320×180 与 8 个时间点的对比中，
+Gradient 与旧实现像素完全一致；Plasma 与 Orbit 为近似查表，个别像素最多
+相差 1 个通道字节。Toy ABI、导入和 MoonBit 侧绘制路径均未改变。
+
 ## 测试
 
 ```sh
@@ -64,7 +73,10 @@ smoke 检查 host 标签、播放控件、导出能力检测，以及 14 个 man
 HTTP 200、无 pageerror、Canvas 非空白。Frame Player 还会在独立页面中注入伪
 VP9 `MediaRecorder`，验证 `pagehide` 中止录制后的按钮、状态、录制器 dispose
 与 capture track 结束，persisted `pageshow` 后帧计数恢复并可用新录制器完成
-录制下载，以及空闲隐藏/恢复不会残留中止提示。
+录制下载，以及空闲隐藏/恢复不会残留中止提示。浏览器 smoke 还会在
+320×180 下依次选择 Gradient、Plasma、Orbit，等待 12 个新采样，断言所选
+图案与尺寸、帧数和 runtime ticks 前进，并要求平均生成时间低于 12 ms、
+平均总计低于 25 ms，最后恢复 Gradient。
 
 ## 限制
 

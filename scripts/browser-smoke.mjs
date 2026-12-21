@@ -1217,6 +1217,84 @@ async function inspectRuntimeLifecycle(page, label) {
   return { ticksBeforePagehide: before, ticksAfterPagehide: after };
 }
 
+async function measureFramePattern(page, option, label) {
+  await page.selectOption("#pattern", option);
+  await page.waitForTimeout(200);
+  const before = await page.evaluate(() => ({
+    samples: window.__framePlayerPerfStats?.samples ?? 0,
+    frameCount: window.__framePlayerFrameCount ?? 0,
+    ticks: window.__moCreativeRuntimeTickCount ?? 0,
+  }));
+  const samples = [];
+  let previousSamples = before.samples;
+  for (let sampleIndex = 0; sampleIndex < 12; sampleIndex += 1) {
+    try {
+      await page.waitForFunction(
+        previous => (window.__framePlayerPerfStats?.samples ?? 0) > previous,
+        previousSamples,
+        { timeout: 5_000 },
+      );
+    } catch {
+      fail(`${label}: pattern ${option} did not produce fresh frame timing samples`);
+    }
+    const sample = await page.evaluate(() => ({
+      samples: window.__framePlayerPerfStats.samples,
+      generateMs: window.__framePlayerPerfStats.generateMs,
+      uploadMs: window.__framePlayerPerfStats.uploadMs,
+      commitMs: window.__framePlayerPerfStats.commitMs,
+      totalMs: window.__framePlayerPerfStats.totalMs,
+      frameCount: window.__framePlayerFrameCount ?? 0,
+      ticks: window.__moCreativeRuntimeTickCount ?? 0,
+      selectedPattern: document.querySelector("#pattern")?.value ?? "",
+      frameSize: document.querySelector("#frame-size")?.value ?? "",
+    }));
+    previousSamples = sample.samples;
+    samples.push(sample);
+  }
+  const last = samples[samples.length - 1];
+  if (last.selectedPattern !== option) {
+    fail(`${label}: pattern control did not select ${option}`);
+  }
+  if (last.frameSize !== "320x180") {
+    fail(`${label}: pattern probe expected frame size 320x180, got ${last.frameSize}`);
+  }
+  if (last.frameCount <= before.frameCount) {
+    fail(`${label}: pattern ${option} stopped host frames reaching MoonBit`);
+  }
+  if (last.ticks <= before.ticks) {
+    fail(`${label}: pattern ${option} stopped runtime ticks`);
+  }
+  const average = key =>
+    samples.reduce((sum, sample) => sum + sample[key], 0) / samples.length;
+  const maximum = key => Math.max(...samples.map(sample => sample[key]));
+  const averageGenerateMs = average("generateMs");
+  const averageTotalMs = average("totalMs");
+  if (averageGenerateMs >= 12) {
+    fail(
+      `${label}: pattern ${option} host frame generation averaged ` +
+        `${averageGenerateMs.toFixed(2)}ms, above the 12ms budget`,
+    );
+  }
+  if (averageTotalMs >= 25) {
+    fail(
+      `${label}: pattern ${option} host frame generation/upload averaged ` +
+        `${averageTotalMs.toFixed(2)}ms, above the 25ms budget`,
+    );
+  }
+  return {
+    pattern: option,
+    samples: samples.length,
+    frameCountDelta: last.frameCount - before.frameCount,
+    ticksDelta: last.ticks - before.ticks,
+    averageGenerateMs: Number(averageGenerateMs.toFixed(2)),
+    maxGenerateMs: Number(maximum("generateMs").toFixed(2)),
+    averageUploadMs: Number(average("uploadMs").toFixed(2)),
+    averageCommitMs: Number(average("commitMs").toFixed(2)),
+    averageTotalMs: Number(averageTotalMs.toFixed(2)),
+    maxTotalMs: Number(maximum("totalMs").toFixed(2)),
+  };
+}
+
 async function inspectFramePlayer(page, label) {
   const ui = await page.evaluate(() => {
     const sourceLabel = document.querySelector("#frame-source-label");
@@ -1307,7 +1385,14 @@ async function inspectFramePlayer(page, label) {
         JSON.stringify(resize.perf),
     );
   }
-  return { ...ui, resize };
+  const patterns = {
+    gradient: await measureFramePattern(page, "0", label),
+    plasma: await measureFramePattern(page, "1", label),
+    orbit: await measureFramePattern(page, "2", label),
+  };
+  await page.selectOption("#pattern", "0");
+  await page.waitForTimeout(200);
+  return { ...ui, resize, patterns };
 }
 
 async function inspectExportTools(page, label) {

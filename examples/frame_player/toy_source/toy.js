@@ -23,6 +23,34 @@ const FRAME_SIZES = {
 const FRAME_INTERVAL_MS = 1000 / 30;
 const reduceMotionMedia = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const reducedMotion = Boolean(reduceMotionMedia?.matches);
+const LUT_SIN_SIZE = 4096;
+const LUT_SIN_MASK = LUT_SIN_SIZE - 1;
+const LUT_SIN_SCALE = LUT_SIN_SIZE / (Math.PI * 2);
+const LUT_COS_OFFSET = LUT_SIN_SIZE / 4;
+const LUT_SIN = new Float32Array(LUT_SIN_SIZE);
+for (let index = 0; index < LUT_SIN_SIZE; index += 1) {
+  LUT_SIN[index] = Math.sin((index / LUT_SIN_SIZE) * Math.PI * 2);
+}
+const LUT_ATAN_SIZE = 2048;
+const LUT_ATAN = new Float32Array(LUT_ATAN_SIZE + 1);
+for (let index = 0; index <= LUT_ATAN_SIZE; index += 1) {
+  LUT_ATAN[index] = Math.atan(index / LUT_ATAN_SIZE);
+}
+const ORBIT_DISTANCE_SIZE = 2048;
+const ORBIT_RED = new Float32Array(ORBIT_DISTANCE_SIZE + 1);
+const ORBIT_GREEN = new Float32Array(ORBIT_DISTANCE_SIZE + 1);
+const ORBIT_BLUE = new Float32Array(ORBIT_DISTANCE_SIZE + 1);
+for (let index = 0; index <= ORBIT_DISTANCE_SIZE; index += 1) {
+  const distance = index / ORBIT_DISTANCE_SIZE;
+  const ringOffset = (distance - 0.17) * 10.0;
+  const trailOffset = (distance - 0.31) * 8.0;
+  const ring = Math.exp(-ringOffset * ringOffset);
+  const trail = Math.exp(-trailOffset * trailOffset);
+  const core = Math.exp(-distance * distance * 110.0);
+  ORBIT_RED[index] = 18 + 220 * ring + 58 * core;
+  ORBIT_GREEN[index] = 14 + 150 * ring + 170 * core;
+  ORBIT_BLUE[index] = 50 + 210 * trail + 190 * core;
+}
 
 let api = null;
 let playing = !reducedMotion;
@@ -36,6 +64,15 @@ let lastUploadMs = 0;
 let framePixels = new Uint32Array(0);
 let frameColumnU = new Float32Array(0);
 let frameRowV = new Float32Array(0);
+let frameColumnWaveSin = new Float64Array(0);
+let frameColumnWaveCos = new Float64Array(0);
+let frameColumnDiagonalSin = new Float64Array(0);
+let frameColumnDiagonalCos = new Float64Array(0);
+let frameColumnPlasmaA = new Float64Array(0);
+let frameColumnPlasmaSumSin = new Float64Array(0);
+let frameColumnPlasmaSumCos = new Float64Array(0);
+let frameColumnDx = new Float64Array(0);
+let frameColumnDxSq = new Float64Array(0);
 const framePerfStats = {
   samples: 0,
   generateMs: 0,
@@ -75,6 +112,15 @@ function ensureFrameStorage(width, height) {
   framePixels = new Uint32Array(pixelCount);
   frameColumnU = new Float32Array(width);
   frameRowV = new Float32Array(height);
+  frameColumnWaveSin = new Float64Array(width);
+  frameColumnWaveCos = new Float64Array(width);
+  frameColumnDiagonalSin = new Float64Array(width);
+  frameColumnDiagonalCos = new Float64Array(width);
+  frameColumnPlasmaA = new Float64Array(width);
+  frameColumnPlasmaSumSin = new Float64Array(width);
+  frameColumnPlasmaSumCos = new Float64Array(width);
+  frameColumnDx = new Float64Array(width);
+  frameColumnDxSq = new Float64Array(width);
   const lastColumn = Math.max(1, width - 1);
   const lastRow = Math.max(1, height - 1);
   for (let x = 0; x < width; x += 1) {
@@ -96,62 +142,165 @@ function writePixel(pixels, index, r, g, b) {
     clampByte(r);
 }
 
-function generateFrame(width, height, timeMs, patternId) {
-  const pixels = ensureFrameStorage(width, height);
-  const time = timeMs / 1000;
-  const centerX = 0.5 + 0.23 * Math.cos(time * 0.9);
-  const centerY = 0.5 + 0.19 * Math.sin(time * 1.15);
+function lookupSin(angle) {
+  return LUT_SIN[((angle * LUT_SIN_SCALE) | 0) & LUT_SIN_MASK];
+}
+
+function lookupCos(angle) {
+  return LUT_SIN[
+    (((angle * LUT_SIN_SCALE) | 0) + LUT_COS_OFFSET) & LUT_SIN_MASK
+  ];
+}
+
+function lookupAtan2(y, x) {
+  if (x === 0 && y === 0) {
+    return 0;
+  }
+  const absX = x < 0 ? -x : x;
+  const absY = y < 0 ? -y : y;
+  let angle;
+  if (absX >= absY) {
+    angle = LUT_ATAN[((absY / absX) * LUT_ATAN_SIZE) | 0];
+  } else {
+    angle =
+      Math.PI / 2 - LUT_ATAN[((absX / absY) * LUT_ATAN_SIZE) | 0];
+  }
+  if (x < 0) {
+    angle = Math.PI - angle;
+  }
+  return y < 0 ? -angle : angle;
+}
+
+function generateGradientFrame(pixels, width, height, time) {
+  for (let x = 0; x < width; x += 1) {
+    const u = frameColumnU[x];
+    const waveAngle = (u * 2.2 + time * 0.7) * Math.PI * 2;
+    frameColumnWaveSin[x] = Math.sin(waveAngle);
+    frameColumnWaveCos[x] = Math.cos(waveAngle);
+    const diagonalAngle = u * 7.0 - time * 1.4;
+    frameColumnDiagonalSin[x] = Math.sin(diagonalAngle);
+    frameColumnDiagonalCos[x] = Math.cos(diagonalAngle);
+  }
   for (let y = 0; y < height; y += 1) {
     const v = frameRowV[y];
     const row = y * width;
+    const waveAngle = v * 1.5 * Math.PI * 2;
+    const waveRowSin = Math.sin(waveAngle);
+    const waveRowCos = Math.cos(waveAngle);
+    const diagonalAngle = -v * 7.0;
+    const diagonalRowSin = Math.sin(diagonalAngle);
+    const diagonalRowCos = Math.cos(diagonalAngle);
     for (let x = 0; x < width; x += 1) {
-      const u = frameColumnU[x];
-      const index = row + x;
-      if (patternId === 1) {
-        const dx = u - 0.5;
-        const dy = v - 0.5;
-        const plasma =
-          Math.sin(u * 11.0 + time * 1.7) +
-          Math.sin(v * 8.0 - time * 1.3) +
-          Math.sin((u + v) * 9.0 + time * 1.1) +
-          Math.sin(Math.hypot(dx, dy) * 22.0 - time * 2.2);
-        writePixel(
-          pixels,
-          index,
-          128 + 104 * Math.sin(plasma * 1.2 + time),
-          34 + 112 * Math.sin(plasma * 0.8 + 2.1),
-          96 + 126 * Math.sin(plasma * 1.05 + 4.2),
-        );
-        continue;
-      }
-      if (patternId === 2) {
-        const dx = u - centerX;
-        const dy = (v - centerY) * 0.78;
-        const distance = Math.hypot(dx, dy);
-        const ring = Math.exp(-Math.pow((distance - 0.17) * 10.0, 2.0));
-        const trail = Math.exp(-Math.pow((distance - 0.31) * 8.0, 2.0));
-        const core = Math.exp(-distance * distance * 110.0);
-        const sweep = Math.atan2(dy, dx) + time * 1.8;
-        writePixel(
-          pixels,
-          index,
-          18 + 220 * ring + 58 * core + 32 * Math.sin(sweep),
-          14 + 150 * ring + 170 * core + 22 * Math.cos(sweep * 1.3),
-          50 + 210 * trail + 190 * core,
-        );
-        continue;
-      }
       const wave =
-        0.5 + 0.5 * Math.sin((u * 2.2 + v * 1.5 + time * 0.7) * Math.PI * 2);
-      const diagonal = 0.5 + 0.5 * Math.sin((u - v) * 7.0 - time * 1.4);
+        0.5 +
+        0.5 *
+          (frameColumnWaveSin[x] * waveRowCos +
+            frameColumnWaveCos[x] * waveRowSin);
+      const diagonal =
+        0.5 +
+        0.5 *
+          (frameColumnDiagonalSin[x] * diagonalRowCos +
+            frameColumnDiagonalCos[x] * diagonalRowSin);
       writePixel(
         pixels,
-        index,
+        row + x,
         30 + 168 * wave + 24 * diagonal,
         64 + 118 * (1 - wave) + 46 * diagonal,
         126 + 112 * wave + 42 * (1 - diagonal),
       );
     }
+  }
+}
+
+function generatePlasmaFrame(pixels, width, height, time) {
+  for (let x = 0; x < width; x += 1) {
+    const u = frameColumnU[x];
+    frameColumnPlasmaA[x] = Math.sin(u * 11.0 + time * 1.7);
+    const sumAngle = u * 9.0 + time * 1.1;
+    frameColumnPlasmaSumSin[x] = Math.sin(sumAngle);
+    frameColumnPlasmaSumCos[x] = Math.cos(sumAngle);
+    const dx = u - 0.5;
+    frameColumnDxSq[x] = dx * dx;
+  }
+  for (let y = 0; y < height; y += 1) {
+    const v = frameRowV[y];
+    const rowA = Math.sin(v * 8.0 - time * 1.3);
+    const sumAngle = v * 9.0;
+    const sumSin = Math.sin(sumAngle);
+    const sumCos = Math.cos(sumAngle);
+    const dy = v - 0.5;
+    const dySq = dy * dy;
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const distance = Math.sqrt(frameColumnDxSq[x] + dySq);
+      const plasma =
+        frameColumnPlasmaA[x] +
+        rowA +
+        frameColumnPlasmaSumSin[x] * sumCos +
+        frameColumnPlasmaSumCos[x] * sumSin +
+        lookupSin(distance * 22.0 - time * 2.2);
+      writePixel(
+        pixels,
+        row + x,
+        128 + 104 * lookupSin(plasma * 1.2 + time),
+        34 + 112 * lookupSin(plasma * 0.8 + 2.1),
+        96 + 126 * lookupSin(plasma * 1.05 + 4.2),
+      );
+    }
+  }
+}
+
+function generateOrbitFrame(pixels, width, height, time) {
+  const centerX = 0.5 + 0.23 * Math.cos(time * 0.9);
+  const centerY = 0.5 + 0.19 * Math.sin(time * 1.15);
+  for (let x = 0; x < width; x += 1) {
+    const dx = frameColumnU[x] - centerX;
+    frameColumnDx[x] = dx;
+    frameColumnDxSq[x] = dx * dx;
+  }
+  for (let y = 0; y < height; y += 1) {
+    const dy = (frameRowV[y] - centerY) * 0.78;
+    const dySq = dy * dy;
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const dx = frameColumnDx[x];
+      const distance = Math.sqrt(frameColumnDxSq[x] + dySq);
+      const sweep = lookupAtan2(dy, dx) + time * 1.8;
+      const distancePosition = Math.min(
+        distance * ORBIT_DISTANCE_SIZE,
+        ORBIT_DISTANCE_SIZE - 1,
+      );
+      const distanceIndex = distancePosition | 0;
+      const distanceFraction = distancePosition - distanceIndex;
+      const nextDistanceIndex = distanceIndex + 1;
+      const redBase = ORBIT_RED[distanceIndex];
+      const greenBase = ORBIT_GREEN[distanceIndex];
+      const blueBase = ORBIT_BLUE[distanceIndex];
+      writePixel(
+        pixels,
+        row + x,
+        redBase +
+          (ORBIT_RED[nextDistanceIndex] - redBase) * distanceFraction +
+          32 * lookupSin(sweep),
+        greenBase +
+          (ORBIT_GREEN[nextDistanceIndex] - greenBase) * distanceFraction +
+          22 * lookupCos(sweep * 1.3),
+        blueBase +
+          (ORBIT_BLUE[nextDistanceIndex] - blueBase) * distanceFraction,
+      );
+    }
+  }
+}
+
+function generateFrame(width, height, timeMs, patternId) {
+  const pixels = ensureFrameStorage(width, height);
+  const time = timeMs / 1000;
+  if (patternId === 1) {
+    generatePlasmaFrame(pixels, width, height, time);
+  } else if (patternId === 2) {
+    generateOrbitFrame(pixels, width, height, time);
+  } else {
+    generateGradientFrame(pixels, width, height, time);
   }
   return pixels;
 }
