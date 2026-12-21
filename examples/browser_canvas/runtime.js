@@ -871,6 +871,7 @@ const canvasImports = {
       console.error("publish_state: invalid JSON", error);
       window[gameStateKey] = value;
     }
+    syncCommandDeck();
   },
 
   announce_text(handle) {
@@ -1766,6 +1767,107 @@ function bindInput() {
   );
 }
 
+function bindPageTools() {
+  const toggle = document.querySelector("[data-fullscreen-toggle]");
+  if (!toggle) {
+    return;
+  }
+  const supported = Boolean(
+    document.fullscreenEnabled &&
+      document.documentElement.requestFullscreen,
+  );
+  if (!supported) {
+    toggle.hidden = true;
+    return;
+  }
+  const options = { signal: lifecycleController.signal };
+  const sync = () => {
+    const active = Boolean(document.fullscreenElement);
+    toggle.textContent = active ? "退出全屏" : "全屏";
+    toggle.setAttribute("aria-pressed", String(active));
+  };
+  toggle.addEventListener(
+    "click",
+    () => {
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      } else {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    },
+    options,
+  );
+  document.addEventListener("fullscreenchange", sync, options);
+  sync();
+}
+
+const commandDeckState = {
+  commands: 0,
+  last: -1,
+  visible: [],
+};
+window.__moCreativeCommandDeck = commandDeckState;
+
+function syncCommandDeck() {
+  const deck = document.querySelector("[data-command-deck]");
+  if (!deck) {
+    return;
+  }
+  const state = window[gameStateKey];
+  const screen =
+    state && typeof state === "object" && typeof state.screen === "string"
+      ? state.screen
+      : "";
+  const visible = [];
+  for (const button of deck.querySelectorAll("button[data-command]")) {
+    const screens = String(button.dataset.screens || "")
+      .split(/\s+/)
+      .filter(Boolean);
+    button.hidden = screens.length > 0 && !screens.includes(screen);
+    if (!button.hidden) {
+      visible.push(button.textContent.trim());
+    }
+  }
+  commandDeckState.visible = visible;
+}
+
+function bindCommandDeck() {
+  const deck = document.querySelector("[data-command-deck]");
+  if (!deck) {
+    return;
+  }
+  deck.addEventListener(
+    "click",
+    event => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const button = target.closest("button[data-command]");
+      if (
+        !(button instanceof HTMLButtonElement) ||
+        button.hidden ||
+        button.disabled
+      ) {
+        return;
+      }
+      const command = Number(button.dataset.command);
+      if (!Number.isInteger(command) || command < 0) {
+        return;
+      }
+      const consumed = instance?.exports.runtime_command?.(command) === 1;
+      if (consumed) {
+        commandDeckState.commands += 1;
+        commandDeckState.last = command;
+        syncCommandDeck();
+        notifyInput();
+      }
+    },
+    { signal: lifecycleController.signal },
+  );
+  syncCommandDeck();
+}
+
 function bindLifecycle() {
   const options = { signal: lifecycleController.signal };
   window.addEventListener(
@@ -1827,6 +1929,8 @@ async function boot() {
   setState("loading");
   configureCanvas();
   bindInput();
+  bindPageTools();
+  bindCommandDeck();
   bindLifecycle();
   const response = await fetch("./app.wasm", { cache: "no-store" });
   if (!response.ok) {
