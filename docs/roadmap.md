@@ -784,11 +784,14 @@ These items are candidates, not commitments. Their order is indicative.
   by `medium` smoothing. Keep the 32-byte ABI unless a batched replacement has
   a clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
-- Evaluate a shaping-preserving incremental text layout measurement. Exact
-  whole-candidate reuse reduced near-full-width word wrapping by about 45–46%,
-  but it remains superlinear; additive width caching alone would change
-  kerning/ligature decisions, so further work needs a host-provided incremental
-  contract.
+- Host text measurement now keeps one live browser text handle and appends only
+  the new suffix for prefix-extending candidates, while Canvas2D still measures
+  every exact whole candidate (a controlled 300/900/1800-word Chromium probe
+  recorded 37,341,034 measured characters against 110,500 appended code
+  points). Near-full-width word wrapping remains superlinear; additive width
+  caching alone would change kerning/ligature decisions, so further asymptotic
+  gain needs a host-provided incremental measurement contract that accounts for
+  shaping.
 - Native soak peak RSS is now gated by `scripts/memory-smoke.mjs`;
   allocator-internal profiling, real-device memory pressure, and long-running
   native process residency remain future work. wasm linear-memory growth

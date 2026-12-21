@@ -23,8 +23,13 @@ let playground : @playground.TypographyPlayground = @playground.TypographyPlaygr
 
 ///|
 fn draw_frame(now_ms : Double) -> Unit {
-  surface.begin_frame()
   ignore(sketch.frame(now_ms))
+}
+
+///|
+fn draw_scene(s : @p5.Sketch) -> Unit {
+  surface.begin_frame()
+  playground.draw(s)
   surface.end_frame()
 }
 
@@ -232,7 +237,8 @@ pub fn weight() -> Int32 {
 ///|
 #export_name("_start")
 pub fn start() -> Unit {
-  sketch.draw(fn(s) { playground.draw(s) })
+  sketch.no_loop()
+  sketch.draw(draw_scene)
   draw_frame(0.0)
 }
 

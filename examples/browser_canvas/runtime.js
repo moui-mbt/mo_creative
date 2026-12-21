@@ -92,6 +92,9 @@ let currentPathInvalid = false;
 const hostTextMetricsState = {
   engine: "Canvas2D measureText",
   calls: 0,
+  appendedCodePoints: 0,
+  measuredCharacters: 0,
+  incrementalMeasureReuses: 0,
   fontStack: "system",
   letterSpacingApi: "letterSpacing" in ctx ? "canvas2d" : "manual-per-glyph",
   lastWidth: 0,
@@ -102,6 +105,19 @@ let dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
 let instance = null;
 let textHandles = new Map();
 let nextTextHandle = 1;
+
+function textHandleValue(handle) {
+  const entry = textHandles.get(handle);
+  if (entry === undefined) {
+    return undefined;
+  }
+  if (entry.joinedLength < entry.parts.length) {
+    entry.value += entry.parts.slice(entry.joinedLength).join("");
+    entry.joinedLength = entry.parts.length;
+  }
+  return entry.value;
+}
+
 let imageHandles = new Map();
 let nextImageHandle = 1;
 let reusableImage = null;
@@ -540,7 +556,7 @@ const canvasImports = {
   end_frame() {},
 
   publish_text(handle) {
-    const value = textHandles.get(handle)?.join("");
+    const value = textHandleValue(handle);
     textHandles.delete(handle);
     if (value === undefined) {
       return;
@@ -554,7 +570,7 @@ const canvasImports = {
   },
 
   announce_text(handle) {
-    const value = textHandles.get(handle)?.join("");
+    const value = textHandleValue(handle);
     textHandles.delete(handle);
     if (!liveRegion || value === undefined) {
       return;
@@ -1001,15 +1017,20 @@ const canvasImports = {
 
   begin_text() {
     const handle = nextTextHandle++;
-    textHandles.set(handle, []);
+    textHandles.set(handle, {
+      parts: [],
+      value: "",
+      joinedLength: 0,
+      widthMeasureCalls: 0,
+    });
     return handle;
   },
 
   text_append(handle, codePoint) {
-    const parts = textHandles.get(handle);
+    const entry = textHandles.get(handle);
     const value = Number(codePoint);
     if (
-      parts === undefined ||
+      entry === undefined ||
       !Number.isInteger(value) ||
       value < 0 ||
       value > 0x10ffff ||
@@ -1017,7 +1038,8 @@ const canvasImports = {
     ) {
       return;
     }
-    parts.push(String.fromCodePoint(value));
+    entry.parts.push(String.fromCodePoint(value));
+    hostTextMetricsState.appendedCodePoints += 1;
   },
 
   measure_text(
@@ -1029,7 +1051,8 @@ const canvasImports = {
     letterSpacing,
     field,
   ) {
-    const value = textHandles.get(handle)?.join("") ?? "";
+    const entry = textHandles.get(handle);
+    const value = textHandleValue(handle) ?? "";
     applyTextFont(fontSize, fontWeight, italic, familyCode);
     const spacing = setCanvasLetterSpacing(letterSpacing);
     let result = 0;
@@ -1042,6 +1065,15 @@ const canvasImports = {
       if (fieldNumber === 1) result = metrics.ascent;
       if (fieldNumber === 2) result = metrics.descent;
       if (fieldNumber === 3) result = metrics.lineGap;
+    }
+    if (entry !== undefined) {
+      if (fieldNumber === 0) {
+        if (entry.widthMeasureCalls > 0) {
+          hostTextMetricsState.incrementalMeasureReuses += 1;
+        }
+        entry.widthMeasureCalls += 1;
+        hostTextMetricsState.measuredCharacters += value.length;
+      }
     }
     hostTextMetricsState.calls += 1;
     hostTextMetricsState.letterSpacingApi = canvasLetterSpacingSupported()
@@ -1076,7 +1108,7 @@ const canvasImports = {
     strokeWidth,
     letterSpacing,
   ) {
-    const value = textHandles.get(handle)?.join("") ?? "";
+    const value = textHandleValue(handle) ?? "";
     textHandles.delete(handle);
     if (value.length === 0) {
       return;

@@ -378,7 +378,10 @@ RGBA export or chunk upload. See [`docs/image.md`](docs/image.md) and
 `examples/typography_playground` is the tenth showcase entry and the first host
 text-metrics path. The browser surface measures every candidate line with
 Canvas2D `measureText`, reports ascent/descent/line gap for a `"Mg"` probe, and
-draws the final lines with the same local system font stack. MoonBit stores
+draws the final lines with the same local system font stack. It keeps one live
+host text handle, returns cached widths for exact duplicate text+font, and
+appends only the new suffix for prefix-extending candidates while Canvas2D
+still measures the exact whole candidate. MoonBit stores
 `FontSpec`/`TextMetrics`, wraps by word or character, preserves explicit
 newlines, applies left/center/right alignment, line height, and letter spacing,
 and never reads a font file or performs shaping.
@@ -710,7 +713,9 @@ CI jobs:
   capability, and probes the shared `asset-loader.js` budgets, error codes,
   Content-Length precheck, streaming overflow cancellation, and compressed
   image limit; the typography playground checks host `measureText` delivery,
-  text/font-size/alignment changes, the empty-text state, and PNG export; the
+  incremental reuse diagnostics, text/font-size/alignment changes, the
+  empty-text state, and PNG export; shared host boundary probes also compare
+  an incrementally extended text handle against a fresh handle; the
   audio visualizer checks the synthetic fallback, 32 FFT bins, the
   user-gesture Web Audio start, lazy fixture selection, `decodeAudioData` and
   looping fixture diagnostics and features, cached source switching, mute and

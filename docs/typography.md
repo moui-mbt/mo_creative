@@ -57,6 +57,29 @@ directly. Otherwise the host sums per-code-point advances plus tracking. The
 playground reports which path was used in
 `window.__moCreativeHostTextMetrics.letterSpacingApi`.
 
+### Incremental browser text handles
+
+The shared browser surface (`examples/browser_canvas/host.mbt`) keeps one live
+`TextMeasureSession` containing the host handle, font snapshot, previous text,
+and cached width. On the next `measure_width` call it:
+
+- returns the cached width for identical text and font parameters;
+- appends only the new suffix when a candidate is a strict prefix extension of
+  the previous candidate under the same font;
+- ends the live handle and uploads the full string when the candidate is not
+  prefix-extensible;
+- calls `host_measure_text` on the exact whole candidate, so Canvas2D kerning,
+  ligatures, and letter spacing remain exact.
+
+`examples/browser_canvas/runtime.js` stores each handle's appended parts and
+joins only parts added since the last read; handles are deleted on publish,
+end, or fill. `window.__moCreativeHostTextMetrics` exposes additive diagnostics:
+`appendedCodePoints`, `measuredCharacters`, and `incrementalMeasureReuses`.
+Browser smoke compares an incrementally extended handle's width against a fresh
+handle holding the same text, and gates positive `appendedCodePoints`,
+`measuredCharacters`, and `incrementalMeasureReuses` deltas after a 1,200-word
+Typography Playground layout.
+
 ## Style and metrics types
 
 `@p5.FontSpec` is the text style struct:
@@ -235,6 +258,56 @@ The near-full-width series still grows roughly 3.9× for twice the input
 strings. Further asymptotic improvement would need a host-provided incremental
 measurement contract that accounts for shaping, not additive width caching.
 See [`performance.md`](performance.md#opt-in-text-layout-measurement).
+
+The 2026-12-21 follow-up keeps the same exact whole-candidate semantics and
+removes allocation, upload, join, layout, and redraw work:
+
+- `split_chars_by_width` builds character-wrap candidates by direct `String`
+  concatenation instead of repeated `StringBuilder` conversion. The
+  whole-candidate word-wrapping path is unchanged.
+- Typography Playground draws retained `layout.lines` directly instead of
+  calling `sketch.text(self.text_, ...)` after it already laid out the text, so
+  it no longer repeats the full-text layout and measurement pass.
+- Its Toy uses `sketch.no_loop()` and explicit request-redraws, removing the
+  previous full redraw on every runtime tick.
+- The incremental browser text-handle session above appends only new suffixes
+  and joins only newly appended parts, while Canvas2D still measures every
+  exact whole candidate.
+
+Three pinned (`taskset -c 31`) before/after runs with
+`moon bench --target native --release p5/text_layout_bench_test.mbt` gave:
+
+| Input | Before median (run range) | After median (run range) | Change |
+| --- | ---: | ---: | ---: |
+| 300 words × 5 chars | 106.80 µs (106.78–107.34 µs) | 106.96 µs (106.12–113.49 µs) | comparable |
+| 900 chars, char wrapping | 155.43 µs (154.32–160.32 µs) | 132.45 µs (126.86–135.76 µs) | 15% lower |
+| 1800 chars, char wrapping | 325.96 µs (314.04–326.27 µs) | 255.73 µs (253.47–266.61 µs) | 22% lower |
+| 3600 chars, char wrapping | 637.18 µs (614.10–680.27 µs) | 515.77 µs (502.92–530.41 µs) | 19% lower |
+
+Near-full-width word cases were unchanged by this edit and remain dominated by
+whole-candidate measurement; the 2026-12-19 width-reuse result above stands.
+
+A temporary local probe, removed before merge, drove a 42 px bold sans-serif
+layout over 300, 900, and 1800 five-character words in headless Chromium with
+motion paused. Three interleaved baseline/modified rounds with three samples
+per input (nine samples per variant per input) gave:
+
+| Input | Baseline median (sample range) | Modified median (sample range) | Change |
+| --- | ---: | ---: | ---: |
+| 300 words × 5 chars | 23.7 ms (22.3–46.2 ms) | 14.1 ms (11.4–34.5 ms) | 41% lower |
+| 900 words × 5 chars | 210.4 ms (173.9–332.3 ms) | 109.0 ms (79.7–263.3 ms) | 48% lower |
+| 1800 words × 5 chars | 717.5 ms (700.1–1341.7 ms) | 314.7 ms (293.8–1043.3 ms) | 56% lower |
+
+Across the modified probe sequence, host diagnostics recorded 37,341,034
+measured characters, 110,500 appended code points (about 338× fewer boundary
+uploads), 9,044 incremental measure reuses, and one fewer width call per run
+(306 → 305, 906 → 905, 1806 → 1805). The baseline build lacked the full
+optimization set: incremental host handle/session, runtime append/join, direct
+retained-line draw, and `no_loop` redraw gating. Canvas2D still measures whole
+candidates, so the modified build still grew about 2.9× from 900 to 1800 words
+(109.0 → 314.7 ms); further asymptotic improvement needs a host-provided
+incremental measurement contract that accounts for shaping, not additive width
+caching.
 
 ## Native fallback
 
