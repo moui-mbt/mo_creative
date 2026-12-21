@@ -51,9 +51,9 @@ to an
 example-level Toy ABI; PNG/WebM export and Web Audio analysis are browser-host
 features, not part of the MoonBit package API.
 
-Current workspace work adds the fourteenth showcase example, Yiren Autochess,
-and the additive browser-host capabilities used by its 1280×720 page. These are
-not part of the published `0.1.4` snapshot:
+Current workspace work keeps the thirteen showcase entries unchanged and adds
+additive browser-host capabilities. These are not part of the published `0.1.4`
+snapshot:
 
 - `BrowserCanvasSurface::new_sized(width, height)` is additive;
   `BrowserCanvasSurface::new()` still returns 960×540, `new_sized` remains
@@ -90,8 +90,7 @@ not part of the published `0.1.4` snapshot:
   `[data-fullscreen-toggle]` bindings only act on pages that include those
   attributes; pages without them keep their previous chrome and behavior.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
-  behavior are unchanged. Yiren Autochess is a new `yiren-autochess` entry under
-  `_site/games/`.
+  behavior are unchanged.
 - Audio Reactive Visualizer adds an optional, example-local self-generated WAV
   fixture decoded by the browser host with `decodeAudioData` and looped through
   `AnalyserNode`. The default synth source, synthetic fallback, runtime audio
@@ -159,9 +158,8 @@ not part of the published `0.1.4` snapshot:
   uploads under reduce, and auto-resuming preference-paused playback. P5
   Playground, Image Playground, and Typography Playground publish the current
   media-query state on every `change` event, and Audio Reactive Visualizer keeps
-  updating its pause/reduced snapshots. Yiren Autochess preserves its
-  reload-to-change contract and does not auto-resume. No MoonBit package symbol,
-  `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed.
+  updating its pause/reduced snapshots. No MoonBit package symbol, `.mbti`,
+  showcase URL, lifecycle state key, or Toy ABI changed.
 
 The shared browser-host asset contract adds `asset-loader.js`, the Node-side
 `asset-contract.mjs`, per-kind byte budgets, stable host error codes, and
@@ -199,9 +197,10 @@ smoke's `canvasHostBoundary` probe verifies these contracts while preserving
 finite-input rendering. These are example-level host JS contracts; no MoonBit
 package symbol, signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 
-No root or `p5/` public symbol is removed or renamed by this work. The game
-rules live in `examples/yiren_autochess/game`, and the paint layer lives in
-`examples/yiren_autochess/paint`; neither is part of the versioned library API.
+No root or `p5/` public symbol is removed or renamed by this work. The
+《异人棋局·一人之下》 autochess moved to the separate private repository
+`wzzc-dev/yiren-autochess`; its rules, paint, and Toy entry are not part of
+this repository or the versioned library API.
 
 The `0.1.4` fixed-step and particle hardening changes only undefined or invalid
 runtime behavior: non-finite configuration and deltas no longer poison the

@@ -11,7 +11,7 @@ and the Feishu charter remain authoritative.
 
 Mo Creative is a MoonBit creative-coding kit with a reusable creative core, a
 p5-style drawing layer, a host `FrameClock`, an optional platformer motion
-kernel, and fourteen browser examples. MoonBit implements the simulation,
+kernel, and thirteen browser examples. MoonBit implements the simulation,
 layout, state, input semantics, and drawing commands. JavaScript is limited to
 browser-host duties such as Canvas2D, Web Audio, `<video>`, image decoding, and
 file export, including decoding the self-generated WAV fixture for the audio
@@ -29,9 +29,9 @@ visualizer.
 | # | Criterion | Evidence | Status |
 |---|---|---|---|
 | 1 | MoonBit is the main implementation language | Root core, `p5/`, `sketch/`, `motion/`, examples, and tests are MoonBit. The repository has about 30,900 MoonBit lines versus about 9,500 source JavaScript lines in `examples/`, `showcase/`, and `scripts/`; JavaScript implements browser-host duties only. | Met |
-| 2 | Public repository with traceable development | Public repository; merged PRs #16-#45 cover the December work, including the 0.1.4 release alignment, responsive showcase, runtime performance and accessibility fixes, a local-link gate, mobile hero touch safety, focus-moving skip links, and Yiren Autochess. `CHANGELOG.md` records the changes; the latest 14-entry gate at `93fc9be` is green on [CI run 50401198516](https://github.com/moui-mbt/mo_creative/actions/runs/50401198516) and [Pages run 50401198174](https://github.com/moui-mbt/mo_creative/actions/runs/50401198174). | Met |
-| 3 | Runnable output with README, examples, and tests | [`README.md`](../README.md), [`README.mbt.md`](../README.mbt.md), [`install.md`](install.md), and [`api.md`](api.md) document the build and API. Fourteen showcase entries run from the built manifest; the 2026-12-19 gate recorded 220 native and 221 wasm-gc tests, fourteen Toy packages, 14/14 browser smoke, 14/14 performance smoke, and 14/14 accessibility smoke. | Met |
-| 4 | Existing projects contain meaningful new work from this round | December PRs #16-#45 add fixed-step/particle hardening, image-upload and hot-path performance work, Bilibili input-safety integration, a unified browser runtime, MoonBit input semantics, the responsive lazy-poster showcase, Canvas2D full-rate fixes, the Yiren Autochess vertical slice, and accessibility hardening for inline demo close/loading/timeout recovery, touch and control target sizes, mobile hero scroll safety, focus-moving skip links, native control keys, and a local URL/anchor gate. The work changes code, tests, packaging, and documentation rather than only metadata. | Met |
+| 2 | Public repository with traceable development | Public repository; PRs #16-#64 trace the December work, with merged showcase/runtime/accessibility fixes covering the 0.1.4 release alignment, responsive showcase, local-link gate, mobile hero touch safety, focus-moving skip links, and the public thirteen-entry cleanup after the fan-made autochess moved to its private repository. `CHANGELOG.md` records the changes; CI and Pages gates run on the cleanup PR before merge. | Met |
+| 3 | Runnable output with README, examples, and tests | [`README.md`](../README.md), [`README.mbt.md`](../README.mbt.md), [`install.md`](install.md), and [`api.md`](api.md) document the build and API. Thirteen showcase entries run from the built manifest; the local cleanup gate recorded 270 native and 276 wasm-gc root tests plus a passing native/wasm-gc package matrix, thirteen Toy packages, 13/13 browser smoke, 13/13 performance smoke, 13/13 accessibility smoke, and a link gate across 14 pages with 14 GitHub README pictures and 14 Mooncakes README images. | Met |
+| 4 | Existing projects contain meaningful new work from this round | December PRs #16-#64 add fixed-step/particle hardening, image-upload and hot-path performance work, Bilibili input-safety integration, a unified browser runtime, MoonBit input semantics, the responsive lazy-poster showcase, Canvas2D full-rate fixes, accessibility hardening for inline demo close/loading/timeout recovery, touch and control target sizes, mobile hero scroll safety, focus-moving skip links, native control keys, a local URL/anchor gate, and the public thirteen-entry cleanup. The work changes code, tests, packaging, and documentation rather than only metadata. | Met |
 | 5 | Open-source compliance and source attribution | Apache-2.0 is recorded in [`LICENSE`](../LICENSE); p5 lineage and licensing are recorded in [`p5/THIRD_PARTY.md`](../p5/THIRD_PARTY.md); the generic motion source and boundary are documented in [`moengine-motion.md`](moengine-motion.md). | Met |
 | 6 | AI use is explainable | The AI-use statement below records how AI assisted implementation and review while the owner controlled scope, compatibility, and publication. The kit does not call an LLM at runtime; examples are deterministic MoonBit programs. | Met |
 
@@ -51,8 +51,9 @@ the old `toy_*` Toy ABI. It does not contain `motion/`, Platformer Lab, P5
 Playground, `docs/p5.md`, the unified `runtime_*` host, or the Typography
 input-safety fix, and it has no `v0.1.3` tag or GitHub Release. Reviewers should
 use `0.1.4` for the published thirteen-entry library snapshot. Current `main`
-adds Yiren Autochess as the fourteenth showcase entry; that work is not part of
-the published `0.1.4` package.
+keeps the same thirteen public showcase entries; the fan-made
+《异人棋局·一人之下》 autochess moved to the private repository
+`wzzc-dev/yiren-autochess` and is not part of the published `0.1.4` package.
 
 Check the live state:
 

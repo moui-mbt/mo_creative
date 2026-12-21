@@ -571,7 +571,7 @@ async function sampleCanvas(page) {
 }
 
 async function inspectReducedMotion(context, entry, origin) {
-  const requiresMotionToggle = entry.id !== "yiren-autochess";
+  const requiresMotionToggle = true;
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

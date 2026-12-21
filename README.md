@@ -5,7 +5,7 @@
 
 **Mo Creative** 是一个 MoonBit 写的 creative coding kit：根包提供与具体游戏无关的
 数学、几何、时间步进、确定性随机、粒子、相机和输入事件；`p5/` 提供 p5 风格的
-颜色、变换、路径、文字与 sketch 生命周期。仓库里的六款游戏是 examples，不是
+颜色、变换、路径、文字与 sketch 生命周期。仓库里的五款游戏是 examples，不是
 套件的全部，产品第一眼先展示八个**非游戏 creative 示例**：三个 p5 风格
 sketch（两个生成式示例加一个四联 P5 Playground）、一个由 host 提供 RGBA 帧的
 frame player、一个由浏览器
@@ -28,7 +28,6 @@ RGBA 像素、音频数值特征或文本度量并用 p5 绘制/布局。
 [host 音频特征与 ABI](docs/audio.md) ·
 [host 资源加载与预算](docs/assets.md) ·
 [p5 绘制层与迁移](docs/p5.md) ·
-[异人棋局设计](docs/yiren-autochess.md) ·
 [变更记录](CHANGELOG.md)
 
 ## Gallery
@@ -90,11 +89,6 @@ RGBA 像素、音频数值特征或文本度量并用 p5 绘制/布局。
 | <picture><source srcset="docs/images/platformer-lab.webp" type="image/webp" /><img src="docs/images/platformer-lab.png" alt="Platformer Lab" /></picture> |
 | 固定 120 Hz 平台跳跃运动内核：重力、逐轴 swept AABB、coyote time、jump buffer、可变跳跃高度；示例自带金币、坠落重生与终点 |
 
-| Yiren Autochess / 异人棋局 · 一人之下 |
-|---|
-| <picture><source srcset="docs/images/yiren-autochess.webp" type="image/webp" /><img src="docs/images/yiren-autochess.png" alt="Yiren Autochess 异人棋局" /></picture> |
-| 水墨 + 符箓 + 炁光的 12 回合单机自走棋：买棋、合成、羁绊、法器、卦象、奇门时停、自动战斗与张之维 Boss；全部规则在 MoonBit，画面由 p5 程序化绘制 |
-
 截图由 `npm run smoke:screenshots` 从构建后的 `_site/` 自动生成，写入
 `docs/images/`，不是手工放置的封面图。Gallery 使用 WebP 优先、PNG 回退；
 刷新截图后运行 `npm run images:webp` 同步 WebP siblings 与 showcase 的
@@ -116,10 +110,10 @@ RGBA 像素、音频数值特征或文本度量并用 p5 绘制/布局。
   P5 Playground）、一个 host frame player、一个浏览器
   video player、一个浏览器图片加载 + MoonBit 滤镜 playground、一个浏览器
   text metrics + MoonBit 文本布局 playground、一个浏览器 Web Audio 特征 +
-  MoonBit 状态绘制 visualizer、六款可玩示例，以及各自的 Toy 宿主。
+  MoonBit 状态绘制 visualizer、五款可玩示例，以及各自的 Toy 宿主。
   Moon Runner 的规则在 `examples/moon_runner/game/`，p5 paint 在
   `examples/moon_runner/sketch/`。
-- **`showcase/`**：GitHub Pages 静态页；构建时把十四个 Toy 复制进 `_site/`。
+- **`showcase/`**：GitHub Pages 静态页；构建时把十三个 Toy 复制进 `_site/`。
 
 依赖方向是单向的：根包只依赖 MoonBit core；`p5/` 不依赖根包；
 `sketch/` 与 `motion/` 依赖根包；examples 可依赖根包、`p5/`、`sketch/`
@@ -134,7 +128,7 @@ RGBA 像素、音频数值特征或文本度量并用 p5 绘制/布局。
   静态文件服务器。
 
 > **发布状态：** `0.1.4` 是当前版本。仓库版本号是 `0.1.4`；该发布快照包含
-> 十三个入口，当前 `main` 新增《异人棋局》作为第十四个入口。annotated tag `v0.1.4` 指向发布提交，
+> 十三个入口，当前 `main` 保持同样的十三个入口。annotated tag `v0.1.4` 指向发布提交，
 > [GitHub Release](https://github.com/moui-mbt/mo_creative/releases/tag/v0.1.4)
 > 已公开，[mooncakes](https://mooncakes.io/moui-mbt/mo_creative) 已列出
 > `0.1.4` 且构建成功。`0.1.2` 是首个 GitHub 公开版本，使用 annotated tag
@@ -210,7 +204,7 @@ npm run smoke:screenshots
 npm run links
 ```
 
-`npm run smoke` 用 Playwright Chromium 检查首页、八个非游戏示例和六款可玩
+`npm run smoke` 用 Playwright Chromium 检查首页、八个非游戏示例和五款可玩
 示例；`npm run smoke:screenshots` 会同时刷新 README 使用的
 `docs/images/*.png`。
 
@@ -245,12 +239,11 @@ pre-release 根包符号的兼容别名。版本与弃用政策见
 | 八个非游戏示例核心（含 frame/video player、image playground、typography playground、audio visualizer 与 P5 Playground） | `native`、`wasm-gc`、`wasm` |
 | `examples/moon_runner/game` 与 `examples/moon_runner/sketch` | `native`、`wasm-gc`、`wasm` |
 | `motion/` 与 Platformer Lab 的 game/sketch | `native`、`wasm-gc`、`wasm` |
-| Yiren Autochess 的 game/paint | `native`、`wasm-gc`、`wasm` |
-| 其余四款游戏核心 | `native`、`wasm-gc`、`wasm` |
-| `examples/browser_canvas/` 与十四个 `toy_wasm/` | `wasm-gc` |
+| 其余三款游戏核心 | `native`、`wasm-gc`、`wasm` |
+| `examples/browser_canvas/` 与十三个 `toy_wasm/` | `wasm-gc` |
 
 CI 在 native 与 wasm-gc 下显式测试根包、`p5/`、`sketch/`、Moon Runner 的
-game/sketch、`motion/`、Platformer Lab 的 game/sketch、其余四款游戏和八个
+game/sketch、`motion/`、Platformer Lab 的 game/sketch、其余三款游戏和八个
 非游戏示例；Toy 仅做 wasm-gc 构建与打包。
 
 ## 示例
@@ -340,15 +333,16 @@ PNG/JPEG 解码器，也不读取文件或 URL**。详见
 | **Meteor Break** | 挡板、陨石、砖块、生命与波次 | 拖动 / A D 移动，点击 / Space 发球，R 重开 |
 | **Moon Snake** | 网格贪吃蛇，食物成长、碰撞与重开 | 方向键 / WASD / 滑动，R 重开 |
 | **Platformer Lab** | 120 Hz 平台跳跃；金币、坠落重生、终点传送门，HUD 显示 coyote / buffer 窗口 | A / D 或方向键移动，Space / W 跳跃，R 重开，触屏左右移动与中间跳跃 |
-| **Yiren Autochess** | 12 回合单机自走棋；商店、合成、羁绊、法器、卦象、时停、Boss 与重开 | Enter 开始/继续，1–5 买牌，A 一键布阵，Space 迎战，Q 时停，F 速度，X 出售，H 帮助 |
 
-六款游戏复用根包的固定步长、种子随机、AABB/圆碰撞、粒子、相机和
+五款游戏复用根包的固定步长、种子随机、AABB/圆碰撞、粒子、相机和
 Canvas2D Toy 桥，但各自拥有独立的规则包；Platformer Lab 另外复用
-`motion/` 的运动内核；Yiren Autochess 的 `game/` 只依赖根包，`paint/`
-只消费只读状态。所有 Toy 都从 `examples/browser_canvas/runtime.js`
+`motion/` 的运动内核。所有 Toy 都从 `examples/browser_canvas/runtime.js`
 导入同一套 wasm 加载、Canvas2D import、rAF、生命周期清理与原始键鼠转发；
 按键、指针、拖动阈值和暂停等语义留在 MoonBit。它们仍是 examples，不定义
 套件的 public API。
+
+《异人棋局·一人之下》自走棋已迁至独立私有仓库 `wzzc-dev/yiren-autochess`，
+不在本公开仓库的 showcase 或 Toy 入口中。
 
 ## 架构与目录
 
@@ -375,9 +369,6 @@ examples/star_merge/          Star Merge 规则 + Toy
 examples/meteor_break/        Meteor Break 规则 + Toy
 examples/moon_snake/          Moon Snake 规则 + Toy
 examples/platformer_lab/      motion/ 消费示例：关卡、金币、终点、120 Hz 步进与 p5 绘制
-examples/yiren_autochess/game/  异人棋局规则、经济、商店、合成、羁绊、战斗、AI、流程
-examples/yiren_autochess/paint/ 异人棋局 p5 水墨绘制层
-examples/yiren_autochess/toy_wasm/ 异人棋局 wasm-gc composition root
 showcase/                     Pages 首页、creative sketches 与 game 入口
 scripts/                      打包、Showcase 构建、Playwright smoke、截图
 docs/                         迁移文档、提交文档、自动生成截图
@@ -390,7 +381,7 @@ docs/                         迁移文档、提交文档、自动生成截图
   <img src="docs/images/showcase.png" alt="Mo Creative Showcase" />
 </picture>
 
-`node scripts/build-showcase.mjs` 会先打包十四个 Toy，然后复制到：
+`node scripts/build-showcase.mjs` 会先打包十三个 Toy，然后复制到：
 
 - `_site/sketches/generative-orbit/`
 - `_site/sketches/particle-type/`
@@ -405,10 +396,8 @@ docs/                         迁移文档、提交文档、自动生成截图
 - `_site/games/meteor-break/`
 - `_site/games/moon-snake/`
 - `_site/games/platformer-lab/`
-- `_site/games/yiren-autochess/`
 
-同时写入 `_site/games.json`，其中保留全部旧游戏入口并新增 platformer-lab；
-再新增 yiren-autochess；
+同时写入 `_site/games.json`，保留全部游戏入口；
 `sketches` 数组保留 generative-orbit、particle-type 并新增 p5-playground；
 `demos` 数组保留 frame-player、video-player、image-playground、
 typography-playground，再新增 audio-reactive-visualizer；原有十三个入口的
@@ -432,7 +421,6 @@ node examples/star_merge/package-toy.mjs
 node examples/meteor_break/package-toy.mjs
 node examples/moon_snake/package-toy.mjs
 node examples/platformer_lab/package-toy.mjs
-node examples/yiren_autochess/package-toy.mjs
 ```
 
 产物位于 `artifacts/<id>-toy.zip`，并写出对应的 package JSON 报告；zip 条目
@@ -484,10 +472,6 @@ moon test examples/platformer_lab/game --target native
 moon test examples/platformer_lab/game --target wasm-gc
 moon test examples/platformer_lab/sketch --target native
 moon test examples/platformer_lab/sketch --target wasm-gc
-moon test examples/yiren_autochess/game --target native
-moon test examples/yiren_autochess/game --target wasm-gc
-moon test examples/yiren_autochess/paint --target native
-moon test examples/yiren_autochess/paint --target wasm-gc
 
 npm ci
 node scripts/package-all-toys.mjs
@@ -512,16 +496,11 @@ wasm-gc 下运行。image playground 还覆盖真实 host RGBA 合成帧、滤�
 [`docs/performance.md`](docs/performance.md) 与
 [`docs/accessibility.md`](docs/accessibility.md)。
 
-异人棋局的 12 个 game 测试覆盖商店概率/有限池、经济与连胜、合成与出售、
-羁绊去重与战斗修正、固定 tick 确定性、护盾/吸血/状态/时停、AI 预算与
-同 seed 复现、12 回合流程、1280×720 命中布局、一键布阵，以及 seed 424242
-的确定性 Boss 胜利；paint 的 3 个测试覆盖确定性帧与 reduced-motion 静止。
-
 CI 结构：
 
 - `quality`：格式、`moon check`、全包 native/wasm-gc 测试、Toy 打包、Showcase；
 - `browser-smoke`：Playwright Chromium 动态读取 manifest，检查首页、八个
-  非游戏示例、六款游戏、frame player 的 host 标签、控件和导出能力检测，
+  非游戏示例、五款游戏、frame player 的 host 标签、控件和导出能力检测，
   video player 的 `readyState`、播放推进、seek、loop 与导出控件，以及
   image playground 的 host 解码尺寸、上传帧数、滤镜切换后的像素变化与
   PNG 导出能力，typography playground 的 host `measureText` 传递、文本/
@@ -543,7 +522,7 @@ CI 结构：
   sketch/游戏/Toy，以及 PR 规则。
 - [行为准则](CODE_OF_CONDUCT.md)：采用 Contributor Covenant 2.1，并给出
   可用的举报方式。
-- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P3.7/P4.1 与后续候选方向，
+- [路线图](docs/roadmap.md)：已完成的 P0.1/P0.2/P2.1/P2.4/P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P3.7 与后续候选方向，
   不承诺日期。
 - [资源加载与预算](docs/assets.md)：浏览器 host 的图片/音频加载器、字节
   预算、稳定错误码与打包资产元数据。
@@ -551,7 +530,7 @@ CI 结构：
   当前六条验收映射、registry 事实、AI 使用说明与提交前检查。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
   覆盖范围。
-- [可访问性说明](docs/accessibility.md)：十四个入口的 landmark、键盘路径、
+- [可访问性说明](docs/accessibility.md)：十三个入口的 landmark、键盘路径、
   reduced-motion 行为与已知限制。
 - [发布手册](docs/release.md)：0.1.4 的发布记录、验证、失败处理与回滚；
   发布动作由 owner 执行。

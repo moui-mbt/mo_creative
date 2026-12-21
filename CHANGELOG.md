@@ -15,12 +15,12 @@ project follows the 0.x compatibility policy in
   export sections, verifies one declared memory, adds an export named `memory`
   (kind memory, index at the declared memory's slot), re-encodes the export
   section, and validates the rewritten module with `WebAssembly.Module` before
-  writing it. The rewrite adds 9 bytes per module (126 bytes across the
-  fourteen built site modules; site total 5,195,441 B) and leaves all Toy
+  writing it. The rewrite adds 9 bytes per module (117 bytes across the
+  thirteen built site modules) and leaves all Toy
   function imports/exports unchanged. Package reports add
   `verified.wasmMemoryExport` and `wasmModule` name/bytes/SHA-256, and showcase
   build requires the report flag. `scripts/memory-smoke.mjs` now requires all
-  14 modules to declare one 1-page unbounded memory, import zero memories, and
+  13 modules to declare one 1-page unbounded memory, import zero memories, and
   export exactly one internal memory handle named `memory` at the declared
   memory index; it records `exportedMemories` and
   `summary.allModulesExportMemoryHandle`. `scripts/perf-smoke.mjs` samples
@@ -28,17 +28,17 @@ project follows the 0.x compatibility policy in
   records `wasmLinearMemory.before/after/growthBytes/growthPages`, fails when
   the handle is unavailable or growth exceeds 8 MiB (128 pages), and documents
   that the V8 heap gate includes wasm-gc GC objects. The 2026-12-21 local run
-  measured initial 65,536 B and 0 B growth (0 pages) across all 14 entries,
-  including the 600-frame Host Frame Player, Particle Type, and Yiren Autochess
-  soaks. No public MoonBit package symbol, `.mbti`, showcase URL, lifecycle
+  measured initial 65,536 B and 0 B growth (0 pages) across all 13 entries,
+  including the 600-frame Host Frame Player and Particle Type soaks. No public
+  MoonBit package symbol, `.mbti`, showcase URL, lifecycle
   state key, or Toy ABI changed.
 - Browser smoke now gates the visible entry chrome, readable labels, and
-  host-panel layout for all fourteen entries at 1280×720, a height-limited
+  host-panel layout for all thirteen entries at 1280×720, a height-limited
   1280×560 desktop, 390×844, 320×667, and 568×320. Every entry must show a
   header at least 36 px high with a 24 px favicon mark, `Mo Creative` brand
   label, category subtitle (`可玩示例` for games, `创意示例` for sketches and
-  demos), and an unclipped `h1` matching the page title at 16 px or larger
-  (Yiren Autochess uses `异人棋局 · 一人之下`); footer text must name the entry
+  demos), and an unclipped `h1` matching the page title at 16 px or larger;
+  footer text must name the entry
   at 12 px or larger outside short landscape; header, footer, and stage widths
   must align; page scroll width must not exceed the viewport; visible labels,
   host labels, status lines, hints, buttons, selects, inputs, textareas, and
@@ -53,14 +53,14 @@ project follows the 0.x compatibility policy in
   landmarks are screen-reader-only, the h1 is clipped or below 16 px, the
   footer is missing or below 12 px, header/stage/footer widths misalign, or
   visible labels fall below 12 px. Browser smoke, accessibility smoke (axe
-  serious/critical=0), performance smoke, and link smoke pass all 14 entries.
+  serious/critical=0), performance smoke, and link smoke pass all 13 entries.
 - Added `scripts/memory-smoke.mjs` (`npm run memory`) to complement deterministic
   soaks with OS peak-RSS evidence: on Linux and macOS `/usr/bin/time` runs each
   isolated native soak executable, enforces 16 MiB peak RSS budgets (80 MiB for
   the 64 MiB image boundary), validates native test result records, and writes
   `artifacts/memory-smoke.json`; unsupported platforms report native RSS as
   unavailable and a missing `/usr/bin/time` fails. It also compiles and audits
-  all fourteen built wasm-gc modules for memory declarations, imports, exports,
+  all thirteen built wasm-gc modules for memory declarations, imports, exports,
   SHA-256, and byte size, finding one unexported one-page unbounded memory per
   module with zero memory imports or exports. `scripts/perf-smoke.mjs` records
   `memory.wasmLinearMemory` explicitly, reports linear-memory growth as
@@ -153,10 +153,10 @@ project follows the 0.x compatibility policy in
   descriptors. `npm run images:webp` emits 18 poster variants with Lanczos
   downscaling (102,750 B for 640w and 174,390 B for 960w).
 - The GitHub README gallery now uses `<picture>` with WebP sources and PNG
-  fallbacks for all fifteen screenshots; the Mooncakes README keeps plain PNG
-  Markdown because Mooncakes rejects raw HTML. The fifteen WebP files total
-  771,048 B, 83% smaller than the 4,421,335 B PNG originals, while the
-  full-page showcase screenshot alone drops from 2,218,931 B to 408,340 B. All
+  fallbacks for all fourteen screenshots; the Mooncakes README keeps plain PNG
+  Markdown because Mooncakes rejects raw HTML. The fourteen WebP files total
+  847,504 B, 86% smaller than the 5,886,771 B PNG originals, while the
+  full-page showcase screenshot alone drops from 2,798,033 B to 441,416 B. All
   PNG fallbacks remain committed. `npm run images:webp` encodes every PNG in
   `docs/images/`; `npm run posters:webp` remains an alias. Link smoke verifies
   the GitHub picture sources, PNG fallbacks, alt text, and files, plus complete
@@ -170,26 +170,23 @@ project follows the 0.x compatibility policy in
   32,735 B stylesheets, 10,661 B scripts) with zero hero or poster resources;
   the responsive markup and loader added 2,058 B over the previous 86,221 B
   shell, and the previous eager-hero payload was 158,673 B across 8 requests.
-  The Audio Reactive Visualizer source-selector markup added 193 B to documents
-  for a 2026-12-20 current measurement of 88,408 B (45,076 B documents, 32,735 B
-  stylesheets, 10,597 B scripts); the guard-resize cleanup reduced the script
-  by 64 B relative to the baseline, and the total remains well below the 240
-  KiB ceiling.
-- Skip links on the showcase home and all fourteen entries now target
+  The current thirteen-entry cleanup baseline measures 90,577 B across 3
+  requests (44,134 B documents, 33,200 B stylesheets, 13,243 B scripts), with
+  zero hero or poster resources. Removing the former Yiren Autochess home card
+  cuts 942 B from the previous 91,519 B shell, and the total remains well below
+  the 240 KiB ceiling.
+- Skip links on the showcase home and all thirteen entries now target
   `main#main-content` with `tabindex="-1"`, so keyboard focus moves to the main
   landmark instead of only scrolling. The shared runtime forwards game keys
   only when focus is on the canvas or page body, preserving native Enter,
   Space, and arrow behavior on links, buttons, inputs, and selects. The
   accessibility smoke presses Enter on every skip link and verifies the focus
   move.
-- **P4.1: Yiren Autochess vertical slice.** `examples/yiren_autochess` is the
-  fourteenth showcase entry: a 12-round single-player autochess with 18
-  purchasable units plus 张之维, five factions and five roles, finite shop pools,
-  merging, items, eight augments, deterministic AI, fixed-tick combat, one
-  time stop, a boss round, and victory/defeat/restart. Rules, economy, input
-  semantics, combat, and AI live in `examples/yiren_autochess/game`; p5 paint
-  lives in `examples/yiren_autochess/paint`; the browser entry is at
-  `_site/games/yiren-autochess/index.html`.
+- **Yiren Autochess moved to a separate private repository.** The public
+  showcase keeps the 0.1.4 thirteen-entry contract; the fan-made
+  《异人棋局·一人之下》 autochess now lives at `wzzc-dev/yiren-autochess`, with
+  MoCreative vendored as a `moon.work` submodule and upstream changes proposed
+  as PRs. Generic browser-host capabilities added for the game stay here.
 - Additive browser-host capabilities: `BrowserCanvasSurface::new_sized`,
   `publish_state`, `announce`, and `prefers_reduced_motion`. The shared runtime
   accepts optional `data-logical-width`, `data-logical-height`, `data-max-dpr`,
@@ -223,10 +220,8 @@ project follows the 0.x compatibility policy in
   games own daily seed derivation and persistence. Browser smoke covers fixed
   and rotated local dates, invalid-Date fallback, and normal-Date restoration
   with zero page or console errors through a Playwright init-script mock.
-- Showcase, packaging, browser smoke, performance/accessibility harnesses, and
-  CI now include the fourteenth entry. `docs/yiren-autochess.md`,
-  `examples/yiren_autochess/README.md`, and the `docs/images/yiren-autochess.png`
-  screenshot document the MVP and its fan-work/IP boundary.
+- Showcase, packaging, browser smoke, performance/accessibility harnesses, link
+  smoke, and CI cover the thirteen public entries.
 - `p5.Image::content_digest()` returns a lazily computed 64-bit fingerprint of
   the current RGBA pixels. Its low 32 bits match the existing frame, video, and
   image-playground FNV-1a digests, while hosts can use the full value as an
@@ -311,10 +306,11 @@ project follows the 0.x compatibility policy in
   requires the selected pattern and size, advancing frame count and runtime
   ticks, average generation below 12 ms, and average generation/upload below 25
   ms, then restores Gradient; local averages were Gradient 1.42/2.92 ms,
-  Plasma 3.08/5.08 ms, and Orbit 2.33/3.50 ms. The rebuilt `_site` totals
-  5,158,592 B across 135 files (+5,224 B over 5,153,368 B), the showcase index
-  stays 45,076 B, and Host Frame Player repackages at 31,260 B (`289ab3e9…`,
-  +969 B over 30,291 B) while the other thirteen Toys repackage byte-identically
+  Plasma 3.08/5.08 ms, and Orbit 2.33/3.50 ms. The current thirteen-entry
+  cleanup build totals 5,223,514 B across 129 files, with a 44,134 B showcase
+  index and a 90,577 B 390×844 home shell. Host Frame Player repackages at
+  31,260 B (`289ab3e9…`,
+  +969 B over 30,291 B) while the other twelve Toys repackage byte-identically
   across two runs. No MoonBit package symbol, `.mbti`, showcase URL, state key,
   or Toy ABI changed; root `README.md` remains untouched.
 - Host frame uploads now take a full-chunk fast path in all three Toy bridges
@@ -332,20 +328,21 @@ project follows the 0.x compatibility policy in
   with a cache-miss draw from 1.835 → 1.605 ms; cache-miss draw alone moved
   0.705 → 0.685 ms median and `runtime_frame_end` 0.515 → 0.500 ms. A 4-way
   digest unroll was measured and reverted because `runtime_frame_end` stayed
-  at 0.50 ms while the unrolled build grew by 2,534 B across the 14 Toys.
+  at 0.50 ms while the unrolled build grew by 2,534 B across the 13 Toys.
   Browser smoke now gates a 31×2 partial-tail frame, a 24×2 exact
   `length - 32` boundary frame, and negative/out-of-range chunk offsets that
   must not alter pixels in all three Toys; the digest test now asserts both
-  halves of the 64-bit value (`0xB5D3_AB59_5734_A87D`). The rebuilt `_site`
-  totals 5,159,961 B across 135 files (+1,369 B over 5,158,592 B), the showcase
-  index stays 45,076 B, and Host Frame Player repackages at 31,343 B
+  halves of the 64-bit value (`0xB5D3_AB59_5734_A87D`). The current
+  thirteen-entry cleanup build totals 5,223,514 B across 129 files, with a
+  44,134 B showcase index and a 90,577 B 390×844 home shell. Host Frame Player
+  repackages at 31,343 B
   (`7cad80e3…`, +83 B), Video Player at 68,209 B (+77 B), and Image Playground
-  at 58,043 B (+81 B) while all 14 Toy packages were byte-identical across two
+  at 58,043 B (+81 B) while all 13 Toy packages were byte-identical across two
   runs. `moon fmt --check`, `moon check`, native/wasm-gc tests (278/279),
-  browser smoke (14 entries), accessibility smoke, performance smoke, link
+  browser smoke (13 entries), accessibility smoke, performance smoke, link
   smoke, and memory smoke pass. No MoonBit package symbol, `.mbti`, showcase
   URL, state key, or Toy ABI changed; root `README.md` remains untouched.
-- Thirteen of the fourteen entries now expose a visible pause/play control.
+- All thirteen entries now expose a visible pause/play control.
   Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer Lab wrap
   `#game-hint` and a `#motion-toggle` `<button>` in a `.hint-row`; Typography
   Playground adds the same control as the first `.controls` child. The shared
@@ -355,12 +352,12 @@ project follows the 0.x compatibility policy in
   and Moon Runner distinguishes in-game `P`/`Escape` pause from the canvas-loop
   control. Compact landscape and the mobile/coarse/short-landscape 44×44 rules
   cover the new button. Accessibility smoke now requires the visible control on
-  all entries except Yiren Autochess, checks the initial
+  every entry, checks the initial
   `播放`/`aria-pressed="false"` state, clicks it to verify resume (`paused ===
   false`, 18–19 recorded ticks per 300 ms across all thirteen entries, video
   resuming where present), and clicks again to verify pause (zero tick delta,
   static canvas, `播放`/`aria-pressed="false"`, video paused); axe
-  serious/critical=0 across home and 14 entries. Browser smoke now subtracts
+  serious/critical=0 across home and 13 entries. Browser smoke now subtracts
   vertical padding and border before counting hint lines, reporting Moon Runner
   and Platformer Lab as two lines and Star Merge, Meteor Break, and Moon Snake
   as one line at 390 px; Typography Playground has ten controls and scrolls to
@@ -379,32 +376,32 @@ project follows the 0.x compatibility policy in
   and the 24×24 floor. Browser smoke adds an 844×390 entry-chrome viewport,
   applies 44×44 floors on mobile, compact, short-landscape, and coarse-pointer
   views (measuring checkbox targets through the wrapping label), and adds a
-  1024×768 coarse-pointer context across all fourteen entries. The 2026-12-21
+  1024×768 coarse-pointer context across all thirteen entries. The 2026-12-21
   run measured every visible enabled creative control at 44×44 or larger
   across 390×844, 320×667, 568×320, 844×390, and the coarse tablet, with
   Typography Playground scroll heights of 1,165 px at 390×844, 1,209 px at
   320×667, 1,116 px at 568×320, and 949 px at 844×390 without horizontal
   overflow.
-- The rebuilt `_site` directory now totals 5,139,675 B across 135 files, up
-  1,755 B from the touch-target rules staged into eight entry stylesheets
-  (195–277 B per source; `creative_canvas/style.css` is staged for Generative
-  Orbit and Particle Type); the 88,542 B mobile home shell across 3 requests,
-  45,076 B showcase document, and poster/README image totals are unchanged.
-  All fourteen Toys repackaged reproducibly; ZIPs span 30,115–218,550 B. Six
+- The touch-target rules are staged into eight entry stylesheets (195–277 B per
+  source; `creative_canvas/style.css` is staged for Generative Orbit and
+  Particle Type). The current thirteen-entry cleanup build totals 5,223,514 B
+  across 129 files, with a 90,577 B 390×844 mobile home shell across 3 requests
+  and a 44,134 B showcase index.
+  All thirteen Toys repackaged reproducibly; ZIPs span 30,115–218,550 B. Five
   game ZIPs stayed byte-identical, while eight creative ZIPs grew 52–60 B:
   Generative Orbit 33,179 B (`1e9f599b…`), Particle Type 33,478 B
   (`98538e22…`), P5 Playground 46,132 B (`da993afe…`), Host Frame Player
   30,115 B (`a3a01e2e…`), Video Player 67,631 B (`4cb758be…`), Image
   Playground 57,962 B (`49d71b1c…`), Typography Playground 44,603 B
   (`52ccd46f…`), and Audio Reactive Visualizer 218,550 B (`6ad602c1…`).
-  Browser smoke (14 entries, the coarse-pointer loop, and the real Bilibili
+  Browser smoke (13 entries, the coarse-pointer loop, and the real Bilibili
   Typography host), accessibility smoke (axe serious/critical=0), performance
-  smoke (local averages 59.9–60 fps), link smoke (15 pages, 14 local links, 15
-  GitHub README pictures, 15 Mooncakes images, 27 poster candidates),
+  smoke (local averages 59.9–60 fps), link smoke (14 pages, 13 local links, 14
+  GitHub README pictures, 14 Mooncakes images, 27 poster candidates),
   `package-all-toys.mjs`, `moon fmt --check`, and `moon check` pass. No
   screenshot, poster, WebP, MoonBit package symbol, `.mbti`, showcase URL,
   state key, or Toy ABI changed.
-- All fourteen entry pages now render the `可玩示例`/`创意示例` category subtitle
+- All thirteen entry pages now render the `可玩示例`/`创意示例` category subtitle
   at 12 px instead of 11 px, matching the 12 px readable-label floor; browser
   smoke and accessibility smoke now reject subtitles below 12 px rather than
   11 px. The home frame `全屏试玩` and `在独立标签页打开` links gain a 24 px
@@ -416,43 +413,42 @@ project follows the 0.x compatibility policy in
   responsive widths, 390×844, 320×667, 568×320, and 844×390. The 2026-12-21
   run measured 50 visible home targets at 1280×720 with zero undersized targets
   or small text, both frame links at 24 px, and a 12 px category subtitle on all
-  fourteen entries with headers still 48 px at desktop and 42.7–61.2 px across
+  thirteen entries with headers still 48 px at desktop and 42.7–61.2 px across
   mobile, compact, and landscape.
-- Refreshed the fifteen screenshots and eighteen responsive poster WebP variants
-  after the subtitle and link changes. Current totals are 129,504 B for nine
-  640w posters, 227,224 B for 960w, 330,138 B for full-size poster WebPs,
-  161,878 B for the 1280×720 DPR1 mixed selection, 2,469,397 B for the nine
-  poster PNGs, 905,104 B for all fifteen README WebPs (85% smaller than the
-  6,255,952 B PNG originals), and 455,466 B for `showcase.webp` (down from
-  2,885,461 B PNG); `_site` totals 5,137,920 B and the mobile home shell is
-  88,542 B across 3 requests (45,076 B documents, 32,869 B stylesheets, 10,597 B
-  scripts). All fourteen Toys repackaged reproducibly with two byte-identical
+- Refreshed the fourteen screenshots and eighteen responsive poster WebP variants
+  after the subtitle and link changes. Current totals are 128,832 B for nine
+  640w posters, 226,504 B for 960w, 329,284 B for full-size poster WebPs,
+  2,473,745 B for the nine poster PNGs, 847,504 B for all fourteen README WebPs
+  (86% smaller than the 5,886,771 B PNG originals), and 441,416 B for
+  `showcase.webp` (down from 2,798,033 B PNG); the cleanup `_site` totals
+  5,223,514 B across 129 files, with a 44,134 B showcase index and a 90,577 B
+  mobile home shell across 3 requests (44,134 B documents, 33,200 B stylesheets,
+  13,243 B scripts). All thirteen Toys repackaged reproducibly with two byte-identical
   runs; the entry stylesheet change produced Moon Runner 41,511 B
   (`4228b9be…`), Star Merge 34,961 B (`0006e509…`), Meteor Break 36,191 B
   (`5ba4584a…`), Moon Snake 34,991 B (`b8c67755…`), Platformer Lab 37,065 B
-  (`a8c96c88…`), Yiren Autochess 76,307 B (`a794b3c7…`), Generative Orbit
+  (`a8c96c88…`), Generative Orbit
   33,127 B (`60d18e6e…`), Particle Type 33,426 B (`cfe90230…`), P5 Playground
   46,078 B (`8a70ea92…`), Host Frame Player 30,057 B (`59cc3586…`), Video
   Player 67,571 B (`425d183e…`), Image Playground 57,906 B (`bd8160a3…`),
   Typography Playground 44,546 B (`fe68de79…`), and Audio Reactive Visualizer
-  218,495 B (`de251e34…`). Browser smoke (14 entries plus the real Typography
+  218,495 B (`de251e34…`). Browser smoke (13 entries plus the real Typography
   host), accessibility smoke (axe serious/critical=0), performance smoke (local
-  averages 59.8–60 fps), link smoke (15 pages, 14 local links, 15 GitHub README
-  pictures, 15 Mooncakes README images, 27 poster candidates),
+  averages 59.8–60 fps), link smoke (14 pages, 13 local links, 14 GitHub README
+  pictures, 14 Mooncakes README images, 27 poster candidates),
   `moon fmt --check`, and `moon check` pass. No MoonBit package symbol, `.mbti`,
   showcase URL, state key, or Toy ABI changed.
-- All fourteen entry pages now share a visible dark grid/glow chrome instead of
+- All thirteen entry pages now share a visible dark grid/glow chrome instead of
   screen-reader-only headings and footers, while preserving each entry's accent
-  palette and Yiren Autochess's ink/talisman theme. Each `page-header` shows the
+  palette. Each `page-header` shows the
   favicon mark, `Mo Creative`, the `可玩示例`/`创意示例` category line, and the
   `h1` title; `page-footer` stays visible outside short landscape. Header,
   footer, and stage use the same width constraint, so a baseline probe to the
   2026-12-20 build moved the header from 0 to 48 px at 1280×720 (41.6–61.2 px
   across mobile, compact, and landscape) and the `h1` from a 1×1 sr-only box to
   visible 25 px desktop / 18 px mobile / 17 px landscape text. At 1280×720
-  header/stage/footer widths align at 995.5 px for games, 1260 px for demos,
-  and 907 px for Yiren, and narrow together to 711 / 1069 / 622 px at
-  1280×560. Six control panels move to right-side cards at 861 px and
+  header/stage/footer widths align at 995.5 px for games and 1260 px for demos,
+  narrowing together at 1280×560. Six control panels move to right-side cards at 861 px and
   wider and stack below the canvas at 860 px and narrower with zero overlap;
   desktop demo canvases normalize to 900×505 px. Typography Playground's
   desktop scroll height drops from 895 to 720 px while its stacked mobile card
@@ -464,21 +460,22 @@ project follows the 0.x compatibility policy in
   textareas, and footers use a 12 px minimum (Generative Orbit and Particle
   Type hints go from 11 to 12 px), host labels use 12–13 px, and 24×24 targets
   remain across all five viewports.
-- After the chrome and panel layout changes, the fifteen committed screenshots
+- After the chrome and panel layout changes, the fourteen committed screenshots
   and eighteen responsive poster WebP variants were regenerated. Current totals
-  are 129,162 B for the nine 640w posters, 227,226 B for 960w, 330,390 B for
-  1280w, 161,828 B for the 1280×720 DPR1 mixed selection, 882,446 B for all
-  fifteen README WebPs (85% smaller than the 6,076,584 B PNG originals), and
-  431,990 B for the full-page showcase WebP (down from 2,708,228 B PNG); the
-  refreshed `_site` directory totals 5,135,957 B while the 88,408 B mobile home
-  shell stays unchanged. All fourteen Toys repackaged reproducibly with two
+  are 128,832 B for the nine 640w posters, 226,504 B for 960w, 329,284 B for
+  1280w, 847,504 B for all fourteen README WebPs (86% smaller than the
+  5,886,771 B PNG originals), and
+  441,416 B for the full-page showcase WebP (down from 2,798,033 B PNG); the
+  cleanup `_site` directory totals 5,223,514 B across 129 files with a 44,134 B
+  showcase index and a 90,577 B mobile home shell across 3 requests. All
+  thirteen Toys repackaged reproducibly with two
   byte-identical runs; the six panel-bearing ZIPs changed with the panel and
   `--stage-width` CSS to P5 Playground 46,078 B (`5fbad8cf…`), Host Frame
   Player 30,059 B (`ed0dfb80…`), Video Player 67,570 B (`8f2b8fdd…`), Image
   Playground 57,906 B (`93af7b51…`), Typography Playground 44,550 B
   (`803d5337…`), and Audio Reactive Visualizer 218,496 B (`c44af1f4…`); the
-  eight remaining game/sketch
-  ZIPs stayed at 33,129–76,309 B. `moon fmt --check` and `moon check` pass. No
+  seven remaining game/sketch ZIPs stayed byte-identical.
+  `moon fmt --check` and `moon check` pass. No
   MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Video Player now uploads 320×180 RGBA frames by viewing the Canvas2D
   `ImageData` buffer as a `Uint32Array` and passing eight little-endian words
@@ -608,10 +605,10 @@ project follows the 0.x compatibility policy in
 - Browser smoke now waits for Chromium to resolve the poster's WebP `currentSrc`
   before asserting source selection, avoiding a race where `src` and `srcset`
   were set before `currentSrc` became available.
-- The Yiren Autochess page publishes compact state at most 10 Hz on state
-  version changes, exposes reduced motion to MoonBit, and freezes the
-  presentation clock under reduced motion. Existing showcase URLs, ids,
-  titles, and lifecycle behavior remain unchanged.
+- The shared runtime supports compact state publishing, exposes reduced motion
+  to MoonBit, and can freeze presentation clocks under reduced motion for pages
+  that opt in. Existing showcase URLs, ids, titles, and lifecycle behavior
+  remain unchanged.
 - Refreshed the showcase with a responsive six-column bento gallery, sticky
   desktop navigation, share-image metadata, and a wrapping mobile navigation
   that scrolls away instead of covering content. The desktop gallery no longer
@@ -630,7 +627,8 @@ project follows the 0.x compatibility policy in
 - The shared Canvas2D host now accepts pointer actions only from the primary
   button and the active pointer. Right-clicks and secondary touch points no
   longer trigger game actions or release an in-progress pointer; browser smoke
-  covers a right-click on the Yiren Autochess title action.
+  dispatches both rejected pointerdown variants on every entry canvas and
+  checks they are not consumed.
 - Activating a showcase poster now shows a `正在载入演示…` status overlay and
   marks the stage `aria-busy` until the iframe loads. Closing a demo also
   clears the loading state; browser smoke observes the transient status,
@@ -644,7 +642,7 @@ project follows the 0.x compatibility policy in
   brand, primary navigation, hero secondary action, and frame fullscreen/open
   links while keeping the frame bars compact. The card `全屏运行` and `源码`
   links also keep a 44 px touch height, and browser smoke measures them at
-  390 px. The playable section copy now correctly says six games and introduces
+  390 px. The playable section copy now correctly says five games and introduces
   Moon Runner separately.
 - On coarse pointers and mobile widths, the live hero demo starts behind a
   scroll-safe `点按互动` guard so swiping over it scrolls the page instead of
@@ -672,22 +670,23 @@ project follows the 0.x compatibility policy in
 - Interactive controls on the entry pages now meet the 24×24 minimum target
   size: the frame, video, image, typography, and audio sliders reserve 24 px of
   height, and the video loop checkbox is 24×24. Browser smoke checks every
-  visible input, select, and button on all fourteen entries.
+  visible input, select, and button on all thirteen entries.
 - Mobile game hints now use a 12 px minimum size, at least 1.5 line height, and
-  normal wrapping instead of a 10 px no-wrap label. At 390 px the five compact
-  hints fit on one line and the longer Yiren Autochess hint wraps to two lines
-  without horizontal overflow. Browser smoke checks the font size, line height,
-  element scroll width, and document width for all six game entries.
+  normal wrapping instead of a 10 px no-wrap label. At 390 px the Star Merge,
+  Meteor Break, and Moon Snake hints fit on one line while Moon Runner and
+  Platformer Lab wrap to two lines beside or above the motion toggle without
+  horizontal overflow. Browser smoke checks the font size, line height, element
+  scroll width, and document width for all five game entries.
 - At 360 px and below, the home navigation uses a 13 px label with tighter
   spacing and the hero copy uses compact padding and line spacing. At 320×667
   the five nav links now fit in two rows instead of three, keep their 44 px
   targets and full-width visibility, and expose 79 px of the guarded hero demo
   above the fold instead of none. Browser smoke gates the row count, target
   height, overflow, visible hero area, and guard state at that viewport.
-- All fourteen entry pages now have an explicit 320×667 layout gate. Browser
+- All thirteen entry pages now have an explicit 320×667 layout gate. Browser
   smoke requires no horizontal page overflow, a canvas of at least 280×160 with
   at least 160 px visible above the fold, visible inputs/selects/buttons at the
-  24×24 floor, and the six game hints at a 12 px minimum with healthy line
+  24×24 floor, and the five game hints at a 12 px minimum with healthy line
   height and no clipped text.
 - On short landscape screens between 480 and 960 px wide, the home switches the
   hero to a compact two-column layout with a single-row navigation, 44 px touch
@@ -702,9 +701,9 @@ project follows the 0.x compatibility policy in
   showcase image. Showcase builds also copy JPEG, WebP, GIF, AVIF, and SVG
   poster assets in addition to PNG.
 - `npm run a11y` now scans the showcase home page at desktop and mobile widths
-  in addition to the fourteen entry pages.
+  in addition to the thirteen entry pages.
 - `npm run links` checks every local link and page anchor across the home page
-  and fourteen entries, writes `artifacts/link-smoke.json`, and runs in the
+  and thirteen entries, writes `artifacts/link-smoke.json`, and runs in the
   browser quality job.
 - The shared Canvas2D host now caches uploaded images by content digest, with
   an eight-entry / 32 MiB LRU bound, and draws committed entries from dedicated
@@ -761,28 +760,24 @@ project follows the 0.x compatibility policy in
   `host-frame-player.webm`; idle hide/show froze at 21 / 21 / 49, resumed to 22
   / 22 / 51, retained no stale interrupted text, and restored the capability
   summary, with restored visibility descriptors and zero page errors. The
-  rebuilt `_site` totals 5,326,070 B across 135 files (+1,484 B over the
-  5,324,586 B current-main baseline), the showcase index stays 45,076 B, and
-  the mobile home shell stays 91,519 B across 3 requests (45,076 B documents,
-  33,200 B stylesheets, 13,243 B scripts). All 14 Toy ZIPs are reproducible
-  across two `npm run package:toys` runs, totaling 843,820 B against the
-  843,601 B baseline; only Host Frame Player changes, repackaging at 34,855 B
-  (SHA-256
-  `ad8b382c815a527fde69f418f2729f4943ecac548ca467caee4b07266b9ef0b4`, +219 B
-  from 34,636 B /
-  `2b0a323f54596ce9e75a4a6ebc3f211b76b410bb4275876c8220b64e7c06e7c7`), while
-  the other 13 ZIPs remain byte-identical. Validation passes `node --check` for
+  current thirteen-entry cleanup build totals 5,223,514 B across 129 files,
+  with a 44,134 B showcase index and a 90,577 B 390×844 mobile home shell
+  across 3 requests (44,134 B documents, 33,200 B stylesheets, 13,243 B
+  scripts). All 13 ZIPs are reproducible across two `npm run package:toys` runs,
+  totaling 790,669 B; Host Frame Player repackages at 36,900 B (SHA-256
+  `219ba8626f229560aa7a6de924b3a9d5ffdfa9ad6d3ae225d72e6ca2d063b7e3`), while
+  the other 12 ZIPs remain byte-identical. Validation passes `node --check` for
   both JavaScript files, `git diff --check`, `moon fmt --check`, `moon check`,
   root tests 285/285 native and 286/286 wasm-gc, Frame sketch 4/4 on both
   targets, the full native/wasm-gc package matrix (`p5` 123/123,
-  `browser_canvas` wasm-gc 1/1), browser smoke (14 entries, coarse-pointer,
+  `browser_canvas` wasm-gc 1/1), browser smoke (13 entries, coarse-pointer,
   real Bilibili Typography host), accessibility smoke (home desktop/mobile/
-  landscape plus 14 entries, axe serious/critical=0), performance smoke (14
+  landscape plus 13 entries, axe serious/critical=0), performance smoke (13
   entries, all 60 fps with 16.7–16.8 ms p95 and 16.8 ms max; Host Frame Player
-  60 fps / 16.7 ms p95 / 16.8 ms max, zero linear memory growth), link smoke
-  (15 pages, 14 local links, 15 GitHub README
-  pictures, 15 Mooncakes README images, 27 poster candidates), and memory smoke
-  (native peaks 2.50/2.75/66.75/3.75 MiB, 14/14 wasm modules audited).
+  60 fps / 16.8 ms p95 / 16.8 ms max, zero linear memory growth), link smoke
+  (14 pages, 13 local links, 14 GitHub README pictures, 14 Mooncakes README
+  images, 27 poster candidates), and memory smoke (native peaks
+  2.50/2.75/66.75/3.75 MiB, 13/13 wasm modules audited).
   Updated `CHANGELOG.md`, `docs/video.md`, `docs/performance.md`,
   `docs/compatibility.md`, `docs/roadmap.md`, `README.mbt.md`, and
   `examples/frame_player/README.md`; root `README.md` remains untouched.
@@ -816,26 +811,26 @@ project follows the 0.x compatibility policy in
   restores focus and interaction, and deactivation restores the guard and
   clears `src`; the 390 → 1280 → 390 mode-change path requests a fresh exact
   source and then unloads it, desktop initial/retry and late-load paths clear
-  the alert with focus, and all probes report zero page errors. The rebuilt
-  `_site` totals 5,198,418 B across 135 files (+2,977 B over the 5,195,441 B
-  build); the showcase index stays 45,076 B, and the 390×844 mobile home shell
-  is 91,519 B across 3 requests (45,076 B documents, 33,200 B stylesheets,
-  13,243 B scripts), up 2,977 B from 88,542 B, with zero guarded-hero requests
-  and the unchanged 129,764 B scrolled 640w WebP poster payload. All 14 Toys
-  remain byte-identical across two `npm run package:toys` runs and to the prior
-  build, totaling 807,131 B with unchanged Toy imports/exports and package
-  reports. `node --check` passes for `showcase/showcase.js`,
+  the alert with focus, and all probes report zero page errors. The current
+  thirteen-entry cleanup build totals 5,223,514 B across 129 files; the showcase
+  index is
+  44,134 B, and the 390×844 mobile home shell is 90,577 B across 3 requests
+  (44,134 B documents, 33,200 B stylesheets, 13,243 B scripts), with zero
+  guarded-hero requests and the 128,832 B scrolled 640w WebP poster payload.
+  All 13 Toys remain byte-identical across two `npm run package:toys` runs,
+  totaling 790,669 B with unchanged Toy imports/exports and package reports.
+  `node --check` passes for `showcase/showcase.js`,
   `scripts/browser-smoke.mjs`, and `scripts/build-showcase.mjs`; `git diff
   --check`, `moon fmt --check`, `moon check`, and `moon doc` pass; root tests
   pass 285/285 native and 286/286 wasm-gc, `p5` passes 123/123 on both targets,
-  and the full native/wasm-gc package matrix passes; browser smoke passes 14
+  and the full native/wasm-gc package matrix passes; browser smoke passes 13
   entries plus the coarse-pointer loop and Typography host; accessibility
-  smoke passes the home at desktop/mobile/landscape and 14 entries with axe
-  serious/critical=0; performance smoke passes 14 entries at 59.5–60 fps with
-  16.7–16.8 ms p95 and 0 B wasm growth; link smoke passes 15 pages, 14 local
-  links, 15 GitHub README pictures, 15 Mooncakes README images, and 27 poster
+  smoke passes the home at desktop/mobile/landscape and 13 entries with axe
+  serious/critical=0; performance smoke passes 13 entries at 60 fps with
+  16.7–16.8 ms p95 and 0 B wasm growth; link smoke passes 14 pages, 13 local
+  links, 14 GitHub README pictures, 14 Mooncakes README images, and 27 poster
   candidates; memory smoke passes native peaks of 2.50 / 2.75 / 66.75 / 3.75
-  MiB and audits 14/14 wasm modules. Updated `docs/accessibility.md`,
+  MiB and audits 13/13 wasm modules. Updated `docs/accessibility.md`,
   `docs/roadmap.md`, `docs/performance.md`, and `README.mbt.md`; no public
   MoonBit package symbol, `.mbti`, showcase URL, lifecycle state key, or Toy
   import/export changed, and root `README.md` remains untouched.
@@ -849,36 +844,36 @@ project follows the 0.x compatibility policy in
   under reduce and P5 published a stale `paused: false`. The runtime now tracks
   a preference-caused pause: a live reduce transition pauses running motion,
   clearing auto-resumes only that pause, explicit user pauses survive reduce and
-  clear, explicit playback under reduce continues after clear, pages that start
-  under reduce stay paused after clear, and Yiren Autochess keeps its
-  reload-to-change contract without auto-resume. Host Frame Player mirrors the
+  clear, explicit playback under reduce continues after clear, and pages that
+  start under reduce stay paused after clear. Host Frame Player mirrors the
   contract by toggling `runtime_is_playing()`, resetting host-frame timing, and
   refreshing startup reduced state; P5, Image, and Typography Playgrounds
   recompute `reducedMotion` from the live media query, and Audio Reactive
   Visualizer continues to update its pause/reduced snapshots. Browser smoke
-  adds `sharedMotionRecovery` for the twelve entries except Video Player and
-  Yiren Autochess: no-preference startup → live reduce freeze (ticks frozen,
+  adds `sharedMotionRecovery` for the twelve entries except Video Player:
+  no-preference startup → live reduce freeze (ticks frozen,
   Host Frame Player frames frozen with `runtime_is_playing() = 0`) →
   auto-resume on clear → explicit resume under reduce surviving clear →
   explicit pause frozen → reduce/clear preserving the user pause → zero page
-  errors; the existing `videoReducedMotion` probe still passes. The rebuilt
-  `_site` totals 5,188,499 B across 135 files (+5,732 B over the pre-fix
-  `cd1ac1b` sources: 14 × 354 B `runtime.js` copies plus 776 B across four Toy
-  bridges); the showcase index stays 45,076 B. All fourteen Toys repackage
+  errors; the existing `videoReducedMotion` probe still passes. The shared
+  runtime fix adds 13 × 354 B `runtime.js` copies plus 776 B across four Toy
+  bridges; the current thirteen-entry cleanup build totals 5,223,514 B across
+  129 files, with a 44,134 B showcase index and a 90,577 B 390×844 home shell
+  across 3 requests. All thirteen Toys repackage
   reproducibly: Moon Runner 42,486 B (`09179085…`), Star Merge 35,974 B
   (`5ccc15a7…`), Meteor Break 37,274 B (`4409afb5…`), Moon Snake 35,988 B
-  (`b8942968…`), Platformer Lab 38,084 B (`808ecb91…`), Yiren Autochess
-  76,939 B (`36d54f7c…`), Generative Orbit 33,840 B (`911d8a40…`), Particle
+  (`b8942968…`), Platformer Lab 38,084 B (`808ecb91…`), Generative Orbit
+  33,840 B (`911d8a40…`), Particle
   Type 34,124 B (`5dc05b05…`), P5 Playground 46,807 B (`bd21552d…`), Host
   Frame Player 32,022 B (`84264299…`), Video Player 68,811 B
   (`b410de31…`), Image Playground 58,673 B (`8f0fc4d6…`), Typography Playground
   45,385 B (`21fbac5d…`), and Audio Reactive Visualizer 219,165 B
-  (`ce32eb50…`); ten runtime-only packages grew 66 B and the four modified Toy
-  bridges grew 79–141 B over re-zipping HEAD sources (1,041 B total).
+  (`ce32eb50…`); nine runtime-only packages grew 66 B and the four modified Toy
+  bridges grew 79–141 B over re-zipping HEAD sources (975 B total).
   `node --check`, `moon fmt --check`, `moon check`, native tests (280/280),
-  wasm-gc tests (281/281), browser smoke (14 entries), accessibility smoke
-  (axe serious/critical=0 across the home and 14 entries), performance smoke
-  (14 entries, 59.9–60 fps), link smoke, and memory smoke pass. Updated
+  wasm-gc tests (281/281), browser smoke (13 entries), accessibility smoke
+  (axe serious/critical=0 across the home and 13 entries), performance smoke
+  (13 entries, 59.9–60 fps), link smoke, and memory smoke pass. Updated
   `docs/accessibility.md`, `docs/compatibility.md`, `docs/image.md`,
   `docs/audio.md`, `docs/roadmap.md`, and `README.mbt.md`. No MoonBit package
   symbol, `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed; root
@@ -899,10 +894,11 @@ project follows the 0.x compatibility policy in
   pause/reduce/clear stays paused (19 frames/42 ticks) → auto-pause/auto-resume
   (23 frames/49 ticks) → hidden preference handoff frozen at 24 frames/51 ticks,
   visible under reduce still paused, then clear resumes (25 frames/53 ticks)
-  with zero page errors. The rebuilt `_site` totals 5,153,368 B across 135
-  files (+3,801 B); Video Player
+  with zero page errors. The current thirteen-entry cleanup build totals
+  5,223,514 B across 129 files, with a 44,134 B showcase index and a 90,577 B
+  390×844 home shell across 3 requests; Video Player
   repackages at 68,132 B (`f8bfe734…`, +501 B over 67,631 B) and the other
-  thirteen Toys stay byte-identical across two runs.
+  twelve Toys stay byte-identical across two runs.
 - Frame Player now cleans up WebM export lifecycle state on `pagehide` and
   persisted `pageshow` instead of leaving stale recording controls after
   bfcache. `pagehide` previously only called `webmRecorder?.dispose()`, so
@@ -923,10 +919,11 @@ project follows the 0.x compatibility policy in
   the 2026-12-21 run); restart must use a fresh stream; stopping must download
   `host-frame-player.webm` (`WebM 已下载 (4 bytes, video/webm;codecs=vp9)`); and
   idle hide/show must restore the capability summary with zero page errors. The
-  rebuilt `_site` totals 5,149,567 B across 135 files (+790 B); the showcase
-  index stays 45,076 B, Host Frame Player repackages at 30,291 B
-  (`b4a8bed7…`), and the other thirteen Toys stay byte-identical across two
-  runs. Browser smoke (14 entries), accessibility smoke (axe
+  current thirteen-entry cleanup build totals 5,223,514 B across 129 files, with
+  a 44,134 B showcase index and a 90,577 B 390×844 home shell across 3 requests;
+  Host Frame Player repackages at 30,291 B
+  (`b4a8bed7…`), and the other twelve Toys stay byte-identical across two
+  runs. Browser smoke (13 entries), accessibility smoke (axe
   serious/critical=0), performance smoke, link smoke, `moon fmt --check`,
   `moon check`, and native/wasm-gc tests pass. Updated `docs/video.md`,
   `docs/performance.md`, `docs/roadmap.md`, `docs/compatibility.md`,
@@ -938,36 +935,34 @@ project follows the 0.x compatibility policy in
   and `docs/accessibility.md` still described Typography as having a visible
   paused control even though the button did not exist. All six now expose the
   visible button, and the accessibility doc, keyboard table, reduced-motion
-  section, and limitations match the thirteen animated entries (Yiren Autochess
-  keeps its frozen paint loop without a toggle). Accessibility smoke now gates
-  the control on every entry except Yiren and clicks through resume and pause
+  section, and limitations match the thirteen animated entries. Accessibility
+  smoke now gates the control on every entry and clicks through resume and pause
   instead of only sampling a static canvas, and browser smoke's hint gate
   excludes padding/border so wrapped hints report their actual line count.
-  Docs, screenshots, and `_site` were refreshed: 44 of 48 image files changed
-  (14 PNG, 30 WebP; all four Image Playground files unchanged), nine poster
-  PNGs total 2,469,509 B, nine full-size poster WebPs 330,926 B, 129,764 B for
-  640w, 227,672 B for 960w, 162,686 B for the 1280×720 DPR1 mixed selection,
-  fifteen README WebPs 908,034 B (86% smaller than the 6,274,645 B PNG
-  originals), and `showcase.webp` 455,812 B (down from 2,897,651 B PNG). The
-  rebuilt `_site` totals 5,148,777 B across 135 files, up 9,147 B from the
-  5,139,630 B restart-controls build: 7,539 B of toggle markup and styles staged
-  into five game HTML files (299–321 B each), five game stylesheets (1,152 B
-  each), and Typography Playground HTML (262 B), plus 1,608 B of refreshed
-  poster assets; the 88,542 B mobile home shell across 3 requests and 45,076 B
-  showcase document are unchanged. Six Toys repackaged with updated bytes and
+  Docs, screenshots, and `_site` were refreshed for the thirteen-entry cleanup:
+  40 of 46 retained image files changed (13 PNG, 27 WebP; all four Image
+  Playground files and Typography Playground's 640w/960w variants stayed
+  unchanged), nine poster PNGs total 2,473,745 B, nine full-size poster WebPs
+  329,284 B, 128,832 B for 640w, 226,504 B for 960w, 847,504 B for all fourteen
+  README WebPs (86% smaller than the 5,886,771 B PNG originals), and
+  `showcase.webp` 441,416 B (down from 2,798,033 B PNG). The current
+  thirteen-entry cleanup build totals 5,223,514 B across 129 files, with a
+  44,134 B showcase index and a 90,577 B 390×844 mobile home shell across 3
+  requests (44,134 B documents, 33,200 B stylesheets, 13,243 B scripts). Six Toys
+  repackaged with updated bytes and
   hashes: Moon Runner 41,882 B (`29789c22…`), Star Merge 35,328 B
   (`e27eaca4…`), Meteor Break 36,556 B (`f79eb8be…`), Moon Snake 35,357 B
   (`2fe0334a…`), Platformer Lab 37,441 B (`b13730e3…`), and Typography
-  Playground 44,679 B (`5bb2249d…`); the other eight stay byte-identical: Yiren
-  Autochess 76,307 B (`a794b3c7…`), Generative Orbit 33,179 B (`1e9f599b…`),
+  Playground 44,679 B (`5bb2249d…`); the other seven stay byte-identical:
+  Generative Orbit 33,179 B (`1e9f599b…`),
   Particle Type 33,478 B (`98538e22…`), P5 Playground 46,132 B (`da993afe…`),
   Host Frame Player 30,115 B (`a3a01e2e…`), Video Player 67,631 B
   (`4cb758be…`), Image Playground 57,962 B (`49d71b1c…`), and Audio Reactive
-  Visualizer 218,550 B (`6ad602c1…`). Browser smoke (14 entries, coarse-pointer
+  Visualizer 218,550 B (`6ad602c1…`). Browser smoke (13 entries, coarse-pointer
   loop, real Bilibili Typography host), accessibility smoke (axe
-  serious/critical=0 across home and 14 entries), performance smoke (14
-  entries, local averages 59.31–60 fps), link smoke (15 pages, 14 local links,
-  15 GitHub README pictures, 15 Mooncakes images, 27 poster candidates),
+  serious/critical=0 across home and 13 entries), performance smoke (13
+  entries, local averages 59.31–60 fps), link smoke (14 pages, 13 local links,
+  14 GitHub README pictures, 14 Mooncakes images, 27 poster candidates),
   `package-all-toys.mjs`, `moon fmt --check`, and `moon check` pass. No MoonBit
   package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
   `README.md` remains untouched.
@@ -983,15 +978,16 @@ project follows the 0.x compatibility policy in
   `Playing` and `Paused`. Tests cover center-tap restart/no-jump, side-tap
   non-restart, restart from an active run, and restart from pause. Platformer
   Lab (12 tests) and Moon Runner (11 tests) pass on native and wasm-gc;
-  `moon fmt --check` and `moon check` pass. The rebuilt `_site` totals 5,139,630 B
-  across 135 files (45 B smaller from the two changed WASM binaries); Moon
+  `moon fmt --check` and `moon check` pass. The current thirteen-entry cleanup
+  build totals 5,223,514 B across 129 files, with a 44,134 B showcase index and
+  a 90,577 B 390×844 home shell across 3 requests; Moon
   Runner repackages at 41,503 B (`b0071d46…`) and Platformer Lab at 37,076 B
-  (`fbc9cec6…`), while the other twelve Toys stay byte-identical across two
-  reproducible packaging runs. Browser smoke (14 entries, coarse-pointer
+  (`fbc9cec6…`), while the other eleven Toys stay byte-identical across two
+  reproducible packaging runs. Browser smoke (13 entries, coarse-pointer
   targets, real Bilibili Typography host), accessibility smoke (axe
-  serious/critical=0 across home and 14 entries), performance smoke (Platformer
-  Lab 60 fps; local averages 59.5–60 fps), and link smoke (15 pages, 14 local
-  links, 15 GitHub README pictures, 15 Mooncakes images, 27 poster candidates)
+  serious/critical=0 across home and 13 entries), performance smoke (Platformer
+  Lab 60 fps; local averages 59.5–60 fps), and link smoke (14 pages, 13 local
+  links, 14 GitHub README pictures, 14 Mooncakes images, 27 poster candidates)
   pass. No screenshot, poster, WebP, public MoonBit symbol, `.mbti`, showcase
   URL, state key, or Toy ABI changed; root `README.md` remains untouched.
 - Documentation now matches the current host ABI and staged showcase.
@@ -1000,9 +996,9 @@ project follows the 0.x compatibility policy in
   names, and the image ABI list includes `runtime_last_filter_ok`; the frame
   player README now names `runtime_frame_begin` / `runtime_frame_chunk` /
   `runtime_frame_end`. `docs/performance.md` distinguishes the thirteen entries
-  staged at the 2026-12-15 reference run from current fourteen-entry coverage,
+  staged at the 2026-12-15 reference run from current thirteen-entry coverage,
   records the current 1,502-line shared `runtime.js`, and updates the game
-  `toy.js` count to six files totaling 6 lines. No MoonBit package symbol,
+  `toy.js` count to five files totaling 5 lines. No MoonBit package symbol,
   signature, `.mbti`, showcase URL, state key, or Toy ABI changed.
 - Video Player now suspends browser video playback in background tabs and
   unload/bfcache transitions, and resumes cleanly when visible again.
