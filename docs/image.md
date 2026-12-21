@@ -104,9 +104,21 @@ runtime_has_image()
 
 Each chunk carries 32 RGBA bytes as eight little-endian 32-bit words. The
 offset is the byte offset in the staging buffer; a final partial chunk may
-leave unused bytes, which the wasm bridge ignores. `runtime_frame_end`
-validates the buffer through `p5.Image::from_rgba`; invalid dimensions or lengths
-leave the previous image intact and return an error code to the host.
+leave unused bytes, which the wasm bridge ignores. Full-chunk calls validate
+`0 <= offset <= length - 32` once and write the eight words through unchecked
+byte stores; partial tails and negative or out-of-range offsets keep the
+guarded per-byte fallback, so out-of-range calls do not alter the staging
+buffer. `runtime_frame_end` validates the buffer through `p5.Image::from_rgba`;
+invalid dimensions or lengths leave the previous image intact and return an
+error code to the host.
+
+Browser smoke opens Image Playground on a fresh page and runs the shared
+chunk-upload probe under `chunkUpload`: a 31×2 frame (248 B, 7 full chunks plus
+a 24 B partial tail), a 24×2 frame (192 B, last full chunk at offset 160 =
+`length - 32`), and invalid offsets `-32`, `-64`, `-1000`, `192`, `224`, and
+`999999999`. Each case must report `frame_end` ok, error 0, frame-count delta
+1, and zero full-frame pixel mismatches. The zero-filled staging buffer and
+guarded fallback keep omitted tail bytes blank-buffer semantics.
 
 ## MoonBit `Image` API
 
@@ -135,7 +147,8 @@ let independent = image.to_rgba()
 current RGBA bytes. Its low 32 bits match the frame, video, and image-playground
 FNV-1a digests; the full value also distinguishes otherwise similar pixel
 streams. The digest is computed lazily and invalidated by pixel writes,
-`resize`, and in-place filters, while `copy` preserves it. Hosts can use it to
+`resize`, and in-place filters, while `copy` preserves it. Its internal loop
+reads validated bytes through `FixedArray::unsafe_get`. Hosts can use it to
 skip `to_rgba()` and upload work when the image content has not changed.
 
 ## Filters

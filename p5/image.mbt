@@ -190,7 +190,7 @@ fn image_digest_64(data : FixedArray[Byte]) -> UInt64 {
   let mut high = 0x9E37_79B9U
   let mut index = 0
   while index < data.length() {
-    let byte = data[index].to_int().reinterpret_as_uint()
+    let byte = data.unsafe_get(index).to_int().reinterpret_as_uint()
     low = (low ^ byte) * 16_777_619U
     high = (high ^ (byte + index.reinterpret_as_uint())) * 2_246_822_519U
     index += 1

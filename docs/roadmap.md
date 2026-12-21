@@ -686,6 +686,46 @@ MoonBit capabilities. No dates are promised.
   MoonBit package symbol, `.mbti`, showcase URL, state key, or Toy ABI changed;
   root `README.md` remains untouched.
 
+### P2.16: Frame Player host upload fast path
+
+- The three frame-upload Toy bridges (`examples/frame_player`,
+  `examples/video_player`, `examples/image_playground`) validate the staging
+  offset once per `runtime_frame_chunk` call. Full chunks (`0 <= offset <=
+  length - 32`) write the eight little-endian words through
+  `bridge.buffer.unsafe_set` (`write_word_fast`); partial tails and negative
+  or out-of-range offsets keep the guarded per-byte fallback, preserving the
+  existing partial/no-op semantics and the 32-byte Toy ABI.
+- The shared Canvas2D host reads full image chunks with
+  `Bytes::unsafe_read_uint32_le` only after checking `base + 32 <= length`,
+  partial tails keep the guarded `rgba_word_or_zero`, and `p5.Image`'s digest
+  loop reads validated bytes through `FixedArray::unsafe_get`.
+- A controlled 320×180 Chromium microbenchmark against the pre-change build
+  lowered the chunk-only upload loop (7,200 calls per frame) from 0.645 → 0.410
+  ms median (about 36%), `runtime_frame_begin` + chunks from 0.620 → 0.420 ms
+  (about 32%), `runtime_frame_end` from 0.515 → 0.500 ms (about 3%), and the
+  cache-miss full frame from 1.835 → 1.605 ms (about 12.5%); cache-miss draw
+  alone moved 0.705 → 0.685 ms. A 4-way digest unroll stayed at about 0.50 ms
+  for `runtime_frame_end` and added roughly 2.5 KiB to the shared modules, so
+  it was reverted.
+- Browser smoke gates chunk upload in all three Toys: a 31×2 partial-tail frame
+  (248 B, 7 full chunks plus a 24 B tail), a 24×2 exact-boundary frame (192 B,
+  last chunk offset 160 = `length - 32`), and invalid offsets `-32`, `-64`,
+  `-1000`, `192`, `224`, `999999999` must keep `frame_end` ok, error 0,
+  frame-count delta 1, and zero pixel mismatches. Image Playground runs the
+  fresh-page probe under `chunkUpload`; Frame Player stores
+  `framePlayer.chunkUpload`; Video Player exposes `partial`/`boundary`.
+- Rebuilt `_site` totals 5,159,961 B across 135 files (+1,369 B over
+  5,158,592 B), the showcase index stays 45,076 B, and Host Frame Player
+  repackages at 31,343 B (`7cad80e3…`, +83 B), Video Player at 68,209 B
+  (`6df08615…`, +77 B), and Image Playground at 58,043 B (`ca1e9786…`, +81 B);
+  all 14 packages changed because the shared `p5`/`browser_canvas` modules
+  compile into every `app.wasm`, and `npm run package:toys` produced identical
+  bytes across two runs. `moon fmt --check`, `moon check`, native/wasm-gc tests
+  (278/279), browser smoke (14 entries), accessibility smoke, performance
+  smoke (14 entries), link smoke, and memory smoke pass. No MoonBit package
+  symbol, `.mbti`, showcase URL, state key, or Toy ABI changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -736,10 +776,13 @@ These items are candidates, not commitments. Their order is indicative.
 
 - Host Frame Player still generates, uploads, and draws a full RGBA frame per
   host update; generation now uses precomputed trig/atan2/distance tables
-  (240×135 Chromium averages 0.58/1.53/2.13 ms for Gradient/Plasma/Orbit), and
-  the earlier 33.4 ms p95 was traced to Canvas2D resampling and fixed by
-  `medium` smoothing. Keep the 32-byte ABI unless a batched replacement has a
-  clear measured gain; any new import must keep explicit size/error contracts
+  (240×135 Chromium averages 0.58/1.53/2.13 ms for Gradient/Plasma/Orbit), the
+  32-byte chunk upload now takes an unchecked full-chunk fast path with a
+  guarded partial-tail/out-of-range fallback (controlled 320×180 microbench
+  chunk-only 0.645 → 0.410 ms median, cache-miss full frame 1.835 → 1.605
+  ms), and the earlier 33.4 ms p95 was traced to Canvas2D resampling and fixed
+  by `medium` smoothing. Keep the 32-byte ABI unless a batched replacement has
+  a clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
 - Evaluate a shaping-preserving incremental text layout measurement. Exact
   whole-candidate reuse reduced near-full-width word wrapping by about 45–46%,

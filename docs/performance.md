@@ -510,6 +510,73 @@ Local averages were Gradient 1.42/2.92 ms, Plasma 3.08/5.08 ms, and Orbit
 chunk upload; MoonBit commit, Canvas2D resampling, and export paths remain
 separate checks.
 
+### 2026-12-21 host frame upload fast path
+
+All three frame-upload Toy bridges (`examples/frame_player`,
+`examples/video_player`, `examples/image_playground`) now validate the staging
+offset once per `runtime_frame_chunk` call. A full 32-byte chunk requires
+`0 <= offset <= length - 32` and writes its eight little-endian words through
+`bridge.buffer.unsafe_set` (`write_word_fast`), then returns; partial tail
+chunks and negative or out-of-range offsets keep the guarded per-byte
+`write_word`/`write_byte` fallback, so partial-tail padding and no-op semantics
+are unchanged. The shared Canvas2D host checks `base + 32 <= length` before
+reading each full word with `Bytes::unsafe_read_uint32_le`, while partial tails
+still use the guarded `rgba_word_or_zero`. `p5.Image`'s internal digest loop
+now reads validated bytes through `FixedArray::unsafe_get`.
+
+A controlled 320×180 Chromium microbenchmark alternated the pre-change and
+candidate builds for three runs per measurement (median in parentheses; each
+chunk-only sample covers 7,200 calls per frame):
+
+| Measurement | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Chunk-only upload loop | 0.645 ms (0.645/0.690/0.615 ms) | 0.410 ms (0.410/0.390/0.435 ms) | about 36% lower |
+| `runtime_frame_begin` + chunks | 0.620 ms (0.620/0.630/0.610 ms) | 0.420 ms (0.420/0.400/0.440 ms) | about 32% lower |
+| `runtime_frame_end` | 0.515 ms (0.495/0.515/0.580 ms) | 0.500 ms (0.500/0.495/0.555 ms) | about 3% lower |
+| `runtime_tick` cache hit | 0.005 ms | 0.005 ms | unchanged |
+
+A cache-miss full-frame microbenchmark measured setup (`runtime_frame_begin` +
+chunks + `runtime_frame_end`), full frame (setup + a cache-miss
+`runtime_tick` draw), and draw alone (full minus setup):
+
+| Measurement | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Setup | 1.145 ms (1.145/1.100/1.200 ms) | 0.915 ms (0.915/0.995/0.910 ms) | about 20% lower |
+| Full frame | 1.835 ms (1.835/1.830/1.885 ms) | 1.605 ms (1.605/1.680/1.585 ms) | about 12.5% lower |
+| Cache-miss draw alone | 0.705 ms (0.695/0.705/0.720 ms) | 0.685 ms (0.690/0.685/0.660 ms) | about 3% lower |
+
+A 4-way `image_digest_64` unroll was also measured and reverted: it did not
+lower `runtime_frame_end` (about 0.50 ms median) and grew the shared Toys by
+about 2.5 KiB. The final build keeps the simple `unsafe_get` digest loop.
+
+Browser smoke now probes chunk-upload semantics in all three Toys. Frame and
+Video Player run the shared probe on their active page, and Image Playground
+runs it on a fresh page. Each probe uploads:
+
+- a 31×2 frame (248 B, 7 full chunks plus a 24 B partial tail);
+- a 24×2 frame (192 B, whose last full chunk starts at offset 160 =
+  `length - 32`);
+- invalid offsets `-32`, `-64`, `-1000`, `192`, `224`, and `999999999` after
+  the boundary frame's full chunks.
+
+Every case requires `runtime_frame_end` to succeed, error `0`, frame count to
+advance by one, and zero full-frame pixel mismatches on the Canvas. Frame
+Player stores the result under `framePlayer.chunkUpload`; Video Player's
+`wordUpload` exposes `partial` and `boundary`; Image Playground stores the
+fresh-page result under `chunkUpload`.
+
+Final validation passed: `moon fmt --check`, `moon check`, native tests
+(278/278), wasm-gc tests (279/279), browser smoke (14 entries),
+accessibility smoke, performance smoke (14 entries), link smoke, and memory
+smoke. `npm run package:toys` ran twice with byte-identical output. The rebuilt
+`_site` totals 5,159,961 B across 135 files (+1,369 B over 5,158,592 B), and
+the showcase index stays 45,076 B. Host Frame Player repackages at 31,343 B
+(`7cad80e3…`, +83 B), Video Player at 68,209 B (`6df08615…`, +77 B), and Image
+Playground at 58,043 B (`ca1e9786…`, +81 B); all 14 packages changed because
+the shared `p5`/`browser_canvas` modules compile into every `app.wasm`, and
+their sizes stay byte-identical across the two runs. No MoonBit package
+symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
+
 ### Running it locally
 
 ```sh
