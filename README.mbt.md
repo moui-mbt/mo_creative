@@ -456,9 +456,24 @@ They reuse the generic root capabilities for fixed step, seeded state,
 AABB/circle collision, particles, camera, and the Canvas2D Toy bridge, but each
 game owns its rules package. Platformer Lab additionally reuses the `motion/`
 kernel. Every Toy imports the same `examples/browser_canvas/runtime.js` for
-wasm loading, Canvas2D imports, the rAF driver, lifecycle cleanup, and raw input
-forwarding; semantic key, pointer, drag, and pause mappings stay in MoonBit.
-They remain examples and do not define the kit's public API.
+wasm loading, Canvas2D imports, opt-in host capabilities, the rAF driver, page
+lifecycle cleanup, live reduced-motion handling, and raw input forwarding.
+Those optional capabilities cover `play_sound`, namespaced integer storage, a
+first-gesture ambient score, `[data-command-deck]` / `[data-fullscreen-toggle]`
+page chrome, live viewport metrics, and `local_date_key`; semantic key, pointer,
+drag, and pause mappings stay in MoonBit. The ambient score starts only after
+the first `pointerdown`/`keydown`, stops its interval and suspends a running
+`AudioContext` while `pageHidden || pageHideSuspended`, resumes only a
+previously started score on visible `visibilitychange` or persisted `pageshow`
+when lifecycle is not hidden, keeps persisted `pageshow` suspended while
+`document.hidden` is true, and suppresses cues while hidden. Muted or
+non-positive `music_level` keeps `level`/`gain` at 0 while the timer may stay
+active; finite levels clamp to 0–1 with default 0.4. `window.__moCreativeScore`
+keeps its exact `kind`, `started`, `gain`, and `level` fields, while additive
+`window.__moCreativeScoreLifecycle` reports `pageHidden`,
+`pageHideSuspended`, `hidden`, `timerActive`, `contextState`, and `started` as
+an example-level browser diagnostic, not a MoonBit API. They remain examples
+and do not define the kit's public API.
 
 The 《异人棋局·一人之下》 autochess has moved to the separate private repo
 `wzzc-dev/yiren-autochess` and is no longer a public showcase or Toy entry here.
@@ -744,6 +759,22 @@ CI jobs:
   explicit re-enable, intensity/palette controls, and pause state, plus routed
   HTTP 404/invalid WAV fixture failures, error UI, synthetic fallback, and
   recovery;
+  the shared host probes add `results["moon-runner"].sharedScoreLifecycle`
+  (route-intercepted `data-ambient-score`, fake Web Audio/timer globals, and
+  controlled visibility: no context/timer before first input, one context and
+  active interval at level/gain 0.8 after the first pointer, hidden suspend
+  with frozen tones/ticks and hidden cue suppression, visible restore, one
+  graph across persisted `pagehide`/`pageshow`, persisted show while hidden
+  staying suspended, mute keeping the timer active with zero tones, final
+  non-persisted `pagehide` suspension, restored mocks, zero errors),
+  `results["moon-runner"].sharedHostAbi` (kind-2 cue with three tones and
+  suspended visible resume, namespaced storage round-trip and fallbacks under
+  blocked `Storage` methods, restored descriptors, zero errors), and
+  `results["moon-runner"].sharedPageTools` (injected command deck with seeded
+  title → planning publishing through Enter, all nine packaged WebAssembly
+  exports proxied with smoke-only `runtime_command`, suppressed hidden/disabled
+  clicks and accepted commands `[7, 9, 8]`, supported and unsupported Fullscreen
+  toggle behavior, restored descriptors, zero errors);
   then the job runs `npm run perf`, `npm run a11y`, and `npm run links` and
   uploads all four JSON reports as the `browser-quality-evidence` artifact;
 - `platform-matrix`: Ubuntu and macOS check, native tests, and packaging;

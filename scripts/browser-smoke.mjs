@@ -131,6 +131,54 @@ function fail(message) {
   throw new Error(message);
 }
 
+function entryRoutePattern(entry) {
+  const escaped = entry.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`/${escaped}(?:\\?.*)?$`);
+}
+
+function mutateScoreEntryHtml(html) {
+  const scriptPattern = /<script\b[^>]*\btype=["']module["'][^>]*>/i;
+  const mutated = html.replace(scriptPattern, tag => {
+    if (tag.includes("data-ambient-score")) {
+      return tag;
+    }
+    return tag.replace(/>$/, ' data-ambient-score="pentatonic">');
+  });
+  if (mutated === html || !mutated.includes('data-ambient-score="pentatonic"')) {
+    fail("shared score smoke: module script attribute mutation failed");
+  }
+  return mutated;
+}
+
+function mutatePageToolsHtml(html) {
+  const markup = `
+    <div data-command-deck hidden style="display: none" aria-hidden="true">
+      <button type="button" data-command="7" data-screens="title">开始试炼</button>
+      <button type="button" data-command="8" data-screens="planning combat">迎战</button>
+      <button type="button" data-command="9">始终</button>
+      <button type="button" data-command="10" disabled>禁用</button>
+    </div>
+    <button
+      type="button"
+      data-fullscreen-toggle
+      style="position: absolute; left: -10000px; top: 0; width: 1px; height: 1px"
+    >全屏</button>`;
+  if (!html.includes("</body>")) {
+    fail("shared page tools smoke: entry HTML is missing </body>");
+  }
+  const scriptPattern = /<script\b[^>]*\btype=["']module["'][^>]*>/i;
+  const withGameStateKey = html.replace(scriptPattern, tag => {
+    if (tag.includes("data-game-state-key")) {
+      return tag;
+    }
+    return tag.replace(/>$/, ' data-game-state-key="__moCreativeGameState">');
+  });
+  if (withGameStateKey === html) {
+    fail("shared page tools smoke: module script attribute mutation failed");
+  }
+  return withGameStateKey.replace("</body>", `${markup}\n  </body>`);
+}
+
 function bytesEqual(actual, expected) {
   return (
     actual.length === expected.length &&
@@ -1988,6 +2036,11 @@ async function inspectLocalDateKey(context, origin, entry) {
         `${label}: restoring the normal Date failed: ${JSON.stringify(restored)}`,
       );
     }
+    await page.waitForFunction(
+      () => (window.__moCreativeRuntimeTickCount ?? 0) >= 1,
+      null,
+      { timeout: 5_000 },
+    );
     const tickBefore = await page.evaluate(
       () => window.__moCreativeRuntimeTickCount ?? 0,
     );
@@ -2025,6 +2078,2976 @@ async function inspectLocalDateKey(context, origin, entry) {
     };
   } finally {
     await page.close();
+  }
+}
+
+function installFakeSharedAudioContext() {
+  const audioDescriptors = {
+    AudioContext: Object.getOwnPropertyDescriptor(window, "AudioContext"),
+    webkitAudioContext: Object.getOwnPropertyDescriptor(window, "webkitAudioContext"),
+  };
+  const probe = {
+    contextCount: 0,
+    resumeCalls: 0,
+    suspendCalls: 0,
+    closeCalls: 0,
+    oscillatorNodes: 0,
+    oscillatorStarts: 0,
+    droneStarts: 0,
+    toneStarts: 0,
+    lastToneStart: null,
+    gainNodes: 0,
+    filterNodes: 0,
+    bufferNodes: 0,
+    bufferSources: 0,
+    bufferSourceStarts: 0,
+    lastBufferStart: null,
+    audioMasters: 0,
+    targetCalls: 0,
+    lastTargetValue: null,
+    lastTargetTime: null,
+    initialStates: [],
+    contexts: [],
+    restored: false,
+  };
+
+  class FakeAudioParam {
+    constructor(value = 0) {
+      this.value = value;
+      this.events = [];
+    }
+    setValueAtTime(value, time) {
+      this.value = value;
+      this.events.push({ type: "setValueAtTime", value, time });
+      return this;
+    }
+    exponentialRampToValueAtTime(value, time) {
+      this.value = value;
+      this.events.push({ type: "exponentialRampToValueAtTime", value, time });
+      return this;
+    }
+    linearRampToValueAtTime(value, time) {
+      this.value = value;
+      this.events.push({ type: "linearRampToValueAtTime", value, time });
+      return this;
+    }
+    setTargetAtTime(value, time, constant) {
+      this.value = value;
+      this.events.push({ type: "setTargetAtTime", value, time, constant });
+      probe.targetCalls += 1;
+      probe.lastTargetValue = value;
+      probe.lastTargetTime = time;
+      return this;
+    }
+    cancelScheduledValues(time) {
+      this.events.push({ type: "cancelScheduledValues", time });
+      return this;
+    }
+    setValueCurveAtTime(values, time, duration) {
+      this.events.push({ type: "setValueCurveAtTime", time, duration });
+      return this;
+    }
+  }
+
+  class FakeAudioNode {
+    constructor(context, kind) {
+      this.context = context;
+      this.kind = kind;
+      this.connections = [];
+    }
+    connect(destination) {
+      this.connections.push(destination);
+      if (this.kind === "gain" && destination === this.context.destination) {
+        probe.audioMasters += 1;
+      }
+      return destination;
+    }
+    disconnect() {
+      this.connections = [];
+    }
+  }
+
+  class FakeGainNode extends FakeAudioNode {
+    constructor(context) {
+      super(context, "gain");
+      this.gain = new FakeAudioParam(1);
+      probe.gainNodes += 1;
+    }
+  }
+
+  class FakeOscillatorNode extends FakeAudioNode {
+    constructor(context) {
+      super(context, "oscillator");
+      this.type = "sine";
+      this.frequency = new FakeAudioParam(440);
+      this.detune = new FakeAudioParam(0);
+      this.startCalls = [];
+      this.stopCalls = [];
+      probe.oscillatorNodes += 1;
+    }
+    start(...args) {
+      const when = args.length > 0 ? Number(args[0]) : null;
+      this.startCalls.push(when);
+      probe.oscillatorStarts += 1;
+      if (args.length === 0) {
+        probe.droneStarts += 1;
+      } else {
+        probe.toneStarts += 1;
+        if (Number.isFinite(when)) {
+          probe.lastToneStart =
+            probe.lastToneStart === null
+              ? when
+              : Math.max(probe.lastToneStart, when);
+        }
+      }
+    }
+    stop(when) {
+      this.stopCalls.push(Number(when));
+    }
+  }
+
+  class FakeBiquadFilterNode extends FakeAudioNode {
+    constructor(context) {
+      super(context, "biquad-filter");
+      this.type = "lowpass";
+      this.frequency = new FakeAudioParam(350);
+      this.Q = new FakeAudioParam(1);
+      this.gain = new FakeAudioParam(0);
+      probe.filterNodes += 1;
+    }
+  }
+
+  class FakeBufferSourceNode extends FakeAudioNode {
+    constructor(context) {
+      super(context, "buffer-source");
+      this.buffer = null;
+      this.loop = false;
+      probe.bufferSources += 1;
+    }
+    start(...args) {
+      probe.bufferSourceStarts += 1;
+      if (args.length > 0 && Number.isFinite(Number(args[0]))) {
+        probe.lastBufferStart = Number(args[0]);
+      }
+    }
+    stop() {}
+  }
+
+  class FakeAudioContext {
+    constructor() {
+      probe.contextCount += 1;
+      probe.contexts.push(this);
+      probe.initialStates.push("suspended");
+      this.id = probe.contextCount;
+      this.state = "suspended";
+      this.sampleRate = 44100;
+      this.destination = { kind: "destination", contextId: this.id };
+      this._baseTime = 0;
+      this._runningStart = null;
+    }
+    get currentTime() {
+      if (this._runningStart === null) {
+        return this._baseTime;
+      }
+      return this._baseTime + (performance.now() - this._runningStart) / 1000;
+    }
+    resume() {
+      probe.resumeCalls += 1;
+      if (this.state === "closed") {
+        return Promise.reject(new Error("AudioContext is closed"));
+      }
+      if (this.state === "suspended") {
+        this._runningStart = performance.now();
+        this.state = "running";
+      }
+      return Promise.resolve();
+    }
+    suspend() {
+      probe.suspendCalls += 1;
+      if (this.state === "closed") {
+        return Promise.reject(new Error("AudioContext is closed"));
+      }
+      if (this.state === "running") {
+        this._baseTime = this.currentTime;
+        this._runningStart = null;
+        this.state = "suspended";
+      }
+      return Promise.resolve();
+    }
+    close() {
+      probe.closeCalls += 1;
+      if (this.state === "closed") {
+        return Promise.resolve();
+      }
+      this._baseTime = this.currentTime;
+      this._runningStart = null;
+      this.state = "closed";
+      return Promise.resolve();
+    }
+    createGain() {
+      return new FakeGainNode(this);
+    }
+    createOscillator() {
+      return new FakeOscillatorNode(this);
+    }
+    createBiquadFilter() {
+      return new FakeBiquadFilterNode(this);
+    }
+    createBuffer(numberOfChannels, length, sampleRate) {
+      probe.bufferNodes += 1;
+      return {
+        numberOfChannels,
+        length,
+        sampleRate,
+        duration: length / sampleRate,
+        getChannelData() {
+          return new Float32Array(length);
+        },
+      };
+    }
+    createBufferSource() {
+      return new FakeBufferSourceNode(this);
+    }
+  }
+
+  probe.snapshot = () => {
+    const context = probe.contexts.at(-1) ?? null;
+    return {
+      contexts: probe.contextCount,
+      initialStates: [...probe.initialStates],
+      state: context?.state ?? "none",
+      contextStates: probe.contexts.map(item => item.state),
+      currentTime: context?.currentTime ?? 0,
+      resumeCalls: probe.resumeCalls,
+      suspendCalls: probe.suspendCalls,
+      closeCalls: probe.closeCalls,
+      oscillatorNodes: probe.oscillatorNodes,
+      oscillatorStarts: probe.oscillatorStarts,
+      droneStarts: probe.droneStarts,
+      toneStarts: probe.toneStarts,
+      lastToneStart: probe.lastToneStart,
+      gainNodes: probe.gainNodes,
+      filterNodes: probe.filterNodes,
+      bufferNodes: probe.bufferNodes,
+      bufferSources: probe.bufferSources,
+      bufferSourceStarts: probe.bufferSourceStarts,
+      lastBufferStart: probe.lastBufferStart,
+      audioMasters: probe.audioMasters,
+      targetCalls: probe.targetCalls,
+      lastTargetValue: probe.lastTargetValue,
+      lastTargetTime: probe.lastTargetTime,
+      restored: probe.restored,
+    };
+  };
+  probe.suspendActiveContext = () => {
+    const context = probe.contexts.at(-1);
+    if (!context) {
+      return "none";
+    }
+    context.suspend();
+    return context.state;
+  };
+  probe.closeContexts = () => {
+    for (const context of probe.contexts) {
+      if (context.state !== "closed") {
+        context.close();
+      }
+    }
+    return probe.contexts.map(context => context.state);
+  };
+  probe.restore = () => {
+    probe.closeContexts();
+    for (const name of ["AudioContext", "webkitAudioContext"]) {
+      const descriptor = audioDescriptors[name];
+      if (descriptor) {
+        Object.defineProperty(window, name, descriptor);
+      } else {
+        delete window[name];
+      }
+    }
+    probe.restored = true;
+    return probe.snapshot();
+  };
+
+  for (const name of ["AudioContext", "webkitAudioContext"]) {
+    const descriptor = audioDescriptors[name];
+    if (descriptor && "value" in descriptor) {
+      Object.defineProperty(window, name, { ...descriptor, value: FakeAudioContext });
+    } else {
+      Object.defineProperty(window, name, {
+        configurable: true,
+        enumerable: false,
+        writable: true,
+        value: FakeAudioContext,
+      });
+    }
+  }
+  window.__sharedAudioProbe = probe;
+}
+
+function installSharedScoreLifecycleProbe() {
+  const timerDescriptors = {
+    setInterval: Object.getOwnPropertyDescriptor(window, "setInterval"),
+    clearInterval: Object.getOwnPropertyDescriptor(window, "clearInterval"),
+  };
+  const nativeSetInterval = window.setInterval;
+  const nativeClearInterval = window.clearInterval;
+  let timerCreateCalls = 0;
+  let timerClearCalls = 0;
+  let timersRestored = false;
+  const activeIntervals = new Map();
+  const patchWindowProperty = (name, descriptor, value) => {
+    if (descriptor && "value" in descriptor) {
+      Object.defineProperty(window, name, { ...descriptor, value });
+    } else {
+      Object.defineProperty(window, name, {
+        configurable: true,
+        enumerable: false,
+        writable: true,
+        value,
+      });
+    }
+  };
+  patchWindowProperty(
+    "setInterval",
+    timerDescriptors.setInterval,
+    function(callback, delay, ...args) {
+      const id = nativeSetInterval.call(window, callback, delay, ...args);
+      timerCreateCalls += 1;
+      activeIntervals.set(id, {
+        delay: Number(delay),
+        callbackName: typeof callback === "function" ? callback.name : "",
+      });
+      return id;
+    },
+  );
+  patchWindowProperty(
+    "clearInterval",
+    timerDescriptors.clearInterval,
+    function(id) {
+      timerClearCalls += 1;
+      activeIntervals.delete(id);
+      return nativeClearInterval.call(window, id);
+    },
+  );
+  const timerSnapshot = () => ({
+    createCalls: timerCreateCalls,
+    clearCalls: timerClearCalls,
+    activeCount: activeIntervals.size,
+    activeDelays: [...activeIntervals.values()].map(item => item.delay),
+    activeCallbackNames: [...activeIntervals.values()].map(
+      item => item.callbackName,
+    ),
+    restored: timersRestored,
+  });
+  window.__sharedTimerProbe = {
+    snapshot: timerSnapshot,
+    restore() {
+      for (const id of [...activeIntervals.keys()]) {
+        nativeClearInterval.call(window, id);
+      }
+      activeIntervals.clear();
+      if (timerDescriptors.setInterval) {
+        Object.defineProperty(window, "setInterval", timerDescriptors.setInterval);
+      } else {
+        delete window.setInterval;
+      }
+      if (timerDescriptors.clearInterval) {
+        Object.defineProperty(window, "clearInterval", timerDescriptors.clearInterval);
+      } else {
+        delete window.clearInterval;
+      }
+      timersRestored = true;
+      return timerSnapshot();
+    },
+  };
+
+  const visibilityDescriptors = {
+    hidden: Object.getOwnPropertyDescriptor(document, "hidden"),
+    visibilityState: Object.getOwnPropertyDescriptor(
+      document,
+      "visibilityState",
+    ),
+  };
+  const visibilityState = { hidden: false, visibilityState: "visible" };
+  let visibilityRestored = false;
+  const applyVisibility = () => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      enumerable: true,
+      get: () => visibilityState.hidden,
+    });
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      enumerable: true,
+      get: () => visibilityState.visibilityState,
+    });
+  };
+  applyVisibility();
+  window.__sharedVisibilityProbe = {
+    setVisibility(hidden, dispatch = true) {
+      visibilityState.hidden = Boolean(hidden);
+      visibilityState.visibilityState = visibilityState.hidden
+        ? "hidden"
+        : "visible";
+      applyVisibility();
+      if (dispatch) {
+        document.dispatchEvent(new Event("visibilitychange"));
+      }
+      return {
+        hidden: document.hidden,
+        visibilityState: document.visibilityState,
+        restored: visibilityRestored,
+      };
+    },
+    snapshot() {
+      return {
+        hidden: document.hidden,
+        visibilityState: document.visibilityState,
+        restored: visibilityRestored,
+      };
+    },
+    restore() {
+      for (const key of ["hidden", "visibilityState"]) {
+        const descriptor = visibilityDescriptors[key];
+        if (descriptor) {
+          Object.defineProperty(document, key, descriptor);
+        } else {
+          delete document[key];
+        }
+      }
+      visibilityRestored = true;
+      return {
+        hidden: document.hidden,
+        visibilityState: document.visibilityState,
+        restored: visibilityRestored,
+      };
+    },
+  };
+}
+
+function installPageToolsProbe(options = {}) {
+  const fullscreenSupported = Boolean(options.fullscreenSupported);
+  const gameStateKey = options.gameStateKey || "__moCreativeGameState";
+  const gameStateDescriptor = Object.getOwnPropertyDescriptor(
+    window,
+    gameStateKey,
+  );
+  window[gameStateKey] = { screen: options.initialScreen || "title" };
+  const nativeInstantiate = WebAssembly.instantiate;
+  const instantiateDescriptor = Object.getOwnPropertyDescriptor(
+    WebAssembly,
+    "instantiate",
+  );
+  const nativeExports = [];
+  const nativeExportCalls = [];
+  const acceptedCommands = [];
+  let enterScreenTransitions = 0;
+  let proxiedExports = false;
+  let webAssemblyRestored = false;
+  let fullscreenRestored = false;
+  let gameStateRestored = false;
+
+  const fullscreenState = {
+    active: false,
+    requestCalls: 0,
+    exitCalls: 0,
+    fullscreenChanges: 0,
+  };
+  const fullscreenDescriptors = {
+    fullscreenEnabled: Object.getOwnPropertyDescriptor(
+      Document.prototype,
+      "fullscreenEnabled",
+    ),
+    fullscreenElement: Object.getOwnPropertyDescriptor(
+      Document.prototype,
+      "fullscreenElement",
+    ),
+    documentExitFullscreen: Object.getOwnPropertyDescriptor(
+      Document.prototype,
+      "exitFullscreen",
+    ),
+    elementRequestFullscreen: Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "requestFullscreen",
+    ),
+  };
+
+  const publishGameState = state => {
+    const imports = window.__moCreativeRuntime?.imports;
+    if (!imports) {
+      return false;
+    }
+    const json = JSON.stringify(state);
+    const handle = imports.begin_text();
+    for (const character of json) {
+      imports.text_append(handle, character.codePointAt(0));
+    }
+    imports.publish_text(handle);
+    return true;
+  };
+
+  const wrapInstance = realInstance => {
+    const exports = {};
+    const nativeExportFunctions = new Map();
+    for (const name of Object.keys(realInstance.exports)) {
+      const value = realInstance.exports[name];
+      nativeExports.push(name);
+      if (typeof value === "function") {
+        nativeExportFunctions.set(name, value);
+        if (name !== "runtime_key") {
+          exports[name] = (...args) => {
+            nativeExportCalls.push(name);
+            return value.apply(realInstance, args);
+          };
+        }
+      } else {
+        exports[name] = value;
+      }
+    }
+    const nativeRuntimeKey = nativeExportFunctions.get("runtime_key");
+    if (nativeRuntimeKey) {
+      exports.runtime_key = (code, modifiers, down) => {
+        nativeExportCalls.push("runtime_key");
+        const result = nativeRuntimeKey.apply(realInstance, [
+          code,
+          modifiers,
+          down,
+        ]);
+        if (Number(code) === 13 && Number(down) !== 0) {
+          publishGameState({ screen: options.enterScreen || "planning" });
+          enterScreenTransitions += 1;
+        }
+        return result;
+      };
+    }
+    exports.runtime_command = command => {
+      acceptedCommands.push(Number(command));
+      return 1;
+    };
+    proxiedExports = true;
+    return new Proxy(realInstance, {
+      get(target, property) {
+        if (property === "exports") {
+          return exports;
+        }
+        return Reflect.get(target, property);
+      },
+    });
+  };
+
+  const wrappedInstantiate = async function (...args) {
+    const result = await nativeInstantiate.apply(WebAssembly, args);
+    if (args.length >= 2) {
+      return {
+        instance: wrapInstance(result.instance),
+        module: result.module,
+      };
+    }
+    return wrapInstance(result);
+  };
+  if (instantiateDescriptor && "value" in instantiateDescriptor) {
+    Object.defineProperty(WebAssembly, "instantiate", {
+      ...instantiateDescriptor,
+      value: wrappedInstantiate,
+    });
+  } else {
+    Object.defineProperty(WebAssembly, "instantiate", {
+      configurable: true,
+      enumerable: false,
+      writable: true,
+      value: wrappedInstantiate,
+    });
+  }
+
+  const defineFromOriginal = (target, name, original, patch) => {
+    const descriptor = original
+      ? { ...original, ...patch }
+      : { configurable: true, enumerable: true, ...patch };
+    Object.defineProperty(target, name, {
+      ...descriptor,
+    });
+  };
+  defineFromOriginal(Document.prototype, "fullscreenEnabled", fullscreenDescriptors.fullscreenEnabled, {
+    enumerable: true,
+    get: () => fullscreenSupported,
+  });
+  defineFromOriginal(Document.prototype, "fullscreenElement", fullscreenDescriptors.fullscreenElement, {
+    enumerable: true,
+    get: () => (fullscreenState.active ? document.documentElement : null),
+  });
+  const requestFullscreen = fullscreenSupported
+    ? () => {
+        fullscreenState.requestCalls += 1;
+        fullscreenState.active = true;
+        fullscreenState.fullscreenChanges += 1;
+        document.dispatchEvent(new Event("fullscreenchange"));
+        return Promise.resolve();
+      }
+    : undefined;
+  const exitFullscreen = fullscreenSupported
+    ? () => {
+        fullscreenState.exitCalls += 1;
+        fullscreenState.active = false;
+        fullscreenState.fullscreenChanges += 1;
+        document.dispatchEvent(new Event("fullscreenchange"));
+        return Promise.resolve();
+      }
+    : undefined;
+  defineFromOriginal(Element.prototype, "requestFullscreen", fullscreenDescriptors.elementRequestFullscreen, {
+    enumerable: false,
+    writable: true,
+    value: requestFullscreen,
+  });
+  defineFromOriginal(Document.prototype, "exitFullscreen", fullscreenDescriptors.documentExitFullscreen, {
+    enumerable: false,
+    writable: true,
+    value: exitFullscreen,
+  });
+
+  const descriptorsMatch = (target, name, original) => {
+    const restored = Object.getOwnPropertyDescriptor(target, name);
+    if (!original) {
+      return restored === undefined;
+    }
+    if (!restored) {
+      return false;
+    }
+    return (
+      restored.configurable === original.configurable &&
+      restored.enumerable === original.enumerable &&
+      restored.writable === original.writable &&
+      restored.get === original.get &&
+      restored.set === original.set &&
+      restored.value === original.value
+    );
+  };
+
+  window.__sharedPageToolsProbe = {
+    snapshot() {
+      return {
+        fullscreenSupported,
+        fullscreen: { ...fullscreenState },
+        acceptedCommands: [...acceptedCommands],
+        enterScreenTransitions,
+        gameState: window[gameStateKey] ?? null,
+        nativeExportCalls: [...nativeExportCalls],
+        proxiedExports,
+        nativeExports: [...nativeExports],
+        nativeExportCount: nativeExports.length,
+        webAssemblyRestored,
+        fullscreenRestored,
+        gameStateRestored,
+      };
+    },
+    restore() {
+      if (instantiateDescriptor) {
+        Object.defineProperty(WebAssembly, "instantiate", instantiateDescriptor);
+      } else {
+        delete WebAssembly.instantiate;
+      }
+      webAssemblyRestored =
+        descriptorsMatch(WebAssembly, "instantiate", instantiateDescriptor) &&
+        WebAssembly.instantiate === nativeInstantiate;
+      for (const [target, name, original] of [
+        [
+          Document.prototype,
+          "fullscreenEnabled",
+          fullscreenDescriptors.fullscreenEnabled,
+        ],
+        [
+          Document.prototype,
+          "fullscreenElement",
+          fullscreenDescriptors.fullscreenElement,
+        ],
+        [
+          Document.prototype,
+          "exitFullscreen",
+          fullscreenDescriptors.documentExitFullscreen,
+        ],
+        [
+          Element.prototype,
+          "requestFullscreen",
+          fullscreenDescriptors.elementRequestFullscreen,
+        ],
+      ]) {
+        if (original) {
+          Object.defineProperty(target, name, original);
+        } else {
+          delete target[name];
+        }
+      }
+      if (gameStateDescriptor) {
+        Object.defineProperty(window, gameStateKey, gameStateDescriptor);
+        gameStateRestored = descriptorsMatch(
+          window,
+          gameStateKey,
+          gameStateDescriptor,
+        );
+      } else {
+        delete window[gameStateKey];
+        gameStateRestored =
+          Object.getOwnPropertyDescriptor(window, gameStateKey) === undefined;
+      }
+      const inheritedRequestFullscreenRestored =
+        typeof document.documentElement?.requestFullscreen === "function";
+      fullscreenRestored =
+        inheritedRequestFullscreenRestored &&
+        descriptorsMatch(
+          Document.prototype,
+          "fullscreenEnabled",
+          fullscreenDescriptors.fullscreenEnabled,
+        ) &&
+        descriptorsMatch(
+          Document.prototype,
+          "fullscreenElement",
+          fullscreenDescriptors.fullscreenElement,
+        ) &&
+        descriptorsMatch(
+          Document.prototype,
+          "exitFullscreen",
+          fullscreenDescriptors.documentExitFullscreen,
+        ) &&
+        descriptorsMatch(
+          Element.prototype,
+          "requestFullscreen",
+          fullscreenDescriptors.elementRequestFullscreen,
+        );
+      return {
+        webAssemblyRestored,
+        fullscreenRestored,
+        inheritedRequestFullscreenRestored,
+        gameStateRestored,
+        webAssemblyNativeRestored: WebAssembly.instantiate === nativeInstantiate,
+      };
+    },
+  };
+}
+
+async function inspectSharedScoreLifecycle(context, origin, entry) {
+  const label = `${entry.title} shared ambient score lifecycle`;
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
+  });
+  const urlPattern = entryRoutePattern(entry);
+  const originalHtml = readFileSync(join(siteDir, entry.path), "utf8");
+  const mutatedHtml = mutateScoreEntryHtml(originalHtml);
+  let routeRequests = 0;
+
+  const read = () =>
+    page.evaluate(stateKey => {
+      const score = window.__moCreativeScore;
+      const lifecycle = window.__moCreativeScoreLifecycle;
+      const audio = window.__sharedAudioProbe?.snapshot?.() ?? null;
+      const timers = window.__sharedTimerProbe?.snapshot?.() ?? null;
+      const visibility = window.__sharedVisibilityProbe?.snapshot?.() ?? null;
+      return {
+        state: window[stateKey],
+        ticks: window.__moCreativeRuntimeTickCount ?? 0,
+        motion: window.__moCreativeMotion ?? null,
+        score: score
+          ? {
+              keys: Object.keys(score).sort(),
+              kind: score.kind,
+              started: score.started,
+              gain: score.gain,
+              level: score.level,
+            }
+          : null,
+        lifecycle: lifecycle
+          ? {
+              keys: Object.keys(lifecycle).sort(),
+              pageHidden: lifecycle.pageHidden,
+              pageHideSuspended: lifecycle.pageHideSuspended,
+              hidden: lifecycle.hidden,
+              timerActive: lifecycle.timerActive,
+              contextState: lifecycle.contextState,
+              started: lifecycle.started,
+            }
+          : null,
+        visibility,
+        audio,
+        timers,
+        gameState: window.__moCreativeGameState ?? null,
+      };
+    }, entry.stateKey);
+
+  const waitFor = async (predicate, argument, message, timeout = 8_000) => {
+    try {
+      await page.waitForFunction(predicate, argument, { timeout });
+    } catch (error) {
+      const snapshot = await read().catch(() => null);
+      fail(
+        `${label}: ${message}: snapshot=${JSON.stringify(snapshot)}; ` +
+          `baseline=${JSON.stringify(argument)}; ` +
+          `waitError=${error.message}; ` +
+          `pageErrors=${pageErrors.join("; ") || "none"}; ` +
+          `consoleErrors=${consoleErrors.join("; ") || "none"}`,
+      );
+    }
+  };
+  const summarize = snapshot => ({
+    ticks: snapshot.ticks,
+    score: snapshot.score
+      ? {
+          started: snapshot.score.started,
+          level: snapshot.score.level,
+          gain: snapshot.score.gain,
+        }
+      : null,
+    lifecycle: snapshot.lifecycle,
+    audio: snapshot.audio
+      ? {
+          contexts: snapshot.audio.contexts,
+          state: snapshot.audio.state,
+          contextStates: snapshot.audio.contextStates,
+          currentTime: snapshot.audio.currentTime,
+          resumeCalls: snapshot.audio.resumeCalls,
+          suspendCalls: snapshot.audio.suspendCalls,
+          oscillatorNodes: snapshot.audio.oscillatorNodes,
+          oscillatorStarts: snapshot.audio.oscillatorStarts,
+          droneStarts: snapshot.audio.droneStarts,
+          toneStarts: snapshot.audio.toneStarts,
+          lastToneStart: snapshot.audio.lastToneStart,
+          gainNodes: snapshot.audio.gainNodes,
+          filterNodes: snapshot.audio.filterNodes,
+          bufferNodes: snapshot.audio.bufferNodes,
+          bufferSources: snapshot.audio.bufferSources,
+          bufferSourceStarts: snapshot.audio.bufferSourceStarts,
+          audioMasters: snapshot.audio.audioMasters,
+          targetCalls: snapshot.audio.targetCalls,
+          lastTargetValue: snapshot.audio.lastTargetValue,
+        }
+      : null,
+    timers: snapshot.timers
+      ? {
+          createCalls: snapshot.timers.createCalls,
+          clearCalls: snapshot.timers.clearCalls,
+          activeCount: snapshot.timers.activeCount,
+          activeDelays: snapshot.timers.activeDelays,
+          activeCallbackNames: snapshot.timers.activeCallbackNames,
+        }
+      : null,
+  });
+  const assertLifecycle = (snapshot, expected, phase) => {
+    const actual = snapshot.lifecycle ?? {};
+    for (const key of [
+      "pageHidden",
+      "pageHideSuspended",
+      "hidden",
+      "timerActive",
+      "contextState",
+      "started",
+    ]) {
+      if (actual[key] !== expected[key]) {
+        fail(
+          `${label}: ${phase} lifecycle.${key} mismatch: expected ` +
+            `${JSON.stringify(expected[key])}, got ${JSON.stringify(actual[key])}; ` +
+            `snapshot=${JSON.stringify(summarize(snapshot))}`,
+        );
+      }
+    }
+    if (snapshot.score?.started !== expected.started) {
+      fail(
+        `${label}: ${phase} score.started mismatch: expected ` +
+            `${JSON.stringify(expected.started)}, got ${JSON.stringify(snapshot.score?.started)}`,
+      );
+    }
+  };
+  const assertLevel = (snapshot, expectedLevel, phase) => {
+    if (
+      snapshot.score?.level !== expectedLevel ||
+      snapshot.score?.gain !== expectedLevel
+    ) {
+      fail(
+        `${label}: ${phase} score level/gain mismatch: expected ` +
+          `${expectedLevel}, got level=${snapshot.score?.level}, gain=${snapshot.score?.gain}`,
+      );
+    }
+  };
+  const assertActiveInterval = (snapshot, expectedCount, phase) => {
+    if (snapshot.timers?.activeCount !== expectedCount) {
+      fail(
+        `${label}: ${phase} active score intervals mismatch: expected ` +
+          `${expectedCount}, got ${snapshot.timers?.activeCount}; timers=${JSON.stringify(snapshot.timers)}`,
+      );
+    }
+    if (
+      expectedCount > 0 &&
+      (snapshot.timers.activeDelays.length !== expectedCount ||
+        snapshot.timers.activeDelays.some(delay => delay !== 250))
+    ) {
+      fail(
+        `${label}: ${phase} unexpected active score interval delays: ` +
+          JSON.stringify(snapshot.timers.activeDelays),
+      );
+    }
+  };
+  const assertAudioGraph = (snapshot, phase) => {
+    const audio = snapshot.audio;
+    if (
+      audio.contexts !== 1 ||
+      audio.audioMasters !== 1 ||
+      audio.droneStarts !== 3 ||
+      audio.oscillatorNodes !== audio.droneStarts + audio.toneStarts
+    ) {
+      fail(
+        `${label}: ${phase} duplicated audio graph detected: ` +
+          JSON.stringify({
+            contexts: audio.contexts,
+            audioMasters: audio.audioMasters,
+            droneStarts: audio.droneStarts,
+            oscillatorNodes: audio.oscillatorNodes,
+            toneStarts: audio.toneStarts,
+          }),
+      );
+    }
+  };
+  const assertNoErrors = where => {
+    if (pageErrors.length > 0) {
+      fail(`${label}: ${where} uncaught page error: ${pageErrors.join("; ")}`);
+    }
+    if (consoleErrors.length > 0) {
+      fail(`${label}: ${where} console error: ${consoleErrors.join("; ")}`);
+    }
+  };
+
+  let restoration = null;
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(installFakeSharedAudioContext);
+    await page.addInitScript(installSharedScoreLifecycleProbe);
+    await page.route(urlPattern, route => {
+      routeRequests += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: mutatedHtml,
+      });
+    });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${label}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await waitFor(
+      stateKey => {
+        return (
+          window[stateKey] === "running" &&
+          Boolean(window.__moCreativeRuntime) &&
+          Boolean(window.__moCreativeScore) &&
+          Boolean(window.__moCreativeScoreLifecycle) &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > 0
+        );
+      },
+      entry.stateKey,
+      "runtime did not reach running state with score diagnostics",
+      30_000,
+    );
+
+    const initial = await read();
+    if (
+      JSON.stringify(initial.score?.keys) !==
+      JSON.stringify(["gain", "kind", "level", "started"])
+    ) {
+      fail(
+        `${label}: __moCreativeScore fields changed: ${JSON.stringify(initial.score)}`,
+      );
+    }
+    if (initial.score?.kind !== "pentatonic") {
+      fail(
+        `${label}: ambient score kind mismatch: ${JSON.stringify(initial.score)}`,
+      );
+    }
+    if (initial.score?.started !== false || initial.score?.gain !== 0 || initial.score?.level !== 0) {
+      fail(
+        `${label}: initial score was not silent/unstarted: ${JSON.stringify(initial.score)}`,
+      );
+    }
+    if (
+      JSON.stringify(initial.lifecycle?.keys) !==
+      JSON.stringify([
+        "contextState",
+        "hidden",
+        "pageHidden",
+        "pageHideSuspended",
+        "started",
+        "timerActive",
+      ])
+    ) {
+      fail(
+        `${label}: lifecycle diagnostic fields mismatch: ${JSON.stringify(initial.lifecycle)}`,
+      );
+    }
+    assertLifecycle(
+      initial,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: false,
+        contextState: "none",
+        started: false,
+      },
+      "initial",
+    );
+    if (
+      initial.audio.contexts !== 0 ||
+      initial.audio.oscillatorStarts !== 0 ||
+      initial.audio.resumeCalls !== 0 ||
+      initial.audio.suspendCalls !== 0 ||
+      initial.timers.createCalls !== 0 ||
+      initial.timers.clearCalls !== 0 ||
+      initial.timers.activeCount !== 0
+    ) {
+      fail(
+        `${label}: initial audio/timer resources were created: ` +
+          JSON.stringify({ audio: initial.audio, timers: initial.timers }),
+      );
+    }
+
+    await page.evaluate(() => window.__sharedVisibilityProbe.setVisibility(true));
+    await waitFor(
+      () => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        return (
+          lifecycle?.pageHidden === true &&
+          lifecycle?.hidden === true &&
+          lifecycle?.timerActive === false &&
+          lifecycle?.contextState === "none"
+        );
+      },
+      null,
+      "hidden transition before first input did not update lifecycle",
+    );
+    const hiddenBeforeInput = await read();
+    assertLifecycle(
+      hiddenBeforeInput,
+      {
+        pageHidden: true,
+        pageHideSuspended: false,
+        hidden: true,
+        timerActive: false,
+        contextState: "none",
+        started: false,
+      },
+      "hidden-before-input",
+    );
+    if (
+      hiddenBeforeInput.audio.contexts !== 0 ||
+      hiddenBeforeInput.timers.createCalls !== 0 ||
+      hiddenBeforeInput.audio.oscillatorStarts !== 0
+    ) {
+      fail(
+        `${label}: hidden-before-input created audio/timer resources: ` +
+          JSON.stringify({ audio: hiddenBeforeInput.audio, timers: hiddenBeforeInput.timers }),
+      );
+    }
+
+    await page.evaluate(() => window.__sharedVisibilityProbe.setVisibility(false));
+    await waitFor(
+      baseline => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        return (
+          lifecycle?.pageHidden === false &&
+          lifecycle?.hidden === false &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline
+        );
+      },
+      hiddenBeforeInput.ticks,
+      "visible-before-input transition did not restore runtime ticks",
+    );
+    await page.waitForTimeout(200);
+    const visibleBeforeInput = await read();
+    assertLifecycle(
+      visibleBeforeInput,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: false,
+        contextState: "none",
+        started: false,
+      },
+      "visible-before-input",
+    );
+    if (
+      visibleBeforeInput.audio.contexts !== 0 ||
+      visibleBeforeInput.timers.createCalls !== 0 ||
+      visibleBeforeInput.timers.activeCount !== 0 ||
+      visibleBeforeInput.audio.oscillatorStarts !== 0 ||
+      visibleBeforeInput.lifecycle.started !== false
+    ) {
+      fail(
+        `${label}: hidden/visible transitions before input created a score: ` +
+          JSON.stringify({
+            audio: visibleBeforeInput.audio,
+            timers: visibleBeforeInput.timers,
+            lifecycle: visibleBeforeInput.lifecycle,
+          }),
+      );
+    }
+
+    await page.evaluate(() => {
+      window.__moCreativeGameState = { muted: false, music_level: 0.8 };
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 7001,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          clientX: 12,
+          clientY: 12,
+        }),
+      );
+    });
+    await waitFor(
+      baseline => {
+        const score = window.__moCreativeScore;
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const audio = window.__sharedAudioProbe;
+        const timers = window.__sharedTimerProbe.snapshot();
+        return (
+          score?.started === true &&
+          score?.level === 0.8 &&
+          score?.gain === 0.8 &&
+          lifecycle?.started === true &&
+          lifecycle?.timerActive === true &&
+          lifecycle?.contextState === "running" &&
+          audio?.contextCount === 1 &&
+          audio?.audioMasters === 1 &&
+          audio?.droneStarts === 3 &&
+          audio?.toneStarts >= 1 &&
+          timers.activeCount === 1 &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline
+        );
+      },
+      visibleBeforeInput.ticks,
+      "first pointerdown did not start a single ambient score graph",
+    );
+    const started = await read();
+    assertLifecycle(
+      started,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "score-started",
+    );
+    assertLevel(started, 0.8, "score-started");
+    assertActiveInterval(started, 1, "score-started");
+    assertAudioGraph(started, "score-started");
+    if (
+      started.audio.contexts !== 1 ||
+      started.audio.state !== "running" ||
+      started.audio.resumeCalls !== 1 ||
+      started.audio.suspendCalls !== 0 ||
+      started.timers.createCalls !== 1 ||
+      started.timers.clearCalls !== 0 ||
+      started.audio.toneStarts < 1 ||
+      started.audio.lastToneStart === null ||
+      started.ticks <= visibleBeforeInput.ticks
+    ) {
+      fail(
+        `${label}: score start evidence mismatch: ${JSON.stringify(summarize(started))}`,
+      );
+    }
+    if (
+      !Number.isFinite(started.audio.currentTime) ||
+      started.audio.currentTime <= 0
+    ) {
+      fail(
+        `${label}: fake AudioContext currentTime did not advance after start: ` +
+          JSON.stringify(started.audio.currentTime),
+      );
+    }
+
+    await waitFor(
+      baseline => {
+        const audio = window.__sharedAudioProbe;
+        return (
+          audio?.contextCount === 1 &&
+          audio?.droneStarts === 3 &&
+          audio?.toneStarts > baseline.toneStarts &&
+          audio?.lastToneStart > baseline.lastToneStart &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        toneStarts: started.audio.toneStarts,
+        lastToneStart: started.audio.lastToneStart,
+        ticks: started.ticks,
+      },
+      "score scheduling and runtime ticks did not advance",
+      6_000,
+    );
+    const schedulingAdvanced = await read();
+    assertLifecycle(
+      schedulingAdvanced,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "scheduling-advanced",
+    );
+    assertLevel(schedulingAdvanced, 0.8, "scheduling-advanced");
+    assertActiveInterval(schedulingAdvanced, 1, "scheduling-advanced");
+    assertAudioGraph(schedulingAdvanced, "scheduling-advanced");
+    if (
+      schedulingAdvanced.audio.toneStarts <= started.audio.toneStarts ||
+      schedulingAdvanced.audio.lastToneStart <= started.audio.lastToneStart ||
+      schedulingAdvanced.audio.oscillatorStarts <= started.audio.oscillatorStarts ||
+      schedulingAdvanced.ticks <= started.ticks ||
+      schedulingAdvanced.audio.currentTime <= started.audio.currentTime ||
+      schedulingAdvanced.timers.createCalls !== 1 ||
+      schedulingAdvanced.timers.clearCalls !== 0
+    ) {
+      fail(
+        `${label}: oscillator scheduling did not advance deterministically: ` +
+          JSON.stringify(summarize(schedulingAdvanced)),
+      );
+    }
+
+    await page.evaluate(() => window.__sharedVisibilityProbe.setVisibility(true));
+    await waitFor(
+      () => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const timers = window.__sharedTimerProbe.snapshot();
+        return (
+          lifecycle?.pageHidden === true &&
+          lifecycle?.pageHideSuspended === false &&
+          lifecycle?.hidden === true &&
+          lifecycle?.timerActive === false &&
+          lifecycle?.contextState === "suspended" &&
+          timers.activeCount === 0
+        );
+      },
+      null,
+      "hidden visibilitychange did not suspend ambient score",
+    );
+    const hiddenImmediate = await read();
+    assertLifecycle(
+      hiddenImmediate,
+      {
+        pageHidden: true,
+        pageHideSuspended: false,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "hidden-visibility",
+    );
+    assertLevel(hiddenImmediate, 0.8, "hidden-visibility");
+    assertActiveInterval(hiddenImmediate, 0, "hidden-visibility");
+    assertAudioGraph(hiddenImmediate, "hidden-visibility");
+    if (
+      hiddenImmediate.audio.state !== "suspended" ||
+      hiddenImmediate.audio.suspendCalls !== 1 ||
+      hiddenImmediate.audio.resumeCalls !== started.audio.resumeCalls ||
+      hiddenImmediate.timers.createCalls !== 1 ||
+      hiddenImmediate.timers.clearCalls !== 1
+    ) {
+      fail(
+        `${label}: hidden suspend counts mismatch: ${JSON.stringify(summarize(hiddenImmediate))}`,
+      );
+    }
+    const hiddenOscillatorBaseline = {
+      toneStarts: hiddenImmediate.audio.toneStarts,
+      oscillatorStarts: hiddenImmediate.audio.oscillatorStarts,
+      oscillatorNodes: hiddenImmediate.audio.oscillatorNodes,
+      bufferSourceStarts: hiddenImmediate.audio.bufferSourceStarts,
+      ticks: hiddenImmediate.ticks,
+      currentTime: hiddenImmediate.audio.currentTime,
+      lastToneStart: hiddenImmediate.audio.lastToneStart,
+    };
+    await page.waitForTimeout(260);
+    const hiddenAfterWait = await read();
+    assertLifecycle(
+      hiddenAfterWait,
+      {
+        pageHidden: true,
+        pageHideSuspended: false,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "hidden-after-wait",
+    );
+    assertLevel(hiddenAfterWait, 0.8, "hidden-after-wait");
+    if (
+      hiddenAfterWait.timers.activeCount !== 0 ||
+      hiddenAfterWait.audio.toneStarts !== hiddenOscillatorBaseline.toneStarts ||
+      hiddenAfterWait.audio.oscillatorStarts !== hiddenOscillatorBaseline.oscillatorStarts ||
+      hiddenAfterWait.audio.oscillatorNodes !== hiddenOscillatorBaseline.oscillatorNodes ||
+      hiddenAfterWait.audio.bufferSourceStarts !== hiddenOscillatorBaseline.bufferSourceStarts ||
+      hiddenAfterWait.audio.lastToneStart !== hiddenOscillatorBaseline.lastToneStart ||
+      hiddenAfterWait.audio.currentTime !== hiddenOscillatorBaseline.currentTime ||
+      hiddenAfterWait.ticks !== hiddenOscillatorBaseline.ticks
+    ) {
+      fail(
+        `${label}: hidden lifecycle kept scheduling tones or runtime ticks: ` +
+          JSON.stringify({
+            before: hiddenOscillatorBaseline,
+            after: summarize(hiddenAfterWait),
+          }),
+      );
+    }
+
+    const beforeHiddenCue = await read();
+    await page.evaluate(() => window.__moCreativeRuntime.imports.play_sound(2));
+    await page.waitForTimeout(80);
+    const hiddenCue = await read();
+    assertLifecycle(
+      hiddenCue,
+      {
+        pageHidden: true,
+        pageHideSuspended: false,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "hidden-cue",
+    );
+    if (
+      hiddenCue.audio.resumeCalls !== beforeHiddenCue.audio.resumeCalls ||
+      hiddenCue.audio.suspendCalls !== beforeHiddenCue.audio.suspendCalls ||
+      hiddenCue.audio.oscillatorStarts !== beforeHiddenCue.audio.oscillatorStarts ||
+      hiddenCue.audio.toneStarts !== beforeHiddenCue.audio.toneStarts ||
+      hiddenCue.audio.oscillatorNodes !== beforeHiddenCue.audio.oscillatorNodes ||
+      hiddenCue.audio.gainNodes !== beforeHiddenCue.audio.gainNodes ||
+      hiddenCue.timers.activeCount !== 0 ||
+      hiddenCue.ticks !== beforeHiddenCue.ticks
+    ) {
+      fail(
+        `${label}: play_sound while lifecycle-hidden resumed audio or scheduled cues: ` +
+          JSON.stringify({ before: summarize(beforeHiddenCue), after: summarize(hiddenCue) }),
+      );
+    }
+
+    await page.evaluate(() => window.__sharedVisibilityProbe.setVisibility(false));
+    await waitFor(
+      baseline => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const score = window.__moCreativeScore;
+        const audio = window.__sharedAudioProbe;
+        const timers = window.__sharedTimerProbe.snapshot();
+        return (
+          lifecycle?.pageHidden === false &&
+          lifecycle?.pageHideSuspended === false &&
+          lifecycle?.hidden === false &&
+          lifecycle?.timerActive === true &&
+          lifecycle?.contextState === "running" &&
+          lifecycle?.started === true &&
+          score?.started === true &&
+          score?.level === 0.8 &&
+          score?.gain === 0.8 &&
+          audio?.contextCount === 1 &&
+          audio?.audioMasters === 1 &&
+          audio?.droneStarts === 3 &&
+          audio?.contexts?.at(-1)?.state === "running" &&
+          audio?.resumeCalls > baseline.resumeCalls &&
+          timers.activeCount === 1 &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        resumeCalls: hiddenCue.audio.resumeCalls,
+        ticks: hiddenCue.ticks,
+      },
+      "visible restore did not resume the ambient score",
+      6_000,
+    );
+    await waitFor(
+      baseline => {
+        const audio = window.__sharedAudioProbe;
+        return (
+          audio?.toneStarts > baseline.toneStarts &&
+          audio?.lastToneStart > baseline.lastToneStart &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        toneStarts: hiddenCue.audio.toneStarts,
+        lastToneStart: hiddenCue.audio.lastToneStart,
+        ticks: hiddenCue.ticks,
+      },
+      "ambient score scheduling did not advance after visible restore",
+      6_000,
+    );
+    const visibleRestore = await read();
+    assertLifecycle(
+      visibleRestore,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "visible-restore",
+    );
+    assertLevel(visibleRestore, 0.8, "visible-restore");
+    assertActiveInterval(visibleRestore, 1, "visible-restore");
+    assertAudioGraph(visibleRestore, "visible-restore");
+    if (
+      visibleRestore.audio.resumeCalls !== hiddenCue.audio.resumeCalls + 1 ||
+      visibleRestore.audio.suspendCalls !== 1 ||
+      visibleRestore.audio.contexts !== 1 ||
+      visibleRestore.audio.state !== "running" ||
+      visibleRestore.audio.toneStarts <= hiddenCue.audio.toneStarts ||
+      visibleRestore.audio.lastToneStart <= hiddenCue.audio.lastToneStart ||
+      visibleRestore.audio.currentTime <= hiddenCue.audio.currentTime ||
+      visibleRestore.ticks <= hiddenCue.ticks ||
+      visibleRestore.timers.createCalls !== 2 ||
+      visibleRestore.timers.clearCalls !== 1 ||
+      visibleRestore.lifecycle.started !== true
+    ) {
+      fail(
+        `${label}: visible restore evidence mismatch: ${JSON.stringify(summarize(visibleRestore))}`,
+      );
+    }
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    });
+    await waitFor(
+      () => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const timers = window.__sharedTimerProbe.snapshot();
+        return (
+          lifecycle?.pageHideSuspended === true &&
+          lifecycle?.hidden === true &&
+          lifecycle?.timerActive === false &&
+          lifecycle?.contextState === "suspended" &&
+          timers.activeCount === 0
+        );
+      },
+      null,
+      "persisted pagehide did not suspend ambient score",
+    );
+    const persistedHidden = await read();
+    assertLifecycle(
+      persistedHidden,
+      {
+        pageHidden: false,
+        pageHideSuspended: true,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "persisted-pagehide",
+    );
+    assertLevel(persistedHidden, 0.8, "persisted-pagehide");
+    assertActiveInterval(persistedHidden, 0, "persisted-pagehide");
+    assertAudioGraph(persistedHidden, "persisted-pagehide");
+    if (
+      persistedHidden.audio.state !== "suspended" ||
+      persistedHidden.audio.suspendCalls !== 2 ||
+      persistedHidden.audio.resumeCalls !== visibleRestore.audio.resumeCalls ||
+      persistedHidden.timers.createCalls !== 2 ||
+      persistedHidden.timers.clearCalls !== 2
+    ) {
+      fail(
+        `${label}: persisted pagehide evidence mismatch: ${JSON.stringify(summarize(persistedHidden))}`,
+      );
+    }
+    const persistedHiddenBaseline = {
+      toneStarts: persistedHidden.audio.toneStarts,
+      oscillatorStarts: persistedHidden.audio.oscillatorStarts,
+      oscillatorNodes: persistedHidden.audio.oscillatorNodes,
+      bufferSourceStarts: persistedHidden.audio.bufferSourceStarts,
+      lastToneStart: persistedHidden.audio.lastToneStart,
+      ticks: persistedHidden.ticks,
+      currentTime: persistedHidden.audio.currentTime,
+    };
+    await page.waitForTimeout(260);
+    const persistedHiddenAfterWait = await read();
+    assertLifecycle(
+      persistedHiddenAfterWait,
+      {
+        pageHidden: false,
+        pageHideSuspended: true,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "persisted-pagehide-after-wait",
+    );
+    if (
+      persistedHiddenAfterWait.timers.activeCount !== 0 ||
+      persistedHiddenAfterWait.audio.toneStarts !== persistedHiddenBaseline.toneStarts ||
+      persistedHiddenAfterWait.audio.oscillatorStarts !== persistedHiddenBaseline.oscillatorStarts ||
+      persistedHiddenAfterWait.audio.oscillatorNodes !== persistedHiddenBaseline.oscillatorNodes ||
+      persistedHiddenAfterWait.audio.bufferSourceStarts !== persistedHiddenBaseline.bufferSourceStarts ||
+      persistedHiddenAfterWait.audio.lastToneStart !== persistedHiddenBaseline.lastToneStart ||
+      persistedHiddenAfterWait.audio.currentTime !== persistedHiddenBaseline.currentTime ||
+      persistedHiddenAfterWait.ticks !== persistedHiddenBaseline.ticks
+    ) {
+      fail(
+        `${label}: persisted pagehide kept scheduling tones or runtime ticks: ` +
+          JSON.stringify({
+            before: persistedHiddenBaseline,
+            after: summarize(persistedHiddenAfterWait),
+          }),
+      );
+    }
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    await waitFor(
+      baseline => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const score = window.__moCreativeScore;
+        const audio = window.__sharedAudioProbe;
+        const timers = window.__sharedTimerProbe.snapshot();
+        return (
+          lifecycle?.pageHideSuspended === false &&
+          lifecycle?.pageHidden === false &&
+          lifecycle?.hidden === false &&
+          lifecycle?.timerActive === true &&
+          lifecycle?.contextState === "running" &&
+          lifecycle?.started === true &&
+          score?.started === true &&
+          score?.level === 0.8 &&
+          score?.gain === 0.8 &&
+          audio?.contextCount === 1 &&
+          audio?.audioMasters === 1 &&
+          audio?.droneStarts === 3 &&
+          audio?.contexts?.at(-1)?.state === "running" &&
+          audio?.toneStarts > baseline.toneStarts &&
+          audio?.resumeCalls > baseline.resumeCalls &&
+          timers.activeCount === 1 &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks &&
+          window[baseline.stateKey] === "running"
+        );
+      },
+      {
+        toneStarts: persistedHiddenAfterWait.audio.toneStarts,
+        resumeCalls: persistedHiddenAfterWait.audio.resumeCalls,
+        ticks: persistedHiddenAfterWait.ticks,
+        stateKey: entry.stateKey,
+      },
+      "persisted pageshow did not restore the ambient score",
+      8_000,
+    );
+    const persistedPageshow = await read();
+    assertLifecycle(
+      persistedPageshow,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "persisted-pageshow",
+    );
+    assertLevel(persistedPageshow, 0.8, "persisted-pageshow");
+    assertActiveInterval(persistedPageshow, 1, "persisted-pageshow");
+    assertAudioGraph(persistedPageshow, "persisted-pageshow");
+    if (
+      persistedPageshow.state !== "running" ||
+      persistedPageshow.audio.resumeCalls !== persistedHiddenAfterWait.audio.resumeCalls + 1 ||
+      persistedPageshow.audio.suspendCalls !== 2 ||
+      persistedPageshow.audio.toneStarts <= persistedHiddenAfterWait.audio.toneStarts ||
+      persistedPageshow.audio.lastToneStart <= persistedHiddenAfterWait.audio.lastToneStart ||
+      persistedPageshow.audio.currentTime <= persistedHiddenAfterWait.audio.currentTime ||
+      persistedPageshow.ticks <= persistedHiddenAfterWait.ticks ||
+      persistedPageshow.timers.createCalls !== 3 ||
+      persistedPageshow.timers.clearCalls !== 2
+    ) {
+      fail(
+        `${label}: persisted pageshow evidence mismatch: ${JSON.stringify(summarize(persistedPageshow))}`,
+      );
+    }
+
+    await page.evaluate(() => window.__sharedVisibilityProbe.setVisibility(true));
+    await waitFor(
+      () => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        return (
+          lifecycle?.pageHidden === true &&
+          lifecycle?.hidden === true &&
+          lifecycle?.timerActive === false &&
+          lifecycle?.contextState === "suspended"
+        );
+      },
+      null,
+      "hidden visibilitychange before persisted hide/show did not pause score",
+    );
+    const hiddenBeforePersistedRoundTrip = await read();
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    await page.waitForTimeout(120);
+    const pageshowWhileHidden = await read();
+    assertLifecycle(
+      pageshowWhileHidden,
+      {
+        pageHidden: true,
+        pageHideSuspended: false,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "pageshow-while-document-hidden",
+    );
+    assertLevel(pageshowWhileHidden, 0.8, "pageshow-while-document-hidden");
+    assertActiveInterval(pageshowWhileHidden, 0, "pageshow-while-document-hidden");
+    assertAudioGraph(pageshowWhileHidden, "pageshow-while-document-hidden");
+    if (
+      pageshowWhileHidden.audio.state !== "suspended" ||
+      pageshowWhileHidden.audio.resumeCalls !== hiddenBeforePersistedRoundTrip.audio.resumeCalls ||
+      pageshowWhileHidden.audio.suspendCalls !== hiddenBeforePersistedRoundTrip.audio.suspendCalls ||
+      pageshowWhileHidden.timers.createCalls !== hiddenBeforePersistedRoundTrip.timers.createCalls ||
+      pageshowWhileHidden.timers.clearCalls !== hiddenBeforePersistedRoundTrip.timers.clearCalls ||
+      pageshowWhileHidden.ticks !== hiddenBeforePersistedRoundTrip.ticks ||
+      pageshowWhileHidden.audio.toneStarts !== hiddenBeforePersistedRoundTrip.audio.toneStarts
+    ) {
+      fail(
+        `${label}: persisted pageshow resumed while document.hidden stayed true: ` +
+          JSON.stringify({ before: summarize(hiddenBeforePersistedRoundTrip), after: summarize(pageshowWhileHidden) }),
+      );
+    }
+
+    await page.evaluate(() => window.__sharedVisibilityProbe.setVisibility(false));
+    await waitFor(
+      baseline => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const audio = window.__sharedAudioProbe;
+        const timers = window.__sharedTimerProbe.snapshot();
+        return (
+          lifecycle?.pageHidden === false &&
+          lifecycle?.pageHideSuspended === false &&
+          lifecycle?.hidden === false &&
+          lifecycle?.timerActive === true &&
+          lifecycle?.contextState === "running" &&
+          audio?.contextCount === 1 &&
+          audio?.audioMasters === 1 &&
+          audio?.droneStarts === 3 &&
+          audio?.resumeCalls > baseline.resumeCalls &&
+          audio?.toneStarts > baseline.toneStarts &&
+          timers.activeCount === 1 &&
+          (window.__moCreativeRuntimeTickCount ?? 0) > baseline.ticks
+        );
+      },
+      {
+        resumeCalls: pageshowWhileHidden.audio.resumeCalls,
+        toneStarts: pageshowWhileHidden.audio.toneStarts,
+        ticks: pageshowWhileHidden.ticks,
+      },
+      "later visible visibilitychange did not resume after hidden pageshow",
+      6_000,
+    );
+    const visibleAfterHiddenPageshow = await read();
+    assertLifecycle(
+      visibleAfterHiddenPageshow,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "visible-after-hidden-pageshow",
+    );
+    assertLevel(visibleAfterHiddenPageshow, 0.8, "visible-after-hidden-pageshow");
+    assertActiveInterval(visibleAfterHiddenPageshow, 1, "visible-after-hidden-pageshow");
+    assertAudioGraph(visibleAfterHiddenPageshow, "visible-after-hidden-pageshow");
+    if (
+      visibleAfterHiddenPageshow.audio.resumeCalls !== pageshowWhileHidden.audio.resumeCalls + 1 ||
+      visibleAfterHiddenPageshow.audio.suspendCalls !== 3 ||
+      visibleAfterHiddenPageshow.audio.toneStarts <= pageshowWhileHidden.audio.toneStarts ||
+      visibleAfterHiddenPageshow.audio.lastToneStart <= pageshowWhileHidden.audio.lastToneStart ||
+      visibleAfterHiddenPageshow.ticks <= pageshowWhileHidden.ticks ||
+      visibleAfterHiddenPageshow.timers.createCalls !== 4 ||
+      visibleAfterHiddenPageshow.timers.clearCalls !== 3 ||
+      visibleAfterHiddenPageshow.lifecycle.started !== true
+    ) {
+      fail(
+        `${label}: visible restore after hidden pageshow evidence mismatch: ` +
+          JSON.stringify(summarize(visibleAfterHiddenPageshow)),
+      );
+    }
+
+    await page.evaluate(() => {
+      window.__moCreativeGameState.muted = false;
+      window.__moCreativeGameState.music_level = 0.8;
+    });
+    await page.waitForTimeout(300);
+    const beforeMute = await read();
+    assertLevel(beforeMute, 0.8, "before-mute");
+    await page.evaluate(() => {
+      window.__moCreativeGameState.muted = true;
+    });
+    await waitFor(
+      () => {
+        const score = window.__moCreativeScore;
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        return (
+          score?.muted !== true &&
+          score?.level === 0 &&
+          score?.gain === 0 &&
+          lifecycle?.timerActive === true &&
+          lifecycle?.contextState === "running" &&
+          lifecycle?.hidden === false
+        );
+      },
+      null,
+      "muting did not keep the score timer active while silencing level/gain",
+      6_000,
+    );
+    const mutedStart = await read();
+    assertLifecycle(
+      mutedStart,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "muted-start",
+    );
+    assertLevel(mutedStart, 0, "muted-start");
+    assertActiveInterval(mutedStart, 1, "muted-start");
+    assertAudioGraph(mutedStart, "muted-start");
+    if (
+      mutedStart.audio.lastTargetValue > 0.001 ||
+      mutedStart.audio.targetCalls < 2
+    ) {
+      fail(
+        `${label}: muted score bus was not driven silent: ` +
+          JSON.stringify({
+            targetCalls: mutedStart.audio.targetCalls,
+            lastTargetValue: mutedStart.audio.lastTargetValue,
+          }),
+      );
+    }
+    const mutedToneBaseline = {
+      toneStarts: mutedStart.audio.toneStarts,
+      oscillatorStarts: mutedStart.audio.oscillatorStarts,
+      oscillatorNodes: mutedStart.audio.oscillatorNodes,
+      bufferSourceStarts: mutedStart.audio.bufferSourceStarts,
+      ticks: mutedStart.ticks,
+      targetCalls: mutedStart.audio.targetCalls,
+    };
+    await page.waitForTimeout(320);
+    const mutedAfterWait = await read();
+    assertLifecycle(
+      mutedAfterWait,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "muted-after-wait",
+    );
+    assertLevel(mutedAfterWait, 0, "muted-after-wait");
+    assertActiveInterval(mutedAfterWait, 1, "muted-after-wait");
+    assertAudioGraph(mutedAfterWait, "muted-after-wait");
+    if (
+      mutedAfterWait.audio.toneStarts !== mutedToneBaseline.toneStarts ||
+      mutedAfterWait.audio.oscillatorStarts !== mutedToneBaseline.oscillatorStarts ||
+      mutedAfterWait.audio.oscillatorNodes !== mutedToneBaseline.oscillatorNodes ||
+      mutedAfterWait.audio.bufferSourceStarts !== mutedToneBaseline.bufferSourceStarts ||
+      mutedAfterWait.audio.lastTargetValue > 0.001 ||
+      mutedAfterWait.audio.targetCalls <= mutedToneBaseline.targetCalls ||
+      mutedAfterWait.ticks <= mutedToneBaseline.ticks
+    ) {
+      fail(
+        `${label}: muted score kept scheduling tone oscillators or stopped its timer: ` +
+          JSON.stringify({
+            before: mutedToneBaseline,
+            after: summarize(mutedAfterWait),
+          }),
+      );
+    }
+
+    await page.evaluate(() => {
+      window.__moCreativeGameState.muted = false;
+      window.__moCreativeGameState.music_level = 0.8;
+    });
+    await waitFor(
+      baseline => {
+        const score = window.__moCreativeScore;
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const audio = window.__sharedAudioProbe;
+        return (
+          score?.level === 0.8 &&
+          score?.gain === 0.8 &&
+          lifecycle?.timerActive === true &&
+          lifecycle?.contextState === "running" &&
+          audio?.toneStarts > baseline.toneStarts &&
+          audio?.lastToneStart > baseline.lastToneStart
+        );
+      },
+      {
+        toneStarts: mutedAfterWait.audio.toneStarts,
+        lastToneStart: mutedAfterWait.audio.lastToneStart,
+      },
+      "unmuting did not restore level/gain and tone scheduling",
+      6_000,
+    );
+    const unmutedRestore = await read();
+    assertLifecycle(
+      unmutedRestore,
+      {
+        pageHidden: false,
+        pageHideSuspended: false,
+        hidden: false,
+        timerActive: true,
+        contextState: "running",
+        started: true,
+      },
+      "unmuted-restore",
+    );
+    assertLevel(unmutedRestore, 0.8, "unmuted-restore");
+    assertActiveInterval(unmutedRestore, 1, "unmuted-restore");
+    assertAudioGraph(unmutedRestore, "unmuted-restore");
+    if (
+      unmutedRestore.audio.toneStarts <= mutedAfterWait.audio.toneStarts ||
+      unmutedRestore.timers.createCalls !== 4 ||
+      unmutedRestore.timers.clearCalls !== 3
+    ) {
+      fail(
+        `${label}: unmute restore evidence mismatch: ${JSON.stringify(summarize(unmutedRestore))}`,
+      );
+    }
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+    });
+    await waitFor(
+      () => {
+        const lifecycle = window.__moCreativeScoreLifecycle;
+        const timers = window.__sharedTimerProbe.snapshot();
+        return (
+          lifecycle?.pageHideSuspended === true &&
+          lifecycle?.hidden === true &&
+          lifecycle?.timerActive === false &&
+          lifecycle?.contextState === "suspended" &&
+          timers.activeCount === 0
+        );
+      },
+      null,
+      "non-persisted pagehide did not stop timer and suspend audio",
+    );
+    const finalPagehide = await read();
+    assertLifecycle(
+      finalPagehide,
+      {
+        pageHidden: false,
+        pageHideSuspended: true,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "final-nonpersisted-pagehide",
+    );
+    assertLevel(finalPagehide, 0.8, "final-nonpersisted-pagehide");
+    assertActiveInterval(finalPagehide, 0, "final-nonpersisted-pagehide");
+    assertAudioGraph(finalPagehide, "final-nonpersisted-pagehide");
+    if (
+      finalPagehide.state !== "hidden" ||
+      finalPagehide.audio.state !== "suspended" ||
+      finalPagehide.audio.resumeCalls !== 4 ||
+      finalPagehide.audio.suspendCalls !== 4 ||
+      finalPagehide.audio.contexts !== 1 ||
+      finalPagehide.audio.audioMasters !== 1 ||
+      finalPagehide.audio.droneStarts !== 3 ||
+      finalPagehide.timers.createCalls !== 4 ||
+      finalPagehide.timers.clearCalls !== 4
+    ) {
+      fail(
+        `${label}: final pagehide evidence mismatch: ${JSON.stringify(summarize(finalPagehide))}`,
+      );
+    }
+
+    await page.evaluate(() => {
+      window.__sharedVisibilityProbe.setVisibility(false);
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    await page.waitForTimeout(120);
+    const postPagehide = await read();
+    assertLifecycle(
+      postPagehide,
+      {
+        pageHidden: false,
+        pageHideSuspended: true,
+        hidden: true,
+        timerActive: false,
+        contextState: "suspended",
+        started: true,
+      },
+      "post-nonpersisted-pagehide-synthetic",
+    );
+    if (
+      postPagehide.audio.resumeCalls !== finalPagehide.audio.resumeCalls ||
+      postPagehide.audio.suspendCalls !== finalPagehide.audio.suspendCalls ||
+      postPagehide.audio.oscillatorStarts !== finalPagehide.audio.oscillatorStarts ||
+      postPagehide.audio.toneStarts !== finalPagehide.audio.toneStarts ||
+      postPagehide.timers.activeCount !== 0 ||
+      postPagehide.timers.createCalls !== finalPagehide.timers.createCalls ||
+      postPagehide.ticks !== finalPagehide.ticks ||
+      postPagehide.state !== "hidden"
+    ) {
+      fail(
+        `${label}: synthetic visibility/pageshow resumed audio after non-persisted pagehide: ` +
+          JSON.stringify({ before: summarize(finalPagehide), after: summarize(postPagehide) }),
+      );
+    }
+
+    assertNoErrors("final");
+    restoration = await page.evaluate(() => {
+      const visibility = window.__sharedVisibilityProbe.restore();
+      const timers = window.__sharedTimerProbe.restore();
+      const audio = window.__sharedAudioProbe.restore();
+      return {
+        visibility: {
+          hidden: visibility.hidden,
+          visibilityState: visibility.visibilityState,
+          restored: visibility.restored,
+        },
+        timers: {
+          activeCount: timers.activeCount,
+          restored: timers.restored,
+        },
+        audio: {
+          restored: audio.restored,
+          closeCalls: audio.closeCalls,
+          state: audio.state,
+          contextStates: audio.contextStates,
+        },
+      };
+    });
+    if (
+      restoration.visibility.hidden !== false ||
+      restoration.visibility.visibilityState !== "visible" ||
+      !restoration.visibility.restored ||
+      restoration.timers.activeCount !== 0 ||
+      !restoration.timers.restored ||
+      !restoration.audio.restored ||
+      restoration.audio.closeCalls !== 1
+    ) {
+      fail(
+        `${label}: visibility/timer/audio mock restoration failed: ` +
+          JSON.stringify(restoration),
+      );
+    }
+
+    return {
+      entry: entry.id,
+      routeRequests,
+      phases: {
+        initial: summarize(initial),
+        hiddenBeforeInput: summarize(hiddenBeforeInput),
+        visibleBeforeInput: summarize(visibleBeforeInput),
+        started: summarize(started),
+        schedulingAdvanced: summarize(schedulingAdvanced),
+        hiddenImmediate: summarize(hiddenImmediate),
+        hiddenAfterWait: summarize(hiddenAfterWait),
+        hiddenCue: summarize(hiddenCue),
+        visibleRestore: summarize(visibleRestore),
+        persistedHidden: summarize(persistedHidden),
+        persistedHiddenAfterWait: summarize(persistedHiddenAfterWait),
+        persistedPageshow: summarize(persistedPageshow),
+        pageshowWhileHidden: summarize(pageshowWhileHidden),
+        visibleAfterHiddenPageshow: summarize(visibleAfterHiddenPageshow),
+        mutedStart: summarize(mutedStart),
+        mutedAfterWait: summarize(mutedAfterWait),
+        unmutedRestore: summarize(unmutedRestore),
+        finalPagehide: summarize(finalPagehide),
+        postPagehide: summarize(postPagehide),
+      },
+      totals: {
+        contexts: finalPagehide.audio.contexts,
+        audioMasters: finalPagehide.audio.audioMasters,
+        droneStarts: finalPagehide.audio.droneStarts,
+        resumeCalls: finalPagehide.audio.resumeCalls,
+        suspendCalls: finalPagehide.audio.suspendCalls,
+        timerCreateCalls: finalPagehide.timers.createCalls,
+        timerClearCalls: finalPagehide.timers.clearCalls,
+        activeIntervalsAtFinalPagehide: finalPagehide.timers.activeCount,
+        oscillatorStarts: finalPagehide.audio.oscillatorStarts,
+        toneStarts: finalPagehide.audio.toneStarts,
+        oscillatorNodes: finalPagehide.audio.oscillatorNodes,
+        gainNodes: finalPagehide.audio.gainNodes,
+        filterNodes: finalPagehide.audio.filterNodes,
+        bufferNodes: finalPagehide.audio.bufferNodes,
+        bufferSourceStarts: finalPagehide.audio.bufferSourceStarts,
+        runtimeTicks: finalPagehide.ticks,
+        scoreLevel: finalPagehide.score.level,
+        scoreGain: finalPagehide.score.gain,
+      },
+      hiddenCueSuppression: {
+        resumeDelta: hiddenCue.audio.resumeCalls - beforeHiddenCue.audio.resumeCalls,
+        suspendDelta: hiddenCue.audio.suspendCalls - beforeHiddenCue.audio.suspendCalls,
+        oscillatorStartDelta:
+          hiddenCue.audio.oscillatorStarts - beforeHiddenCue.audio.oscillatorStarts,
+        toneStartDelta: hiddenCue.audio.toneStarts - beforeHiddenCue.audio.toneStarts,
+      },
+      muteEvidence: {
+        toneStartDelta: mutedAfterWait.audio.toneStarts - mutedStart.audio.toneStarts,
+        oscillatorStartDelta:
+          mutedAfterWait.audio.oscillatorStarts - mutedStart.audio.oscillatorStarts,
+        busTarget: mutedAfterWait.audio.lastTargetValue,
+        timerActive: mutedAfterWait.lifecycle.timerActive,
+        activeIntervals: mutedAfterWait.timers.activeCount,
+      },
+      restoration,
+      pageErrors: pageErrors.length,
+      consoleErrors: consoleErrors.length,
+    };
+  } finally {
+    await page
+      .evaluate(() => {
+        window.__sharedVisibilityProbe?.restore?.();
+        window.__sharedTimerProbe?.restore?.();
+        window.__sharedAudioProbe?.restore?.();
+      })
+      .catch(() => {});
+    await page.unroute(urlPattern).catch(() => {});
+    await page.close();
+  }
+}
+
+async function inspectSharedHostAbi(context, origin, entry) {
+  const label = `${entry.title} shared host ABI`;
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
+  });
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(installFakeSharedAudioContext);
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${label}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForFunction(
+      stateKey =>
+        window[stateKey] === "running" &&
+        typeof window.__moCreativeRuntime?.imports?.play_sound === "function" &&
+        typeof window.__moCreativeRuntime?.imports?.storage_get === "function" &&
+        typeof window.__moCreativeRuntime?.imports?.storage_set === "function",
+      entry.stateKey,
+      { timeout: 30_000 },
+    );
+    const initialState = await page.evaluate(() => ({
+      audio: window.__sharedAudioProbe.snapshot(),
+      hasRuntime: Boolean(window.__moCreativeRuntime),
+    }));
+    if (
+      initialState.audio.contexts !== 0 ||
+      initialState.audio.state !== "none" ||
+      !initialState.hasRuntime
+    ) {
+      fail(
+        `${label}: fresh page unexpectedly created audio or missed runtime: ` +
+          JSON.stringify(initialState),
+      );
+    }
+
+    const firstCue = await page.evaluate(() => {
+      window.__moCreativeRuntime.imports.play_sound(2);
+      return window.__sharedAudioProbe.snapshot();
+    });
+    if (
+      firstCue.contexts !== 1 ||
+      firstCue.audioMasters !== 1 ||
+      firstCue.state !== "running" ||
+      firstCue.resumeCalls !== 1 ||
+      firstCue.suspendCalls !== 0 ||
+      firstCue.toneStarts !== 3 ||
+      firstCue.oscillatorStarts !== 3 ||
+      firstCue.oscillatorNodes !== 3 ||
+      firstCue.gainNodes !== 4 ||
+      firstCue.bufferSourceStarts !== 0 ||
+      firstCue.bufferNodes !== 0 ||
+      firstCue.filterNodes !== 0
+    ) {
+      fail(
+        `${label}: kind-2 cue did not schedule three tones on one audio graph: ` +
+          JSON.stringify(firstCue),
+      );
+    }
+    if (firstCue.lastToneStart === null || !Number.isFinite(firstCue.lastToneStart)) {
+      fail(`${label}: kind-2 cue did not record tone start times`);
+    }
+
+    const suspendedCue = await page.evaluate(() => {
+      const probe = window.__sharedAudioProbe;
+      const beforeResumeCalls = probe.resumeCalls;
+      const stateAfterSuspend = probe.suspendActiveContext();
+      window.__moCreativeRuntime.imports.play_sound(2);
+      return {
+        beforeResumeCalls,
+        stateAfterSuspend,
+        audio: probe.snapshot(),
+      };
+    });
+    if (
+      suspendedCue.stateAfterSuspend !== "suspended" ||
+      suspendedCue.audio.state !== "running" ||
+      suspendedCue.audio.resumeCalls !== suspendedCue.beforeResumeCalls + 1 ||
+      suspendedCue.audio.suspendCalls !== 1 ||
+      suspendedCue.audio.contexts !== 1 ||
+      suspendedCue.audio.audioMasters !== 1 ||
+      suspendedCue.audio.toneStarts !== 6 ||
+      suspendedCue.audio.oscillatorStarts !== 6
+    ) {
+      fail(
+        `${label}: visible cue did not resume a suspended AudioContext: ` +
+          JSON.stringify(suspendedCue),
+      );
+    }
+
+    const storageKey = 918273645;
+    const missingKey = storageKey + 1;
+    const storageFallback = 271828;
+    const namespacedKey = `moCreative:${entry.stateKey}:${storageKey}`;
+    const missingNamespacedKey = `moCreative:${entry.stateKey}:${missingKey}`;
+    const storage = await page.evaluate(
+      args => {
+        const imports = window.__moCreativeRuntime.imports;
+        const storagePrototype = Storage.prototype;
+        const originalDescriptors = {
+          getItem: Object.getOwnPropertyDescriptor(storagePrototype, "getItem"),
+          setItem: Object.getOwnPropertyDescriptor(storagePrototype, "setItem"),
+        };
+        window.__sharedHostAbiStorageDescriptors = originalDescriptors;
+        const setReturnValue = imports.storage_set(args.storageKey, 42);
+        const storedRaw = window.localStorage.getItem(args.namespacedKey);
+        const readBack = imports.storage_get(args.storageKey, args.fallback);
+        const missing = imports.storage_get(args.missingKey, args.fallback);
+        const missingRaw = window.localStorage.getItem(args.missingNamespacedKey);
+        window.localStorage.setItem(args.namespacedKey, "NaN");
+        const nanFallback = imports.storage_get(args.storageKey, args.fallback);
+        window.localStorage.setItem(args.namespacedKey, "Infinity");
+        const infinityFallback = imports.storage_get(args.storageKey, args.fallback);
+        window.localStorage.setItem(args.namespacedKey, "42");
+        const rawBeforeBlock = window.localStorage.getItem(args.namespacedKey);
+        const patchDescriptor = (name, descriptor) => {
+          if (!descriptor || !("value" in descriptor)) {
+            throw new Error(`missing Storage.prototype.${name} data descriptor`);
+          }
+          Object.defineProperty(storagePrototype, name, {
+            ...descriptor,
+            value: function() {
+              throw new Error(`blocked Storage.prototype.${name}`);
+            },
+          });
+        };
+        const restoreDescriptors = () => {
+          for (const name of ["getItem", "setItem"]) {
+            const descriptor = originalDescriptors[name];
+            if (descriptor) {
+              Object.defineProperty(storagePrototype, name, descriptor);
+            } else {
+              delete storagePrototype[name];
+            }
+          }
+        };
+        let blockedReadFallback = null;
+        let blockedMissingFallback = null;
+        let blockedWriteThrew = false;
+        let blockedSetThrew = false;
+        try {
+          patchDescriptor("getItem", originalDescriptors.getItem);
+          patchDescriptor("setItem", originalDescriptors.setItem);
+          try {
+            imports.storage_set(args.storageKey, 99);
+          } catch {
+            blockedWriteThrew = true;
+          }
+          try {
+            imports.storage_set(args.missingKey, 99);
+          } catch {
+            blockedSetThrew = true;
+          }
+          blockedReadFallback = imports.storage_get(args.storageKey, args.fallback);
+          blockedMissingFallback = imports.storage_get(args.missingKey, args.fallback);
+        } finally {
+          restoreDescriptors();
+        }
+        const restoredGetItem = Object.getOwnPropertyDescriptor(
+          storagePrototype,
+          "getItem",
+        );
+        const restoredSetItem = Object.getOwnPropertyDescriptor(
+          storagePrototype,
+          "setItem",
+        );
+        const restoredDescriptorsMatch =
+          restoredGetItem?.value === originalDescriptors.getItem?.value &&
+          restoredSetItem?.value === originalDescriptors.setItem?.value;
+        const restoredRaw = window.localStorage.getItem(args.namespacedKey);
+        const restoredRead = imports.storage_get(args.storageKey, 0);
+        const restoredGetWorks = typeof window.localStorage.getItem === "function";
+        return {
+          setReturnValue: setReturnValue === undefined ? "undefined" : typeof setReturnValue,
+          storedRaw,
+          readBack,
+          missing,
+          missingRaw,
+          nanFallback,
+          infinityFallback,
+          rawBeforeBlock,
+          blockedReadFallback,
+          blockedMissingFallback,
+          blockedWriteThrew,
+          blockedSetThrew,
+          restoredDescriptorsMatch,
+          restoredRaw,
+          restoredRead,
+          restoredGetWorks,
+        };
+      },
+      {
+        storageKey,
+        missingKey,
+        fallback: storageFallback,
+        namespacedKey,
+        missingNamespacedKey,
+      },
+    );
+    if (
+      storage.setReturnValue !== "undefined" ||
+      storage.storedRaw !== "42" ||
+      storage.readBack !== 42 ||
+      storage.missing !== storageFallback ||
+      storage.missingRaw !== null ||
+      storage.nanFallback !== storageFallback ||
+      storage.infinityFallback !== storageFallback ||
+      storage.rawBeforeBlock !== "42" ||
+      storage.blockedReadFallback !== storageFallback ||
+      storage.blockedMissingFallback !== storageFallback ||
+      storage.blockedWriteThrew ||
+      storage.blockedSetThrew ||
+      !storage.restoredDescriptorsMatch ||
+      storage.restoredRaw !== "42" ||
+      storage.restoredRead !== 42 ||
+      !storage.restoredGetWorks
+    ) {
+      fail(`${label}: storage ABI evidence mismatch: ${JSON.stringify(storage)}`);
+    }
+    await page.evaluate(
+      args => {
+        window.localStorage.removeItem(args.namespacedKey);
+        window.localStorage.removeItem(args.missingNamespacedKey);
+      },
+      { namespacedKey, missingNamespacedKey },
+    );
+
+    if (pageErrors.length > 0) {
+      fail(`${label}: uncaught page error: ${pageErrors.join("; ")}`);
+    }
+    if (consoleErrors.length > 0) {
+      fail(`${label}: console error: ${consoleErrors.join("; ")}`);
+    }
+    return {
+      entry: entry.id,
+      cue: {
+        kind: 2,
+        tonesPerCue: 3,
+        totalTonesAfterSuspendedResume: suspendedCue.audio.toneStarts,
+        contexts: suspendedCue.audio.contexts,
+        audioMasters: suspendedCue.audio.audioMasters,
+        resumeCalls: suspendedCue.audio.resumeCalls,
+        suspendCalls: suspendedCue.audio.suspendCalls,
+        oscillatorNodes: suspendedCue.audio.oscillatorNodes,
+        gainNodes: suspendedCue.audio.gainNodes,
+        contextState: suspendedCue.audio.state,
+        initialContextState: initialState.audio.state,
+        firstCueToneStarts: firstCue.toneStarts,
+        firstCueState: firstCue.state,
+        suspendedResumeVerified: true,
+      },
+      storage: {
+        key: storageKey,
+        value: 42,
+        namespacedKey,
+        fallback: storageFallback,
+        storedRaw: storage.storedRaw,
+        readBack: storage.readBack,
+        missingFallback: storage.missing,
+        missingRaw: storage.missingRaw,
+        nanFallback: storage.nanFallback,
+        infinityFallback: storage.infinityFallback,
+        blockedReadFallback: storage.blockedReadFallback,
+        blockedMissingFallback: storage.blockedMissingFallback,
+        blockedWriteThrew: storage.blockedWriteThrew,
+        blockedSetThrew: storage.blockedSetThrew,
+        restoredDescriptorsMatch: storage.restoredDescriptorsMatch,
+        restoredRaw: storage.restoredRaw,
+        restoredRead: storage.restoredRead,
+      },
+      pageErrors: pageErrors.length,
+      consoleErrors: consoleErrors.length,
+    };
+  } finally {
+    await page
+      .evaluate(() => {
+        const descriptors = window.__sharedHostAbiStorageDescriptors;
+        const storagePrototype = Storage.prototype;
+        if (descriptors) {
+          for (const name of ["getItem", "setItem"]) {
+            const descriptor = descriptors[name];
+            if (descriptor) {
+              Object.defineProperty(storagePrototype, name, descriptor);
+            } else {
+              delete storagePrototype[name];
+            }
+          }
+        }
+        window.__sharedAudioProbe?.restore?.();
+      })
+      .catch(() => {});
+    await page.close();
+  }
+}
+
+async function inspectSharedPageTools(context, origin, entry) {
+  const label = `${entry.title} shared page tools`;
+  const gameStateKey = "__moCreativeGameState";
+  const urlPattern = entryRoutePattern(entry);
+  const originalHtml = readFileSync(join(siteDir, entry.path), "utf8");
+  const mutatedHtml = mutatePageToolsHtml(originalHtml);
+  let routeRequests = 0;
+  const pageErrors = [];
+  const consoleErrors = [];
+  const pages = new Map();
+
+  const waitFor = async (page, predicate, argument, message, timeout = 8_000) => {
+    try {
+      await page.waitForFunction(predicate, argument, { timeout });
+    } catch (error) {
+      fail(
+        `${label}: ${message}; waitError=${error.message}; ` +
+          `pageErrors=${pageErrors.join("; ") || "none"}; ` +
+          `consoleErrors=${consoleErrors.join("; ") || "none"}`,
+      );
+    }
+  };
+
+  const readPageTools = page =>
+    page.evaluate(
+      ({ stateKey, gameStateKey }) => {
+      const probe = window.__sharedPageToolsProbe.snapshot();
+      const deck = window.__moCreativeCommandDeck;
+      const toggle = document.querySelector("[data-fullscreen-toggle]");
+      const buttons = [
+        ...document.querySelectorAll(
+          "[data-command-deck] button[data-command]",
+        ),
+      ].map(button => ({
+        command: Number(button.dataset.command),
+        screens: button.dataset.screens ?? "",
+        text: button.textContent.trim(),
+        hidden: button.hidden,
+        disabled: button.disabled,
+      }));
+      return {
+        runtimeState: window[stateKey],
+        gameStateScreen: window[gameStateKey]?.screen ?? null,
+        deck: deck
+          ? {
+              commands: deck.commands,
+              last: deck.last,
+              visible: [...deck.visible],
+            }
+          : null,
+        buttons,
+        acceptedCommands: probe.acceptedCommands,
+        enterScreenTransitions: probe.enterScreenTransitions,
+        nativeExportCalls: probe.nativeExportCalls,
+        nativeExports: probe.nativeExports,
+        nativeExportCount: probe.nativeExportCount,
+        proxiedExports: probe.proxiedExports,
+        fullscreen: probe.fullscreen,
+        fullscreenEnabled: document.fullscreenEnabled,
+        hasRequestFullscreen:
+          typeof document.documentElement.requestFullscreen === "function",
+        fullscreenElementIsDocumentElement:
+          document.fullscreenElement === document.documentElement,
+        toggle: toggle
+          ? {
+              hidden: toggle.hidden,
+              text: toggle.textContent.trim(),
+              ariaPressed: toggle.getAttribute("aria-pressed"),
+            }
+          : null,
+        activeElement: document.activeElement?.id ?? "",
+      };
+      },
+      { stateKey: entry.stateKey, gameStateKey },
+    );
+
+  const openFreshPage = async mode => {
+    const page = await context.newPage();
+    pages.set(mode, page);
+    page.on("pageerror", error =>
+      pageErrors.push(`[${mode}] ${error.message}`),
+    );
+    page.on("console", message => {
+      if (message.type() === "error") {
+        consoleErrors.push(`[${mode}] ${message.text()}`);
+      }
+    });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(installPageToolsProbe, {
+      fullscreenSupported: mode === "supported",
+      gameStateKey,
+      initialScreen: "title",
+      enterScreen: "planning",
+    });
+    await page.route(urlPattern, route => {
+      routeRequests += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: mutatedHtml,
+      });
+    });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${label}: ${mode} page expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await waitFor(
+      page,
+      ({ stateKey, gameStateKey }) =>
+        window[stateKey] === "running" &&
+        Boolean(window.__moCreativeRuntime?.exports) &&
+        window.__sharedPageToolsProbe?.snapshot?.().proxiedExports === true &&
+        window[gameStateKey]?.screen === "title" &&
+        Boolean(window.__moCreativeCommandDeck) &&
+        (window.__moCreativeRuntimeTickCount ?? 0) > 0,
+      { stateKey: entry.stateKey, gameStateKey },
+      `${mode} page did not reach running title state with command deck`,
+      30_000,
+    );
+    return page;
+  };
+
+  const assertNoErrors = where => {
+    if (pageErrors.length > 0) {
+      fail(`${label}: ${where} uncaught page error: ${pageErrors.join("; ")}`);
+    }
+    if (consoleErrors.length > 0) {
+      fail(`${label}: ${where} console error: ${consoleErrors.join("; ")}`);
+    }
+  };
+
+  const buttonByCommand = (buttons, command) =>
+    buttons.find(button => button.command === command) ?? null;
+  const requireButton = (buttons, command) => {
+    const button = buttonByCommand(buttons, command);
+    if (!button) {
+      fail(`${label}: command button ${command} is missing`);
+    }
+    return button;
+  };
+
+  let restoration = {};
+  try {
+    const supportedPage = await openFreshPage("supported");
+    const initial = await readPageTools(supportedPage);
+    if (
+      initial.runtimeState !== "running" ||
+      initial.gameStateScreen !== "title" ||
+      !initial.deck ||
+      initial.deck.commands !== 0 ||
+      initial.deck.last !== -1 ||
+      JSON.stringify(initial.deck.visible) !==
+        JSON.stringify(["开始试炼", "始终", "禁用"])
+    ) {
+      fail(
+        `${label}: initial title deck state mismatch: ${JSON.stringify(initial)}`,
+      );
+    }
+    const titleButton = requireButton(initial.buttons, 7);
+    const planningButton = requireButton(initial.buttons, 8);
+    const alwaysButton = requireButton(initial.buttons, 9);
+    const disabledButton = requireButton(initial.buttons, 10);
+    if (
+      initial.buttons.length !== 4 ||
+      titleButton.hidden ||
+      !planningButton.hidden ||
+      alwaysButton.hidden ||
+      disabledButton.hidden ||
+      !disabledButton.disabled ||
+      titleButton.disabled ||
+      planningButton.disabled ||
+      alwaysButton.disabled
+    ) {
+      fail(
+        `${label}: initial deck button visibility/disabled state mismatch: ` +
+          JSON.stringify(initial.buttons),
+      );
+    }
+    if (initial.acceptedCommands.length !== 0) {
+      fail(
+        `${label}: initial accepted commands are not empty: ` +
+          JSON.stringify(initial.acceptedCommands),
+      );
+    }
+    const expectedNativeExports = [
+      "_start",
+      "runtime_tick",
+      "runtime_key",
+      "runtime_pointer_down",
+      "runtime_pointer_move",
+      "runtime_pointer_up",
+      "runtime_pointer_cancel",
+      "runtime_blur",
+      "memory",
+    ];
+    const missingNativeExports = expectedNativeExports.filter(
+      name => !initial.nativeExports.includes(name),
+    );
+    const sortedNativeExports = [...initial.nativeExports].sort();
+    const sortedExpectedNativeExports = [...expectedNativeExports].sort();
+    if (
+      !initial.proxiedExports ||
+      initial.nativeExportCount !== initial.nativeExports.length ||
+      missingNativeExports.length > 0 ||
+      JSON.stringify(sortedNativeExports) !==
+        JSON.stringify(sortedExpectedNativeExports) ||
+      !initial.nativeExportCalls.includes("_start") ||
+      !initial.nativeExportCalls.includes("runtime_tick")
+    ) {
+      fail(
+        `${label}: WebAssembly export wrapper did not proxy native exports: ` +
+          JSON.stringify({
+            proxiedExports: initial.proxiedExports,
+            nativeExports: initial.nativeExports,
+            missingNativeExports,
+            nativeExportCalls: initial.nativeExportCalls,
+          }),
+      );
+    }
+    if (
+      !initial.fullscreenEnabled ||
+      !initial.hasRequestFullscreen ||
+      initial.fullscreen.active ||
+      initial.fullscreen.requestCalls !== 0 ||
+      initial.fullscreen.exitCalls !== 0 ||
+      initial.fullscreen.fullscreenChanges !== 0 ||
+      initial.fullscreenElementIsDocumentElement ||
+      !initial.toggle ||
+      initial.toggle.hidden ||
+      initial.toggle.text !== "全屏" ||
+      initial.toggle.ariaPressed !== "false"
+    ) {
+      fail(
+        `${label}: initial fullscreen toggle state mismatch: ${JSON.stringify(initial)}`,
+      );
+    }
+
+    const suppressed = await supportedPage.evaluate(() => {
+      const deck = document.querySelector("[data-command-deck]");
+      const hiddenButton = deck.querySelector('button[data-command="8"]');
+      const disabledButton = deck.querySelector('button[data-command="10"]');
+      hiddenButton.click();
+      disabledButton.click();
+      const probe = window.__sharedPageToolsProbe.snapshot();
+      const state = window.__moCreativeCommandDeck;
+      return {
+        hiddenButtonHidden: hiddenButton.hidden,
+        disabledButtonDisabled: disabledButton.disabled,
+        acceptedCommands: probe.acceptedCommands,
+        commands: state.commands,
+        last: state.last,
+      };
+    });
+    if (
+      !suppressed.hiddenButtonHidden ||
+      !suppressed.disabledButtonDisabled ||
+      suppressed.acceptedCommands.length !== 0 ||
+      suppressed.commands !== 0 ||
+      suppressed.last !== -1
+    ) {
+      fail(
+        `${label}: hidden/disabled command buttons were not suppressed: ` +
+          JSON.stringify(suppressed),
+      );
+    }
+
+    const afterTitleClick = await supportedPage.evaluate(() => {
+      document
+        .querySelector('[data-command-deck] button[data-command="7"]')
+        .click();
+      const probe = window.__sharedPageToolsProbe.snapshot();
+      const state = window.__moCreativeCommandDeck;
+      return {
+        acceptedCommands: probe.acceptedCommands,
+        commands: state.commands,
+        last: state.last,
+        visible: [...state.visible],
+      };
+    });
+    if (
+      JSON.stringify(afterTitleClick.acceptedCommands) !== JSON.stringify([7]) ||
+      afterTitleClick.commands !== 1 ||
+      afterTitleClick.last !== 7
+    ) {
+      fail(
+        `${label}: title command did not invoke runtime_command(7): ` +
+          JSON.stringify(afterTitleClick),
+      );
+    }
+
+    const afterAlwaysClick = await supportedPage.evaluate(() => {
+      document
+        .querySelector('[data-command-deck] button[data-command="9"]')
+        .click();
+      const probe = window.__sharedPageToolsProbe.snapshot();
+      const state = window.__moCreativeCommandDeck;
+      return {
+        acceptedCommands: probe.acceptedCommands,
+        commands: state.commands,
+        last: state.last,
+        visible: [...state.visible],
+      };
+    });
+    if (
+      JSON.stringify(afterAlwaysClick.acceptedCommands) !==
+        JSON.stringify([7, 9]) ||
+      afterAlwaysClick.commands !== 2 ||
+      afterAlwaysClick.last !== 9
+    ) {
+      fail(
+        `${label}: always-visible command did not invoke runtime_command(9): ` +
+          JSON.stringify(afterAlwaysClick),
+      );
+    }
+
+    const focused = await supportedPage.evaluate(() => {
+      const canvas = document.querySelector("#game");
+      canvas.focus();
+      return {
+        focused: document.activeElement === canvas,
+        screen: window.__moCreativeGameState?.screen ?? null,
+      };
+    });
+    if (!focused.focused || focused.screen !== "title") {
+      fail(
+        `${label}: canvas could not receive focus before Enter: ` +
+          JSON.stringify(focused),
+      );
+    }
+    await supportedPage.keyboard.press("Enter");
+    await waitFor(
+      supportedPage,
+      () => {
+        const titleButton = document.querySelector(
+          '[data-command-deck] button[data-command="7"]',
+        );
+        const planningButton = document.querySelector(
+          '[data-command-deck] button[data-command="8"]',
+        );
+        return (
+          window.__moCreativeGameState?.screen === "planning" &&
+          titleButton?.hidden === true &&
+          planningButton?.hidden === false &&
+          window.__moCreativeCommandDeck?.visible.includes("迎战")
+        );
+      },
+      null,
+      "Enter did not publish planning screen and sync the command deck",
+      8_000,
+    );
+    const planning = await readPageTools(supportedPage);
+    if (
+      planning.runtimeState !== "running" ||
+      planning.gameStateScreen !== "planning" ||
+      !planning.deck ||
+      planning.deck.commands !== 2 ||
+      planning.deck.last !== 9 ||
+      JSON.stringify(planning.deck.visible) !==
+        JSON.stringify(["迎战", "始终", "禁用"]) ||
+      JSON.stringify(planning.acceptedCommands) !== JSON.stringify([7, 9]) ||
+      planning.enterScreenTransitions !== 1 ||
+      !planning.nativeExportCalls.includes("runtime_key")
+    ) {
+      fail(
+        `${label}: planning deck state did not follow published screen: ` +
+          JSON.stringify(planning),
+      );
+    }
+    const planningButtonAfterEnter = requireButton(planning.buttons, 8);
+    const titleButtonAfterEnter = requireButton(planning.buttons, 7);
+    if (
+      planningButtonAfterEnter.hidden ||
+      !titleButtonAfterEnter.hidden
+    ) {
+      fail(
+        `${label}: planning entry did not toggle title/planning button visibility: ` +
+          JSON.stringify(planning.buttons),
+      );
+    }
+
+    const afterPlanningClick = await supportedPage.evaluate(() => {
+      document
+        .querySelector('[data-command-deck] button[data-command="8"]')
+        .click();
+      const probe = window.__sharedPageToolsProbe.snapshot();
+      const state = window.__moCreativeCommandDeck;
+      return {
+        acceptedCommands: probe.acceptedCommands,
+        commands: state.commands,
+        last: state.last,
+      };
+    });
+    if (
+      JSON.stringify(afterPlanningClick.acceptedCommands) !==
+        JSON.stringify([7, 9, 8]) ||
+      afterPlanningClick.commands !== 3 ||
+      afterPlanningClick.last !== 8
+    ) {
+      fail(
+        `${label}: planning command did not invoke runtime_command(8): ` +
+          JSON.stringify(afterPlanningClick),
+      );
+    }
+
+    const afterEnterFullscreen = await supportedPage.evaluate(() => {
+      document.querySelector("[data-fullscreen-toggle]").click();
+      const probe = window.__sharedPageToolsProbe.snapshot();
+      const toggle = document.querySelector("[data-fullscreen-toggle]");
+      return {
+        fullscreen: probe.fullscreen,
+        fullscreenEnabled: document.fullscreenEnabled,
+        fullscreenElementIsDocumentElement:
+          document.fullscreenElement === document.documentElement,
+        toggle: {
+          hidden: toggle.hidden,
+          text: toggle.textContent.trim(),
+          ariaPressed: toggle.getAttribute("aria-pressed"),
+        },
+      };
+    });
+    if (
+      !afterEnterFullscreen.fullscreen.active ||
+      afterEnterFullscreen.fullscreen.requestCalls !== 1 ||
+      afterEnterFullscreen.fullscreen.exitCalls !== 0 ||
+      afterEnterFullscreen.fullscreen.fullscreenChanges !== 1 ||
+      !afterEnterFullscreen.fullscreenElementIsDocumentElement ||
+      afterEnterFullscreen.toggle.hidden ||
+      afterEnterFullscreen.toggle.text !== "退出全屏" ||
+      afterEnterFullscreen.toggle.ariaPressed !== "true"
+    ) {
+      fail(
+        `${label}: fullscreen enter did not update toggle state: ` +
+          JSON.stringify(afterEnterFullscreen),
+      );
+    }
+
+    const afterExitFullscreen = await supportedPage.evaluate(() => {
+      document.querySelector("[data-fullscreen-toggle]").click();
+      const probe = window.__sharedPageToolsProbe.snapshot();
+      const toggle = document.querySelector("[data-fullscreen-toggle]");
+      return {
+        fullscreen: probe.fullscreen,
+        fullscreenElementIsDocumentElement:
+          document.fullscreenElement === document.documentElement,
+        toggle: {
+          hidden: toggle.hidden,
+          text: toggle.textContent.trim(),
+          ariaPressed: toggle.getAttribute("aria-pressed"),
+        },
+      };
+    });
+    if (
+      afterExitFullscreen.fullscreen.active ||
+      afterExitFullscreen.fullscreen.requestCalls !== 1 ||
+      afterExitFullscreen.fullscreen.exitCalls !== 1 ||
+      afterExitFullscreen.fullscreen.fullscreenChanges !== 2 ||
+      afterExitFullscreen.fullscreenElementIsDocumentElement ||
+      afterExitFullscreen.toggle.hidden ||
+      afterExitFullscreen.toggle.text !== "全屏" ||
+      afterExitFullscreen.toggle.ariaPressed !== "false"
+    ) {
+      fail(
+        `${label}: fullscreen exit did not restore toggle state: ` +
+          JSON.stringify(afterExitFullscreen),
+      );
+    }
+
+    const unsupportedPage = await openFreshPage("unsupported");
+    const unsupported = await unsupportedPage.evaluate(
+      ({ stateKey, gameStateKey }) => {
+        const probe = window.__sharedPageToolsProbe.snapshot();
+        const toggle = document.querySelector("[data-fullscreen-toggle]");
+        return {
+          runtimeState: window[stateKey],
+          gameStateScreen: window[gameStateKey]?.screen ?? null,
+          fullscreenEnabled: document.fullscreenEnabled,
+          hasRequestFullscreen:
+            typeof document.documentElement.requestFullscreen === "function",
+          fullscreen: probe.fullscreen,
+          deckCommands: window.__moCreativeCommandDeck?.commands ?? -1,
+          toggle: {
+            hidden: toggle.hidden,
+            text: toggle.textContent.trim(),
+            ariaPressed: toggle.getAttribute("aria-pressed"),
+          },
+        };
+      },
+      { stateKey: entry.stateKey, gameStateKey },
+    );
+    if (
+      unsupported.runtimeState !== "running" ||
+      unsupported.gameStateScreen !== "title" ||
+      unsupported.fullscreenEnabled ||
+      unsupported.hasRequestFullscreen ||
+      unsupported.fullscreen.requestCalls !== 0 ||
+      !unsupported.toggle.hidden ||
+      unsupported.toggle.text !== "全屏"
+    ) {
+      fail(
+        `${label}: unsupported Fullscreen did not hide the toggle cleanly: ` +
+          JSON.stringify(unsupported),
+      );
+    }
+
+    for (const mode of ["supported", "unsupported"]) {
+      const page = pages.get(mode);
+      restoration[mode] = await page.evaluate(() =>
+        window.__sharedPageToolsProbe.restore(),
+      );
+      if (
+        !restoration[mode].webAssemblyRestored ||
+        !restoration[mode].webAssemblyNativeRestored ||
+        !restoration[mode].fullscreenRestored ||
+        !restoration[mode].inheritedRequestFullscreenRestored ||
+        !restoration[mode].gameStateRestored
+      ) {
+        fail(
+          `${label}: ${mode} descriptor restoration failed: ` +
+            JSON.stringify(restoration[mode]),
+        );
+      }
+    }
+    assertNoErrors("final");
+
+    return {
+      entry: entry.id,
+      routeRequests,
+      supported: {
+        initial: {
+          screen: initial.gameStateScreen,
+          deck: initial.deck,
+          buttons: initial.buttons,
+          toggle: initial.toggle,
+          fullscreenEnabled: initial.fullscreenEnabled,
+          hasRequestFullscreen: initial.hasRequestFullscreen,
+          nativeExportCount: initial.nativeExportCount,
+        },
+        suppressed,
+        titleCommand: afterTitleClick,
+        alwaysCommand: afterAlwaysClick,
+        enterPlanning: {
+          focusedEntry: focused,
+          screen: planning.gameStateScreen,
+          deck: planning.deck,
+          buttons: planning.buttons,
+          activeElement: planning.activeElement,
+        },
+        planningCommand: afterPlanningClick,
+        fullscreen: {
+          enter: afterEnterFullscreen,
+          exit: afterExitFullscreen,
+        },
+      },
+      unsupported: {
+        runtimeState: unsupported.runtimeState,
+        screen: unsupported.gameStateScreen,
+        fullscreenEnabled: unsupported.fullscreenEnabled,
+        hasRequestFullscreen: unsupported.hasRequestFullscreen,
+        fullscreen: unsupported.fullscreen,
+        deckCommands: unsupported.deckCommands,
+        toggle: unsupported.toggle,
+      },
+      totals: {
+        routeRequests,
+        runtimeCommandCalls: afterPlanningClick.acceptedCommands.length,
+        acceptedCommands: afterPlanningClick.acceptedCommands,
+        deckCommands: afterPlanningClick.commands,
+        lastCommand: afterPlanningClick.last,
+        suppressedHiddenDisabledClicks: 2,
+        fullscreenRequestCalls:
+          afterExitFullscreen.fullscreen.requestCalls,
+        fullscreenExitCalls: afterExitFullscreen.fullscreen.exitCalls,
+        fullscreenChangeEvents:
+          afterExitFullscreen.fullscreen.fullscreenChanges,
+        proxiedNativeExports: initial.nativeExportCount,
+      },
+      restoration,
+      pageErrors: pageErrors.length,
+      consoleErrors: consoleErrors.length,
+    };
+  } finally {
+    for (const page of pages.values()) {
+      await page
+        .evaluate(() => window.__sharedPageToolsProbe?.restore?.())
+        .catch(() => {});
+      await page.unroute(urlPattern).catch(() => {});
+      await page.close();
+    }
   }
 }
 
@@ -12948,6 +15971,24 @@ window.toy = {
     }
     console.log("Smoke: Moon Runner (local date key)");
     results[localDateEntry.id].localDateKey = await inspectLocalDateKey(
+      context,
+      origin,
+      localDateEntry,
+    );
+
+    console.log("Smoke: Moon Runner (shared ambient score lifecycle)");
+    results[localDateEntry.id].sharedScoreLifecycle =
+      await inspectSharedScoreLifecycle(context, origin, localDateEntry);
+
+    console.log("Smoke: Moon Runner (shared host ABI)");
+    results[localDateEntry.id].sharedHostAbi = await inspectSharedHostAbi(
+      context,
+      origin,
+      localDateEntry,
+    );
+
+    console.log("Smoke: Moon Runner (shared page tools)");
+    results[localDateEntry.id].sharedPageTools = await inspectSharedPageTools(
       context,
       origin,
       localDateEntry,

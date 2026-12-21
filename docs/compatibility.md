@@ -89,6 +89,30 @@ snapshot:
 - The runtime's optional `[data-command-deck]` and
   `[data-fullscreen-toggle]` bindings only act on pages that include those
   attributes; pages without them keep their previous chrome and behavior.
+- The shared browser runtime's optional ambient score now suspends a running
+  `AudioContext` and clears its scheduling interval on hidden
+  `visibilitychange` and `pagehide`, preserves `scoreStep` and the single
+  bus/master/drone graph, resumes only a previously started score on visible
+  or persisted `pageshow` when lifecycle is not hidden, and keeps a persisted
+  `pageshow` suspended while `document.hidden` remains true. Hidden cues
+  no-op, first-input autoplay and `music_level`/`muted` defaults stay unchanged,
+  and the additive example-level `window.__moCreativeScoreLifecycle` diagnostic
+  (`pageHidden`, `pageHideSuspended`, `hidden`, `timerActive`, `contextState`,
+  `started`) coexists with the unchanged four-field
+  `window.__moCreativeScore`. Browser smoke adds deterministic coverage for the
+  ambient score lifecycle and cue/storage ABI (#61/#68), command deck and
+  Fullscreen bindings (#71), and the existing viewport (#76) and local-date
+  (#95) diagnostics, using descriptor-preserving storage/visibility/timer/
+  Fullscreen mocks and a smoke-only WebAssembly `runtime_command` proxy on
+  fresh pages. The Moon Runner probes record one context/master and three
+  drones, 4 resume/4 suspend and 4 timer create/clear calls, hidden cue deltas
+  of 0, mute staying silent while active, kind-2 cue tones 3 → 6 after
+  suspended visible resume, namespaced integer storage fallbacks, accepted
+  deck commands `[7, 9, 8]`, Fullscreen request/exit 1/1, nine proxied packaged
+  exports, and restored mocks with zero errors. All 13 showcase URLs, ids,
+  titles, lifecycle and game-state state keys, MoonBit package surface and
+  `.mbti` declarations, and Toy ABI imports, exports, and signatures remain
+  unchanged.
 - The existing thirteen showcase URLs, ids, titles, lifecycle keys, and default
   behavior are unchanged.
 - Audio Reactive Visualizer adds an optional, example-local self-generated WAV

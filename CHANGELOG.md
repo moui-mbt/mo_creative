@@ -725,6 +725,86 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Shared Canvas2D ambient score and cue playback now follow visibility and
+  bfcache lifecycle state. The runtime tracks `pageHideSuspended` beside
+  `pageHidden` and treats `pageHidden || pageHideSuspended` as
+  lifecycle-hidden. Hidden `visibilitychange` and `pagehide` stop the score
+  interval, reset `scoreNextTime = 0`, and suspend a running `AudioContext`
+  while preserving `scoreState.started`, `scoreStep`, the one score bus/master,
+  and its three drones; visible `visibilitychange` and persisted `pageshow`
+  resume only when the score was already started and lifecycle is not hidden,
+  restoring the suspended context and exactly one interval without duplicating
+  contexts, graphs, drones, or timers. Persisted `pageshow` while
+  `document.hidden` remains true stays suspended until a later visible
+  `visibilitychange`; non-persisted `pagehide` stops/suspends audio and aborts
+  lifecycle listeners so synthetic later events cannot resume. The first
+  `pointerdown`/`keydown` autoplay policy remains, with those listeners attached
+  to `lifecycleController.signal`; finite `music_level` remains clamped to 0–1
+  with default 0.4, and muted or non-positive level keeps `level`/`gain` at 0
+  while the timer may stay active. `play_sound`/`playCue` no-ops while
+  lifecycle-hidden and `ensureAudio` never creates or resumes a context while
+  hidden. `window.__moCreativeScore` keeps its exact `kind`, `started`, `gain`,
+  and `level` fields, and the additive example-local diagnostic
+  `window.__moCreativeScoreLifecycle` publishes `pageHidden`,
+  `pageHideSuspended`, `hidden`, `timerActive`, `contextState`, and `started`.
+  The deterministic Moon Runner fake-context/timer/visibility probe recorded
+  one context, one audio master, three drones, four `resume` and four `suspend`
+  calls, four interval creates/clears with zero active intervals at final
+  `pagehide`, 17 oscillator nodes (three drones plus 14 tones), 23 gain nodes,
+  four filters, three buffer nodes, 161 runtime ticks, and 0.8 level/gain;
+  hidden scheduling stayed frozen at 49 ticks / 0.515 context time over 260 ms
+  and persisted `pagehide` froze at 65 ticks / 0.776, hidden `play_sound(2)`
+  changed resume, suspend, oscillator, and tone counts by 0, mute kept the
+  timer active with a 0.0001 bus target and zero new tones, persisted
+  hide/show restored scheduling to 82 ticks / nine tones with no duplicate
+  graph, and non-persisted `pagehide` left zero active intervals and no
+  resume on a later synthetic `pageshow`. Audio, timer, and visibility mocks
+  were restored with zero page or console errors.
+- Browser smoke adds deterministic coverage for the optional host tools from
+  #61/#68/#71 on fresh pages. The shared host ABI probe on Moon Runner records
+  one fake context and audio master for a kind-2 cue (three tones), verifies a
+  suspended visible context resumes for a second cue (six total tones, two
+  resume and one suspend call), and exercises direct `storage_get`/
+  `storage_set`: key 918273645 stores raw `"42"` at
+  `moCreative:__moonRunnerState:918273645`, reads 42, returns fallback 271828
+  for missing, `NaN`, `Infinity`, and blocked reads, does not throw on blocked
+  writes, restores descriptor functions, and still reads the original 42. The
+  Moon Runner page-tool probe injects a route-intercepted command deck and
+  Fullscreen toggle, seeds a published `title` screen, proxies all nine
+  packaged WebAssembly exports (eight runtime functions plus `memory`) with a
+  smoke-only `runtime_command` returning 1, and records title deck buttons
+  `开始试炼`/`始终`/`禁用`, planning button hidden, two suppressed
+  hidden/disabled clicks (commands 0), accepted commands `[7, 9, 8]` through
+  three deck invocations, Enter moving title → planning through the runtime
+  publishers with visible `迎战`/`始终`/`禁用`, Fullscreen toggling request/exit
+  once each with two `fullscreenchange` syncs and labels
+  `全屏`/`aria-pressed="false"` ↔ `退出全屏`/`aria-pressed="true"`, unsupported
+  Fullscreen hiding the toggle while the runtime stays running, and descriptor
+  restoration with zero page or console errors. `play_sound` kind-2 cue,
+  storage, and deck/fullscreen behavior therefore have deterministic probes in
+  addition to the existing local-date, viewport, reduced-motion, Frame/Video
+  lifecycle, and accessibility gates. Validation passed `node --check` for both
+  JavaScript files, `git diff --check`, `moon fmt --check`, `moon check`,
+  `moon doc`, root tests 270/270 native and 276/276 wasm-gc, `p5` 123/123 on
+  both targets, `examples/browser_canvas` 6/6 wasm-gc,
+  `examples/p5_playground/sketch` 8/8 on both targets, the full native and
+  wasm-gc package matrix, two reproducible `npm run package:toys` runs, and
+  `npm run smoke` (13 entries plus coarse-pointer and real Typography host),
+  `npm run a11y` (home desktop/mobile/landscape plus 13 entries with axe
+  serious/critical=0), `npm run perf` (13 entries at 60 fps, p95 16.7–16.8 ms,
+  0 B wasm growth), `npm run links` (14 pages, 13 local links, 14 GitHub README
+  pictures, 14 Mooncakes README images, 27 poster candidates), and
+  `npm run memory` (native soak peaks 2.50/2.75/66.75/3.75 MiB and 13/13 wasm
+  modules). The rebuilt `_site` totals 5,244,912 B across 129 files (+21,398 B
+  over the 5,223,514 B post-#65 baseline, 13 staged `runtime.js` copies growing
+  58,523 → 60,169 B); the showcase index stays 44,134 B and the mobile home
+  shell stays 90,577 B across three requests (44,134 documents, 33,200
+  stylesheets, 13,243 scripts). All 13 ZIPs are byte-identical across two
+  packaging runs and total 794,504 B (+3,835 B over the 790,669 B baseline;
+  every archive grows 295 B and changes hash). No showcase URL,
+  lifecycle/game-state key, MoonBit package symbol or `.mbti`, or Toy
+  import/export changed; root `README.md` remains
+  untouched.
 - Frame Player now honors the host visibility lifecycle. `visibilitychange`
   hidden resets `lastFrameNow = -1` and `lastUploadMs = 0`, aborts an active
   WebM recording through the existing recorder disposal path, restores the

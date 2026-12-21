@@ -199,9 +199,14 @@ let motionPreferencePause = false;
 let frameLoopStarted = false;
 let frameLoopStopped = false;
 let pageHidden = Boolean(document.hidden);
+let pageHideSuspended = false;
 let rafId = 0;
 let lastFrameMs = -1;
 let resizeObserver = null;
+
+function lifecycleHidden() {
+  return pageHidden || pageHideSuspended;
+}
 
 window.__moCreativeRegisterReadyHook = hook => {
   if (typeof hook === "function") {
@@ -697,13 +702,13 @@ let audioMaster = null;
 
 function ensureAudio() {
   if (audioContext) {
-    if (audioContext.state === "suspended") {
+    if (audioContext.state === "suspended" && !lifecycleHidden()) {
       audioContext.resume().catch(() => {});
     }
     return audioContext;
   }
   const AudioCtor = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtor) {
+  if (!AudioCtor || lifecycleHidden()) {
     return null;
   }
   try {
@@ -711,7 +716,7 @@ function ensureAudio() {
     audioMaster = audioContext.createGain();
     audioMaster.gain.value = 0.32;
     audioMaster.connect(audioContext.destination);
-    if (audioContext.state === "suspended") {
+    if (audioContext.state === "suspended" && !lifecycleHidden()) {
       audioContext.resume().catch(() => {});
     }
   } catch {
@@ -793,6 +798,68 @@ let scoreNextTime = 0;
 let scoreStep = 0;
 let scoreTimer = 0;
 
+const scoreLifecycleState = {
+  get pageHidden() {
+    return pageHidden;
+  },
+  get pageHideSuspended() {
+    return pageHideSuspended;
+  },
+  get hidden() {
+    return lifecycleHidden();
+  },
+  get timerActive() {
+    return scoreTimer !== 0;
+  },
+  get contextState() {
+    const state = audioContext?.state;
+    return state === "running" || state === "suspended" || state === "closed"
+      ? state
+      : "none";
+  },
+  get started() {
+    return scoreState.started;
+  },
+};
+window.__moCreativeScoreLifecycle = scoreLifecycleState;
+
+function stopScoreTimer() {
+  if (scoreTimer) {
+    try {
+      window.clearInterval(scoreTimer);
+    } catch {}
+    scoreTimer = 0;
+  }
+}
+
+function pauseScoreForLifecycle() {
+  stopScoreTimer();
+  scoreNextTime = 0;
+  if (audioContext?.state === "running") {
+    try {
+      audioContext.suspend().catch(() => {});
+    } catch {}
+  }
+}
+
+function resumeScoreForLifecycle() {
+  if (!scoreState.started || lifecycleHidden()) {
+    return;
+  }
+  const state = audioContext?.state;
+  if (state === "closed") {
+    return;
+  }
+  if (state === "suspended") {
+    try {
+      audioContext.resume().catch(() => {});
+    } catch {}
+  }
+  if (!scoreTimer) {
+    scoreTimer = window.setInterval(scheduleAmbientScore, 250);
+  }
+}
+
 function ensureScoreBus(context) {
   if (scoreMaster) {
     return true;
@@ -872,7 +939,12 @@ function scheduleScoreStep(context, start, step, level) {
 }
 
 function scheduleAmbientScore() {
-  if (!audioContext || !scoreBus || audioContext.state !== "running") {
+  if (
+    lifecycleHidden() ||
+    !audioContext ||
+    !scoreBus ||
+    audioContext.state !== "running"
+  ) {
     return;
   }
   const level = scoreIntensity();
@@ -899,7 +971,7 @@ function scheduleAmbientScore() {
 }
 
 function startAmbientScore() {
-  if (!ambientScoreKind || scoreState.started) {
+  if (!ambientScoreKind || scoreState.started || lifecycleHidden()) {
     return;
   }
   const context = ensureAudio();
@@ -913,17 +985,9 @@ function startAmbientScore() {
     0.2,
     context.currentTime + 0.9,
   );
-  scoreTimer = window.setInterval(scheduleAmbientScore, 250);
-  window.addEventListener(
-    "pagehide",
-    () => {
-      if (scoreTimer) {
-        clearInterval(scoreTimer);
-        scoreTimer = 0;
-      }
-    },
-    { once: true },
-  );
+  if (!scoreTimer) {
+    scoreTimer = window.setInterval(scheduleAmbientScore, 250);
+  }
 }
 
 if (ambientScoreKind) {
@@ -931,11 +995,15 @@ if (ambientScoreKind) {
     window.addEventListener(type, startAmbientScore, {
       capture: true,
       passive: true,
+      signal: lifecycleController.signal,
     });
   }
 }
 
 function playCue(kind) {
+  if (lifecycleHidden()) {
+    return;
+  }
   const context = ensureAudio();
   if (!context || !audioMaster) {
     return;
@@ -2133,10 +2201,14 @@ function bindLifecycle() {
     () => {
       pageHidden = Boolean(document.hidden);
       if (pageHidden) {
+        pauseScoreForLifecycle();
         stopFrameLoop();
         instance?.exports.runtime_blur?.();
-      } else if (!motionPaused || runWhenReduced) {
-        startFrameLoop();
+      } else {
+        resumeScoreForLifecycle();
+        if (!motionPaused || runWhenReduced) {
+          startFrameLoop();
+        }
       }
     },
     options,
@@ -2145,6 +2217,8 @@ function bindLifecycle() {
   window.addEventListener(
     "pagehide",
     event => {
+      pageHideSuspended = true;
+      pauseScoreForLifecycle();
       frameLoopStopped = true;
       stopFrameLoop();
       if (!event.persisted) lifecycleController.abort();
@@ -2165,14 +2239,16 @@ function bindLifecycle() {
       if (!event.persisted) {
         return;
       }
-      frameLoopStopped = false;
+      pageHideSuspended = false;
       pageHidden = Boolean(document.hidden);
+      frameLoopStopped = false;
       if (!motionPaused || runWhenReduced) {
         startFrameLoop();
       }
       observeCanvasRect();
       publishViewportState();
       setState("running");
+      resumeScoreForLifecycle();
     },
     { signal: lifecycleController.signal },
   );

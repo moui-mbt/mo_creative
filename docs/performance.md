@@ -517,6 +517,58 @@ clearing the preference resumed playback to 25 frames/53 ticks. The probe
 requires zero uncaught page errors. This is a lifecycle/preference guard, not
 an FPS gate.
 
+### 2026-12-21 shared host lifecycle check
+
+The shared Canvas2D runtime now suspends the opt-in ambient score and audio cues
+on hidden `visibilitychange` and `pagehide`, resumes only a previously started
+score on visible `visibilitychange` or persisted `pageshow` when lifecycle is
+not hidden, and suppresses cues while `pageHidden || pageHideSuspended`. The
+deterministic Moon Runner probe intercepts entry HTML to opt into
+`data-ambient-score="pentatonic"`, installs fake `AudioContext`/
+`webkitAudioContext` and wrapped `setInterval`/`clearInterval` before load, and
+controls `document.hidden`/`visibilityState` with real `visibilitychange`
+events.
+
+In the 2026-12-21 local run, the full sequence used one fake context, one audio
+master, three drones, 17 oscillator nodes (three drones plus 14 scheduled
+tones), 23 gain nodes, four filters, three buffer nodes, 161 runtime ticks,
+four `resume` calls, four `suspend` calls, and four timer create/clear pairs;
+zero intervals were active after the final non-persisted `pagehide`. Hidden
+visibility froze at 49 ticks and `currentTime` 0.515 over 260 ms, persisted
+`pagehide` froze at 65 ticks / 0.776, while hidden `play_sound(2)` changed
+resume, suspend, oscillator, and tone counts by 0. Visible restore resumed one
+interval to 65 ticks and eight tone starts; persisted `pageshow` restored one
+interval to 82 ticks and nine tone starts without duplicating the context,
+master, bus, or drone graph. A persisted `pageshow` while `document.hidden`
+remained true stayed suspended and did not resume until visible
+`visibilitychange`; muting produced level/gain 0, a 0.0001 bus target, an
+active timer, and zero new tones over 320 ms before unmuting restored 0.8 and
+scheduling. Audio, timer, and visibility mocks restored cleanly and the probe
+recorded zero page or console errors.
+
+The fresh-page host ABI probe verified a kind-2 cue's three tones, one
+context/master, and visible resume of a suspended context (six total tones,
+two resume/one suspend calls). Storage key `918273645` was stored raw as `"42"`
+at `moCreative:__moonRunnerState:918273645`, read back as 42, and returned
+fallback 271828 for missing, `NaN`, `Infinity`, and blocked reads while blocked
+writes did not throw and restored descriptors kept the original 42. The Moon
+Runner page-tool probe recorded three accepted `runtime_command` values
+`[7, 9, 8]`, two suppressed hidden/disabled clicks, seeded `title` → `planning`
+Enter sync through the runtime publishers (`迎战` visible, `开始试炼` hidden),
+one Fullscreen request and exit with two `fullscreenchange` events
+(`全屏`/`aria-pressed="false"` ↔ `退出全屏`/`aria-pressed="true"`), unsupported
+Fullscreen hiding the toggle with zero calls, nine proxied packaged exports
+(eight runtime functions plus `memory`), restored descriptors, and zero page
+or console errors.
+
+The rebuilt site totals 5,244,912 B across 129 files with a 44,134 B showcase
+index; the 390×844 home shell is 90,577 B across three requests (44,134 B
+documents, 33,200 B stylesheets, 13,243 B scripts) with 128,832 B of scrolled
+640w posters. All 13 entries stayed at 60 fps with 16.7–16.8 ms p95 and 0 B
+wasm linear-memory growth; all 13 ZIPs repackage byte-identically and total
+794,504 B (+295 B each, +3,835 B over the 790,669 B post-#65 baseline). This is
+a lifecycle/resource guard, not an FPS gate.
+
 ### 2026-12-21 frame-player pattern generation
 
 Host Frame Player's browser host now avoids per-pixel transcendental calls

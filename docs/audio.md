@@ -168,7 +168,11 @@ Games that opt in through `data-ambient-score` also get a shared procedural
 pentatonic score: a soft drone plus patterned triangle notes, with intensity
 driven by the published game state (`music_level` and `muted`). It starts only
 after a user gesture and reports `window.__moCreativeScore`. The synthesizer
-uses no audio files and stays off unless the page asks for it.
+uses no audio files and stays off unless the page asks for it. The shared
+runtime suspends this optional score with hidden/pagehide lifecycle state,
+resumes it on visible/persisted `pageshow`, suppresses cues while
+lifecycle-hidden, and publishes additive `window.__moCreativeScoreLifecycle`;
+see [`docs/api.md`](api.md).
 
 ## MoonBit state and drawing
 
