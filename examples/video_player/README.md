@@ -70,6 +70,9 @@ PNG/WebM 导出复用
   `runtime_frame_end` 上传，每 chunk 携带 32 字节（8 个小端 word），由
   RGBA buffer 的 `Uint32Array`
   视图直接读取而非逐字节打包，不足 8 word 的尾帧补零；
+- Toy bridge 的 `runtime_frame_chunk` 对完整 32 字节 chunk 只校验一次
+  `0 <= offset <= length - 32` 并走 `bridge.buffer.unsafe_set` 快路径；尾部
+  不足 32 字节与负/越界偏移仍走逐字节保护回退，不修改 staging buffer；
 - `runtime_set_media_time` 传入浏览器媒体时钟；MoonBit 侧 `VideoPlayer` 保存
   最新 `p5.Image`、frame count、媒体时间与 FNV-1a digest；
 - 失败时保留旧帧并返回错误码，不崩溃。
@@ -111,7 +114,11 @@ moon test examples/video_player/sketch --target wasm-gc
 额外验证 `readyState >= 2`、播放推进 `currentTime` 与 `frameCount`、seek、
 loop 与导出控件，并把首帧和播放期间的 capture/upload/commit 平均耗时纳入
 25 ms 预算；它还通过相同的 32 位 word 上传序列发送 31×2 合成帧，检查尾部
-padding 与 Canvas 像素保持 `(17, 34, 51, 255)`，并通过
+padding 与 Canvas 像素保持 `(17, 34, 51, 255)`，再发送 24×2 边界帧（192 B，
+最后一个 chunk 偏移 160 = `length - 32`）和 `-32`、`-64`、`-1000`、`192`、
+`224`、`999999999` 非法偏移，要求各用例 `frame_end` 成功、错误码 0、frame
+count 增加 1、整帧像素不匹配数为 0；`wordUpload` 同时记录 `partial` 与
+`boundary`。它还通过
 `runtime_set_media_time` 直接验证 `Infinity`、`-Infinity`、`NaN` 归一化为
 `0`、负值 clamp 为 `0`、有限值保留。smoke 还验证隐藏页面暂停正在播放的视频、
 冻结 `frameCount`/`__videoPlayerPerfStats.samples`/runtime ticks，重新可见时

@@ -756,11 +756,7 @@ pub impl @p5.Surface for BrowserCanvasSurface with fn set_smoothing(
 
 ///|
 fn rgba_word(bytes : Bytes, offset : Int32) -> Int32 {
-  let b0 = bytes[offset + 0].to_int()
-  let b1 = bytes[offset + 1].to_int()
-  let b2 = bytes[offset + 2].to_int()
-  let b3 = bytes[offset + 3].to_int()
-  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+  bytes.unsafe_read_uint32_le(offset).reinterpret_as_int()
 }
 
 ///|

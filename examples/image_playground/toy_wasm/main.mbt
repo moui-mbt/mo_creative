@@ -76,6 +76,14 @@ fn write_word(offset : Int32, word : Int32) -> Unit {
 }
 
 ///|
+fn write_word_fast(offset : Int32, word : Int32) -> Unit {
+  bridge.buffer.unsafe_set(offset + 0, (word & 0xFF).to_byte())
+  bridge.buffer.unsafe_set(offset + 1, ((word >> 8) & 0xFF).to_byte())
+  bridge.buffer.unsafe_set(offset + 2, ((word >> 16) & 0xFF).to_byte())
+  bridge.buffer.unsafe_set(offset + 3, ((word >> 24) & 0xFF).to_byte())
+}
+
+///|
 /// Starts one host-decoded image upload. The browser decodes PNG/JPEG and sends
 /// RGBA8 bytes; MoonBit never receives a file, URL, or codec handle.
 #export_name("runtime_frame_begin")
@@ -97,6 +105,18 @@ pub fn frame_chunk(
   w6 : Int32,
   w7 : Int32,
 ) -> Unit {
+  let length = bridge.buffer.length()
+  if offset >= 0 && offset <= length - 32 {
+    write_word_fast(offset + 0, w0)
+    write_word_fast(offset + 4, w1)
+    write_word_fast(offset + 8, w2)
+    write_word_fast(offset + 12, w3)
+    write_word_fast(offset + 16, w4)
+    write_word_fast(offset + 20, w5)
+    write_word_fast(offset + 24, w6)
+    write_word_fast(offset + 28, w7)
+    return
+  }
   write_word(offset + 0, w0)
   write_word(offset + 4, w1)
   write_word(offset + 8, w2)

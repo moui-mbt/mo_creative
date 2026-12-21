@@ -1295,6 +1295,270 @@ async function measureFramePattern(page, option, label) {
   };
 }
 
+async function inspectToyChunkUpload(page, label) {
+  const upload = await page.evaluate(() => {
+    const runtime = window.__moCreativeRuntime;
+    const api = runtime?.exports;
+    if (
+      !runtime ||
+      !api?.runtime_frame_begin ||
+      !api?.runtime_frame_chunk ||
+      !api?.runtime_frame_end
+    ) {
+      return { available: false };
+    }
+    if (typeof api.runtime_set_filter === "function") {
+      api.runtime_set_filter(0, 0);
+    }
+    const pack = (r, g, b, a) => r | (g << 8) | (b << 16) | (a << 24);
+    const garbage = pack(1, 2, 3, 4);
+    const frameCount = () => api.runtime_frame_count?.() ?? 0;
+    const frameError = () =>
+      typeof api.runtime_last_frame_error === "function"
+        ? api.runtime_last_frame_error()
+        : null;
+    const fullFrameMatches = (width, height, expected) => {
+      const image = runtime.ctx.getImageData(
+        0,
+        0,
+        runtime.canvas.width,
+        runtime.canvas.height,
+      ).data;
+      let mismatchCount = 0;
+      let firstMismatch = null;
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const canvasX = Math.min(
+            runtime.canvas.width - 1,
+            Math.floor(((x + 0.5) * runtime.canvas.width) / width),
+          );
+          const canvasY = Math.min(
+            runtime.canvas.height - 1,
+            Math.floor(((y + 0.5) * runtime.canvas.height) / height),
+          );
+          const offset = (canvasY * runtime.canvas.width + canvasX) * 4;
+          const pixel = [
+            image[offset],
+            image[offset + 1],
+            image[offset + 2],
+            image[offset + 3],
+          ];
+          if (pixel.some((value, index) => value !== expected[index])) {
+            mismatchCount += 1;
+            if (!firstMismatch) {
+              firstMismatch = { x, y, expected, pixel };
+            }
+          }
+        }
+      }
+      return { mismatchCount, firstMismatch };
+    };
+
+    const partialWidth = 31;
+    const partialHeight = 2;
+    const partialColor = [17, 34, 51, 255];
+    const partialWords = new Uint32Array(partialWidth * partialHeight);
+    partialWords.fill(pack(...partialColor));
+    const partialFullWords = partialWords.length - (partialWords.length % 8);
+    const partialBefore = frameCount();
+    api.runtime_frame_begin(partialWidth, partialHeight);
+    for (let word = 0; word < partialFullWords; word += 8) {
+      api.runtime_frame_chunk(
+        word * 4,
+        partialWords[word],
+        partialWords[word + 1],
+        partialWords[word + 2],
+        partialWords[word + 3],
+        partialWords[word + 4],
+        partialWords[word + 5],
+        partialWords[word + 6],
+        partialWords[word + 7],
+      );
+    }
+    api.runtime_frame_chunk(
+      partialFullWords * 4,
+      partialWords[partialFullWords] ?? garbage,
+      partialWords[partialFullWords + 1] ?? garbage,
+      partialWords[partialFullWords + 2] ?? garbage,
+      partialWords[partialFullWords + 3] ?? garbage,
+      partialWords[partialFullWords + 4] ?? garbage,
+      partialWords[partialFullWords + 5] ?? garbage,
+      garbage,
+      garbage,
+    );
+    api.runtime_frame_end();
+    const partialOk = api.runtime_last_frame_ok?.() === 1;
+    const partialError = frameError();
+    const partialDelta = frameCount() - partialBefore;
+    api.runtime_tick?.(performance.now());
+    const partialPixels = fullFrameMatches(
+      partialWidth,
+      partialHeight,
+      partialColor,
+    );
+
+    const boundaryWidth = 24;
+    const boundaryHeight = 2;
+    const boundaryColor = [33, 77, 121, 255];
+    const boundaryWords = new Uint32Array(boundaryWidth * boundaryHeight);
+    boundaryWords.fill(pack(...boundaryColor));
+    const boundaryByteLength = boundaryWords.length * 4;
+    const invalidOffsets = [
+      -32,
+      -64,
+      -1000,
+      boundaryByteLength,
+      boundaryByteLength + 32,
+      999999999,
+    ];
+    const boundaryBefore = frameCount();
+    api.runtime_frame_begin(boundaryWidth, boundaryHeight);
+    for (let word = 0; word < boundaryWords.length; word += 8) {
+      api.runtime_frame_chunk(
+        word * 4,
+        boundaryWords[word],
+        boundaryWords[word + 1],
+        boundaryWords[word + 2],
+        boundaryWords[word + 3],
+        boundaryWords[word + 4],
+        boundaryWords[word + 5],
+        boundaryWords[word + 6],
+        boundaryWords[word + 7],
+      );
+    }
+    for (const offset of invalidOffsets) {
+      api.runtime_frame_chunk(
+        offset,
+        garbage,
+        garbage,
+        garbage,
+        garbage,
+        garbage,
+        garbage,
+        garbage,
+        garbage,
+      );
+    }
+    api.runtime_frame_end();
+    const boundaryOk = api.runtime_last_frame_ok?.() === 1;
+    const boundaryError = frameError();
+    const boundaryDelta = frameCount() - boundaryBefore;
+    api.runtime_tick?.(performance.now());
+    const boundaryPixels = fullFrameMatches(
+      boundaryWidth,
+      boundaryHeight,
+      boundaryColor,
+    );
+
+    return {
+      available: true,
+      partial: {
+        ok: partialOk,
+        error: partialError,
+        frameDelta: partialDelta,
+        byteLength: partialWords.length * 4,
+        chunkCount: partialFullWords / 8,
+        tailOffset: partialFullWords * 4,
+        tailBytes: partialWords.length * 4 - partialFullWords * 4,
+        expected: partialColor,
+        mismatchCount: partialPixels.mismatchCount,
+        firstMismatch: partialPixels.firstMismatch,
+      },
+      boundary: {
+        ok: boundaryOk,
+        error: boundaryError,
+        frameDelta: boundaryDelta,
+        byteLength: boundaryByteLength,
+        chunkCount: boundaryWords.length / 8,
+        lastChunkOffset: boundaryByteLength - 32,
+        invalidOffsets,
+        expected: boundaryColor,
+        mismatchCount: boundaryPixels.mismatchCount,
+        firstMismatch: boundaryPixels.firstMismatch,
+      },
+    };
+  });
+  if (!upload || !upload.available) {
+    fail(`${label}: toy frame chunk exports are unavailable`);
+  }
+  for (const [name, frame] of [
+    ["partial tail", upload.partial],
+    ["boundary full chunk", upload.boundary],
+  ]) {
+    if (!frame.ok) {
+      fail(
+        `${label}: ${name} frame_end did not succeed: ` + JSON.stringify(frame),
+      );
+    }
+    if (frame.error !== null && frame.error !== 0) {
+      fail(
+        `${label}: ${name} frame_end reported error ${frame.error}: ` +
+          JSON.stringify(frame),
+      );
+    }
+    if (frame.frameDelta !== 1) {
+      fail(
+        `${label}: ${name} frame did not advance frame_count by one: ` +
+          JSON.stringify(frame),
+      );
+    }
+    if (frame.mismatchCount !== 0) {
+      fail(
+        `${label}: ${name} RGBA pixels did not match the uploaded words: ` +
+          JSON.stringify(frame),
+      );
+    }
+  }
+  if (
+    upload.partial.tailOffset + 32 <= upload.partial.byteLength ||
+    upload.partial.tailBytes <= 0 ||
+    upload.boundary.lastChunkOffset !== upload.boundary.byteLength - 32
+  ) {
+    fail(
+      `${label}: toy chunk upload probe did not cover partial and boundary tails: ` +
+        JSON.stringify({ partial: upload.partial, boundary: upload.boundary }),
+    );
+  }
+  return upload;
+}
+
+async function inspectToyChunkUploadOnFreshPage(context, origin, entry) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${entry.title}: toy chunk upload probe expected HTTP 200, got ` +
+          `${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      key => window[key] === "running",
+      entry.stateKey,
+      { timeout: 30_000 },
+    );
+    const upload = await inspectToyChunkUpload(page, entry.title);
+    if (pageErrors.length > 0) {
+      fail(
+        `${entry.title}: toy chunk upload probe page error: ` +
+          pageErrors.join("; "),
+      );
+    }
+    return upload;
+  } finally {
+    await page.close();
+  }
+}
+
 async function inspectFramePlayer(page, label) {
   const ui = await page.evaluate(() => {
     const sourceLabel = document.querySelector("#frame-source-label");
@@ -1390,9 +1654,10 @@ async function inspectFramePlayer(page, label) {
     plasma: await measureFramePattern(page, "1", label),
     orbit: await measureFramePattern(page, "2", label),
   };
+  const chunkUpload = await inspectToyChunkUpload(page, label);
   await page.selectOption("#pattern", "0");
   await page.waitForTimeout(200);
-  return { ...ui, resize, patterns };
+  return { ...ui, resize, patterns, chunkUpload };
 }
 
 async function inspectExportTools(page, label) {
@@ -3794,73 +4059,19 @@ async function inspectVideoPlayer(page, label) {
         JSON.stringify(mediaClockGuard),
     );
   }
-  const wordUpload = await page.evaluate(() => {
-    const runtime = window.__moCreativeRuntime;
-    const api = runtime?.exports;
-    if (!runtime || !api?.runtime_frame_begin) {
-      return null;
-    }
-    const width = 31;
-    const height = 2;
-    const rgba = new Uint8ClampedArray(width * height * 4);
-    for (let offset = 0; offset < rgba.length; offset += 4) {
-      rgba[offset] = 17;
-      rgba[offset + 1] = 34;
-      rgba[offset + 2] = 51;
-      rgba[offset + 3] = 255;
-    }
-    const words = new Uint32Array(
-      rgba.buffer,
-      rgba.byteOffset,
-      rgba.length >>> 2,
-    );
-    const fullChunkWords = words.length - (words.length % 8);
-    const beforeCount = api.runtime_frame_count?.() ?? 0;
-    api.runtime_frame_begin(width, height);
-    for (let word = 0; word < fullChunkWords; word += 8) {
-      api.runtime_frame_chunk(
-        word * 4,
-        words[word],
-        words[word + 1],
-        words[word + 2],
-        words[word + 3],
-        words[word + 4],
-        words[word + 5],
-        words[word + 6],
-        words[word + 7],
-      );
-    }
-    if (fullChunkWords < words.length) {
-      api.runtime_frame_chunk(
-        fullChunkWords * 4,
-        words[fullChunkWords] ?? 0,
-        words[fullChunkWords + 1] ?? 0,
-        words[fullChunkWords + 2] ?? 0,
-        words[fullChunkWords + 3] ?? 0,
-        words[fullChunkWords + 4] ?? 0,
-        words[fullChunkWords + 5] ?? 0,
-        words[fullChunkWords + 6] ?? 0,
-        words[fullChunkWords + 7] ?? 0,
-      );
-    }
-    api.runtime_frame_end();
-    const ok = api.runtime_last_frame_ok?.() === 1;
-    const error = api.runtime_last_frame_error?.() ?? -1;
-    const afterCount = api.runtime_frame_count?.() ?? 0;
-    api.runtime_tick?.(performance.now());
-    const centerX = Math.floor(runtime.canvas.width / 2);
-    const centerY = Math.floor(runtime.canvas.height / 2);
-    const pixel = [
-      ...runtime.ctx.getImageData(centerX, centerY, 1, 1).data,
-    ];
-    return {
-      ok,
-      error,
-      frameDelta: afterCount - beforeCount,
-      pixel,
-      expected: [17, 34, 51, 255],
-    };
-  });
+  const chunkUpload = await inspectToyChunkUpload(page, label);
+  const wordUpload = {
+    ok: chunkUpload.partial.ok && chunkUpload.boundary.ok,
+    error: chunkUpload.partial.error,
+    frameDelta: chunkUpload.partial.frameDelta,
+    pixel:
+      chunkUpload.partial.mismatchCount === 0
+        ? chunkUpload.partial.expected
+        : chunkUpload.partial.firstMismatch?.pixel ?? [],
+    expected: chunkUpload.partial.expected,
+    partial: chunkUpload.partial,
+    boundary: chunkUpload.boundary,
+  };
   if (
     !wordUpload ||
     !wordUpload.ok ||
@@ -10058,6 +10269,10 @@ window.toy = {
           entry.id === "image-playground"
             ? await inspectAssetLoader(page, entry.title)
             : undefined;
+        const imageChunkUpload =
+          entry.id === "image-playground"
+            ? await inspectToyChunkUploadOnFreshPage(context, origin, entry)
+            : undefined;
         const typographyUi =
           entry.id === "typography-playground"
             ? await inspectTypographyPlayground(page, entry.title)
@@ -10090,6 +10305,7 @@ window.toy = {
           ...(imageUi ? { imagePlayground: imageUi } : {}),
           ...(imageHostAbi ? { imageHostAbi } : {}),
           ...(assetLoader ? { assetLoader } : {}),
+          ...(imageChunkUpload ? { chunkUpload: imageChunkUpload } : {}),
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
           ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),

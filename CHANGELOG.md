@@ -209,6 +209,34 @@ project follows the 0.x compatibility policy in
   +969 B over 30,291 B) while the other thirteen Toys repackage byte-identically
   across two runs. No MoonBit package symbol, `.mbti`, showcase URL, state key,
   or Toy ABI changed; root `README.md` remains untouched.
+- Host frame uploads now take a full-chunk fast path in all three Toy bridges
+  (`examples/frame_player`, `examples/video_player`,
+  `examples/image_playground`): `runtime_frame_chunk` validates the byte offset
+  once (`0 <= offset <= length - 32`) and writes the eight little-endian words
+  through unchecked `FixedArray` stores, while partial tail and out-of-range
+  offsets keep the existing guarded per-byte fallback. The shared Canvas2D host
+  `rgba_word` reads four RGBA bytes through `Bytes::unsafe_read_uint32_le`, and
+  `p5.Image`'s internal digest loop uses `FixedArray::unsafe_get`. The 32-byte
+  Toy ABI, import list, and partial-tail semantics are unchanged. A controlled
+  320×180 Chromium benchmark against the pre-change build lowered the
+  chunk-only upload loop (7,200 calls) from 0.645 → 0.410 ms median (about 36%),
+  begin + chunks + end from 1.145 → 0.915 ms (about 20%), and the full frame
+  with a cache-miss draw from 1.835 → 1.605 ms; cache-miss draw alone moved
+  0.705 → 0.685 ms median and `runtime_frame_end` 0.515 → 0.500 ms. A 4-way
+  digest unroll was measured and reverted because `runtime_frame_end` stayed
+  at 0.50 ms while the unrolled build grew by 2,534 B across the 14 Toys.
+  Browser smoke now gates a 31×2 partial-tail frame, a 24×2 exact
+  `length - 32` boundary frame, and negative/out-of-range chunk offsets that
+  must not alter pixels in all three Toys; the digest test now asserts both
+  halves of the 64-bit value (`0xB5D3_AB59_5734_A87D`). The rebuilt `_site`
+  totals 5,159,961 B across 135 files (+1,369 B over 5,158,592 B), the showcase
+  index stays 45,076 B, and Host Frame Player repackages at 31,343 B
+  (`7cad80e3…`, +83 B), Video Player at 68,209 B (+77 B), and Image Playground
+  at 58,043 B (+81 B) while all 14 Toy packages were byte-identical across two
+  runs. `moon fmt --check`, `moon check`, native/wasm-gc tests (278/279),
+  browser smoke (14 entries), accessibility smoke, performance smoke, link
+  smoke, and memory smoke pass. No MoonBit package symbol, `.mbti`, showcase
+  URL, state key, or Toy ABI changed; root `README.md` remains untouched.
 - Thirteen of the fourteen entries now expose a visible pause/play control.
   Moon Runner, Star Merge, Meteor Break, Moon Snake, and Platformer Lab wrap
   `#game-hint` and a `#motion-toggle` `<button>` in a `.hint-row`; Typography

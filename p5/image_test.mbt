@@ -120,6 +120,7 @@ test "image content digest is stable, copy-preserving, and invalidated by edits"
   let image = @p5.Image::from_rgba(1, 1, b"\x01\x02\x03\x04")
   let digest = image.content_digest()
   assert_eq(digest.to_uint(), 0x5734_A87DU)
+  assert_eq(digest >> 32, 0xB5D3_AB59U.to_uint64())
   assert_eq(image.content_digest(), digest)
   let copy = image.copy()
   assert_eq(copy.content_digest(), digest)

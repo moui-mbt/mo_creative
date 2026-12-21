@@ -47,7 +47,8 @@ WebM 使用 Canvas2D 的 `captureStream` + `MediaRecorder`。如果浏览器缺�
 - MoonBit 侧不拥有解码器；host 可以替换成相机、video、worker 或程序化生成器。
 
 浏览器通过 `runtime_frame_begin`、`runtime_frame_chunk`、`runtime_frame_end`
-上传帧；`runtime_frame_chunk` 每次携带 32 字节（8 个小端 word）。细节见
+上传帧；`runtime_frame_chunk` 每次携带 32 字节（8 个小端 word），完整 chunk
+走上传快路径，尾部不足 32 字节或负/越界偏移仍走保护回退（见下文）。细节见
 [`docs/video.md`](../../docs/video.md)。
 
 ## 图案生成
@@ -58,6 +59,23 @@ Gradient 按列/行缓存三角项并用和角公式组合；Plasma 和 Orbit �
 变化时重分配。在 160×90、240×135、320×180 与 8 个时间点的对比中，
 Gradient 与旧实现像素完全一致；Plasma 与 Orbit 为近似查表，个别像素最多
 相差 1 个通道字节。Toy ABI、导入和 MoonBit 侧绘制路径均未改变。
+
+## 上传快路径
+
+三个 Toy bridge（Frame Player、Video Player、Image Playground）的
+`runtime_frame_chunk` 会先读取 staging buffer 长度；当
+`0 <= offset <= length - 32` 时，只校验一次偏移并调用
+`bridge.buffer.unsafe_set` 写入 8 个小端 word，随后直接返回。尾部不足 32 字节
+或负/越界偏移继续走带边界检查的 `write_word` / `write_byte` 回退，保持原有
+部分尾块与 no-op 语义。共享 Canvas2D host 在 `base + 32 <= length` 时使用
+`Bytes::unsafe_read_uint32_le` 读取完整的 MoonBit image chunk，尾块继续使用
+`rgba_word_or_zero`；`p5.Image` 的内部 digest 循环改用
+`FixedArray::unsafe_get`。32 字节 Toy ABI、导入列表与 MoonBit 绘制路径未变。
+
+受控 320×180 Chromium 微基准中，仅 chunk 上传循环（每帧 7,200 次调用）的
+中位数由 0.645 ms 降到 0.410 ms（约 36%），begin + chunks 由 0.620 ms 降到
+0.420 ms，cache-miss 整帧由 1.835 ms 降到 1.605 ms。4-way digest unroll 因
+`runtime_frame_end` 未改善且共享模块增大约 2.5 KiB 而未采用。
 
 ## 测试
 
@@ -76,7 +94,12 @@ VP9 `MediaRecorder`，验证 `pagehide` 中止录制后的按钮、状态、录�
 录制下载，以及空闲隐藏/恢复不会残留中止提示。浏览器 smoke 还会在
 320×180 下依次选择 Gradient、Plasma、Orbit，等待 12 个新采样，断言所选
 图案与尺寸、帧数和 runtime ticks 前进，并要求平均生成时间低于 12 ms、
-平均总计低于 25 ms，最后恢复 Gradient。
+平均总计低于 25 ms，最后恢复 Gradient。chunk 上传探针（记录在
+`framePlayer.chunkUpload`）额外验证 31×2 帧（248 B，7 个完整 chunk + 24 B
+尾块）、24×2 边界帧（192 B，最后一个 chunk 偏移 160 = `length - 32`），
+以及 `-32`、`-64`、`-1000`、`192`、`224`、`999999999` 等非法偏移：每个
+用例都必须 `frame_end` 成功、错误码为 0、frame count 增加 1，且整帧像素
+不匹配数为 0。
 
 ## 限制
 

@@ -27,7 +27,10 @@ JavaScript, uploads each frame through the chunk ABI, and stores it as a
 without any media file or decoder. Pattern generation uses column/row trig
 factoring plus precomputed sine, atan2, and orbit-distance tables; sampled
 Gradient pixels matched the previous generator exactly, while Plasma and Orbit
-differed by at most one channel byte on some pixels.
+differed by at most one channel byte on some pixels. On the MoonBit side, each
+full 32-byte `runtime_frame_chunk` validates its offset once and writes eight
+words through unchecked byte stores; partial tails and out-of-range offsets
+keep the guarded per-byte fallback.
 
 ### Browser `<video>` decode
 
@@ -122,9 +125,16 @@ runtime_tick(now_ms)
 
 Each chunk carries 32 RGBA bytes as eight little-endian 32-bit words. `offset`
 is the byte offset in the staging buffer; the final chunk may contain unused
-padding. `runtime_frame_end` validates the staging data through
-`Image::from_rgba`; invalid dimensions or lengths leave the previous frame
-intact and report failure to the host.
+padding. The Toy bridge validates `offset` once per call: for a full chunk it
+requires `0 <= offset <= length - 32` and writes the eight little-endian words
+through unchecked `FixedArray` byte stores; partial tail chunks and negative or
+out-of-range offsets fall back to the guarded per-byte path, so discarded
+padding bytes and no-op offsets leave the staging buffer unchanged.
+`runtime_frame_end` validates the staging data through `Image::from_rgba`;
+invalid dimensions or lengths leave the previous frame intact and report
+failure to the host. The shared Canvas2D host checks `base + 32 <= length`
+before reading each full image chunk word with `Bytes::unsafe_read_uint32_le`,
+and its partial-tail branch keeps the guarded `rgba_word_or_zero`.
 
 The video player calls `runtime_set_media_time` before `runtime_frame_begin`, so
 MoonBit records the browser's current media clock without decoding anything.
@@ -325,9 +335,15 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   player records capture/upload/commit timings in
   `window.__videoPlayerPerfStats`, and smoke fails if their average total
   reaches 25 ms for the initial frame or during playback. Smoke also sends a
-  31×2 synthetic frame through the typed-word upload sequence to check partial
-  tail padding and exact `(17, 34, 51, 255)` Canvas channel order. Smoke also
-  drives
+  31×2 synthetic frame (248 B, 7 full chunks plus a 24 B partial tail) through
+  the typed-word upload sequence, then a 24×2 frame (192 B, last full chunk at
+  offset 160 = `length - 32`) followed by invalid offsets `-32`, `-64`,
+  `-1000`, `192`, `224`, and `999999999`; every case must finish with
+  `frame_end` ok, error 0, frame-count delta 1, and zero pixel mismatches,
+  with exact `(17, 34, 51, 255)` channel order on the partial-tail frame and
+  `(33, 77, 121, 255)` on the boundary frame. The shared chunk-upload probe is
+  also wired to Frame Player and runs on a fresh page for Image Playground.
+  Smoke also drives
   `runtime_set_media_time` with `Infinity`, `-Infinity`, `NaN`, `-500`, and
   `321.5` through 1×1 frame uploads and requires the normalized media clock
   (`0`, `0`, `0`, `0`, `321.5`). Smoke also runs video lifecycle probes: hiding
