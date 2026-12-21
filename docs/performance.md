@@ -721,6 +721,34 @@ may include kerning and ligatures and is not necessarily additive; further
 asymptotic work needs a host-provided incremental contract. The full comparison
 is recorded in [`typography.md`](typography.md).
 
+The 2026-12-21 follow-up preserves those exact semantics and reduces allocation,
+upload, join, layout, and redundant redraw work. `split_chars_by_width` now
+builds character-wrap candidates by direct `String` concatenation instead of
+repeated `StringBuilder` conversion. Three pinned (`taskset -c 31`) native runs
+reduced char-wrap medians for 900 / 1800 / 3600 characters from 155.43 /
+325.96 / 637.18 µs to 132.45 / 255.73 / 515.77 µs (15% / 22% / 19% lower); the
+unchanged 300-word fitting control stayed comparable (106.80 → 106.96 µs).
+The browser surface keeps one live host text handle and font snapshot, returns
+cached width for exact duplicate text+font, appends only the new suffix for
+prefix-extending candidates, and still calls Canvas2D `measureText` on the exact
+whole candidate. Runtime text handles store appended parts and join only new
+parts when needed. Typography Playground draws retained `layout.lines` directly
+instead of re-running whole-text layout, and its Toy uses `sketch.no_loop()` with
+request-redraws instead of redrawing every runtime tick.
+
+A controlled headless Chromium probe (three interleaved baseline/modified
+rounds, nine samples per input) reduced medians for 300 / 900 / 1800
+five-character words from 23.7 / 210.4 / 717.5 ms to 14.1 / 109.0 / 314.7 ms
+(41% / 48% / 56% lower). The modified probe sequence recorded 37,341,034
+measured characters, 110,500 appended code points (about 338× fewer boundary
+uploads), and 9,044 incremental measure reuses; each run also saved one cached
+whole-text measurement (calls 306 → 305, 906 → 905, 1806 → 1805). Browser smoke
+now gates incremental-handle width parity and positive long-text reuse
+diagnostics. Canvas2D still measures whole candidates, so the modified build
+grew about 2.9× from 900 to 1800 words (109.0 → 314.7 ms); further asymptotic
+work still needs a host-provided incremental measurement contract that accounts
+for shaping, not additive width caching.
+
 The browser smoke now applies a legal 1,200-word, 13,199 B long-text fixture to
 Typography Playground, verifies truncation to three lines within the wrap width
 and 230 px preview limit, and records end-to-end `elapsedMs` in

@@ -183,6 +183,38 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- `p5` character wrapping now builds candidates by direct `String` concatenation
+  instead of materializing a `StringBuilder` on every step. Three pinned
+  (`taskset -c 31`) `moon bench --target native --release
+  p5/text_layout_bench_test.mbt` runs reduced 900 / 1800 / 3600-character
+  medians from 155.43 / 325.96 / 637.18 µs to 132.45 / 255.73 / 515.77 µs
+  (15% / 22% / 19% lower); the 300-word fitting control stayed comparable
+  (106.80 → 106.96 µs), and exact whole-candidate word wrapping is unchanged.
+  `p5/text_layout_test.mbt` adds first-overflow coverage for non-monotonic
+  word measurements. No public MoonBit package API, `.mbti`, showcase URL,
+  state key, or Toy ABI changed.
+- Browser text measurement and Typography Playground avoid redundant upload,
+  join, layout, and redraw work without changing the host ABI or public API.
+  `BrowserCanvasSurface::measure_width` keeps one live `TextMeasureSession`
+  handle/font snapshot, returns cached width for exact duplicate text+font,
+  appends only the suffix for prefix-extending candidates, and still calls
+  Canvas2D `measureText` on the exact whole candidate so kerning, ligatures,
+  and letter spacing remain exact. `examples/browser_canvas/runtime.js` stores
+  appended handle parts, joins only new parts when needed, and adds
+  `appendedCodePoints`, `measuredCharacters`, and `incrementalMeasureReuses`
+  to `window.__moCreativeHostTextMetrics`. Typography Playground draws retained
+  `layout.lines` directly instead of re-running whole-text layout, and its Toy
+  uses `sketch.no_loop()` with request-redraws instead of redrawing every
+  runtime tick. A controlled headless Chromium probe over 300 / 900 / 1800
+  five-character words (three interleaved rounds, nine samples per input)
+  reduced medians from 23.7 / 210.4 / 717.5 ms to 14.1 / 109.0 / 314.7 ms
+  (41% / 48% / 56% lower); the modified probe sequence recorded 37,341,034
+  measured characters, 110,500 code-point appends (about 338× fewer boundary
+  uploads), and 9,044 incremental measure reuses. Canvas2D still measures whole
+  candidates, so near-full-width cost remains superlinear; further asymptotic
+  gain needs a host-provided incremental measurement contract. Browser smoke
+  now gates incremental-handle width parity against fresh handles and positive
+  incremental reuse diagnostics after the 1,200-word Typography layout.
 - Host Frame Player now generates Gradient, Plasma, and Orbit frames with
   precomputed lookup tables and factored column/row terms instead of per-pixel
   `Math.sin`, `Math.cos`, `Math.atan2`, and `Math.hypot` calls. Gradient

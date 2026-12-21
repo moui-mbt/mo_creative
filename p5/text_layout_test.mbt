@@ -37,6 +37,25 @@ fn kerned_measure(text : String) -> Double {
 }
 
 ///|
+/// Deliberately non-monotonic at word boundaries: two words are wider than
+/// three words, while four words overflow again. Sequential wrapping must stop
+/// at the first overflowing candidate instead of searching for a later fit.
+fn wave_word_measure(text : String) -> Double {
+  let mut spaces = 0
+  for ch in text {
+    if ch.to_int() == 32 {
+      spaces = spaces + 1
+    }
+  }
+  match spaces {
+    0 => 10.0
+    1 => 30.0
+    2 => 20.0
+    _ => 40.0
+  }
+}
+
+///|
 test "layout_text uses injected measurements and line height" {
   let font = @p5.FontSpec::new(size=10.0, leading=15.0, letter_spacing=2.0)
   let layout = @p5.layout_text("ab", font, fixed_metrics(), fn(text) {
@@ -99,6 +118,23 @@ test "layout_text uses exact whole-candidate measurements for kerning" {
   assert_eq(split.lines[1].text, "aV")
   assert_true(close(split.lines[0].width, 20.0))
   assert_true(close(split.lines[1].width, 5.0))
+}
+
+///|
+test "layout_text keeps first-overflow word breaks for non-monotonic measures" {
+  let font = @p5.FontSpec::new(size=10.0, leading=15.0)
+  let layout = @p5.layout_text(
+    "a b c d",
+    font,
+    fixed_metrics(),
+    wave_word_measure,
+    max_width=25.0,
+  )
+  assert_eq(layout.lines.length(), 4)
+  assert_eq(layout.lines[0].text, "a")
+  assert_eq(layout.lines[1].text, "b")
+  assert_eq(layout.lines[2].text, "c")
+  assert_eq(layout.lines[3].text, "d")
 }
 
 ///|

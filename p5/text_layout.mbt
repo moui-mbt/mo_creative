@@ -113,22 +113,21 @@ fn split_chars_by_width(
     return [{ text, width: -1.0, }]
   }
   let pieces : Array[MeasuredLine] = []
-  let mut current = StringBuilder()
+  let mut current = ""
   let mut has_content = false
   for ch in text {
-    let candidate = current.to_string() + ch.to_string()
+    let candidate = current + ch.to_string()
     if has_content && safe_measure(measure, candidate) > maximum {
-      pieces.push({ text: current.to_string(), width: -1.0, })
-      current = StringBuilder()
-      ignore(current.write_char(ch))
+      pieces.push({ text: current, width: -1.0, })
+      current = ch.to_string()
       has_content = true
     } else {
-      ignore(current.write_char(ch))
+      current = candidate
       has_content = true
     }
   }
   if has_content {
-    pieces.push({ text: current.to_string(), width: -1.0, })
+    pieces.push({ text: current, width: -1.0, })
   }
   if pieces.is_empty() {
     pieces.push({ text: "", width: -1.0, })

@@ -287,6 +287,34 @@ fn upload_text(text : String) -> Int32 {
 }
 
 ///|
+/// Keeps the last host text handle alive so candidate measurements that are
+/// prefix extensions can append only the new suffix. `host_measure_text`
+/// still measures the exact whole candidate with Canvas2D, preserving kerning
+/// and ligatures.
+priv struct TextMeasureSession {
+  mut handle : Int32
+  mut text : String
+  mut font_size : Double
+  mut font_weight : Int32
+  mut italic : Int32
+  mut family_code : Int32
+  mut letter_spacing : Double
+  mut width : Double
+}
+
+///|
+let measure_session : TextMeasureSession = {
+  handle: 0,
+  text: "",
+  font_size: 0.0,
+  font_weight: 0,
+  italic: 0,
+  family_code: 0,
+  letter_spacing: 0.0,
+  width: 0.0,
+}
+
+///|
 /// Publishes a compact JSON state object through the host state key. This is
 /// additive: Toys that never call it keep the historical `"running"` state.
 pub fn publish_state(json : String) -> Unit {
@@ -664,24 +692,54 @@ pub impl @p5.Surface for BrowserCanvasSurface with fn measure_width(
   text,
   font,
 ) {
-  let handle = host_begin_text()
-  for ch in text {
-    host_text_append(handle, ch.to_int())
+  let italic = if font.italic { 1 } else { 0 }
+  let family = family_code(font.family)
+  let same_font = measure_session.font_size == font.size &&
+    measure_session.font_weight == font.weight &&
+    measure_session.italic == italic &&
+    measure_session.family_code == family &&
+    measure_session.letter_spacing == font.letter_spacing
+  if same_font &&
+    measure_session.handle != 0 &&
+    text.length() == measure_session.text.length() &&
+    text == measure_session.text {
+    return measure_session.width
+  }
+  let mut handle = measure_session.handle
+  if same_font &&
+    handle != 0 &&
+    text.length() > measure_session.text.length() &&
+    text.has_prefix(measure_session.text) {
+    let suffix = text[measure_session.text.length():]
+    for ch in suffix {
+      host_text_append(handle, ch.to_int())
+    }
+  } else {
+    if handle != 0 {
+      host_end_text(handle)
+    }
+    handle = host_begin_text()
+    for ch in text {
+      host_text_append(handle, ch.to_int())
+    }
   }
   let width = host_measure_text(
     handle,
     font.size,
     font.weight,
-    if font.italic {
-      1
-    } else {
-      0
-    },
-    family_code(font.family),
+    italic,
+    family,
     font.letter_spacing,
     0,
   )
-  host_end_text(handle)
+  measure_session.handle = handle
+  measure_session.text = text
+  measure_session.font_size = font.size
+  measure_session.font_weight = font.weight
+  measure_session.italic = italic
+  measure_session.family_code = family
+  measure_session.letter_spacing = font.letter_spacing
+  measure_session.width = width
   width
 }
 

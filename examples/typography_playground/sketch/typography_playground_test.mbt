@@ -101,4 +101,41 @@ test "typography max height truncates whole lines" {
   playground.draw(sketch)
   assert_true(playground.truncated())
   assert_true(playground.line_count() >= 1)
+  let content_lines = recorder
+    .snapshot()
+    .filter(event => {
+      event.has_prefix("text ") && event.contains("size=48 align=left/baseline")
+    })
+  assert_eq(content_lines.length(), playground.line_count())
+}
+
+///|
+test "typography draws retained lines with anchor-relative alignment" {
+  let recorder = @p5.Recorder::new()
+  let sketch = @p5.Sketch::new(recorder as &@p5.Surface, 960.0, 540.0)
+  let playground = TypographyPlayground::new()
+  playground.set_text("alpha\nbeta")
+  playground.set_font_size(20.0)
+  playground.set_line_height(30.0)
+  playground.set_letter_spacing(0.0)
+  playground.set_wrap_width(680.0)
+  let cases : Array[(TextAlignKind, String, String)] = [
+    (Left, "alpha at 68,180", "beta at 68,210"),
+    (Center, "alpha at 455,180", "beta at 460,210"),
+    (Right, "alpha at 842,180", "beta at 852,210"),
+  ]
+  for case in cases {
+    let (align, expected_alpha, expected_beta) = case
+    playground.set_align(align)
+    ignore(recorder.take())
+    playground.draw(sketch)
+    assert_eq(playground.line_count(), 2)
+    let events = recorder.snapshot()
+    let content_lines = events.filter(event => {
+      event.has_prefix("text ") && event.contains("size=20 align=left/baseline")
+    })
+    assert_eq(content_lines.length(), 2)
+    assert_true(content_lines[0].contains(expected_alpha))
+    assert_true(content_lines[1].contains(expected_beta))
+  }
 }

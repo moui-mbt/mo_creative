@@ -400,13 +400,17 @@ pub fn TypographyPlayground::draw(
     self.descent_ = layout.metrics.descent
     self.line_gap_ = layout.metrics.line_gap
     self.truncated_ = layout.truncated
-    sketch.text(
-      self.text_,
-      anchor_x,
-      164.0,
-      max_width=wrap_width,
-      max_height=230.0,
-    )
+    sketch.text_align(@p5.HAlign::Left, vertical=@p5.VAlign::Top)
+    for index, line in layout.lines {
+      if line.text == "" {
+        continue
+      }
+      sketch.text(
+        line.text,
+        anchor_x + line.x,
+        164.0 + index.to_double() * layout.line_height,
+      )
+    }
   }
   sketch.no_stroke()
   sketch.stroke(@p5.Color::rgb(68.0, 115.0, 172.0))

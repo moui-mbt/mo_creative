@@ -3106,6 +3106,41 @@ async function inspectCanvasHostBoundary(page, label) {
         text.afterFont = ctx.font;
         text.afterSpacing = letterSpacingString();
         imports.end_text(handle);
+        const incrementalHandle = imports.begin_text();
+        imports.text_append(incrementalHandle, 65);
+        text.incrementalPrefixWidth = imports.measure_text(
+          incrementalHandle,
+          16,
+          400,
+          0,
+          0,
+          0,
+          0,
+        );
+        imports.text_append(incrementalHandle, 66);
+        text.incrementalExtendedWidth = imports.measure_text(
+          incrementalHandle,
+          16,
+          400,
+          0,
+          0,
+          0,
+          0,
+        );
+        imports.end_text(incrementalHandle);
+        const freshHandle = imports.begin_text();
+        imports.text_append(freshHandle, 65);
+        imports.text_append(freshHandle, 66);
+        text.freshExtendedWidth = imports.measure_text(
+          freshHandle,
+          16,
+          400,
+          0,
+          0,
+          0,
+          0,
+        );
+        imports.end_text(freshHandle);
       } catch (caught) {
         text.error = caught?.message ?? String(caught);
       }
@@ -3563,6 +3598,23 @@ async function inspectCanvasHostBoundary(page, label) {
   if (afterSpacing === null || Math.abs(afterSpacing) > 0.01) {
     fail(
       `${label}: normal letter spacing was not restored after huge text: ${JSON.stringify(text.afterSpacing)}`,
+    );
+  }
+  if (
+    !Number.isFinite(text.incrementalPrefixWidth) ||
+    text.incrementalPrefixWidth <= 0 ||
+    !Number.isFinite(text.incrementalExtendedWidth) ||
+    text.incrementalExtendedWidth <= text.incrementalPrefixWidth ||
+    !Number.isFinite(text.freshExtendedWidth) ||
+    Math.abs(text.incrementalExtendedWidth - text.freshExtendedWidth) > 0.01
+  ) {
+    fail(
+      `${label}: incremental text handle append changed measured width: ` +
+        JSON.stringify({
+          prefix: text.incrementalPrefixWidth,
+          extended: text.incrementalExtendedWidth,
+          fresh: text.freshExtendedWidth,
+        }),
     );
   }
 
@@ -6798,6 +6850,9 @@ async function inspectTypographyPlayground(page, label) {
         ?.replace(/\s+/g, " ")
         .trim() ?? "",
     sdkCalls: Number(window.__toySafetyCalls ?? 0),
+    host: window.__moCreativeHostTextMetrics
+      ? { ...window.__moCreativeHostTextMetrics }
+      : null,
   }));
   if (!tooLong.status.includes("16384") || tooLong.sdkCalls !== 4) {
     fail(`${label}: oversized input should be rejected locally without an SDK call`);
@@ -6822,10 +6877,41 @@ async function inspectTypographyPlayground(page, label) {
   const longTextResult = await page.evaluate(() => ({
     state: window.__typographyPlaygroundState,
     sdkCalls: Number(window.__toySafetyCalls ?? 0),
+    host: window.__moCreativeHostTextMetrics
+      ? { ...window.__moCreativeHostTextMetrics }
+      : null,
   }));
   if (longTextResult.sdkCalls !== 5) {
     fail(
       `${label}: long text expected one SDK call, got ${longTextResult.sdkCalls}`,
+    );
+  }
+  const hostBeforeLong = tooLong.host;
+  const hostAfterLong = longTextResult.host;
+  if (!hostBeforeLong || !hostAfterLong) {
+    fail(`${label}: host text metrics diagnostics are unavailable`);
+  }
+  const appendedDelta =
+    hostAfterLong.appendedCodePoints - hostBeforeLong.appendedCodePoints;
+  const measuredDelta =
+    hostAfterLong.measuredCharacters - hostBeforeLong.measuredCharacters;
+  const reuseDelta =
+    hostAfterLong.incrementalMeasureReuses - hostBeforeLong.incrementalMeasureReuses;
+  if (
+    !Number.isFinite(appendedDelta) ||
+    !Number.isFinite(measuredDelta) ||
+    !Number.isFinite(reuseDelta) ||
+    appendedDelta <= 0 ||
+    measuredDelta <= 0 ||
+    reuseDelta <= 0
+  ) {
+    fail(
+      `${label}: long-text layout did not exercise incremental host text handles: ` +
+        JSON.stringify({
+          appendedDelta,
+          measuredDelta,
+          reuseDelta,
+        }),
     );
   }
   if (
@@ -6927,6 +7013,9 @@ async function inspectTypographyPlayground(page, label) {
       truncated: longTextResult.state.truncated,
       layoutWidth: longTextResult.state.layoutWidth,
       layoutHeight: longTextResult.state.layoutHeight,
+      hostIncrementalReuses: reuseDelta,
+      hostAppendedCodePoints: appendedDelta,
+      hostMeasuredCharacters: measuredDelta,
     },
     emptyState: {
       lineCount: emptyState.state.lineCount,
