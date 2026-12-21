@@ -132,6 +132,15 @@ snapshot:
   `results["video-player"].hostFrameOnDemand` (written as `entries[...]` in the
   JSON artifact); these deterministic no-idle-draw, wake, and playing draw-count
   checks are diagnostic evidence and do not change the host ABI.
+- The showcase copy-integrity and readable-control work is presentational
+  HTML/CSS plus example-local JS in the home page, six game/sketch hints, P5
+  Playground, and Typography Playground. `.no-break` spans and DOM-node status
+  rendering preserve normalized `textContent`, accessible descriptions,
+  controls, URLs, state keys, and runtime behavior; the Typography textarea's
+  `rows="4"` and P5's `.demo-index` 12 px rule change presentational geometry
+  only. No public MoonBit package symbol or `.mbti`, showcase URL,
+  lifecycle/game-state state key, shared Canvas2D host ABI, or Toy
+  import/export name or signature changed; root `README.md` remains untouched.
 - `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
   helpers. Toys that do not call them keep the lifecycle-only state and their
   previous behavior.

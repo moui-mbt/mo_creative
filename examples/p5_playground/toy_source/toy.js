@@ -4,18 +4,22 @@ const DEMOS = [
   {
     name: "Shapes",
     hint: "拖动绘制轨迹，R 清空，N 触发一次粒子爆发。",
+    protectedPhrases: ["触发一次粒子爆发"],
   },
   {
     name: "Flow",
     hint: "点击重新播种 300 个粒子，滚轮调整速度，R 重置。",
+    protectedPhrases: ["滚轮调整速度", "R 重置"],
   },
   {
     name: "Bouncing Balls",
     hint: "点击或空格加球，按住指针推开小球，R 重置。",
+    protectedPhrases: ["点击或空格加球", "指针"],
   },
   {
     name: "Introduction",
     hint: "20 秒自动循环的绘制层、宿主边界与 Surface 目标介绍。",
+    protectedPhrases: ["宿主边界"],
   },
 ];
 
@@ -31,11 +35,42 @@ let api = null;
 let failureMessage = "";
 let demo = 0;
 
-function setStatus(element, message, state = "idle") {
+function appendProtectedMessage(element, message, protectedPhrases = []) {
+  let cursor = 0;
+  while (cursor < message.length) {
+    let nextIndex = -1;
+    let nextPhrase = "";
+    for (const phrase of protectedPhrases) {
+      if (!phrase) {
+        continue;
+      }
+      const candidate = message.indexOf(phrase, cursor);
+      if (candidate >= 0 && (nextIndex < 0 || candidate < nextIndex)) {
+        nextIndex = candidate;
+        nextPhrase = phrase;
+      }
+    }
+    if (nextIndex < 0) {
+      element.append(document.createTextNode(message.slice(cursor)));
+      return;
+    }
+    if (nextIndex > cursor) {
+      element.append(document.createTextNode(message.slice(cursor, nextIndex)));
+    }
+    const span = document.createElement("span");
+    span.className = "no-break";
+    span.textContent = nextPhrase;
+    element.append(span);
+    cursor = nextIndex + nextPhrase.length;
+  }
+}
+
+function setStatus(element, message, state = "idle", protectedPhrases = []) {
   if (!element) {
     return;
   }
-  element.textContent = message;
+  element.replaceChildren();
+  appendProtectedMessage(element, message, protectedPhrases);
   element.dataset.state = state;
 }
 
@@ -70,7 +105,8 @@ function describeDemo() {
 }
 
 function refreshStatus(state = "ready") {
-  setStatus(status, describeDemo(), state);
+  const message = describeDemo();
+  setStatus(status, message, state, DEMOS[demo]?.protectedPhrases ?? []);
   publishState();
 }
 

@@ -224,6 +224,137 @@ const entryChromeViewports = [
   { key: "landscapeWide", width: 844, height: 390 },
 ];
 
+const copyIntegrityViewports = [
+  { key: "1280x800", width: 1280, height: 800 },
+  { key: "390x844", width: 390, height: 844 },
+  { key: "320x667", width: 320, height: 667 },
+  { key: "844x390", width: 844, height: 390 },
+];
+
+const homeCopyIntegritySpec = {
+  elements: [
+    {
+      selector: "#hero-title",
+      expectedText: "用 MoonBit， 画一个可交互的宇宙。",
+      protectedPhrases: ["宇宙。"],
+    },
+    {
+      selector: "#runner-card-title",
+      expectedText: "一次点击，跑进月面尘埃。",
+      protectedPhrases: ["月面尘埃。"],
+    },
+    {
+      selector: "#sketches-title",
+      expectedText: "不是游戏，也能逐帧生成。",
+      protectedPhrases: ["也能逐帧生成。"],
+    },
+  ],
+  heroGradient: true,
+};
+
+const hintCopyIntegritySpecs = {
+  "moon-runner": {
+    selector: "#game-hint",
+    expectedText:
+      "单指跑酷 · 点击/空格跳跃 · 长按或再次点击冲刺 · P 暂停 · R 重开",
+    protectedPhrases: ["P 暂停", "R 重开"],
+  },
+  "platformer-lab": {
+    selector: "#game-hint",
+    expectedText:
+      "A / D 移动 · Space / W 跳跃 · 触屏左右移动、中间跳跃 · R 重开",
+    protectedPhrases: ["触屏左右移动", "中间跳跃", "R 重开"],
+  },
+  "star-merge": {
+    selector: "#game-hint",
+    expectedText:
+      "方向键 / WASD · 手机滑动 · R 重开 · 合并相同星核",
+    protectedPhrases: ["星核"],
+  },
+  "moon-snake": {
+    selector: "#game-hint",
+    expectedText:
+      "方向键 / WASD · 手机滑动转向 · R 重开 · 收集月壤补给",
+    protectedPhrases: ["月壤补给"],
+  },
+  "generative-orbit": {
+    selector: "#sketch-hint",
+    expectedText:
+      "种子驱动的粒子轨道 · p5 noise / random / transform",
+    protectedPhrases: ["random / transform"],
+  },
+  "particle-type": {
+    selector: "#sketch-hint",
+    expectedText:
+      "移动指针穿过粒子文字 · p5 input / particles / lifecycle",
+    protectedPhrases: ["particles / lifecycle"],
+  },
+};
+
+const p5CopyIntegritySpec = {
+  staticKeyboard: {
+    selector: ".status-line:not(#demo-status)",
+    expectedText:
+      "键盘：1–4 切换示例，R 重置；Flow 点击重置粒子、滚轮调整速度；Balls 点击或空格加球；Introduction 自动循环播放。",
+    protectedPhrases: [
+      "点击重置粒子",
+      "滚轮调整速度",
+      "点击或空格加球",
+      "自动循环播放",
+    ],
+  },
+  initialStatus: {
+    selector: "#demo-status",
+    expectedText:
+      "当前：Shapes · 拖动绘制轨迹，R 清空，N 触发一次粒子爆发。",
+    protectedPhrases: ["触发一次粒子爆发"],
+  },
+  demos: [
+    {
+      index: 0,
+      name: "Shapes",
+      selector: "#demo-status",
+      expectedText:
+        "当前：Shapes · 拖动绘制轨迹，R 清空，N 触发一次粒子爆发。",
+      protectedPhrases: ["触发一次粒子爆发"],
+    },
+    {
+      index: 1,
+      name: "Flow",
+      selector: "#demo-status",
+      expectedText:
+        "当前：Flow · 点击重新播种 300 个粒子，滚轮调整速度，R 重置。",
+      protectedPhrases: ["滚轮调整速度", "R 重置"],
+    },
+    {
+      index: 2,
+      name: "Bouncing Balls",
+      selector: "#demo-status",
+      expectedText:
+        "当前：Bouncing Balls · 点击或空格加球，按住指针推开小球，R 重置。",
+      protectedPhrases: ["点击或空格加球", "指针"],
+    },
+    {
+      index: 3,
+      name: "Introduction",
+      selector: "#demo-status",
+      expectedText:
+        "当前：Introduction · 20 秒自动循环的绘制层、宿主边界与 Surface 目标介绍。",
+      protectedPhrases: ["宿主边界"],
+    },
+  ],
+};
+
+const typographyTextareaSpec = {
+  selector: "#text-input",
+  expectedRows: "4",
+  expectedNormalizedText:
+    "Host font metrics make honest line breaks. 浏览器提供 measureText，MoonBit 负责换行、对齐与行高。",
+  expectedDefaultText:
+    "Host font metrics\nmake honest line breaks.\n浏览器提供 measureText，MoonBit 负责换行、对齐与行高。",
+  alternateText: "Restore probe\nline two",
+};
+
 async function touchSwipe(cdp, { x, y, distance = 280, steps = 12 }) {
   const pointAt = offset => ({
     x: Math.round(x),
@@ -801,6 +932,7 @@ async function inspectEntryChrome(page, label, options) {
         ".host-label span",
         ".text-hint",
         ".demo-button",
+        ".demo-index",
         ".button",
         ".motion-toggle",
         "#game-hint",
@@ -1069,6 +1201,7 @@ async function inspectEntryChrome(page, label, options) {
         chrome.brandSmall.fontSize,
       ],
       minLabelFont: chrome.minLabelFont,
+      undersizedLabels: chrome.undersizedLabels,
       hintFontSize: chrome.hint?.fontSize ?? null,
       panelWidth: chrome.panel?.width ?? null,
       overlap: chrome.overlap,
@@ -1226,6 +1359,651 @@ async function inspectCompactEntry(page, label, expectHint) {
     { minWidth: 44, minHeight: 44 },
   );
   return compact;
+}
+
+function isTransparentColor(value) {
+  return value === "transparent" || value === "rgba(0, 0, 0, 0)";
+}
+
+async function waitForRunning(page, entry, origin) {
+  const response = await page.goto(`${origin}/${entry.path}`, {
+    waitUntil: "domcontentloaded",
+    timeout: 30_000,
+  });
+  if (!response || response.status() !== 200) {
+    fail(
+      `${entry.title}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+    );
+  }
+  await page.waitForSelector("#game", { state: "attached", timeout: 20_000 });
+  await page.waitForFunction(
+    key => window[key] === "running",
+    entry.stateKey,
+    { timeout: 30_000 },
+  );
+}
+
+async function collectCopyGeometry(page, elements, options = {}) {
+  return page.evaluate(
+    ({ specs, measureHeroGradient }) => {
+      const normalize = value => String(value ?? "").replace(/\s+/g, " ").trim();
+      const isVisible = element => {
+        if (!element || element.closest(".sr-only")) {
+          return false;
+        }
+        const style = getComputedStyle(element);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          Number.parseFloat(style.opacity) <= 0
+        ) {
+          return false;
+        }
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      };
+      const lineGroups = element => {
+        const characters = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node) {
+          for (let index = 0; index < node.textContent.length; index += 1) {
+            const range = document.createRange();
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            for (const rect of range.getClientRects()) {
+              if (rect.width <= 0 || rect.height <= 0) {
+                continue;
+              }
+              characters.push({
+                character: node.textContent[index],
+                top: rect.top,
+                left: rect.left,
+              });
+            }
+          }
+          node = walker.nextNode();
+        }
+        const groups = [];
+        for (const item of characters) {
+          let group = groups.find(entry => Math.abs(entry.top - item.top) <= 1.5);
+          if (!group) {
+            group = { top: item.top, characters: [] };
+            groups.push(group);
+          }
+          group.characters.push(item);
+        }
+        return groups
+          .sort((left, right) => left.top - right.top)
+          .map(group =>
+            group.characters
+              .sort((left, right) => left.left - right.left)
+              .map(item => item.character)
+              .join("")
+              .replace(/\s+/g, " ")
+              .trim(),
+          )
+          .filter(Boolean);
+      };
+      const containerFor = span =>
+        span.closest("h1, h2, h3, p, li, dd, dt") ??
+        span.parentElement ??
+        document.body;
+      const noBreak = [...document.querySelectorAll(".no-break")].map(span => {
+        const rect = span.getBoundingClientRect();
+        const container = containerFor(span);
+        const containerRect = container.getBoundingClientRect();
+        return {
+          text: normalize(span.textContent),
+          visible: isVisible(span),
+          rects: span.getClientRects().length,
+          width: Math.round(rect.width * 10) / 10,
+          height: Math.round(rect.height * 10) / 10,
+          containerTag: container.tagName.toLowerCase(),
+          containerId: container.id ?? "",
+          containerClass: String(container.className ?? ""),
+          fitsContainer:
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.left >= containerRect.left - 1 &&
+            rect.right <= containerRect.right + 1 &&
+            container.scrollWidth <= container.clientWidth + 1,
+        };
+      });
+      const measuredElements = specs.map(spec => {
+        const element = document.querySelector(spec.selector);
+        if (!element) {
+          return {
+            selector: spec.selector,
+            missing: true,
+            text: "",
+            expectedText: spec.expectedText,
+            textMatches: false,
+            lineGroups: [],
+            height: 0,
+            clientWidth: 0,
+            scrollWidth: 0,
+            noBreakTexts: [],
+            protectedSpans: spec.protectedPhrases.map(phrase => ({
+              phrase,
+              present: false,
+              textMatches: false,
+              rects: 0,
+              width: 0,
+            })),
+          };
+        }
+        const rect = element.getBoundingClientRect();
+        const spansInElement = [...element.querySelectorAll(".no-break")];
+        const protectedSpans = spec.protectedPhrases.map(phrase => {
+          const span = spansInElement.find(
+            item => normalize(item.textContent) === phrase,
+          );
+          const spanRect = span?.getBoundingClientRect();
+          return {
+            phrase,
+            present: Boolean(span),
+            textMatches: span ? normalize(span.textContent) === phrase : false,
+            rects: span ? span.getClientRects().length : 0,
+            width: spanRect ? Math.round(spanRect.width * 10) / 10 : 0,
+          };
+        });
+        return {
+          selector: spec.selector,
+          missing: false,
+          text: normalize(element.textContent),
+          expectedText: spec.expectedText,
+          textMatches: normalize(element.textContent) === spec.expectedText,
+          lineGroups: lineGroups(element),
+          height: Math.round(rect.height * 10) / 10,
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          noBreakTexts: spansInElement.map(span => normalize(span.textContent)),
+          protectedSpans,
+        };
+      });
+      const heroGradient = measureHeroGradient
+        ? (() => {
+            const em = document.querySelector("#hero-title em");
+            if (!em) {
+              return null;
+            }
+            const style = getComputedStyle(em);
+            const protectedSpan = em.querySelector(".no-break");
+            const spanStyle = protectedSpan
+              ? getComputedStyle(protectedSpan)
+              : null;
+            return {
+              backgroundImage: style.backgroundImage,
+              backgroundClip: style.backgroundClip,
+              webkitBackgroundClip: style.webkitBackgroundClip,
+              color: style.color,
+              protectedSpanColor: spanStyle?.color ?? null,
+              protectedSpanRects:
+                protectedSpan?.getClientRects().length ?? 0,
+            };
+          })()
+        : null;
+      return {
+        viewportWidth: innerWidth,
+        viewportHeight: innerHeight,
+        documentScrollWidth: document.documentElement.scrollWidth,
+        documentScrollHeight: document.documentElement.scrollHeight,
+        elements: measuredElements,
+        noBreak,
+        heroGradient,
+      };
+    },
+    { specs: elements, measureHeroGradient: Boolean(options.heroGradient) },
+  );
+}
+
+function validateCopyGeometry(measurement, label, options = {}) {
+  if (measurement.documentScrollWidth > measurement.viewportWidth + 1) {
+    fail(
+      `${label}: document horizontal overflow: scrollWidth=${measurement.documentScrollWidth}, viewportWidth=${measurement.viewportWidth}`,
+    );
+  }
+  for (const element of measurement.elements) {
+    if (element.missing) {
+      fail(`${label}: ${element.selector} is missing`);
+    }
+    if (!element.textMatches) {
+      fail(
+        `${label}: ${element.selector} normalized text changed: expected ${JSON.stringify(element.expectedText)}, got ${JSON.stringify(element.text)}`,
+      );
+    }
+    if (element.scrollWidth > element.clientWidth + 1) {
+      fail(
+        `${label}: ${element.selector} horizontal overflow: scrollWidth=${element.scrollWidth}, clientWidth=${element.clientWidth}`,
+      );
+    }
+    for (const span of element.protectedSpans) {
+      if (!span.present) {
+        fail(
+          `${label}: ${element.selector} is missing .no-break protection for ${JSON.stringify(span.phrase)}`,
+        );
+      }
+      if (!span.textMatches) {
+        fail(
+          `${label}: ${element.selector} .no-break text mismatch for ${JSON.stringify(span.phrase)}`,
+        );
+      }
+      if (span.rects !== 1 || span.width <= 0) {
+        fail(
+          `${label}: ${element.selector} protected phrase ${JSON.stringify(span.phrase)} must stay single-line: ${JSON.stringify(span)}`,
+        );
+      }
+    }
+    if (element.protectedSpans.length > 0 && element.noBreakTexts.length === 0) {
+      fail(`${label}: ${element.selector} has no visible .no-break spans`);
+    }
+  }
+  const visibleNoBreak = measurement.noBreak.filter(span => span.visible);
+  if (options.requireNoBreak && visibleNoBreak.length === 0) {
+    fail(`${label}: expected visible .no-break spans`);
+  }
+  for (const span of visibleNoBreak) {
+    if (span.rects !== 1) {
+      fail(
+        `${label}: visible .no-break ${JSON.stringify(span.text)} has ${span.rects} client rects`,
+      );
+    }
+    if (span.width <= 0 || span.height <= 0) {
+      fail(
+        `${label}: visible .no-break ${JSON.stringify(span.text)} has no rendered size: ${JSON.stringify(span)}`,
+      );
+    }
+    if (!span.fitsContainer) {
+      fail(
+        `${label}: visible .no-break ${JSON.stringify(span.text)} does not fit its container: ${JSON.stringify(span)}`,
+      );
+    }
+  }
+  if (measurement.heroGradient) {
+    const gradient = measurement.heroGradient;
+    const clip = `${gradient.backgroundClip} ${gradient.webkitBackgroundClip}`;
+    if (
+      !gradient.backgroundImage.includes("linear-gradient") ||
+      !clip.includes("text") ||
+      !isTransparentColor(gradient.color) ||
+      !isTransparentColor(gradient.protectedSpanColor) ||
+      gradient.protectedSpanRects !== 1
+    ) {
+      fail(
+        `${label}: hero gradient text must keep its clipped gradient rendering: ${JSON.stringify(gradient)}`,
+      );
+    }
+  }
+  return measurement;
+}
+
+async function inspectHomeCopyIntegrity(context, origin) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    const response = await page.goto(`${origin}/`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `showcase home copy integrity: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#hero-title");
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+    });
+    await page.waitForTimeout(150);
+    const viewports = {};
+    for (const viewport of copyIntegrityViewports) {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await page.waitForTimeout(150);
+      const measurement = await collectCopyGeometry(
+        page,
+        homeCopyIntegritySpec.elements,
+        { heroGradient: true },
+      );
+      validateCopyGeometry(
+        measurement,
+        `showcase home copy integrity at ${viewport.key}`,
+        { requireNoBreak: true },
+      );
+      viewports[viewport.key] = measurement;
+    }
+    if (pageErrors.length > 0) {
+      fail(`showcase home copy integrity: page error: ${pageErrors.join("; ")}`);
+    }
+    return {
+      expectations: homeCopyIntegritySpec.elements.map(element => ({
+        selector: element.selector,
+        expectedText: element.expectedText,
+        protectedPhrases: element.protectedPhrases,
+      })),
+      pageErrors,
+      viewports,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
+async function inspectHintCopyIntegrity(context, origin, entry) {
+  const spec = hintCopyIntegritySpecs[entry.id];
+  if (!spec) {
+    fail(`${entry.title}: missing hint copy integrity expectation`);
+  }
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    await waitForRunning(page, entry, origin);
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+    });
+    await page.waitForTimeout(150);
+    const viewports = {};
+    for (const viewport of copyIntegrityViewports) {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await page.waitForTimeout(150);
+      const measurement = await collectCopyGeometry(page, [spec]);
+      validateCopyGeometry(
+        measurement,
+        `${entry.title} hint copy integrity at ${viewport.key}`,
+        { requireNoBreak: true },
+      );
+      viewports[viewport.key] = measurement;
+    }
+    if (pageErrors.length > 0) {
+      fail(`${entry.title} hint copy integrity: page error: ${pageErrors.join("; ")}`);
+    }
+    return {
+      selector: spec.selector,
+      expectedText: spec.expectedText,
+      protectedPhrases: spec.protectedPhrases,
+      pageErrors,
+      viewports,
+    };
+  } finally {
+    await page.close();
+  }
+}
+
+async function inspectP5CopyIntegrity(context, origin, entry) {
+  const viewports = {};
+  const pageErrors = [];
+  for (const viewport of copyIntegrityViewports) {
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    try {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await waitForRunning(page, entry, origin);
+      await page.waitForFunction(
+        () => window.__p5PlaygroundState?.ready === true,
+        null,
+        { timeout: 15_000 },
+      );
+      await page.evaluate(async () => {
+        if (document.fonts?.ready) {
+          await document.fonts.ready;
+        }
+      });
+      await page.waitForTimeout(150);
+      const label = `p5-playground copy integrity at ${viewport.key}`;
+      const staticMeasurement = await collectCopyGeometry(page, [
+        p5CopyIntegritySpec.staticKeyboard,
+        p5CopyIntegritySpec.initialStatus,
+      ]);
+      const demoIndexFontSizes = await page.evaluate(() =>
+        [...document.querySelectorAll(".demo-index")].map(element => ({
+          text: element.textContent?.trim() ?? "",
+          fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+        })),
+      );
+      validateCopyGeometry(staticMeasurement, label, { requireNoBreak: true });
+      if (
+        demoIndexFontSizes.length === 0 ||
+        demoIndexFontSizes.some(
+          item => !Number.isFinite(item.fontSize) || item.fontSize < 12,
+        )
+      ) {
+        fail(
+          `${label}: .demo-index must render at least 12px: ${JSON.stringify(demoIndexFontSizes)}`,
+        );
+      }
+      const dynamic = [];
+      for (const demo of p5CopyIntegritySpec.demos) {
+        await page.locator(`[data-demo="${demo.index}"]`).click();
+        await page.waitForFunction(
+          index => window.__p5PlaygroundState?.demo === index,
+          demo.index,
+          { timeout: 5_000 },
+        );
+        await page.waitForTimeout(60);
+        const measurement = await collectCopyGeometry(page, [demo]);
+        validateCopyGeometry(measurement, `${label} ${demo.name}`, {
+          requireNoBreak: true,
+        });
+        const statusElement = measurement.elements[0];
+        dynamic.push({
+          demo: demo.name,
+          demoIndex: demo.index,
+          expectedText: demo.expectedText,
+          protectedPhrases: demo.protectedPhrases,
+          noBreakCount: statusElement.noBreakTexts.length,
+          status: statusElement,
+          documentScrollWidth: measurement.documentScrollWidth,
+          viewportWidth: measurement.viewportWidth,
+          noBreak: measurement.noBreak,
+        });
+      }
+      if (errors.length > 0) {
+        fail(`${label}: page error: ${errors.join("; ")}`);
+      }
+      viewports[viewport.key] = {
+        viewport: `${viewport.width}x${viewport.height}`,
+        demoIndexFontSizes,
+        static: {
+          viewportWidth: staticMeasurement.viewportWidth,
+          documentScrollWidth: staticMeasurement.documentScrollWidth,
+          elements: staticMeasurement.elements,
+          noBreak: staticMeasurement.noBreak,
+        },
+        dynamic,
+      };
+    } finally {
+      await page.close();
+    }
+  }
+  return {
+    staticKeyboardExpected: p5CopyIntegritySpec.staticKeyboard.expectedText,
+    demoExpectations: p5CopyIntegritySpec.demos.map(demo => ({
+      demoIndex: demo.index,
+      demo: demo.name,
+      expectedText: demo.expectedText,
+      protectedPhrases: demo.protectedPhrases,
+    })),
+    pageErrors,
+    viewports,
+  };
+}
+
+function validateTextareaMeasurement(measurement, label, spec) {
+  if (!measurement) {
+    fail(`${label}: #text-input is missing`);
+  }
+  if (measurement.rows !== spec.expectedRows) {
+    fail(
+      `${label}: #text-input rows=${JSON.stringify(measurement.rows)}; expected ${JSON.stringify(spec.expectedRows)}`,
+    );
+  }
+  if (measurement.clientHeight <= 0) {
+    fail(`${label}: #text-input clientHeight must be > 0`);
+  }
+  if (measurement.scrollHeight > measurement.clientHeight + 1) {
+    fail(
+      `${label}: #text-input is clipped: scrollHeight=${measurement.scrollHeight}, clientHeight=${measurement.clientHeight}`,
+    );
+  }
+  if (measurement.value !== spec.expectedDefaultText) {
+    fail(
+      `${label}: #text-input value changed: ${JSON.stringify(measurement.value)}`,
+    );
+  }
+  if (measurement.normalizedText !== spec.expectedNormalizedText) {
+    fail(
+      `${label}: #text-input normalized text changed: ${JSON.stringify(measurement.normalizedText)}`,
+    );
+  }
+  if (measurement.scrollWidth > measurement.clientWidth + 1) {
+    fail(
+      `${label}: #text-input horizontal overflow: scrollWidth=${measurement.scrollWidth}, clientWidth=${measurement.clientWidth}`,
+    );
+  }
+  if (measurement.documentScrollWidth > measurement.viewportWidth + 1) {
+    fail(
+      `${label}: document horizontal overflow: scrollWidth=${measurement.documentScrollWidth}, viewportWidth=${measurement.viewportWidth}`,
+    );
+  }
+  return measurement;
+}
+
+async function inspectTypographyTextarea(context, origin, entry) {
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const response = await page.goto(`${origin}/${entry.path}?toy-host=1`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `typography textarea: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForFunction(
+      key => window[key] === "running",
+      entry.stateKey,
+      { timeout: 30_000 },
+    );
+    await page.waitForFunction(
+      () => window.__typographyPlaygroundState?.ready === true,
+      null,
+      { timeout: 15_000 },
+    );
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+    });
+    await page.waitForTimeout(150);
+    const measure = () =>
+      page.evaluate(selector => {
+        const element = document.querySelector(selector);
+        if (!element) {
+          return null;
+        }
+        const rect = element.getBoundingClientRect();
+        return {
+          rows: element.getAttribute("rows"),
+          value: element.value,
+          normalizedText: element.value.replace(/\s+/g, " ").trim(),
+          clientHeight: element.clientHeight,
+          scrollHeight: element.scrollHeight,
+          rectHeight: Math.round(rect.height * 100) / 100,
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          viewportWidth: innerWidth,
+          documentScrollWidth: document.documentElement.scrollWidth,
+          state: {
+            ready: window.__typographyPlaygroundState?.ready ?? false,
+            inputSafety: window.__typographyPlaygroundState?.inputSafety ?? "",
+            text: window.__typographyPlaygroundState?.text ?? "",
+            error: window.__typographyPlaygroundState?.error ?? "",
+          },
+        };
+      }, typographyTextareaSpec.selector);
+    const viewports = {};
+    for (const viewport of copyIntegrityViewports) {
+      const label = `typography textarea at ${viewport.key}`;
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await page.waitForTimeout(150);
+      const initial = validateTextareaMeasurement(
+        await measure(),
+        label,
+        typographyTextareaSpec,
+      );
+      await page
+        .locator(typographyTextareaSpec.selector)
+        .fill(typographyTextareaSpec.alternateText);
+      await page.locator("#apply-text").click();
+      await page.waitForFunction(
+        () => window.__typographyPlaygroundState?.inputSafety === "ok",
+        null,
+        { timeout: 5_000 },
+      );
+      const alternateApplied = await measure();
+      await page
+        .locator(typographyTextareaSpec.selector)
+        .fill(typographyTextareaSpec.expectedDefaultText);
+      await page.waitForTimeout(60);
+      const restoredPending = validateTextareaMeasurement(
+        await measure(),
+        `${label} restored pending`,
+        typographyTextareaSpec,
+      );
+      await page.locator("#apply-text").click();
+      await page.waitForFunction(
+        expected =>
+          window.__typographyPlaygroundState?.inputSafety === "ok" &&
+          window.__typographyPlaygroundState?.text === expected,
+        typographyTextareaSpec.expectedDefaultText,
+        { timeout: 5_000 },
+      );
+      await page.waitForTimeout(80);
+      const restoredApplied = validateTextareaMeasurement(
+        await measure(),
+        `${label} restored applied`,
+        typographyTextareaSpec,
+      );
+      viewports[viewport.key] = {
+        viewport: `${viewport.width}x${viewport.height}`,
+        initial,
+        fillApplyRestore: {
+          alternateApplied,
+          restoredPending,
+          restoredApplied,
+        },
+      };
+    }
+    if (pageErrors.length > 0) {
+      fail(`typography textarea: page error: ${pageErrors.join("; ")}`);
+    }
+    return { pageErrors, viewports };
+  } finally {
+    await page.close();
+  }
 }
 
 async function inspectEntryCoarseTouch(context, origin, entry) {
@@ -17103,6 +17881,7 @@ window.toy = {
       errors: homeErrors,
     };
     results.home.responsive = await inspectResponsiveHome(context, origin);
+    results.home.copyIntegrity = await inspectHomeCopyIntegrity(context, origin);
     if (withScreenshots) {
       mkdirSync(screenshotsDir, { recursive: true });
       results.home.screenshot = await captureShowcaseScreenshot(
@@ -17792,6 +18571,24 @@ window.toy = {
           entry.title,
           gameHintEntryIds.has(entry.id),
         );
+        if (hintCopyIntegritySpecs[entry.id]) {
+          results[entry.id].copyIntegrity = await inspectHintCopyIntegrity(
+            context,
+            origin,
+            entry,
+          );
+        }
+        if (entry.id === "p5-playground") {
+          results[entry.id].p5CopyIntegrity = await inspectP5CopyIntegrity(
+            context,
+            origin,
+            entry,
+          );
+        }
+        if (entry.id === "typography-playground") {
+          results[entry.id].typographyTextarea =
+            await inspectTypographyTextarea(context, origin, entry);
+        }
       } finally {
         await page.close();
       }

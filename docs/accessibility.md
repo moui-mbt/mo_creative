@@ -73,6 +73,43 @@ with at least 1.4 line height and no clipped text.
 The stacked Typography Playground card scrolls vertically to 1,261 px at
 320×667 and 1,217 px at 390×844 without horizontal overflow.
 
+Browser smoke's deterministic copy-integrity probes run fresh pages or explicit
+viewport passes at 1280×800, 390×844, 320×667, and 844×390 for the home and
+every page containing `.no-break` spans. They require normalized `textContent`
+to equal the pre-change copy for the three homepage headings, six game/sketch
+hints, and P5 keyboard/status lines; every visible `.no-break` span must keep
+one client rect, positive width, and fit its container, while the affected
+element and document have no horizontal overflow. The gradient hero text keeps
+its clipped background and transparent protected span. The 2026-12-22 run
+recorded hero line groups `["用 MoonBit，","画一个可交互的","宇宙。"]` at
+1280/390/320 and `["用 MoonBit，","画一个可交互的宇宙。"]` at 844×390; runner
+title groups `["一次点击，跑进月面尘埃。"]` at 1280/844×390 and
+`["一次点击，跑进","月面尘埃。"]` at 390/320; sketches groups
+`["不是游戏，也能逐帧生成。"]` at 1280/390/844×390 and
+`["不是游戏，","也能逐帧生成。"]` at 320. Every protected phrase measured one
+rect and every tested document width equaled its viewport width.
+
+Fresh-page P5 Playground probes click all four demo buttons at each viewport and
+require the exact normalized status text, at least one single-line `.no-break`
+span per dynamic status, single-line protected phrases in the static keyboard
+line, no overflow, and zero page errors. `toy.js` builds status content with
+text nodes and `<span class="no-break">` elements through `replaceChildren`
+instead of `innerHTML`, so accessible text is unchanged while loading and error
+messages remain plain text nodes. The audited dynamic phrases are Shapes
+`触发一次粒子爆发`, Flow `滚轮调整速度` and `R 重置`, Bouncing Balls
+`点击或空格加球` and `指针`, and Introduction `宿主边界`; the static keyboard
+line protects `点击重置粒子`, `滚轮调整速度`, `点击或空格加球`, and
+`自动循环播放`.
+
+The Typography Playground's default `#text-input` now uses `rows="4"` so its
+13 px/1.4 monospace default text is not clipped at 390×844, 320×667, 1280×800,
+or 844×390. The textarea clip gate requires `clientHeight > 0`,
+`scrollHeight <= clientHeight + 1`, the intact default text, and no horizontal
+or document overflow through fill/apply and restore cycles. The 2026-12-22 run
+measured `clientHeight=87`, `scrollHeight=87`, and an 88.75 px rendered height
+at all four viewports, with saved input-safety and existing
+interaction/export/performance gates passing.
+
 Browser smoke also gates the visible entry chrome, readable labels, and control
 targets at 1280×720, a height-limited 1280×560 desktop, 390×844, 320×667,
 568×320, and 844×390. Desktop fine-pointer views keep a 24×24 target floor,
@@ -101,6 +138,13 @@ header/stage/footer widths misalign, or visible labels fall below 12 px. The
 compact, landscape, and wide-landscape views, title 25 px desktop / 18 px mobile
 / 17 px landscape, category subtitle 12 px across all views, minimum label
 12 px, zero horizontal overflow, and zero panel overlap across all 13 entries.
+
+P5 Playground's `.demo-index` numbers now join `readableSelectors` in both
+`scripts/a11y-smoke.mjs` and `scripts/browser-smoke.mjs`; the 2026-12-22 run
+recorded 12 px computed size for all four indices at 1280×800, 390×844,
+320×667, and 844×390, `minLabelFont=12`, empty `undersizedLabels`, and the
+existing 44×44 mobile / 24×24 fine-pointer target gates passing.
+
 Every visible enabled creative control measured at least 44×44 across 390×844,
 320×667, 568×320, 844×390, and the 1024×768 coarse-pointer context, while
 desktop fine-pointer controls stayed at 24–36 px heights.
