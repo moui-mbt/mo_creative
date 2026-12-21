@@ -211,8 +211,11 @@ npm run images:webp
 ```
 
 `npm run smoke` uses Playwright Chromium to load the index, all eight non-game
-examples, and all six playable examples. `npm run smoke:screenshots` also
-refreshes the `docs/images/*.png` files referenced above.
+examples, and all six playable examples; it also holds the first Generative
+Orbit request under a simulated clock to verify the home hero's 12-second
+timeout, assertive alert, focused retry, retry load, focus restoration, and
+desktop/mobile mode-change cleanup. `npm run smoke:screenshots` also refreshes
+the `docs/images/*.png` files referenced above.
 
 ## Version and migration
 
@@ -703,8 +706,12 @@ CI jobs:
   native/wasm-gc package tests, Toy packaging, showcase build, and memory
   smoke;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
-  all fourteen manifest entries load, canvas dimensions are 16:9 and reasonable,
-  and rendered pixels are non-blank; the frame player also checks its host-frame
+  the home hero's guarded and desktop timeout/retry recovery (held first request,
+  13-second simulated clock, assertive alert and focused retry, polite status
+  with `aria-busy`, `?retry=1`, focus transfer, deactivation and resize cleanup,
+  and zero page errors), all fourteen manifest entries load, canvas dimensions
+  are 16:9 and reasonable, and rendered pixels are non-blank; the frame player
+  also checks its host-frame
   label, playback control, export capability detection, and a 320×180
   Gradient/Plasma/Orbit timing gate (12 fresh samples, average generation below
   12 ms, average total below 25 ms, advancing frames/ticks), and probes the

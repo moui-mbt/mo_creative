@@ -99,9 +99,68 @@
     let heroGuardActive = false;
     let heroLoadState = "idle";
     let heroInteractiveRequested = false;
+    let heroLoadTimer = 0;
+    let heroRetryCount = 0;
+    let heroFocusOnLoad = false;
+    const heroLoading = document.createElement("div");
+    heroLoading.className = "run-loading";
+    heroLoading.setAttribute("role", "status");
+    heroLoading.textContent = "正在载入互动演示…";
     const setActivateLabel = (label, ariaLabel = activateAriaLabel) => {
       activateLabel.textContent = label;
       activate.setAttribute("aria-label", ariaLabel);
+    };
+    const clearHeroLoadTimer = () => {
+      if (heroLoadTimer !== 0) {
+        window.clearTimeout(heroLoadTimer);
+        heroLoadTimer = 0;
+      }
+    };
+    const showHeroLoadingStatus = () => {
+      clearHeroLoadTimer();
+      heroLoading.className = "run-loading";
+      heroLoading.setAttribute("role", "status");
+      heroLoading.textContent = "正在载入互动演示…";
+      if (!heroLoading.isConnected) {
+        heroFrame.append(heroLoading);
+      }
+    };
+    const showHeroLoadError = () => {
+      heroLoadTimer = 0;
+      heroLoadState = "error";
+      heroFrame.classList.remove("is-hero-loaded", "is-interactive");
+      heroFrame.removeAttribute("aria-busy");
+      heroFocusOnLoad = !heroGuardActive;
+      heroLoading.className = "run-loading is-error";
+      heroLoading.setAttribute("role", "alert");
+      heroLoading.replaceChildren();
+      const message = document.createElement("span");
+      message.textContent = "互动演示载入超时";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "run-retry";
+      retry.textContent = "重试";
+      retry.setAttribute("aria-label", "重试载入互动演示");
+      retry.addEventListener("click", () => {
+        heroRetryCount += 1;
+        heroLoadState = "loading";
+        heroFrame.setAttribute("aria-busy", "true");
+        showHeroLoadingStatus();
+        const retryUrl = new URL(heroSrc, window.location.href);
+        retryUrl.searchParams.set("retry", String(heroRetryCount));
+        heroIframe.src = retryUrl.href;
+        heroFocusOnLoad = true;
+        startHeroLoadTimer();
+      });
+      heroLoading.append(message, retry);
+      if (!heroLoading.isConnected) {
+        heroFrame.append(heroLoading);
+      }
+      retry.focus({ preventScroll: true });
+    };
+    const startHeroLoadTimer = () => {
+      clearHeroLoadTimer();
+      heroLoadTimer = window.setTimeout(showHeroLoadError, loadTimeoutMs);
     };
     const completeHeroActivation = () => {
       if (
@@ -123,13 +182,19 @@
       }
       heroLoadState = "loading";
       heroFrame.setAttribute("aria-busy", "true");
+      showHeroLoadingStatus();
       heroIframe.src = heroSrc;
+      startHeroLoadTimer();
     };
     const unloadHero = () => {
+      clearHeroLoadTimer();
+      heroLoading.remove();
       heroIframe.removeAttribute("src");
       heroLoadState = "idle";
       heroInteractiveRequested = false;
-      heroFrame.classList.remove("is-hero-loaded");
+      heroRetryCount = 0;
+      heroFocusOnLoad = false;
+      heroFrame.classList.remove("is-hero-loaded", "is-interactive");
       heroFrame.removeAttribute("aria-busy");
       setActivateLabel("点按互动");
     };
@@ -164,13 +229,18 @@
       if (!heroIframe.hasAttribute("src")) {
         return;
       }
+      clearHeroLoadTimer();
+      heroLoading.remove();
       heroLoadState = "loaded";
       heroFrame.classList.add("is-hero-loaded");
       heroFrame.removeAttribute("aria-busy");
       setActivateLabel("点按互动");
       if (heroInteractiveRequested) {
         completeHeroActivation();
+      } else if (!heroGuardActive && heroFocusOnLoad) {
+        heroIframe.focus({ preventScroll: true });
       }
+      heroFocusOnLoad = false;
     });
     heroFrame.append(activate, deactivate);
     const syncHeroGuard = () => {
@@ -182,13 +252,15 @@
       if (shouldGuard) {
         if (changed) {
           heroFrame.classList.add("is-touch-guarded");
-          heroFrame.classList.remove("is-interactive");
           activate.hidden = false;
           deactivate.hidden = true;
           heroIframe.inert = true;
           unloadHero();
         }
         return;
+      }
+      if (changed) {
+        unloadHero();
       }
       heroFrame.classList.remove("is-touch-guarded");
       heroFrame.classList.remove("is-interactive");

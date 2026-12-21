@@ -660,6 +660,26 @@ main {
   display: none;
 }
 
+.hero-demo-frame .run-loading {
+  inset: 1px;
+  z-index: 4;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 19px;
+  line-height: 1.4;
+  text-align: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.hero-demo-frame .run-loading.is-error {
+  gap: 10px;
+}
+
+.hero-demo-frame .run-retry {
+  min-width: 44px;
+}
+
 .hero-demo-caption {
   display: flex;
   align-items: center;

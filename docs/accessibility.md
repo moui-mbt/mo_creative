@@ -123,8 +123,21 @@ activation clears `inert` and closing restores it. The guarded iframe also has
 no `src` until activation, so the hidden demo does not fetch or animate wasm in
 the background. A CSS orbit placeholder keeps the frame visually complete, and
 the activation control announces `正在载入互动演示…` while the real iframe
-loads. Focus moves to the iframe only after its load event. Closing removes the
-source again and returns focus to the guard. A `<noscript>` link opens
+loads. A 12-second timer covers both guarded activation and desktop immediate
+loads; if it expires, `aria-busy` is removed and an assertive `role="alert"`
+overlay reports `互动演示载入超时` with a focused `重试` button labeled
+`重试载入互动演示`, while the guarded iframe remains `inert` and neither
+`is-hero-loaded` nor `is-interactive` is set. Retrying increments the retry
+count, requests the original hero source with `retry=N`, switches the overlay
+to a polite `role="status"` reading `正在载入互动演示…`, sets `aria-busy="true"`,
+and restarts the timer. Focus moves to the iframe only after its load event;
+guarded recovery restores `点按互动` and normal guarded activation, and a
+desktop retry also returns focus to the iframe after load. Closing removes the
+source again, clears the timer and overlay, returns focus to the guard, and
+resets the retry count and label. Resizing between guarded and desktop modes
+also clears timer and error/loading state: desktop entry requests the exact
+initial source immediately, while guarded entry unloads the iframe and returns
+to idle. A `<noscript>` link opens
 Generative Orbit when JavaScript is unavailable. Browser smoke verifies the hit
 target, inert state, missing source, focus transfer, and restoration at 390 px.
 The guard is re-evaluated when the viewport crosses 760 px or the pointer
