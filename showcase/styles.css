@@ -26,6 +26,10 @@
   box-sizing: border-box;
 }
 
+.no-break {
+  white-space: nowrap;
+}
+
 html {
   background: var(--bg);
   scroll-behavior: smooth;

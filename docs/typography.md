@@ -10,6 +10,15 @@ The reference implementation is
 runtime implements the measurement methods with Canvas2D `measureText`; the
 MoonBit side uses the same `p5` layout API available to tests and other hosts.
 
+The Typography Playground's default `#text-input` uses `rows="4"` so its
+13 px/1.4 monospace text is fully visible at 390×844, 320×667, 1280×800, and
+844×390; `min-height`, `resize`, padding, font size, and the exact default text
+stay unchanged. Browser smoke's clip gate requires `clientHeight > 0`,
+`scrollHeight <= clientHeight + 1`, intact default text, and no horizontal or
+document overflow in initial, fill/apply, and restore states at all four
+viewports. The 2026-12-22 run measured `clientHeight=87`, `scrollHeight=87`,
+and 88.75 px rendered height without clipping or overflow.
+
 For Bilibili Toy submission, the playground also gates player-edited text with
 the platform's `checkInputSafety` SDK. The complete contract, blocked states,
 non-Toy preview fallback, and packaging exception are in

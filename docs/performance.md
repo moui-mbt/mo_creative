@@ -1323,6 +1323,171 @@ normalized away. The temporary baseline worktree, copied baseline site, and
 external Node harness were removed after measurement; no microbenchmark script
 or `_site` output is committed.
 
+### 2026-12-22 showcase copy integrity and readable controls
+
+This pass protects audited copy phrases from line breaks inside words, raises
+P5 Playground demo indices to a readable 12 px, and unclips the Typography
+Playground default textarea. No MoonBit source or wasm build changed; the
+differences are presentational HTML/CSS plus example-local JavaScript in the
+P5 status renderer. `.no-break { white-space: nowrap; }` is defined once in
+each owning stylesheet and applied only to exact phrases: homepage `宇宙。`,
+`月面尘埃。`, and `也能逐帧生成。`; Moon Runner `P 暂停` and `R 重开`;
+Platformer Lab `触屏左右移动`, `中间跳跃`, and `R 重开`; Star Merge `星核`;
+Moon Snake `月壤补给`; Generative Orbit `random / transform`; Particle Type
+`particles / lifecycle`; and P5 Playground static phrases `点击重置粒子`,
+`滚轮调整速度`, `点击或空格加球`, and `自动循环播放`. Dynamic P5 statuses
+protect Shapes `触发一次粒子爆发`, Flow `滚轮调整速度` and `R 重置`, Bouncing
+Balls `点击或空格加球` and `指针`, and Introduction `宿主边界`; loading and
+error messages remain plain text nodes.
+
+The pre-change audit recorded the homepage hero title as
+`["用 MoonBit，","画一个可交互的宇","宙。"]` at 1280×800, 390×844, and
+320×667, the runner title as `["一次点击，跑进月面尘","埃。"]` at 390×844 and
+`["一次点击，跑进月","面尘埃。"]` at 320×667, and the sketches title as
+`["不是游戏，也","能逐帧生成。"]` at 320×667. Moon Runner split `R 重 / 开`
+at 390×844; Platformer Lab split `中 / 间跳跃` at 320×667 and `R 重 / 开` at
+390×844; Star Merge split `星 / 核` and Moon Snake split `月 / 壤补给` at
+320×667; Generative Orbit split `random /` from `transform` and Particle Type
+split `particles /` from `lifecycle` at 320×667.
+
+After the fix, the homepage browser-smoke copy probe recorded:
+
+| Viewport | `#hero-title` line groups (height) | `#runner-card-title` line groups (height) | `#sketches-title` line groups (height) |
+| --- | --- | --- | --- |
+| 1280×800 | `["用 MoonBit，","画一个可交互的","宇宙。"]` (203.4 px) | `["一次点击，跑进月面尘埃。"]` (45.9 px) | `["不是游戏，也能逐帧生成。"]` (47 px) |
+| 390×844 | `["用 MoonBit，","画一个可交互的","宇宙。"]` (111.6 px) | `["一次点击，跑进","月面尘埃。"]` (64.5 px) | `["不是游戏，也能逐帧生成。"]` (32 px) |
+| 320×667 | `["用 MoonBit，","画一个可交互的","宇宙。"]` (111.6 px) | `["一次点击，跑进","月面尘埃。"]` (64.5 px) | `["不是游戏，","也能逐帧生成。"]` (63.9 px) |
+| 844×390 | `["用 MoonBit，","画一个可交互的宇宙。"]` (68.9 px) | `["一次点击，跑进月面尘埃。"]` (32.3 px) | `["不是游戏，也能逐帧生成。"]` (32 px) |
+
+Every protected homepage span kept one client rect, positive rendered width,
+and fit its container; each affected title and the document had no horizontal
+overflow, with document `scrollWidth` equal to the viewport width. The hero
+gradient remained
+`linear-gradient(100deg, rgb(189, 239, 255) 4%, rgb(185, 160, 255) 52%, rgb(255, 217, 163) 100%)`
+with `background-clip: text`, transparent `em`/span color, and one rect for
+the protected `宇宙。` span.
+
+All six game/sketch hints stayed one line at 1280×800 and 844×390. At
+390×844, Moon Runner ended the first line after `P 暂停 ·` and kept `R 重开`
+intact, while Platformer Lab ended after `中间跳跃 ·` and kept `R 重开` intact.
+At 320×667, Moon Runner broke after `·` with `P 暂停 · R 重开` intact;
+Platformer Lab broke after `触屏左右移动、` with `中间跳跃 · R 重开` intact;
+Star Merge broke after `合并相同` with `星核` intact; Moon Snake broke after
+`收集` with `月壤补给` intact; Generative Orbit broke after `p5 noise /` with
+`random / transform` intact; and Particle Type broke after `p5 input /` with
+`particles / lifecycle` intact. Every visible hint span kept one rect and fit
+its container, and no document overflowed at any of the four viewports.
+
+P5 Playground's `.demo-index` changed from `11px/1` to `12px/1.1` and computed
+12 px for all four indices at 1280×800, 390×844, 320×667, and 844×390 while
+preserving button sizes and selected-state color. Before the fix, the static
+keyboard line split `滚轮调整速 / 度` at 390×844 and `点击重置粒 / 子` at
+320×667; dynamic statuses split `R 重 / 置` in Flow at 390×844 and, at
+320×667, Shapes `触发一 / 次粒子爆发`, Flow `滚轮调整 / 速度`, Bouncing Balls
+`按住指 / 针`, and Introduction `宿 / 主边界`. After the fix, the static
+keyboard line preserved the exact normalized text with four single-line spans,
+and fresh-page clicks through all four demos produced exact status strings with
+one or two single-line spans per status: Shapes `触发一次粒子爆发` (96 px);
+Flow `滚轮调整速度` (72 px) and `R 重置` (36.2 px); Bouncing Balls
+`点击或空格加球` (84 px) and `指针` (24 px); Introduction `宿主边界` (48 px).
+`setStatus()` now constructs text nodes and spans through `replaceChildren`
+instead of `innerHTML`, so loading and error messages remain safe plain text;
+status elements had `scrollWidth === clientWidth`, documents matched viewport
+width, and pages reported zero errors. `.demo-index` joined `readableSelectors`
+in both browser and accessibility smoke; the 13-entry runs recorded
+`minLabelFont=12`, empty `undersizedLabels`, and continued passing the 44×44
+mobile / 24×24 fine-pointer control-target gates.
+
+Typography Playground changed `#text-input` from `rows="2"` to `rows="4"`
+without changing `min-height`, `resize`, font size, padding, or the default
+text. Before the fix, `clientHeight=50` and `scrollHeight=87` at 1280×800,
+390×844, and 320×667 (`scrollHeight=69` at 844×390), with a 52.38 px rendered
+height. After the fix, all four viewports measured `rows=4`,
+`clientHeight=87`, `scrollHeight=87`, and an 88.75 px rendered height. Fill
+with `Restore probe\nline two` and restoring the default text both preserved
+`87/87`, the default text stayed intact, saved input-safety state remained
+valid, existing interaction/export/performance probes passed, and no
+horizontal or document overflow appeared.
+
+Rebuilt `_site` totals 5,263,160 B across 129 files, +2,922 B over the
+5,260,238 B baseline at `216e4635`. The showcase index is 44,224 B (+90 B),
+the stylesheet is 33,238 B (+38 B), and the 390×844 mobile home shell is
+90,705 B across three requests (+128 B: 44,224 B documents + 33,238 B
+stylesheets + 13,243 B scripts). Scrolled 640w posters total 128,694 B across
+nine WebPs (-138 B), with zero PNG poster requests.
+
+After the code changes, the screenshot refresh ran `npm run build:showcase`,
+`npm run smoke:screenshots`, `npm run images:webp`, and `npm run build:showcase`
+again. Visual inspection covered the home hero/runner/sketches, four game
+hints, Orbit/Particle hints, P5 numbers/status, and Typography textarea; all
+protected phrases rendered intact and the hero gradient remained visible.
+Forty of the 46 `docs/images` files changed, and total image storage is
+7,087,267 B (-2,344 B from 7,089,611 B); the 40 changed files total 6,532,185 B
+(-2,344 B from 6,534,529 B), with six unchanged files totaling 555,082 B. By
+category, all 14 PNGs total 5,885,485 B (-1,286 B), all 14 full WebPs total
+846,314 B (-1,190 B), the nine 640w variants total 128,694 B (-138 B), and the
+nine 960w variants total 226,774 B (+270 B). Link smoke passed 14 pages, 13
+local links, 14 GitHub README pictures, 14 Mooncakes README images, and 27
+poster candidates (nine sources × 640/960/1280 widths) with no issues.
+
+All 13 Toys were packaged twice and produced byte-identical ZIP archives across
+the runs. They total 799,429 B, +534 B over the 798,895 B baseline at
+`216e4635`. Eight ZIPs changed (Moon Runner, Star Merge, Moon Snake, Platformer
+Lab, Generative Orbit, Particle Type, P5 Playground, and Typography
+Playground); five kept their P2.25 sizes and hashes. No wasm file changed, so
+all ZIP deltas come from edited HTML/CSS or the Typography HTML attribute.
+
+| Toy | Baseline (`216e4635`) bytes | Modified bytes | Delta | Modified SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| Moon Runner | 47,872 | 47,898 | +26 | `7de47e18356676042dd2bacc49eb627536932952bf9f27e61a0a1b0474481d68` |
+| Star Merge | 41,412 | 41,435 | +23 | `3e6ff592ea53374a379fae08776d131826c4c8df64c0a5f04d9c1e4f66978c49` |
+| Meteor Break | 42,596 | 42,596 | 0 | `e5c9b8cdbde7a29f62d25917ba789d24d7e240831d9447ab8adb1a8ff9e17a44` |
+| Moon Snake | 41,373 | 41,396 | +23 | `28b82120d0d5fcfd067064bfd8707d30ea09a48e17f945ef5bf7cb227807269f` |
+| Platformer Lab | 43,477 | 43,511 | +34 | `235765893205230cecd737f743d600a70d45e5b28a52e193d1f68799c25083b3` |
+| Generative Orbit | 39,194 | 39,214 | +20 | `324cdd2d29bf7f2595ff945d3d6d587968192e2153021957483a461dfbee196a` |
+| Particle Type | 39,509 | 39,530 | +21 | `0ce0baf49773920022df449fab162a3b9f072073421f11a89ed63b2ba18235fe` |
+| P5 Playground | 52,217 | 52,603 | +386 | `6650c5ba1cbfd3ee45453850a6cc91fbcd978b9101ee19ca47b794435266bd98` |
+| Frame Player | 37,528 | 37,528 | 0 | `3594f48848279feed87832c1acae3e4da0240ad40629b57e0deb9cffcbad6479` |
+| Video Player | 74,111 | 74,111 | 0 | `6ea6695dc0860197c706f55b84db98d561ea212d8ab5c9a0a893745456fa6679` |
+| Image Playground | 64,378 | 64,378 | 0 | `b2611e1acac349ec8d41030267772dfd7d73880cf7a65fb573bc8205706e5e93` |
+| Typography Playground | 50,773 | 50,774 | +1 | `63f8680645e59f39855fc8687e2148aa74b2c8140b20357338f45f84695feb98` |
+| Audio Reactive Visualizer | 224,455 | 224,455 | 0 | `3fd31c98a0f44f495fb061e9355067bb090f9bbc7be42d88fdb1f7df1824a33d` |
+| Total (13) | 798,895 | 799,429 | +534 | reproducible across two runs |
+
+Local validation passed `node --check` for
+`examples/p5_playground/toy_source/toy.js`, `scripts/browser-smoke.mjs`, and
+`scripts/a11y-smoke.mjs`, plus `git diff --check`, `moon fmt --check`,
+`moon check`, and `moon doc`. Root tests passed 270/270 native and 276/276
+wasm-gc; `sketch` passed 3/3 and `p5` 123/123 on both targets;
+`examples/browser_canvas` passed 6/6 wasm-gc. The full native/wasm-gc package
+matrix passed all 37 package/target legs with zero failures:
+`moon_runner/game` 11/11 and `moon_runner/sketch` 2/2, `star_merge/game` 11/11,
+`meteor_break/game` 13/13, `moon_snake/game` 11/11,
+`generative_orbit/sketch` 4/4, `particle_type/sketch` 4/4,
+`frame_player/sketch` 4/4, `video_player/sketch` 4/4,
+`image_playground/sketch` 7/7, `typography_playground/sketch` 6/6,
+`audio_reactive/sketch` 6/6, `platformer_lab/game` 12/12 and
+`platformer_lab/sketch` 2/2, and `p5_playground/sketch` 8/8, each matching on
+native and wasm-gc where both targets exist. Browser smoke passed all 13
+entries, coarse-pointer checks, lifecycle/upload/export/reduced-motion probes,
+the real Bilibili Typography host probe, and zero page errors or horizontal
+overflow. Accessibility smoke passed home desktop/mobile/landscape plus all 13
+entries with axe serious/critical=0. Performance smoke passed all 13 entries,
+with 12 at 60 fps and Image Playground at 59.01 fps (p95 16.8 ms, max 49.9 ms),
+and 0 B wasm linear-memory growth for every entry. Link smoke passed 14 pages,
+13 local links, 14 GitHub README pictures, 14 Mooncakes README images, and 27
+poster candidates; memory smoke passed native peaks
+2.50/2.75/66.75/3.75 MiB and 13/13 wasm modules with exported memory handles.
+
+The copy, textarea-clip, readable-index, readable-label, target-size,
+page-error/overflow, accessibility, link, memory, upload/export/lifecycle,
+and reduced-motion checks are the deterministic CI gates; no wall-clock
+microbenchmark was added. The Chromium frame-rate samples and exact pixel
+geometry above are local measurements of this commit, not portable
+wall-clock claims. No public MoonBit package symbol or `.mbti`, showcase URL,
+lifecycle/game-state state key, shared Canvas2D host ABI, or Toy import/export
+changed; root `README.md` remains untouched.
+
 ### Running it locally
 
 ```sh

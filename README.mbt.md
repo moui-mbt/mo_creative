@@ -209,7 +209,13 @@ examples, and all five playable examples; it also holds the first Generative
 Orbit request under a simulated clock to verify the home hero's 12-second
 timeout, assertive alert, focused retry, retry load, focus restoration, and
 desktop/mobile mode-change cleanup. `npm run smoke:screenshots` also refreshes
-the `docs/images/*.png` files referenced above.
+the `docs/images/*.png` files referenced above. Smoke also gates deterministic
+copy integrity at 1280×800, 390×844, 320×667, and 844×390: normalized
+`textContent` equality and single-line `.no-break` spans for the home headings,
+six game/sketch hints, and P5 static/dynamic statuses built with DOM text nodes
+and spans; computed `.demo-index` font size >= 12 px; and the unclipped
+four-row Typography textarea (`clientHeight=87`, `scrollHeight=87` at all four
+viewports, with the default text intact through fill/apply/restore).
 
 ## Version and migration
 

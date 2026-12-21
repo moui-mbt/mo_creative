@@ -1486,6 +1486,76 @@ project follows the 0.x compatibility policy in
   negative value, and `321.5` in the Video Player Toy and requires the
   normalized media clock. No public MoonBit signature, `.mbti`, showcase URL,
   state key, or Toy ABI changed.
+- Showcase copy integrity and readable controls now keep audited phrases
+  intact without changing visible text, accessible descriptions, controls,
+  URLs, state keys, or runtime behavior. `.no-break { white-space: nowrap; }`
+  is added once in each owning stylesheet and wraps only the exact protected
+  phrases: homepage `宇宙。`, `月面尘埃。`, and `也能逐帧生成。`; Moon Runner
+  `P 暂停` and `R 重开`; Platformer Lab `触屏左右移动`, `中间跳跃`, and
+  `R 重开`; Star Merge `星核`; Moon Snake `月壤补给`; Generative Orbit
+  `random / transform`; and Particle Type `particles / lifecycle`. P5
+  Playground raises `.demo-index` from `11px/1` to `12px/1.1`, protects static
+  keyboard phrases `点击重置粒子`, `滚轮调整速度`, `点击或空格加球`, and
+  `自动循环播放`, and preserves dynamic `#demo-status` phrase protection by
+  building text nodes and `<span class="no-break">` elements through
+  `replaceChildren` instead of `innerHTML`; Shapes protects
+  `触发一次粒子爆发`, Flow protects `滚轮调整速度` and `R 重置`, Bouncing
+  Balls protects `点击或空格加球` and `指针`, and Introduction protects
+  `宿主边界`, while loading and error messages remain plain text. Typography
+  Playground changes the default `#text-input` from `rows="2"` to `rows="4"`
+  while keeping `min-height`, `resize`, font size, padding, and the exact
+  default text. Deterministic browser smoke probes the home and every page
+  containing `.no-break` at 1280×800, 390×844, 320×667, and 844×390:
+  normalized `textContent` must equal the prior copy, every visible `.no-break`
+  span must keep one client rect, positive width, and container fit, the
+  affected element and document must have no horizontal overflow, and the
+  clipped hero gradient must remain intact. Fresh-page P5 probes click all
+  four demo buttons, require exact statuses with one or two single-line spans
+  per dynamic status and single-line static keyboard phrases, require computed
+  `.demo-index` size >= 12 px and zero page errors, and `.demo-index` joins
+  `readableSelectors` in both browser and accessibility smoke. Typography
+  probes require `clientHeight > 0`, `scrollHeight <= clientHeight + 1`,
+  intact default text, and no overflow in initial, fill/apply, and restore
+  states. The 2026-12-22 run measured homepage line groups
+  `["用 MoonBit，","画一个可交互的","宇宙。"]` at 1280/390/320 and
+  `["用 MoonBit，","画一个可交互的宇宙。"]` at 844×390, with title heights
+  203.4 / 111.6 / 111.6 / 68.9 px; runner groups
+  `["一次点击，跑进月面尘埃。"]` at 1280/844×390 and
+  `["一次点击，跑进","月面尘埃。"]` at 390/320; sketches groups
+  `["不是游戏，也能逐帧生成。"]` at 1280/390/844×390 and
+  `["不是游戏，","也能逐帧生成。"]` at 320. Every protected span kept one
+  rect, all tested document widths equaled their viewports, P5 statuses were
+  exact with 12 px indices and `minLabelFont=12` / empty `undersizedLabels`,
+  and Typography measured `clientHeight=87`, `scrollHeight=87`, and 88.75 px
+  rendered height at all four viewports. Refreshing screenshots and WebPs
+  changed 40 of the 46 `docs/images` files; total image storage is
+  7,087,267 B (-2,344 B), with scrolled 640w posters at 128,694 B (-138 B).
+  Rebuilt `_site` totals 5,263,160 B across 129 files (+2,922 B over
+  5,260,238 B at `216e4635`), with showcase index 44,224 B (+90 B), stylesheet
+  33,238 B (+38 B), and mobile home shell 90,705 B across three requests
+  (+128 B: 44,224 B documents + 33,238 B stylesheets + 13,243 B scripts). All
+  13 Toys package byte-identically across two runs and total 799,429 B (+534 B
+  over 798,895 B); eight ZIPs change (Moon Runner, Star Merge, Moon Snake,
+  Platformer Lab, Generative Orbit, Particle Type, P5 Playground, Typography
+  Playground) and five keep their P2.25 sizes and hashes; no wasm changed.
+  Validation passed `node --check` for all three JavaScript files,
+  `git diff --check`, `moon fmt --check`, `moon check`, `moon doc`, root tests
+  270/270 native and 276/276 wasm-gc, `sketch` 3/3 and `p5` 123/123 on both
+  targets, `examples/browser_canvas` 6/6 wasm-gc, all 37 native/wasm-gc package
+  matrix legs (moon_runner 11+2, star_merge 11, meteor_break 13, moon_snake
+  11, generative_orbit 4, particle_type 4, frame_player 4, video_player 4,
+  image_playground 7, typography_playground 6, audio_reactive 6,
+  platformer_lab 12+2, p5_playground 8, each matching on both targets where
+  applicable, zero failures), browser smoke (13 entries, coarse-pointer, real
+  Bilibili Typography host, zero page errors), accessibility smoke (home
+  desktop/mobile/landscape plus 13 entries, axe serious/critical=0),
+  performance smoke (13 entries; home shell and scrolled posters as above),
+  link smoke (14 pages, 13 local links, 14 GitHub README pictures, 14
+  Mooncakes README images, 27 poster candidates), and memory smoke (native
+  peaks 2.50/2.75/66.75/3.75 MiB, 13/13 wasm modules with exported memory
+  handles). No public MoonBit API or `.mbti`, showcase URL, lifecycle/game-state
+  state key, shared Canvas2D host ABI, or Toy import/export changed; root
+  `README.md` remains untouched.
 
 ## [0.1.4] - 2026-12-18
 

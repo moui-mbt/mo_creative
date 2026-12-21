@@ -126,6 +126,7 @@ async function inspectStructure(page) {
       ".host-label span",
       ".text-hint",
       ".demo-button",
+      ".demo-index",
       ".button",
       ".motion-toggle",
       "#game-hint",
