@@ -53,8 +53,10 @@ MoonBit capabilities. No dates are promised.
   wasm-gc modules' memory declarations, imports, and exports. The 2026-12-20
   local run measured 2.50/2.75/66.75/3.75 MiB peak RSS and found 14 unexported
   one-page unbounded internal memories with zero memory imports or exports.
-  `scripts/perf-smoke.mjs` records linear-memory growth as unavailable while
-  documenting that the V8 heap gate includes wasm-gc GC objects.
+  `scripts/perf-smoke.mjs` recorded linear-memory growth as unavailable at that
+  time while documenting that the V8 heap gate includes wasm-gc GC objects;
+  P2.19 makes the internal linear memory observable through a standard wasm
+  memory export.
 - Added landmarks, one page heading, skip links, canvas names and descriptions,
   keyboard paths, visible focus styles, and reduced-motion handling across the
   seven showcase pages.
@@ -774,6 +776,57 @@ MoonBit capabilities. No dates are promised.
   symbol, `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed; root
   `README.md` remains untouched.
 
+### P2.19: Observable wasm linear memory
+
+- MoonBit wasm-gc output declares one internal 1-page unbounded memory but
+  exports no handle for it, so `instance.exports.memory` was absent and
+  `scripts/perf-smoke.mjs` recorded `memory.wasmLinearMemory` as unavailable.
+  `scripts/package-toy-lib.mjs` now rewrites each built Toy `app.wasm` before
+  staging: it parses the wasm sections, verifies one declared memory and no
+  conflicting `memory` export, appends a standard export named `memory`
+  (kind memory, index at the declared memory's slot), re-encodes the export
+  section, and validates the rewritten module with `WebAssembly.Module`.
+  Toy function imports/exports remain unchanged; the change is additive host
+  observability. Package reports add `verified.wasmMemoryExport` plus
+  `wasmModule` name/bytes/SHA-256, and `scripts/build-showcase.mjs` requires the
+  report flag.
+- `scripts/memory-smoke.mjs` now records exported memory indices and gates
+  every module to declare exactly one memory, import zero memories, and export
+  exactly one internal handle named `memory` at the declared memory index;
+  `summary.allModulesExportMemoryHandle` confirms 14/14. `scripts/perf-smoke.mjs`
+  samples `instance.exports.memory.buffer` before and after each measured
+  window, records `before`/`after`/`growthBytes`/`growthPages` with a 65,536 B
+  page size, fails when the handle is unavailable or growth exceeds 8 MiB
+  (128 pages), and keeps the existing 24 MiB post-GC V8 heap gate for the
+  three 600-frame soak entries.
+- The 2026-12-21 local perf run sampled 65,536 B (one page) initially and
+  65,536 B after the window for all 14 entries: 0 B growth (0 pages), including
+  the 600-frame Host Frame Player (0 B), Particle Type (0 B), and Yiren
+  Autochess (0 B) soaks; all entries stayed at 58.0–60 fps with 16.7–16.8 ms
+  p95. Every rewritten `app.wasm` grows by 9 bytes (126 bytes total), raising
+  the staged site from 5,195,315 B to 5,195,441 B across 135 files while the
+  showcase index stays 45,076 B.
+- All 14 Toys repackage byte-identically across two packaging passes. ZIP bytes
+  total 807,131 B (+131 B over 807,000 B; each archive grows 8–12 B after
+  DEFLATE while the raw wasm rewrite adds 126 B): Moon Runner
+  42,631 B (`967cc7c2…`), Star Merge 36,171 B (`edf14fc9…`), Meteor Break
+  37,355 B (`d006d9d8…`), Moon Snake 36,132 B (`3a902526…`), Platformer Lab
+  38,236 B (`35b18ab4…`), Yiren Autochess 77,131 B (`750f2a24…`), Generative
+  Orbit 33,953 B (`34fecf18…`), Particle Type 34,268 B (`c62c6e9f…`), P5
+  Playground 46,976 B (`376bd2b0…`), Host Frame Player 32,031 B
+  (`1235a6ea…`), Video Player 68,819 B (`58b1f5d3…`), Image Playground 58,682 B
+  (`9d0262e0…`), Typography Playground 45,532 B (`35b58da0…`), and Audio
+  Reactive Visualizer 219,214 B (`1796abbb…`).
+- Updated `CHANGELOG.md`, `docs/performance.md`, `docs/roadmap.md`, and
+  `README.mbt.md`; `docs/compatibility.md` notes the additive wasm memory
+  export. `node --check` on changed scripts, `git diff --check`,
+  `moon fmt --check`, and `moon check` pass; native tests pass 285/285 and
+  wasm-gc tests pass 286/286 (root; p5 passes 123/123 on both targets);
+  `npm run smoke`, `npm run a11y`, `npm run perf`, `npm run links`, and
+  `npm run memory` pass; all 14 Toys package reproducibly and the showcase
+  rebuild is verified. No public MoonBit package symbol, `.mbti`, showcase URL,
+  lifecycle state key, or Toy ABI changed; root `README.md` remains untouched.
+
 ### P2.18: Bounded text truncation early stop
 
 - `p5.layout_text` previously wrapped and measured every explicit line and
@@ -913,8 +966,10 @@ These items are candidates, not commitments. Their order is indicative.
   incremental measurement contract that accounts for shaping.
 - Native soak peak RSS is now gated by `scripts/memory-smoke.mjs`;
   allocator-internal profiling, real-device memory pressure, and long-running
-  native process residency remain future work. wasm linear-memory growth
-  remains unobservable while built modules export no memory handle.
+  native process residency remain future work. Packaged wasm modules now export
+  a standard `memory` handle, so `scripts/perf-smoke.mjs` samples and gates
+  linear-memory growth; retention beyond page-boundary byteLength sampling and
+  allocator/GC internals remain future work.
 - Add native export design and dedicated H.264/other-container fixtures only if
   owner review decides the asset-size and browser-support tradeoff is worth it.
 - Keep image/video decoding optional and outside the root simulation API;

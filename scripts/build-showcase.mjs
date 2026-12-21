@@ -513,6 +513,9 @@ function readPackageReport(reportPath, title) {
   if (packageReport.verified?.deterministicZipTimestamp !== true) {
     fail(`${title} package report did not verify the fixed zip timestamp`);
   }
+  if (packageReport.verified?.wasmMemoryExport !== true) {
+    fail(`${title} package report did not verify the wasm memory export`);
+  }
   return packageReport;
 }
 

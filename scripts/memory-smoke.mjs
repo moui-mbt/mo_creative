@@ -391,9 +391,9 @@ function parseWasmMemoryDeclaration(bytes) {
         }
         const kind = bytes[state.offset];
         state.offset += 1;
-        readU32Leb(bytes, state);
+        const index = readU32Leb(bytes, state);
         if (kind === 2) {
-          exportedMemories.push(name);
+          exportedMemories.push({ name, index });
         }
       }
     }
@@ -429,14 +429,32 @@ function auditWasmLinearMemory() {
       const exportedMemoryNames = moduleExports
         .filter(item => item.kind === "memory")
         .map(item => item.name);
+      const declaredExportNames = declared.exportedMemories.map(
+        item => item.name,
+      );
       if (
-        exportedMemoryNames.join(",") !== declared.exportedMemories.join(",")
+        exportedMemoryNames.join(",") !== declaredExportNames.join(",")
       ) {
         fail("wasm export-section memory names disagree with WebAssembly.Module.exports");
       }
       const importedMemoryNames = moduleImports
         .filter(item => item.kind === "memory")
         .map(item => `${item.module}.${item.name}`);
+      const exportedMemories = declared.exportedMemories;
+      if (declared.memories.length !== 1) {
+        fail(
+          `wasm module declares ${declared.memories.length} memories; expected one`,
+        );
+      }
+      if (
+        exportedMemories.length !== 1 ||
+        exportedMemories[0].name !== "memory" ||
+        exportedMemories[0].index !== importedMemoryNames.length
+      ) {
+        fail(
+          "wasm module must export exactly one internal memory handle named memory",
+        );
+      }
       const declaredMemories = declared.memories.map(memory => ({
         minPages: memory.minPages,
         maxPages: memory.maxPages,
@@ -456,6 +474,7 @@ function auditWasmLinearMemory() {
         sha256: createHash("sha256").update(bytes).digest("hex"),
         importedMemoryNames,
         exportedMemoryNames,
+        exportedMemories,
         declaredMemories,
         linearMemoryObservable: exportedMemoryNames.length > 0,
       });
@@ -487,6 +506,13 @@ function auditWasmLinearMemory() {
       allMemories.every(
         memory => memory.minPages === 1 && memory.maxPages === null,
       ),
+    allModulesExportMemoryHandle:
+      modules.length === entries.length &&
+      modules.every(
+        module =>
+          module.exportedMemoryNames.length === 1 &&
+          module.exportedMemoryNames[0] === "memory",
+      ),
   };
   return {
     available: true,
@@ -514,8 +540,8 @@ function main() {
       nativePeakRssBytesImage64MiBBoundary: 80 * MEBIBYTE,
       note:
         "Native peak RSS uses OS accounting from /usr/bin/time for each isolated soak test executable; " +
-        "it is not allocator-internal profiling. Built wasm-gc modules declare one unexported 1-page memory; " +
-        "the browser perf gate measures the V8 heap, not that internal linear memory.",
+        "it is not allocator-internal profiling. Built wasm-gc modules declare one 1-page unbounded memory and " +
+        "export it as a standard memory handle so browser probes can sample real linear-memory growth.",
     },
     nativeRss,
     wasmLinearMemory,
@@ -547,7 +573,8 @@ function main() {
         `${summary.declaredMemories} declared memories, ` +
         `${summary.modulesWithExportedMemory} exported-memory modules, ` +
         `${summary.modulesWithImportedMemory} imported-memory modules, ` +
-        `one-page-unbounded=${summary.allDeclaredMemoriesOnePageUnbounded}`,
+        `one-page-unbounded=${summary.allDeclaredMemoriesOnePageUnbounded}, ` +
+        `all-export-memory=${summary.allModulesExportMemoryHandle}`,
     );
   }
   console.log(`Memory report: ${reportPath}`);

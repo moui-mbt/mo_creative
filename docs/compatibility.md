@@ -295,6 +295,14 @@ sources reproduces identical zip bytes, package reports, SHA-256 values, and
 packaging passes and fails on any drift. No MoonBit package symbol, signature,
 `.mbti`, showcase URL, manifest schema, or Toy ABI changed.
 
+Toy packaging also appends a standard wasm `memory` export to every built
+`app.wasm` before staging (kind memory, index at the declared internal memory).
+This is additive host observability: existing Toy function imports/exports,
+host ABIs, showcase URLs, lifecycle keys, and manifest schema are unchanged,
+and hosts can now read `instance.exports.memory.buffer` to sample linear
+memory. Package reports add `verified.wasmMemoryExport` and `wasmModule`
+name/bytes/SHA-256 fields, which are additive JSON metadata.
+
 `ParticleSystem::particles_copy()` is an additive snapshot accessor.
 `ParticleSystem::particles()` retains its existing internal-array behavior for
 migration and hot-path reading, so no public symbol is removed or renamed and
