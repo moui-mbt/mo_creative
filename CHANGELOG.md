@@ -698,6 +698,66 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- Frame Player now honors the host visibility lifecycle. `visibilitychange`
+  hidden resets `lastFrameNow = -1` and `lastUploadMs = 0`, aborts an active
+  WebM recording through the existing recorder disposal path, restores the
+  `录制 WebM` label and its capability-based disabled state, marks
+  `exportInterrupted`,
+  and shows `页面隐藏或卸载，WebM 录制已中止` with `data-state="limited"` only
+  when a recording was active; it leaves MoonBit `playing` and
+  `resumeAfterMotion` unchanged. Visible restore clears visibility suspension,
+  resets timestamps, refreshes export controls from `exportSupport`, preserves
+  the interrupted status once before clearing the flag, and resumes frames only
+  while playback intent remains active and reduced motion has not paused it, so
+  a user-paused player stays paused. `pagehide` sets `pageHideSuspended`,
+  refreshes `visibilityHidden`, resets timestamps, and aborts an active
+  recording without overwriting or duplicating a visibility interruption; a
+  persisted `pageshow` clears `pageHideSuspended`, refreshes visibility and
+  timestamps, preserves the interrupted status once, and allows a fresh
+  recorder and capture stream. `hostFrame` and `renderHostFrame` refuse uploads
+  and `runtime_tick` while lifecycle-hidden, and timestamp resets make the
+  first visible frame advance zero time instead of the capped 250 ms gap.
+  Additive example-local diagnostics are published at
+  `window.__framePlayerLifecycle` with `visibilityHidden`,
+  `pageHideSuspended`, `lifecycleHidden`, `exportInterrupted`, and `playing`;
+  the shared `window.__framePlayerState` string, MoonBit APIs, `.mbti`,
+  showcase URL, and Toy imports/exports are unchanged. Browser smoke adds
+  `results["frame-player"].frameVisibilityLifecycle` on a fresh page with a
+  fake VP9 `MediaRecorder` installed before load: playing remained at 8 frames
+  / 8 perf samples / 17 runtime ticks over 260 ms hidden, then resumed to 9 /
+  9 / 19; user pause stayed frozen at 12 / 12 / 26 across hidden and visible;
+  hidden recording disposal produced one stop call, ended capture tracks, zero
+  downloads, restored `录制 WebM`, and a `limited` interruption while frames
+  stayed at 16 / 16 / 36, then visible restore resumed to 17 / 17 / 38, kept
+  the interruption text, and a second fresh recorder downloaded
+  `host-frame-player.webm`; idle hide/show froze at 21 / 21 / 49, resumed to 22
+  / 22 / 51, retained no stale interrupted text, and restored the capability
+  summary, with restored visibility descriptors and zero page errors. The
+  rebuilt `_site` totals 5,326,070 B across 135 files (+1,484 B over the
+  5,324,586 B current-main baseline), the showcase index stays 45,076 B, and
+  the mobile home shell stays 91,519 B across 3 requests (45,076 B documents,
+  33,200 B stylesheets, 13,243 B scripts). All 14 Toy ZIPs are reproducible
+  across two `npm run package:toys` runs, totaling 843,820 B against the
+  843,601 B baseline; only Host Frame Player changes, repackaging at 34,855 B
+  (SHA-256
+  `ad8b382c815a527fde69f418f2729f4943ecac548ca467caee4b07266b9ef0b4`, +219 B
+  from 34,636 B /
+  `2b0a323f54596ce9e75a4a6ebc3f211b76b410bb4275876c8220b64e7c06e7c7`), while
+  the other 13 ZIPs remain byte-identical. Validation passes `node --check` for
+  both JavaScript files, `git diff --check`, `moon fmt --check`, `moon check`,
+  root tests 285/285 native and 286/286 wasm-gc, Frame sketch 4/4 on both
+  targets, the full native/wasm-gc package matrix (`p5` 123/123,
+  `browser_canvas` wasm-gc 1/1), browser smoke (14 entries, coarse-pointer,
+  real Bilibili Typography host), accessibility smoke (home desktop/mobile/
+  landscape plus 14 entries, axe serious/critical=0), performance smoke (14
+  entries, all 60 fps with 16.7–16.8 ms p95 and 16.8 ms max; Host Frame Player
+  60 fps / 16.7 ms p95 / 16.8 ms max, zero linear memory growth), link smoke
+  (15 pages, 14 local links, 15 GitHub README
+  pictures, 15 Mooncakes README images, 27 poster candidates), and memory smoke
+  (native peaks 2.50/2.75/66.75/3.75 MiB, 14/14 wasm modules audited).
+  Updated `CHANGELOG.md`, `docs/video.md`, `docs/performance.md`,
+  `docs/compatibility.md`, `docs/roadmap.md`, `README.mbt.md`, and
+  `examples/frame_player/README.md`; root `README.md` remains untouched.
 - The showcase home hero now has the same 12-second load timeout and recovery
   contract as poster runs for both guarded activation and desktop immediate
   loads. On timeout it marks the load as errored, clears `aria-busy`, appends

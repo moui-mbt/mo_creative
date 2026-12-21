@@ -31,11 +31,27 @@ WebM 使用 Canvas2D 的 `captureStream` + `MediaRecorder`。如果浏览器缺�
 `MediaRecorder`、`captureStream` 或受支持的 WebM MIME 类型，按钮会禁用并在
 状态行给出具体原因，不会静默失败。
 
-`pagehide` 会 dispose 正在使用的 WebM 录制器并中止未完成录制，清除录制状态，
-把按钮恢复为 `录制 WebM`，并在录制被打断时显示
-`页面隐藏或卸载，WebM 录制已中止`（`data-state="limited"`）；persisted
-`pageshow` 会恢复导出控件和 host 帧计时，保留中止提示，并允许用全新的录制器
-与 capture stream 重新录制。空闲状态下返回则恢复能力摘要状态。
+`visibilitychange` hidden 与 `pagehide` 会暂停 host 帧上传和 `runtime_tick`，
+并重置 `lastFrameNow`/`lastUploadMs`，使返回可见后的首帧推进 0 时间而不是
+250 ms 的隐藏间隔上限。隐藏期间如果 WebM 正在录制，会通过既有清理路径
+dispose 录制器、结束 capture track、清除 `webmRecording`，把按钮恢复为
+`录制 WebM` 及其基于能力检测的 disabled 状态，并设置 `exportInterrupted`；
+只有确实打断录制时才显示 `页面隐藏或卸载，WebM 录制已中止`
+（`data-state="limited"`）。隐藏不会切换 MoonBit 的 `playing`，也不会修改
+`resumeAfterMotion`，因此用户暂停与 reduced-motion 暂停意图都会保留。
+`visibilitychange` visible 会清除 visibility 挂起、重置计时、刷新导出控件、
+保留一次中止提示后清除 `exportInterrupted`，且只在播放意图仍为 active 且未被
+reduced motion 暂停时恢复帧更新；用户暂停的播放器保持暂停。`pagehide` 会设置
+`pageHideSuspended`，不会覆盖或重复 hidden visibility 已记录的中止状态；
+persisted `pageshow` 会清除 `pageHideSuspended`、刷新可见性、host 帧计时与
+导出控件，保留一次中止提示，并允许用全新的录制器与 capture stream 重新录制。
+空闲状态隐藏/恢复不会残留中止提示，并恢复能力摘要。重新开始录制会清除
+`exportInterrupted`，随后正常停止仍下载 `host-frame-player.webm`。
+
+额外的 example-local 生命周期诊断对象位于
+`window.__framePlayerLifecycle`：`visibilityHidden`、`pageHideSuspended`、
+`lifecycleHidden`、`exportInterrupted`、`playing`，在生命周期、导出打断或
+播放意图变化时刷新。共享运行时状态字符串 `window.__framePlayerState` 保持不变。
 
 ## Host frame 契约
 
@@ -91,7 +107,20 @@ smoke 检查 host 标签、播放控件、导出能力检测，以及 14 个 man
 HTTP 200、无 pageerror、Canvas 非空白。Frame Player 还会在独立页面中注入伪
 VP9 `MediaRecorder`，验证 `pagehide` 中止录制后的按钮、状态、录制器 dispose
 与 capture track 结束，persisted `pageshow` 后帧计数恢复并可用新录制器完成
-录制下载，以及空闲隐藏/恢复不会残留中止提示。浏览器 smoke 还会在
+录制下载，以及空闲隐藏/恢复不会残留中止提示。新的
+`results["frame-player"].frameVisibilityLifecycle` 探针也在独立页面运行：在
+加载前安装伪 VP9 `MediaRecorder`，并用可恢复描述符的 `document.hidden`/
+`document.visibilityState` mock 派发 `visibilitychange`。探针验证 playing →
+hidden（8 frames / 8 perf samples / 17 runtime ticks 在 260 ms 内冻结）→
+visible（恢复并前进到 9 / 9 / 19）；用户暂停在 hidden 与 visible 后都保持
+`播放`、`playing=false` 及 12 / 12 / 26 冻结；录制中的 hidden 会完成一次
+stop、结束 capture track、下载数为 0、按钮恢复为 enabled 的 `录制 WebM`，
+显示 `已中止`/`limited`，帧计数冻结在 16 / 16 / 36；visible 后恢复并前进到
+17 / 17 / 38、保留一次中止提示且清掉陈旧 busy 状态；再次点击创建第二个
+全新 recorder 与 capture stream，停止后下载一个 4-byte
+`host-frame-player.webm`（`WebM 已下载`/`ready`）；空闲 hide/show 在
+21 / 21 / 49 冻结后恢复至 22 / 22 / 51，无新增下载或残留中止提示，并恢复
+能力摘要。探针要求 visibility 描述符恢复且 page error 为 0。浏览器 smoke 还会在
 320×180 下依次选择 Gradient、Plasma、Orbit，等待 12 个新采样，断言所选
 图案与尺寸、帧数和 runtime ticks 前进，并要求平均生成时间低于 12 ms、
 平均总计低于 25 ms，最后恢复 Gradient。chunk 上传探针（记录在
