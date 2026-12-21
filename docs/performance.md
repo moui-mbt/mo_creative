@@ -559,11 +559,12 @@ runs it on a fresh page. Each probe uploads:
 - invalid offsets `-32`, `-64`, `-1000`, `192`, `224`, and `999999999` after
   the boundary frame's full chunks.
 
-Every case requires `runtime_frame_end` to succeed, error `0`, frame count to
-advance by one, and zero full-frame pixel mismatches on the Canvas. Frame
-Player stores the result under `framePlayer.chunkUpload`; Video Player's
-`wordUpload` exposes `partial` and `boundary`; Image Playground stores the
-fresh-page result under `chunkUpload`.
+Every case requires `runtime_frame_end` to succeed, no non-zero frame error
+(`0` where `runtime_last_frame_error` is exposed; Frame Player reports only
+`runtime_last_frame_ok`), frame count to advance by one, and zero full-frame
+pixel mismatches on the Canvas. Frame Player stores the result under
+`framePlayer.chunkUpload`; Video Player's `wordUpload` exposes `partial` and
+`boundary`; Image Playground stores the fresh-page result under `chunkUpload`.
 
 Final validation passed: `moon fmt --check`, `moon check`, native tests
 (278/278), wasm-gc tests (279/279), browser smoke (14 entries),

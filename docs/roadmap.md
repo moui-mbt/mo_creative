@@ -710,9 +710,9 @@ MoonBit capabilities. No dates are promised.
 - Browser smoke gates chunk upload in all three Toys: a 31×2 partial-tail frame
   (248 B, 7 full chunks plus a 24 B tail), a 24×2 exact-boundary frame (192 B,
   last chunk offset 160 = `length - 32`), and invalid offsets `-32`, `-64`,
-  `-1000`, `192`, `224`, `999999999` must keep `frame_end` ok, error 0,
-  frame-count delta 1, and zero pixel mismatches. Image Playground runs the
-  fresh-page probe under `chunkUpload`; Frame Player stores
+  `-1000`, `192`, `224`, `999999999` must keep `frame_end` ok, no non-zero
+  error, frame-count delta 1, and zero pixel mismatches. Image Playground runs
+  the fresh-page probe under `chunkUpload`; Frame Player stores
   `framePlayer.chunkUpload`; Video Player exposes `partial`/`boundary`.
 - Rebuilt `_site` totals 5,159,961 B across 135 files (+1,369 B over
   5,158,592 B), the showcase index stays 45,076 B, and Host Frame Player

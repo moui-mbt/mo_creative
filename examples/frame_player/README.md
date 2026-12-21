@@ -98,8 +98,9 @@ VP9 `MediaRecorder`，验证 `pagehide` 中止录制后的按钮、状态、录�
 `framePlayer.chunkUpload`）额外验证 31×2 帧（248 B，7 个完整 chunk + 24 B
 尾块）、24×2 边界帧（192 B，最后一个 chunk 偏移 160 = `length - 32`），
 以及 `-32`、`-64`、`-1000`、`192`、`224`、`999999999` 等非法偏移：每个
-用例都必须 `frame_end` 成功、错误码为 0、frame count 增加 1，且整帧像素
-不匹配数为 0。
+用例都必须 `frame_end` 成功、没有非零 frame error（该 bridge 不导出
+`runtime_last_frame_error`，smoke 通过 `runtime_last_frame_ok` 校验成功）、
+frame count 增加 1，且整帧像素不匹配数为 0。
 
 ## 限制
 

@@ -123,6 +123,9 @@ runtime_take_play_toggle()
 runtime_tick(now_ms)
 ```
 
+Frame Player exports `runtime_last_frame_ok` but not
+`runtime_last_frame_error`; Video Player and Image Playground export both.
+
 Each chunk carries 32 RGBA bytes as eight little-endian 32-bit words. `offset`
 is the byte offset in the staging buffer; the final chunk may contain unused
 padding. The Toy bridge validates `offset` once per call: for a full chunk it
@@ -339,11 +342,11 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   the typed-word upload sequence, then a 24×2 frame (192 B, last full chunk at
   offset 160 = `length - 32`) followed by invalid offsets `-32`, `-64`,
   `-1000`, `192`, `224`, and `999999999`; every case must finish with
-  `frame_end` ok, error 0, frame-count delta 1, and zero pixel mismatches,
-  with exact `(17, 34, 51, 255)` channel order on the partial-tail frame and
-  `(33, 77, 121, 255)` on the boundary frame. The shared chunk-upload probe is
-  also wired to Frame Player and runs on a fresh page for Image Playground.
-  Smoke also drives
+  `frame_end` ok, no non-zero error, frame-count delta 1, and zero pixel
+  mismatches, with exact `(17, 34, 51, 255)` channel order on the partial-tail
+  frame and `(33, 77, 121, 255)` on the boundary frame. The shared chunk-upload
+  probe is also wired to Frame Player and runs on a fresh page for Image
+  Playground. Smoke also drives
   `runtime_set_media_time` with `Infinity`, `-Infinity`, `NaN`, `-500`, and
   `321.5` through 1×1 frame uploads and requires the normalized media clock
   (`0`, `0`, `0`, `0`, `321.5`). Smoke also runs video lifecycle probes: hiding
