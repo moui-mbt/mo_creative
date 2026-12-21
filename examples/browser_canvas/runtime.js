@@ -163,6 +163,8 @@ const MAX_CACHED_IMAGE_COUNT = 8;
 const MAX_CACHED_IMAGE_BYTES = 32 * 1024 * 1024;
 const MAX_FREE_IMAGE_COUNT = 4;
 const MAX_FREE_IMAGE_BYTES = 4 * 1024 * 1024;
+const LITTLE_ENDIAN_WORD_VIEW =
+  new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
 const imageContentCache = new Map();
 const imageFreeList = [];
 let cachedImageBytes = 0;
@@ -180,6 +182,7 @@ const imageCacheStats = {
   maxBytes: MAX_CACHED_IMAGE_BYTES,
   maxFreeEntries: MAX_FREE_IMAGE_COUNT,
   maxFreeBytes: MAX_FREE_IMAGE_BYTES,
+  littleEndianWordView: LITTLE_ENDIAN_WORD_VIEW,
 };
 window.__moCreativeImageCacheStats = imageCacheStats;
 const imageScratch = document.createElement("canvas");
@@ -299,6 +302,18 @@ function syncImageCacheStats() {
   imageCacheStats.freeBytes = freeImageBytes;
 }
 
+function imageStorageFrom(imageData) {
+  const data = imageData.data;
+  return {
+    data,
+    length: data.length,
+    view: new DataView(data.buffer),
+    wordView: LITTLE_ENDIAN_WORD_VIEW
+      ? new Uint32Array(data.buffer, data.byteOffset, data.length >>> 2)
+      : null,
+  };
+}
+
 function createImageEntry(width, height) {
   let imageData;
   try {
@@ -317,13 +332,15 @@ function createImageEntry(width, height) {
   if (!context) {
     return null;
   }
+  const storage = imageStorageFrom(imageData);
   return {
     width: imageData.width,
     height: imageData.height,
-    data: imageData.data,
+    data: storage.data,
     imageData,
-    length: imageData.data.length,
-    view: new DataView(imageData.data.buffer),
+    length: storage.length,
+    view: storage.view,
+    wordView: storage.wordView,
     canvas,
     context,
     ready: false,
@@ -362,6 +379,7 @@ function trimFreeImageEntries() {
     dropped.imageData = null;
     dropped.data = null;
     dropped.view = null;
+    dropped.wordView = null;
     dropped.context = null;
   }
   syncImageCacheStats();
@@ -1314,13 +1332,15 @@ const canvasImports = {
         console.error(`begin_image: ${imageWidth}x${imageHeight} RGBA allocation failed`, error);
         return 0;
       }
+      const storage = imageStorageFrom(imageData);
       entry = {
         width: imageData.width,
         height: imageData.height,
-        data: imageData.data,
+        data: storage.data,
         imageData,
-        length: imageData.data.length,
-        view: new DataView(imageData.data.buffer),
+        length: storage.length,
+        view: storage.view,
+        wordView: storage.wordView,
       };
     }
     imageHandles.set(handle, entry);
@@ -1428,14 +1448,27 @@ const canvasImports = {
     }
     const view = entry.view;
     if (base + 32 <= entry.length) {
-      view.setInt32(base, w0 | 0, true);
-      view.setInt32(base + 4, w1 | 0, true);
-      view.setInt32(base + 8, w2 | 0, true);
-      view.setInt32(base + 12, w3 | 0, true);
-      view.setInt32(base + 16, w4 | 0, true);
-      view.setInt32(base + 20, w5 | 0, true);
-      view.setInt32(base + 24, w6 | 0, true);
-      view.setInt32(base + 28, w7 | 0, true);
+      const wordView = entry.wordView;
+      if (wordView) {
+        const wordBase = chunkIndex * 8;
+        wordView[wordBase] = w0 | 0;
+        wordView[wordBase + 1] = w1 | 0;
+        wordView[wordBase + 2] = w2 | 0;
+        wordView[wordBase + 3] = w3 | 0;
+        wordView[wordBase + 4] = w4 | 0;
+        wordView[wordBase + 5] = w5 | 0;
+        wordView[wordBase + 6] = w6 | 0;
+        wordView[wordBase + 7] = w7 | 0;
+      } else {
+        view.setInt32(base, w0 | 0, true);
+        view.setInt32(base + 4, w1 | 0, true);
+        view.setInt32(base + 8, w2 | 0, true);
+        view.setInt32(base + 12, w3 | 0, true);
+        view.setInt32(base + 16, w4 | 0, true);
+        view.setInt32(base + 20, w5 | 0, true);
+        view.setInt32(base + 24, w6 | 0, true);
+        view.setInt32(base + 28, w7 | 0, true);
+      }
     } else {
       const words = [w0, w1, w2, w3, w4, w5, w6, w7];
       for (let index = 0; index < words.length; index += 1) {

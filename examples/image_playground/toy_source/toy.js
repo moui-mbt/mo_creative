@@ -10,6 +10,8 @@ const FILTER_LABELS = [
   "阈值 Threshold",
   "模糊 Box Blur",
 ];
+const LITTLE_ENDIAN_WORD_VIEW =
+  new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
 
 const canvas = document.querySelector("#game");
 const loading = document.querySelector("#loading");
@@ -47,6 +49,14 @@ function packWord(data, offset) {
   );
 }
 
+const uploadDiagnostic = {
+  littleEndianWordView: LITTLE_ENDIAN_WORD_VIEW,
+  mode: LITTLE_ENDIAN_WORD_VIEW ? "typed-word-view" : "pack-word",
+  wordCount: 0,
+  chunkCount: 0,
+};
+window.__imagePlaygroundUpload = uploadDiagnostic;
+
 function publishState() {
   window.__imagePlaygroundState = {
     ready: Boolean(decodedImage && frameCount > 0 && failureMessage.length === 0),
@@ -70,19 +80,56 @@ function uploadImage() {
     return false;
   }
   const { width, height, rgba } = decodedImage;
+  const wordCount = rgba.length >>> 2;
+  const chunkCount = Math.ceil(rgba.length / 32);
   api.runtime_frame_begin(width, height);
-  for (let offset = 0; offset < rgba.length; offset += 32) {
-    api.runtime_frame_chunk(
-      offset,
-      packWord(rgba, offset),
-      packWord(rgba, offset + 4),
-      packWord(rgba, offset + 8),
-      packWord(rgba, offset + 12),
-      packWord(rgba, offset + 16),
-      packWord(rgba, offset + 20),
-      packWord(rgba, offset + 24),
-      packWord(rgba, offset + 28),
+  if (LITTLE_ENDIAN_WORD_VIEW) {
+    const words = new Uint32Array(
+      rgba.buffer,
+      rgba.byteOffset,
+      rgba.length >>> 2,
     );
+    const fullChunkWords = words.length - (words.length % 8);
+    for (let word = 0; word < fullChunkWords; word += 8) {
+      api.runtime_frame_chunk(
+        word * 4,
+        words[word],
+        words[word + 1],
+        words[word + 2],
+        words[word + 3],
+        words[word + 4],
+        words[word + 5],
+        words[word + 6],
+        words[word + 7],
+      );
+    }
+    if (fullChunkWords < words.length) {
+      api.runtime_frame_chunk(
+        fullChunkWords * 4,
+        words[fullChunkWords] ?? 0,
+        words[fullChunkWords + 1] ?? 0,
+        words[fullChunkWords + 2] ?? 0,
+        words[fullChunkWords + 3] ?? 0,
+        words[fullChunkWords + 4] ?? 0,
+        words[fullChunkWords + 5] ?? 0,
+        words[fullChunkWords + 6] ?? 0,
+        words[fullChunkWords + 7] ?? 0,
+      );
+    }
+  } else {
+    for (let offset = 0; offset < rgba.length; offset += 32) {
+      api.runtime_frame_chunk(
+        offset,
+        packWord(rgba, offset),
+        packWord(rgba, offset + 4),
+        packWord(rgba, offset + 8),
+        packWord(rgba, offset + 12),
+        packWord(rgba, offset + 16),
+        packWord(rgba, offset + 20),
+        packWord(rgba, offset + 24),
+        packWord(rgba, offset + 28),
+      );
+    }
   }
   api.runtime_frame_end();
   lastFrameError = api.runtime_last_frame_error?.() ?? 0;
@@ -91,6 +138,11 @@ function uploadImage() {
     return false;
   }
   api.runtime_tick?.(performance.now());
+  uploadDiagnostic.mode = LITTLE_ENDIAN_WORD_VIEW
+    ? "typed-word-view"
+    : "pack-word";
+  uploadDiagnostic.wordCount = wordCount;
+  uploadDiagnostic.chunkCount = chunkCount;
   return true;
 }
 

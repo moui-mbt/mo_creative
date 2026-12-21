@@ -378,7 +378,17 @@ parameters raise `ImageError::InvalidFilter` before changing pixels. The page
 adds filter/strength controls, reset, and browser PNG export with accessible
 names and reduced-motion behavior. The shared host caches uploaded images by
 `Image::content_digest()`, so an unchanged filtered frame does not repeat the
-RGBA export or chunk upload. See [`docs/image.md`](docs/image.md) and
+RGBA export or chunk upload. On little-endian browser hosts, `uploadImage`
+creates one `Uint32Array` view over the decoded RGBA buffer and sends full
+eight-word chunks directly to `runtime_frame_chunk`, padding at most one final
+tail chunk; big-endian hosts keep the `packWord` byte loop. The shared host's
+`image_chunk` writes full chunks through a `Uint32Array` word view on
+little-endian hosts while keeping a guarded little-endian `DataView` fallback
+for big-endian hosts and partial tails. Additive diagnostics
+`window.__moCreativeImageCacheStats.littleEndianWordView` and
+`window.__imagePlaygroundUpload` (`littleEndianWordView`, `mode`, `wordCount`,
+`chunkCount`) expose the selected path; the 32-byte ABI, cache bounds, and
+`window.__imagePlaygroundState` are unchanged. See [`docs/image.md`](docs/image.md) and
 [`examples/image_playground/assets/README.md`](examples/image_playground/assets/README.md).
 
 ### Typography Playground
@@ -746,7 +756,15 @@ CI jobs:
   upload, filter controls, canvas pixel changes after filter/strength/reset, and PNG export
   capability, and probes the shared `asset-loader.js` budgets, error codes,
   Content-Length precheck, streaming overflow cancellation, and compressed
-  image limit; the typography playground checks host `measureText` delivery,
+  image limit; it also gates the little-endian typed-word full-chunk host path
+  and guarded big-endian/partial-tail `DataView` fallback through `imageHostAbi`
+  (0 full-chunk DataView writes on little-endian hosts, 4 on a partial 2×2
+  tail, full-chunk pixel parity) and a fresh-page `imageWordViewUpload` probe
+  (`typed-word-view`, 230,400 words, 28,800 chunks, 0 DataView `setInt32` calls
+  for the initial upload and host draw, 0 growth after selecting filter `"2"`
+  with unchanged chunk count, restored spy), alongside existing cache-bound,
+  reduced-motion, and asset-loader coverage; the typography playground checks
+  host `measureText` delivery,
   incremental reuse diagnostics, text/font-size/alignment changes, the
   empty-text state, and PNG export; shared host boundary probes also compare
   an incrementally extended text handle against a fresh handle; the

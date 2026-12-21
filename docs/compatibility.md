@@ -80,6 +80,16 @@ snapshot:
   pages that never call the API keep their previous behavior and runtime
   defaults. This returns a calendar key only; games own daily seed derivation
   and persistence.
+- The shared browser host's image cache stats add the boolean
+  `window.__moCreativeImageCacheStats.littleEndianWordView`, and Image
+  Playground publishes the additive example-local
+  `window.__imagePlaygroundUpload` diagnostic (`littleEndianWordView`, `mode`,
+  `wordCount`, `chunkCount`). These are browser-host JS details only: the
+  fixed ten-parameter `image_chunk` signature, lookup and validation behavior,
+  guarded partial-tail/big-endian `DataView` fallback, existing cache counter
+  fields/semantics and limits, and the 32-byte ABI stay unchanged. All
+  showcase URLs, lifecycle/game-state state keys, MoonBit package symbols and
+  `.mbti` declarations, and Toy imports/exports/signatures remain unchanged.
 - `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
   helpers. Toys that do not call them keep the lifecycle-only state and their
   previous behavior.

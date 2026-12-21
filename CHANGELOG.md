@@ -230,6 +230,54 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Shared host image-chunk writes and Image Playground uploads now take typed
+  little-endian word-view paths without changing the 32-byte ABI.
+  `examples/browser_canvas/runtime.js` detects host endianness once at module
+  scope, derives every staging entry's storage from one helper over its
+  `ImageData` buffer (preserving `data`, `length`, and `new DataView(data.buffer)`,
+  plus a `Uint32Array` `wordView` on little-endian hosts or `null` on
+  big-endian hosts), retains reused staging entries' word view, and nulls it
+  when `trimFreeImageEntries` drops an idle entry. Full chunks write eight
+  `wi | 0` words directly through `wordView[chunk * 8 + i]` on little-endian
+  hosts; big-endian hosts keep the eight little-endian `DataView.setInt32`
+  writes, and the final partial chunk keeps the guarded DataView word-list
+  loop. `window.__moCreativeImageCacheStats` adds the diagnostic boolean
+  `littleEndianWordView` while preserving every existing cache field, counter,
+  and bound. Image Playground's `uploadImage` creates one `Uint32Array` view
+  per upload, calls `runtime_frame_chunk` with eight typed words per full chunk
+  and one `?? 0` padded tail chunk, and keeps the existing `packWord` loop on
+  big-endian hosts; additive `window.__imagePlaygroundUpload` publishes
+  `littleEndianWordView`, `mode`, `wordCount`, and `chunkCount` after
+  successful uploads while `window.__imagePlaygroundState` stays unchanged.
+  Deterministic browser smoke gates `imageHostAbi` DataView counts (0 full-chunk
+  writes on little-endian hosts, 8 on big-endian fallback, 4 for a partial 2×2
+  tail) and a fresh-page `imageWordViewUpload` probe (230,400 words, 28,800
+  chunks, `typed-word-view`, 0 DataView calls on initial upload plus host draw
+  and after filter `"2"` upload growth, restored spy); the local run recorded
+  those values and all existing image/cache/chunk/asset probes passing.
+  A controlled headless Chromium benchmark against `af75701` (three alternating
+  rounds, five warm-ups plus nine samples per case/build) was neutral for the
+  shared 28,800-call host loop (2.3 → 2.3 ms median, not reliably positive)
+  and reliably faster for the full Toy-style upload (5.8 → 5.1 ms, -12.1%) and
+  its chunk loop (2.7 → 1.9 ms, -29.6%) with identical pixels across 54 Case A
+  and 54 Case B samples. Rebuilt `_site` totals 5,259,909 B across 129 files
+  (+14,997 B over `af75701`: 13 staged `runtime.js` copies 60,169 → 61,200 B
+  and Image Playground `toy.js` 7,325 → 8,919 B), with an unchanged 44,134 B
+  showcase index, 90,577 B mobile home shell across three requests, and
+  128,832 B scrolled posters. All 13 reproducible Toy ZIPs total 798,767 B
+  (+4,263 B over 794,504 B; twelve grow 296 B, Image Playground grows 711 B to
+  64,338 B, `b1b618d5…`). Validation passed `node --check`, `git diff --check`,
+  `moon fmt --check`, `moon check`, `moon doc`, root tests 270/270 native and
+  276/276 wasm-gc, p5 123/123 on both targets, browser_canvas 6/6 wasm-gc,
+  the full native/wasm-gc package matrix, browser smoke (13 entries,
+  coarse-pointer, real Bilibili Typography host), accessibility smoke (home
+  desktop/mobile/landscape plus 13 entries, axe serious/critical=0),
+  performance smoke (13 entries), link smoke (14 pages, 13 local links, 14
+  GitHub README pictures, 14 Mooncakes README images, 27 poster candidates),
+  and memory smoke (native peaks 2.50/2.75/66.75/3.75 MiB, 13/13 wasm modules
+  with exported memory handles). No public MoonBit package symbol or `.mbti`,
+  showcase URL, lifecycle/game-state key, or Toy import/export/signature
+  changed; root `README.md` remains untouched.
 - `p5.layout_text` now stops finite `max_height` truncation before measuring or
   wrapping lines that cannot be retained. It computes the line budget
   `floor(max_height / line_height).max(1)` before wrapping, stops explicit

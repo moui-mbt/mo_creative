@@ -112,6 +112,27 @@ buffer. `runtime_frame_end` validates the buffer through `p5.Image::from_rgba`;
 invalid dimensions or lengths leave the previous image intact and return an
 error code to the host.
 
+Host-side full-chunk writes take a typed-word fast path on little-endian hosts.
+`examples/browser_canvas/runtime.js` probes endianness once at module scope
+(`new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04`) and derives
+each staging entry's storage through one helper from its `ImageData` buffer:
+the existing `Uint8ClampedArray` data, byte length, and
+`new DataView(data.buffer)` are preserved, and little-endian hosts also get
+`new Uint32Array(data.buffer, data.byteOffset, data.length >>> 2)` as `wordView`
+(`null` on big-endian hosts). Reused staging entries keep the same backing
+buffer and word view; clearing the buffer zeroes through both views, and
+trimming an idle free-list entry nulls `wordView` with its other buffer
+references. `image_chunk(handle, chunk, w0, w1, w2, w3, w4, w5, w6, w7)` keeps
+its fixed ten-parameter signature, lookup, and safe-integer bounds validation.
+For a full 32-byte chunk (`base + 32 <= length`), little-endian hosts write the
+eight `wi | 0` words directly through `wordView[chunk * 8 + i]`; big-endian
+hosts keep the eight little-endian `DataView.setInt32(...)` writes. The final
+partial chunk always keeps the guarded DataView word-list loop, writing only
+complete four-byte words whose offset stays inside the buffer.
+`window.__moCreativeImageCacheStats` adds the diagnostic boolean
+`littleEndianWordView` without per-chunk counters or changes to the existing
+cache counters and limits.
+
 Browser smoke opens Image Playground on a fresh page and runs the shared
 chunk-upload probe under `chunkUpload`: a 31×2 frame (248 B, 7 full chunks plus
 a 24 B partial tail), a 24×2 frame (192 B, last full chunk at offset 160 =
@@ -119,6 +140,28 @@ a 24 B partial tail), a 24×2 frame (192 B, last full chunk at offset 160 =
 `999999999`. Each case must report `frame_end` ok, error 0, frame-count delta
 1, and zero full-frame pixel mismatches. The zero-filled staging buffer and
 guarded fallback keep omitted tail bytes blank-buffer semantics.
+
+The shared host probe `imageHostAbi` also spies on
+`DataView.prototype.setInt32` only around direct `image_chunk` calls and
+restores the property descriptor in a `finally`. On a 4×2 staging handle it
+uploads one full 32-byte chunk with eight distinct packed words, checks all
+eight pixels through the Canvas probe, and requires `fullChunkDataViewCalls` to
+be 0 on a little-endian host or 8 on big-endian fallback; a separate 2×2
+partial call with eight supplied words requires exactly 4 DataView writes and
+four written pixels. The additive report fields are
+`littleEndianWordView`, `fullChunkDataViewCalls`, `fullChunkPixelsMatch`, and
+`partialFallbackDataViewCalls`.
+
+A fresh-page Image Playground probe installed before load spies on
+`DataView.prototype.setInt32` while the real Toy → `runtime_frame_chunk` →
+MoonBit → shared host upload runs, and records `imageWordViewUpload`: host,
+runtime stats, and Toy diagnostics must agree on endianness; little-endian
+hosts must report `mode` `"typed-word-view"`, 230,400 RGBA words, 28,800
+chunks, 0 DataView writes for the initial upload plus its host-side draw, and
+0 growth after selecting filter `"2"` while `chunkCount` remains 28,800;
+big-endian fallback hosts must report `mode` `"pack-word"` with positive
+DataView calls. The spy is restored before the fresh page closes, and page
+errors fail the probe.
 
 ## MoonBit `Image` API
 
@@ -213,6 +256,18 @@ Filter details:
 2. uploads the 640×360 RGBA buffer through the chunk ABI;
 3. MoonBit stores the source and rebuilds a filtered display image;
 4. draws the display image scaled to the 960×540 canvas.
+
+`uploadImage` uses the same little-endian detection constant as the shared
+host. On a little-endian host it creates one `Uint32Array` view over the
+decoded RGBA buffer, sends full eight-word chunks through
+`runtime_frame_chunk(word * 4, words[word], ..., words[word + 7])`, and, when
+the word count is not divisible by eight, sends one padded tail chunk at
+`fullChunkWords * 4` using `?? 0` for missing words. On a big-endian host it
+keeps the existing `packWord(rgba, offset)` byte loop unchanged. After a
+successful upload the additive `window.__imagePlaygroundUpload` diagnostic is
+refreshed with `littleEndianWordView`, `mode` (`"typed-word-view"` or
+`"pack-word"`), `wordCount`, and `chunkCount`; `window.__imagePlaygroundState`
+keeps its existing fields and semantics.
 
 The shared browser host keys its upload cache by `Image::content_digest()` and
 draws cached entries from offscreen canvases, so repeated frames of the same
