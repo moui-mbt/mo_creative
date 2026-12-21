@@ -698,6 +698,59 @@ project follows the 0.x compatibility policy in
 
 ### Fixed
 
+- The showcase home hero now has the same 12-second load timeout and recovery
+  contract as poster runs for both guarded activation and desktop immediate
+  loads. On timeout it marks the load as errored, clears `aria-busy`, appends
+  one `.run-loading.is-error` overlay inside `.hero-demo-frame` with an
+  assertive `互动演示载入超时` alert and a focused `重试` button labeled
+  `重试载入互动演示`, keeps guard mode intact, and does not add
+  `is-hero-loaded` or `is-interactive`. Retrying increments the retry count,
+  requests the original hero source with `retry=N`, marks `aria-busy="true"`,
+  switches the overlay to a polite `正在载入互动演示…` status, and restarts the
+  timer; the load event clears the timer and overlay, restores the activation
+  label, completes guarded activation with focus on the iframe, and returns
+  desktop retry focus to the iframe. Closing or deactivating clears the timer
+  and overlay, resets the retry count and label, removes `src` and all loaded,
+  interactive, and busy markers, restores `inert` and focus to the activation
+  guard; guard-mode changes reset timer and overlay state, desktop entry
+  requests the hero immediately from the exact initial source, and guarded
+  entry unloads it. A late load clears the alert normally and load events with
+  no `src` are ignored. Hero-specific CSS reuses `.run-loading`, `.is-error`,
+  and `.run-retry` with a 1 px inset, 19 px radius, z-index 4 above the close
+  control, 14 px status/error text, 3 px focus-visible outline, and a 66×44 px
+  retry target that meets the 44 px mobile/compact/landscape and 24 px desktop
+  floors while fitting without overflow at 1280×720, 390×844, 320×667,
+  568×320, and 844×390. Browser smoke adds `results.home.heroRecovery`: a held
+  first request and a simulated 13-second clock produce the alert with focused
+  66×44 retry, no busy/loaded/interactive markers, intact mobile guard, and
+  1 px inset/19 px radius/z-index 4/14 px text/3 px outline geometry; retrying
+  issues the initial source then `?retry=1` (two requests), clears the overlay,
+  restores focus and interaction, and deactivation restores the guard and
+  clears `src`; the 390 → 1280 → 390 mode-change path requests a fresh exact
+  source and then unloads it, desktop initial/retry and late-load paths clear
+  the alert with focus, and all probes report zero page errors. The rebuilt
+  `_site` totals 5,198,418 B across 135 files (+2,977 B over the 5,195,441 B
+  build); the showcase index stays 45,076 B, and the 390×844 mobile home shell
+  is 91,519 B across 3 requests (45,076 B documents, 33,200 B stylesheets,
+  13,243 B scripts), up 2,977 B from 88,542 B, with zero guarded-hero requests
+  and the unchanged 129,764 B scrolled 640w WebP poster payload. All 14 Toys
+  remain byte-identical across two `npm run package:toys` runs and to the prior
+  build, totaling 807,131 B with unchanged Toy imports/exports and package
+  reports. `node --check` passes for `showcase/showcase.js`,
+  `scripts/browser-smoke.mjs`, and `scripts/build-showcase.mjs`; `git diff
+  --check`, `moon fmt --check`, `moon check`, and `moon doc` pass; root tests
+  pass 285/285 native and 286/286 wasm-gc, `p5` passes 123/123 on both targets,
+  and the full native/wasm-gc package matrix passes; browser smoke passes 14
+  entries plus the coarse-pointer loop and Typography host; accessibility
+  smoke passes the home at desktop/mobile/landscape and 14 entries with axe
+  serious/critical=0; performance smoke passes 14 entries at 59.5–60 fps with
+  16.7–16.8 ms p95 and 0 B wasm growth; link smoke passes 15 pages, 14 local
+  links, 15 GitHub README pictures, 15 Mooncakes README images, and 27 poster
+  candidates; memory smoke passes native peaks of 2.50 / 2.75 / 66.75 / 3.75
+  MiB and audits 14/14 wasm modules. Updated `docs/accessibility.md`,
+  `docs/roadmap.md`, `docs/performance.md`, and `README.mbt.md`; no public
+  MoonBit package symbol, `.mbti`, showcase URL, lifecycle state key, or Toy
+  import/export changed, and root `README.md` remains untouched.
 - Clearing a live `prefers-reduced-motion` preference now auto-resumes only
   motion that the preference paused, instead of leaving shared pages stopped.
   Previously the shared runtime stopped its rAF loop on reduce changes but did

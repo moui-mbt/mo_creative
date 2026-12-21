@@ -896,6 +896,74 @@ MoonBit capabilities. No dates are promised.
   `.mbti`, showcase URL, lifecycle state key, or Toy ABI changed; root
   `README.md` remains untouched.
 
+### P2.20: Hero load timeout and recovery
+
+- The showcase home hero previously preserved desktop direct interaction, but
+  a stalled Generative Orbit iframe could leave `正在载入互动演示…` and
+  `aria-busy` set indefinitely because no timeout or retry path followed
+  activation. `showcase/showcase.js` now reuses `loadTimeoutMs = 12_000` for
+  guarded activation and desktop immediate requests, clearing the timer on
+  load, unload, close, and guard-mode changes. On timeout it marks the hero
+  load errored, removes `aria-busy`, appends one `.run-loading.is-error`
+  overlay inside `.hero-demo-frame` with an assertive `role="alert"`, visible
+  `互动演示载入超时` text, and a focused `.run-retry` button labeled `重试` with
+  `aria-label="重试载入互动演示"`, while keeping the guarded iframe `inert` and
+  omitting `is-hero-loaded` and `is-interactive`. Retrying increments the retry
+  count, requests the original source with `retry=N`, sets `aria-busy="true"`,
+  switches the overlay to a polite `role="status"` reading `正在载入互动演示…`,
+  and restarts the timer; load clears the timer and overlay, resets the label to
+  `点按互动`, completes guarded activation with focus on the iframe, and returns
+  desktop retry focus to the iframe. Closing or deactivating clears the timer,
+  overlay, retry count, and label, removes `src` and all loaded/interactive/busy
+  markers, and restores `inert` and focus to `.hero-activate`; mode changes
+  reset the same state, desktop entry requests the exact initial source
+  immediately, and guarded entry unloads the iframe. Late loads after timeout
+  clear the alert normally, events with no `src` are ignored, and poster-run
+  behavior is unchanged.
+- `showcase/styles.css` reuses `.run-loading`, `.run-loading.is-error`, and
+  `.run-retry` with hero-specific overrides: inset 1 px, radius 19 px, z-index 4
+  above the deactivate control, safe padding, wrapping 14 px text, and a
+  66×44 px retry target with a 3 px focus-visible outline. The target meets the
+  44×44 px mobile/compact/landscape floor and 24×24 px desktop floor, and the
+  overlay fits without overflow at 1280×720, 390×844, 320×667, 568×320, and
+  844×390.
+- Browser smoke adds `inspectHeroLoadRecovery`, recorded as
+  `results.home.heroRecovery`, holding the first hero request and advancing a
+  simulated clock 13 seconds. Guarded 390×844 timeout shows the assertive alert
+  with focused 66×44 retry, cleared `aria-busy`, no loaded/interactive markers,
+  intact guard, and `inert` iframe; retry issues the initial source and
+  `?retry=1` (two requests), clears the overlay, restores focus and interaction,
+  and deactivation restores the guard, clears `src`, and focuses `.hero-activate`.
+  The 390 → 1280 → 390 resize path replaces the stale error with a fresh exact
+  desktop request, reports no visible guard/error controls, clears `aria-busy`,
+  and unloads on guarded return; desktop initial-only, retry, and late-load
+  paths pass with focus and zero page errors. Held routes abort in `finally`.
+- Rebuilt `_site` totals 5,198,418 B across 135 files (+2,977 B over the
+  5,195,441 B P2.19 build): the showcase index stays 45,076 B, and the
+  390×844 mobile home shell is 91,519 B across 3 requests (45,076 B documents,
+  33,200 B stylesheets, 13,243 B scripts), exactly 2,646 B of script growth plus
+  331 B of stylesheet growth. All 14 Toys remain byte-identical across two
+  `npm run package:toys` runs and to the baseline, totaling 807,131 B with
+  unchanged imports/exports, reports, and hashes. The local performance run
+  keeps all 14 entries at 59.5–60 fps with 16.7–16.8 ms p95, 16.8 ms maximum
+  except one 33.4 ms sample in Image Playground, 0 B wasm linear-memory growth,
+  zero guarded-hero shell requests, and the unchanged 129,764 B 640w poster
+  payload.
+- Validation passes `node --check` for `showcase/showcase.js`,
+  `scripts/browser-smoke.mjs`, and `scripts/build-showcase.mjs`; `git diff
+  --check`, `moon fmt --check`, `moon check`, and `moon doc`; root tests 285/285
+  native and 286/286 wasm-gc; `p5` 123/123 on both targets; and the full native
+  and wasm-gc package matrix. Browser smoke passes 14 entries plus the
+  coarse-pointer loop and Typography host; accessibility smoke passes the home
+  at desktop/mobile/landscape and 14 entries with axe serious/critical=0;
+  link smoke passes 15 pages, 14 local links, 15 GitHub README pictures, 15
+  Mooncakes README images, and 27 poster candidates; memory smoke passes native
+  peaks of 2.50 / 2.75 / 66.75 / 3.75 MiB and audits 14/14 wasm modules.
+- Updated `CHANGELOG.md`, `docs/accessibility.md`, `docs/performance.md`,
+  `docs/roadmap.md`, and `README.mbt.md`. No public MoonBit package symbol,
+  `.mbti`, showcase URL, lifecycle state key, or Toy import/export changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -944,6 +1012,10 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Remaining host work
 
+- Future home-demo changes must preserve the same 12-second timeout/retry
+  contract as poster runs: clear timers and overlays on load, unload, close, and
+  mode changes; keep guarded and desktop states mutually exclusive; and avoid
+  duplicate guard or error controls.
 - Host Frame Player still generates, uploads, and draws a full RGBA frame per
   host update; generation now uses precomputed trig/atan2/distance tables
   (240×135 Chromium averages 0.58/1.53/2.13 ms for Gradient/Plasma/Orbit), the

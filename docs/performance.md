@@ -108,11 +108,14 @@ added 1,423 B to the document and 635 B to the script, raising the 86,221 B
 shell to 88,279 B. The Audio Reactive Visualizer source-selector markup then
 added 193 B to documents, while the guard-resize cleanup reduced the script by
 64 B, producing 88,408 B across 3 requests (45,076 B of documents, 32,735 B of
-stylesheets, and 10,597 B of scripts). The 2026-12-21 build measures 88,542 B
-across 3 requests (45,076 B of documents, 32,869 B of stylesheets, and 10,597 B
-of scripts): entry category labels at 12 px change entry stylesheets rather
-than the home shell, while the home frame links gain 24 px height and add 134 B
-to the shared home stylesheet. No Generative Orbit resource or poster image
+stylesheets, and 10,597 B of scripts). The 2026-12-21 P2.19 pre-hero build
+measured 88,542 B across 3 requests (45,076 B of documents, 32,869 B of
+stylesheets, and 10,597 B of scripts): entry category labels at 12 px change
+entry stylesheets rather than the home shell, while the home frame links gain
+24 px height and add 134 B to the shared home stylesheet. The hero recovery build
+now measures 91,519 B across the same 3 requests (45,076 B of documents,
+33,200 B of stylesheets, and 13,243 B of scripts), adding 2,646 B to the script
+and 331 B to the stylesheet. No Generative Orbit resource or poster image
 was requested before activation. After the entry-page chrome refresh, scrolling
 to all nine posters at 390×844 DPR1 decoded 129,162 B of 640w WebP across 9
 WebP requests and 0 PNG requests, down from 2,467,656 B of PNG and 330,390 B of
@@ -140,12 +143,40 @@ match their width descriptors. Variant storage totals 129,764 B for 640w and
 nine poster PNGs total 2,469,509 B. The fifteen README WebP files total 908,034
 B, 86% smaller than the 6,274,645 B PNG originals; the full-page showcase
 screenshot alone drops from 2,897,651 B to 455,812 B. The rebuilt `_site`
-directory totals 5,148,777 B across 135 files: the 45,076 B showcase document
-and the 88,542 B mobile home shell across 3 requests are unchanged, while the
-9,147 B increase over the 5,139,630 B restart-controls build consists of 7,539
-B for the visible motion toggles staged into five game HTML files (299–321 B
-each), five game stylesheets (1,152 B each), and the Typography Playground HTML
-(262 B), plus 1,608 B for the refreshed poster assets staged into `_site`.
+directory was 5,148,777 B across 135 files after that refresh; the 9,147 B
+increase over the 5,139,630 B restart-controls build consisted of 7,539 B for
+the visible motion toggles staged into five game HTML files (299–321 B each),
+five game stylesheets (1,152 B each), and the Typography Playground HTML
+(262 B), plus 1,608 B for the refreshed poster assets staged into `_site`. The
+P2.19 observable-memory build then measured 5,195,441 B across 135 files. After
+the hero load-timeout recovery, the rebuilt `_site` totals 5,198,418 B across
+135 files (+2,977 B over 5,195,441 B): the showcase index remains 45,076 B and
+the 390×844 mobile home shell measures 91,519 B across 3 requests (45,076 B of
+documents, 33,200 B of stylesheets, and 13,243 B of scripts), up 2,977 B from
+88,542 B. That delta is exactly the 2,646 B script increase plus the 331 B
+stylesheet increase; the shared home document, scrolled 129,764 B 640w WebP
+poster payload, and all 14 Toy ZIPs (807,131 B total) remain unchanged.
+
+Browser smoke records the hero recovery in `results.home.heroRecovery` by
+holding the first `/sketches/generative-orbit/index.html` request, installing a
+simulated clock, and advancing 13 seconds. At 390×844 the timeout produces an
+assertive `互动演示载入超时` alert, clears `aria-busy`, leaves the guarded iframe
+`inert` without `is-hero-loaded` or `is-interactive`, and focuses a 66×44 px
+retry target whose visible text is 14 px with a 3 px focus-visible outline; the
+overlay uses a 1 px inset, 19 px radius, and z-index 4 above the deactivate
+control at 390×844, 320×667, 568×320, and 844×390 without overflowing.
+Retrying issues the exact initial source and `?retry=1` (two requests), restores
+the polite status and `aria-busy`, then clears the overlay and completes guarded
+activation with focus on the iframe. Deactivation clears `src`, all state
+markers, and the overlay while restoring the guard and `点按互动` focus. The
+390 → 1280 → 390 mode-change path replaces the stale error with a fresh exact
+source request at desktop width, loads with no visible guard or error controls,
+and unloads on guarded return; desktop initial-only, retry, and late-load paths
+clear the alert normally, return desktop retry focus to the iframe, and report
+zero page errors. The final local performance run has no entry regression: all
+14 entries stay at 59.5–60 fps with 16.7–16.8 ms p95, 16.8 ms maximum except
+33.4 ms once in Image Playground, 0 B wasm linear-memory growth, and zero
+guarded-hero requests on the mobile shell.
 
 ## Local 60 FPS target
 

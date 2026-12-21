@@ -9394,6 +9394,828 @@ async function inspectDemoLoadRecovery(context, origin) {
   }
 }
 
+async function inspectHeroLoadRecovery(context, origin) {
+  const urlPattern = /\/sketches\/generative-orbit\/index\.html(?:\?.*)?$/;
+  const heroSrc = "./sketches/generative-orbit/index.html";
+  const frameSelector = ".hero-demo-frame";
+
+  const readHeroState = page =>
+    page.evaluate(selector => {
+      const isVisible = element => {
+        if (!element) {
+          return false;
+        }
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return (
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          Number.parseFloat(style.opacity) > 0 &&
+          rect.width > 0 &&
+          rect.height > 0
+        );
+      };
+      const frame = document.querySelector(selector);
+      const iframe = frame?.querySelector("iframe");
+      const overlay = frame?.querySelector(".run-loading");
+      const retry = overlay?.querySelector(".run-retry");
+      const message = overlay?.querySelector("span");
+      const activate = frame?.querySelector(".hero-activate");
+      const deactivate = frame?.querySelector(".hero-deactivate");
+      const activateLabel = activate?.querySelector(".hero-activate-label");
+      const frameRect = frame?.getBoundingClientRect();
+      const overlayRect = overlay?.getBoundingClientRect();
+      const retryRect = retry?.getBoundingClientRect();
+      const overlayStyle = overlay ? getComputedStyle(overlay) : null;
+      const retryStyle = retry ? getComputedStyle(retry) : null;
+      const deactivateStyle = deactivate
+        ? getComputedStyle(deactivate)
+        : null;
+      const overlayInset =
+        frameRect && overlayRect
+          ? {
+              left: Math.round((overlayRect.left - frameRect.left) * 10) / 10,
+              top: Math.round((overlayRect.top - frameRect.top) * 10) / 10,
+              right:
+                Math.round((frameRect.right - overlayRect.right) * 10) / 10,
+              bottom:
+                Math.round((frameRect.bottom - overlayRect.bottom) * 10) / 10,
+            }
+          : null;
+      const overlayVisible = isVisible(overlay);
+      const retryVisible = isVisible(retry);
+      const visibleControlCount = selector =>
+        [...(frame?.querySelectorAll(selector) ?? [])].filter(isVisible).length;
+      return {
+        viewport: { width: innerWidth, height: innerHeight },
+        scrollWidth: document.documentElement.scrollWidth,
+        guarded: frame?.classList.contains("is-touch-guarded") ?? false,
+        loaded: frame?.classList.contains("is-hero-loaded") ?? false,
+        interactive: frame?.classList.contains("is-interactive") ?? false,
+        busy: frame?.hasAttribute("aria-busy") ?? null,
+        busyValue: frame?.getAttribute("aria-busy") ?? null,
+        overlayCount: frame?.querySelectorAll(".run-loading").length ?? -1,
+        errorRetryCount:
+          frame?.querySelectorAll(".run-loading.is-error .run-retry").length ??
+          -1,
+        overlayPresent: Boolean(overlay),
+        overlayVisible,
+        overlayRole: overlay?.getAttribute("role") ?? "",
+        overlayText:
+          overlay?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+        overlayError: overlay?.classList.contains("is-error") ?? false,
+        overlayFontSize: overlayStyle
+          ? Number.parseFloat(overlayStyle.fontSize)
+          : 0,
+        messageFontSize: message
+          ? Number.parseFloat(getComputedStyle(message).fontSize)
+          : overlayStyle
+            ? Number.parseFloat(overlayStyle.fontSize)
+            : 0,
+        overlayBorderRadius: overlayStyle
+          ? Number.parseFloat(overlayStyle.borderRadius)
+          : 0,
+        overlayZIndex: overlayStyle
+          ? Number.parseInt(overlayStyle.zIndex, 10) || 0
+          : 0,
+        deactivateZIndex: deactivateStyle
+          ? Number.parseInt(deactivateStyle.zIndex, 10) || 0
+          : 0,
+        overlayInset,
+        overlayFits:
+          Boolean(overlay) &&
+          overlay.scrollWidth <= overlay.clientWidth + 1 &&
+          overlay.scrollHeight <= overlay.clientHeight + 1,
+        retryPresent: Boolean(retry),
+        retryVisible,
+        retryText: retry?.textContent?.trim() ?? "",
+        retryAriaLabel: retry?.getAttribute("aria-label") ?? "",
+        retryWidth: retryRect
+          ? Math.round(retryRect.width * 10) / 10
+          : 0,
+        retryHeight: retryRect
+          ? Math.round(retryRect.height * 10) / 10
+          : 0,
+        retryFontSize: retryStyle
+          ? Number.parseFloat(retryStyle.fontSize)
+          : 0,
+        retryFocusVisible: retry?.matches(":focus-visible") ?? false,
+        retryOutlineWidth: retryStyle
+          ? Number.parseFloat(retryStyle.outlineWidth) || 0
+          : 0,
+        focusedRetry: document.activeElement === retry,
+        visibleErrorControls: visibleControlCount(
+          ".run-loading.is-error, .run-retry",
+        ),
+        visibleGuardControls: visibleControlCount(
+          ".hero-activate, .hero-deactivate",
+        ),
+        visibleGuardAndErrorControls: visibleControlCount(
+          ".hero-activate, .hero-deactivate, .run-loading.is-error, .run-retry",
+        ),
+        activateCount: frame?.querySelectorAll(".hero-activate").length ?? -1,
+        deactivateCount:
+          frame?.querySelectorAll(".hero-deactivate").length ?? -1,
+        activateVisible: isVisible(activate),
+        deactivateVisible: isVisible(deactivate),
+        activateHidden: activate?.hidden ?? null,
+        deactivateHidden: deactivate?.hidden ?? null,
+        activateText:
+          activateLabel?.textContent?.trim() ??
+          activate?.textContent?.trim() ??
+          "",
+        activateAriaLabel: activate?.getAttribute("aria-label") ?? "",
+        focusedActivate: document.activeElement === activate,
+        iframePresent: Boolean(iframe),
+        iframeInert: iframe?.inert ?? null,
+        iframeSrc: iframe?.getAttribute("src") ?? null,
+        iframeHasSrc: iframe?.hasAttribute("src") ?? null,
+        iframePointerEvents: iframe
+          ? getComputedStyle(iframe).pointerEvents
+          : null,
+        iframeFocused: document.activeElement === iframe,
+        iframeHasCanvas: Boolean(
+          iframe?.contentDocument?.querySelector("canvas"),
+        ),
+      };
+    }, frameSelector);
+
+  const waitForHeroState = async (page, predicate, timeoutMs = 10_000) => {
+    const deadline = Date.now() + timeoutMs;
+    let state = await readHeroState(page);
+    while (!predicate(state) && Date.now() < deadline) {
+      await page.waitForTimeout(50);
+      state = await readHeroState(page);
+    }
+    return state;
+  };
+
+  const waitForRequests = async (page, requests, count, timeoutMs = 5_000) => {
+    const deadline = Date.now() + timeoutMs;
+    while (requests.length < count && Date.now() < deadline) {
+      await page.waitForTimeout(50);
+    }
+    return requests.length >= count;
+  };
+
+  const routeHero = async (page, holdCount = 0) => {
+    const requests = [];
+    const heldRoutes = [];
+    let remainingHolds = holdCount;
+    await page.route(urlPattern, route => {
+      requests.push(route.request().url());
+      if (remainingHolds > 0) {
+        remainingHolds -= 1;
+        heldRoutes.push(route);
+        return;
+      }
+      return route.continue();
+    });
+    const cleanup = async () => {
+      for (const route of heldRoutes.splice(0)) {
+        await route.abort().catch(() => {});
+      }
+      await page.unroute(urlPattern).catch(() => {});
+    };
+    return { requests, heldRoutes, cleanup };
+  };
+
+  const assertOverlayGeometry = (state, label, minTarget) => {
+    const insetFits =
+      Boolean(state.overlayInset) &&
+      Object.values(state.overlayInset).every(
+        value => value >= 0.5 && value <= 1.5,
+      );
+    if (
+      !state.overlayVisible ||
+      !insetFits ||
+      !state.overlayFits ||
+      state.overlayBorderRadius !== 19 ||
+      state.overlayZIndex <= state.deactivateZIndex ||
+      state.overlayFontSize < 12 ||
+      state.overlayCount !== 1 ||
+      state.activateCount !== 1 ||
+      state.deactivateCount !== 1 ||
+      state.scrollWidth > state.viewport.width + 1
+    ) {
+      fail(
+        `showcase index: ${label} hero overlay geometry is invalid: ${JSON.stringify(state)}`,
+      );
+    }
+    if (state.retryPresent) {
+      if (
+        state.retryWidth < minTarget ||
+        state.retryHeight < minTarget ||
+        state.retryFontSize < 12
+      ) {
+        fail(
+          `showcase index: ${label} hero retry target must be at least ${minTarget}x${minTarget}: ${JSON.stringify(state)}`,
+        );
+      }
+    }
+  };
+
+  const assertErrorState = (
+    state,
+    label,
+    { minTarget, expectedGuarded, expectedInert },
+  ) => {
+    assertOverlayGeometry(state, label, minTarget);
+    if (
+      state.overlayRole !== "alert" ||
+      !state.overlayError ||
+      !state.overlayText.includes("互动演示载入超时") ||
+      state.messageFontSize < 12 ||
+      !state.retryVisible ||
+      state.retryText !== "重试" ||
+      state.retryAriaLabel !== "重试载入互动演示" ||
+      !state.focusedRetry ||
+      !state.retryFocusVisible ||
+      state.retryOutlineWidth < 2 ||
+      state.busy !== false ||
+      state.loaded ||
+      state.interactive ||
+      state.guarded !== expectedGuarded ||
+      state.iframeInert !== expectedInert ||
+      state.errorRetryCount !== 1 ||
+      state.visibleErrorControls !== 2
+    ) {
+      fail(
+        `showcase index: ${label} hero timeout state is incomplete: ${JSON.stringify(state)}`,
+      );
+    }
+  };
+
+  const assertLoadingStatus = (state, label, minTarget) => {
+    assertOverlayGeometry(state, label, minTarget);
+    if (
+      state.overlayRole !== "status" ||
+      state.overlayError ||
+      !state.overlayText.includes("正在载入互动演示…") ||
+      state.messageFontSize < 12 ||
+      state.retryPresent ||
+      state.errorRetryCount !== 0 ||
+      state.visibleErrorControls !== 0 ||
+      state.busy !== true ||
+      state.busyValue !== "true" ||
+      state.loaded ||
+      state.interactive
+    ) {
+      fail(
+        `showcase index: ${label} hero loading status is incomplete: ${JSON.stringify(state)}`,
+      );
+    }
+  };
+
+  const assertNoPageErrors = (pageErrors, label) => {
+    if (pageErrors.length > 0) {
+      fail(
+        `showcase index: ${label} hero recovery page error: ${pageErrors.join("; ")}`,
+      );
+    }
+  };
+
+  const summary = {};
+
+  {
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    const routes = await routeHero(page, 1);
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`${origin}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      await page.waitForSelector("h1");
+      const initial = await readHeroState(page);
+      if (
+        !initial.guarded ||
+        initial.iframeHasSrc ||
+        initial.overlayPresent ||
+        !initial.activateVisible ||
+        initial.deactivateHidden !== true
+      ) {
+        fail(
+          `showcase index: guarded mobile hero did not start idle: ${JSON.stringify(initial)}`,
+        );
+      }
+      await page.clock.install();
+      await page.evaluate(() => {
+        document.querySelector(".hero-demo-frame .hero-activate")?.click();
+      });
+      const loading = await readHeroState(page);
+      assertLoadingStatus(loading, "guarded mobile 390x844", 44);
+      await page.clock.fastForward(13_000);
+      const mobileError = await readHeroState(page);
+      assertErrorState(mobileError, "guarded mobile 390x844", {
+        minTarget: 44,
+        expectedGuarded: true,
+        expectedInert: true,
+      });
+      if (
+        !mobileError.activateVisible ||
+        mobileError.deactivateHidden !== true ||
+        mobileError.deactivateVisible
+      ) {
+        fail(
+          `showcase index: guarded mobile timeout broke the activation guard: ${JSON.stringify(mobileError)}`,
+        );
+      }
+      const geometryStates = {};
+      for (const viewport of [
+        { key: "320x667", width: 320, height: 667 },
+        { key: "568x320", width: 568, height: 320 },
+      ]) {
+        await page.setViewportSize({
+          width: viewport.width,
+          height: viewport.height,
+        });
+        await page.waitForTimeout(100);
+        const state = await readHeroState(page);
+        assertErrorState(state, `guarded mobile ${viewport.key}`, {
+          minTarget: 44,
+          expectedGuarded: true,
+          expectedInert: true,
+        });
+        geometryStates[viewport.key] = {
+          overlayInset: state.overlayInset,
+          overlayFits: state.overlayFits,
+          retryWidth: state.retryWidth,
+          retryHeight: state.retryHeight,
+          overlayFontSize: state.overlayFontSize,
+          frameViewport: state.viewport,
+        };
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(100);
+      const restoredError = await readHeroState(page);
+      assertErrorState(restoredError, "guarded mobile 390x844 after resize", {
+        minTarget: 44,
+        expectedGuarded: true,
+        expectedInert: true,
+      });
+      await page.evaluate(() => {
+        document.querySelector(".hero-demo-frame .run-retry")?.click();
+      });
+      const retrying = await readHeroState(page);
+      assertLoadingStatus(retrying, "guarded mobile retry", 44);
+      if (!retrying.iframeSrc?.includes("retry=1")) {
+        fail(
+          `showcase index: guarded mobile retry did not use retry=1: ${JSON.stringify(retrying)}`,
+        );
+      }
+      if (!(await waitForRequests(page, routes.requests, 2))) {
+        fail(
+          `showcase index: guarded mobile retry did not request the hero again: ${routes.requests.length} request(s)`,
+        );
+      }
+      const recovered = await waitForHeroState(
+        page,
+        state =>
+          state.loaded &&
+          state.interactive &&
+          !state.overlayPresent &&
+          state.busy === false &&
+          state.iframeFocused,
+      );
+      if (
+        recovered.loaded !== true ||
+        recovered.interactive !== true ||
+        recovered.overlayPresent ||
+        recovered.busy !== false ||
+        recovered.guarded !== true ||
+        recovered.iframeInert !== false ||
+        recovered.iframePointerEvents !== "auto" ||
+        recovered.activateHidden !== true ||
+        recovered.deactivateHidden !== false ||
+        recovered.deactivateVisible !== true ||
+        recovered.activateVisible ||
+        !recovered.iframeFocused ||
+        !recovered.iframeHasCanvas ||
+        recovered.activateText !== "点按互动" ||
+        !recovered.activateAriaLabel.startsWith("点按互动") ||
+        !recovered.iframeSrc?.includes("retry=1") ||
+        recovered.visibleErrorControls !== 0
+      ) {
+        fail(
+          `showcase index: guarded mobile retry did not complete activation: ${JSON.stringify(recovered)}`,
+        );
+      }
+      if (
+        routes.requests.length < 2 ||
+        new URL(routes.requests[0]).searchParams.has("retry") ||
+        new URL(routes.requests[1]).searchParams.get("retry") !== "1"
+      ) {
+        fail(
+          `showcase index: guarded mobile hero requests were wrong: ${JSON.stringify(routes.requests)}`,
+        );
+      }
+      await page.evaluate(() => {
+        document.querySelector(".hero-demo-frame .hero-deactivate")?.click();
+      });
+      const restored = await readHeroState(page);
+      if (
+        restored.guarded !== true ||
+        restored.iframeHasSrc ||
+        restored.iframeSrc !== null ||
+        restored.overlayPresent ||
+        restored.retryPresent ||
+        restored.loaded ||
+        restored.interactive ||
+        restored.busy !== false ||
+        restored.iframeInert !== true ||
+        restored.iframePointerEvents !== "none" ||
+        restored.activateHidden !== false ||
+        restored.deactivateHidden !== true ||
+        restored.activateVisible !== true ||
+        restored.deactivateVisible ||
+        !restored.focusedActivate ||
+        restored.activateText !== "点按互动" ||
+        !restored.activateAriaLabel.startsWith("点按互动") ||
+        restored.visibleErrorControls !== 0
+      ) {
+        fail(
+          `showcase index: guarded mobile deactivation did not restore the guard: ${JSON.stringify(restored)}`,
+        );
+      }
+      await page.evaluate(() => {
+        document
+          .querySelector(".hero-demo-frame iframe")
+          ?.dispatchEvent(new Event("load"));
+      });
+      await page.waitForTimeout(50);
+      const ignoredLoad = await readHeroState(page);
+      if (
+        ignoredLoad.loaded ||
+        ignoredLoad.interactive ||
+        ignoredLoad.overlayPresent ||
+        ignoredLoad.busy !== false ||
+        ignoredLoad.iframeHasSrc ||
+        ignoredLoad.guarded !== true
+      ) {
+        fail(
+          `showcase index: hero load event without src changed state: ${JSON.stringify(ignoredLoad)}`,
+        );
+      }
+      assertNoPageErrors(pageErrors, "guarded mobile");
+      summary.guardedMobile = {
+        initial,
+        loading,
+        mobileError,
+        geometry: geometryStates,
+        restoredError,
+        retrying,
+        recovered,
+        restored,
+        ignoredLoad,
+        requests: routes.requests,
+      };
+    } finally {
+      await routes.cleanup();
+      await page.close();
+    }
+  }
+
+  {
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    const routes = await routeHero(page, 1);
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`${origin}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      await page.waitForSelector("h1");
+      await page.clock.install();
+      await page.evaluate(() => {
+        document.querySelector(".hero-demo-frame .hero-activate")?.click();
+      });
+      await page.clock.fastForward(13_000);
+      const timedOut = await readHeroState(page);
+      assertErrorState(timedOut, "mode-change mobile timeout", {
+        minTarget: 44,
+        expectedGuarded: true,
+        expectedInert: true,
+      });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      if (!(await waitForRequests(page, routes.requests, 2))) {
+        fail(
+          `showcase index: resizing a timed-out hero to desktop did not request fresh content: ${routes.requests.length} request(s)`,
+        );
+      }
+      const desktopLoaded = await waitForHeroState(
+        page,
+        state =>
+          state.loaded &&
+          !state.overlayPresent &&
+          state.busy === false &&
+          !state.guarded,
+      );
+      if (
+        desktopLoaded.loaded !== true ||
+        desktopLoaded.busy !== false ||
+        desktopLoaded.guarded ||
+        desktopLoaded.interactive ||
+        desktopLoaded.overlayPresent ||
+        desktopLoaded.retryPresent ||
+        desktopLoaded.iframeInert !== false ||
+        desktopLoaded.iframePointerEvents !== "auto" ||
+        desktopLoaded.activateHidden !== true ||
+        desktopLoaded.deactivateHidden !== true ||
+        desktopLoaded.activateVisible ||
+        desktopLoaded.deactivateVisible ||
+        desktopLoaded.visibleGuardAndErrorControls !== 0 ||
+        desktopLoaded.iframeSrc !== heroSrc ||
+        !desktopLoaded.iframeHasCanvas ||
+        desktopLoaded.activateCount !== 1 ||
+        desktopLoaded.deactivateCount !== 1
+      ) {
+        fail(
+          `showcase index: desktop mode change did not load the hero cleanly: ${JSON.stringify(desktopLoaded)}`,
+        );
+      }
+      if (
+        routes.requests.length < 2 ||
+        new URL(routes.requests[0]).searchParams.has("retry") ||
+        new URL(routes.requests[1]).searchParams.has("retry")
+      ) {
+        fail(
+          `showcase index: desktop mode change should request the exact hero source: ${JSON.stringify(routes.requests)}`,
+        );
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(100);
+      const mobileReset = await readHeroState(page);
+      if (
+        mobileReset.guarded !== true ||
+        mobileReset.iframeHasSrc ||
+        mobileReset.iframeSrc !== null ||
+        mobileReset.overlayPresent ||
+        mobileReset.retryPresent ||
+        mobileReset.loaded ||
+        mobileReset.interactive ||
+        mobileReset.busy !== false ||
+        mobileReset.iframeInert !== true ||
+        mobileReset.iframePointerEvents !== "none" ||
+        mobileReset.activateHidden !== false ||
+        mobileReset.deactivateHidden !== true ||
+        mobileReset.activateVisible !== true ||
+        mobileReset.deactivateVisible ||
+        mobileReset.visibleGuardControls !== 1 ||
+        mobileReset.visibleErrorControls !== 0 ||
+        mobileReset.activateText !== "点按互动" ||
+        mobileReset.activateCount !== 1 ||
+        mobileReset.deactivateCount !== 1
+      ) {
+        fail(
+          `showcase index: returning to guarded mode did not unload the hero: ${JSON.stringify(mobileReset)}`,
+        );
+      }
+      assertNoPageErrors(pageErrors, "mode change");
+      summary.modeChange = {
+        timedOut,
+        desktopLoaded,
+        mobileReset,
+        requests: routes.requests,
+      };
+    } finally {
+      await routes.cleanup();
+      await page.close();
+    }
+  }
+
+  {
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    const routes = await routeHero(page, 1);
+    try {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.clock.install();
+      await page.goto(`${origin}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      if (!(await waitForRequests(page, routes.requests, 1))) {
+        fail("showcase index: desktop initial load did not request the hero immediately");
+      }
+      const initial = await waitForHeroState(
+        page,
+        state => state.iframeHasSrc && state.busy === true,
+      );
+      assertLoadingStatus(initial, "desktop initial 1280x720", 24);
+      if (
+        initial.guarded ||
+        initial.iframeInert !== false ||
+        initial.overlayError ||
+        initial.retryPresent ||
+        initial.visibleErrorControls !== 0 ||
+        initial.activateVisible ||
+        initial.deactivateVisible ||
+        initial.iframeSrc !== heroSrc ||
+        new URL(routes.requests[0]).searchParams.has("retry")
+      ) {
+        fail(
+          `showcase index: desktop initial hero load was wrong: ${JSON.stringify(initial)}`,
+        );
+      }
+      await page.clock.fastForward(13_000);
+      const desktopError = await readHeroState(page);
+      assertErrorState(desktopError, "desktop timeout 1280x720", {
+        minTarget: 24,
+        expectedGuarded: false,
+        expectedInert: false,
+      });
+      if (
+        desktopError.activateVisible ||
+        desktopError.deactivateVisible ||
+        desktopError.activateHidden !== true ||
+        desktopError.deactivateHidden !== true
+      ) {
+        fail(
+          `showcase index: desktop timeout exposed guard controls: ${JSON.stringify(desktopError)}`,
+        );
+      }
+      await page.evaluate(() => {
+        document.querySelector(".hero-demo-frame .run-retry")?.click();
+      });
+      const retrying = await readHeroState(page);
+      assertLoadingStatus(retrying, "desktop retry", 24);
+      if (!retrying.iframeSrc?.includes("retry=1")) {
+        fail(
+          `showcase index: desktop retry did not use retry=1: ${JSON.stringify(retrying)}`,
+        );
+      }
+      if (!(await waitForRequests(page, routes.requests, 2))) {
+        fail(
+          `showcase index: desktop retry did not request the hero again: ${routes.requests.length} request(s)`,
+        );
+      }
+      const recovered = await waitForHeroState(
+        page,
+        state =>
+          state.loaded &&
+          !state.overlayPresent &&
+          state.busy === false &&
+          state.iframeFocused,
+      );
+      if (
+        recovered.loaded !== true ||
+        recovered.busy !== false ||
+        recovered.guarded ||
+        recovered.interactive ||
+        recovered.overlayPresent ||
+        recovered.retryPresent ||
+        recovered.iframeInert !== false ||
+        recovered.iframePointerEvents !== "auto" ||
+        recovered.activateHidden !== true ||
+        recovered.deactivateHidden !== true ||
+        recovered.activateVisible ||
+        recovered.deactivateVisible ||
+        recovered.visibleGuardAndErrorControls !== 0 ||
+        !recovered.iframeFocused ||
+        !recovered.iframeHasCanvas ||
+        !recovered.iframeSrc?.includes("retry=1") ||
+        recovered.visibleErrorControls !== 0
+      ) {
+        fail(
+          `showcase index: desktop retry did not reload and focus the hero: ${JSON.stringify(recovered)}`,
+        );
+      }
+      if (
+        routes.requests.length < 2 ||
+        new URL(routes.requests[0]).searchParams.has("retry") ||
+        new URL(routes.requests[1]).searchParams.get("retry") !== "1"
+      ) {
+        fail(
+          `showcase index: desktop hero requests were wrong: ${JSON.stringify(routes.requests)}`,
+        );
+      }
+      assertNoPageErrors(pageErrors, "desktop timeout and retry");
+      summary.desktop = {
+        initial,
+        desktopError,
+        retrying,
+        recovered,
+        requests: routes.requests,
+      };
+    } finally {
+      await routes.cleanup();
+      await page.close();
+    }
+  }
+
+  {
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    const routes = await routeHero(page, 1);
+    try {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.clock.install();
+      await page.goto(`${origin}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      if (!(await waitForRequests(page, routes.requests, 1))) {
+        fail("showcase index: late-load desktop probe did not request the hero");
+      }
+      await page.clock.fastForward(13_000);
+      const timedOut = await readHeroState(page);
+      assertErrorState(timedOut, "late-load desktop timeout", {
+        minTarget: 24,
+        expectedGuarded: false,
+        expectedInert: false,
+      });
+      const heldRoute = routes.heldRoutes.pop();
+      if (!heldRoute) {
+        fail("showcase index: late-load desktop probe has no held hero route");
+      }
+      await heldRoute.continue();
+      const lateLoaded = await waitForHeroState(
+        page,
+        state =>
+          state.loaded &&
+          !state.overlayPresent &&
+          state.busy === false &&
+          state.iframeFocused,
+      );
+      if (
+        lateLoaded.loaded !== true ||
+        lateLoaded.overlayPresent ||
+        lateLoaded.retryPresent ||
+        lateLoaded.busy !== false ||
+        lateLoaded.interactive ||
+        lateLoaded.guarded ||
+        lateLoaded.iframeInert !== false ||
+        lateLoaded.iframePointerEvents !== "auto" ||
+        lateLoaded.activateHidden !== true ||
+        lateLoaded.deactivateHidden !== true ||
+        lateLoaded.visibleGuardAndErrorControls !== 0 ||
+        !lateLoaded.iframeFocused ||
+        !lateLoaded.iframeHasCanvas ||
+        lateLoaded.iframeSrc !== heroSrc
+      ) {
+        fail(
+          `showcase index: a late hero load did not clear the timeout alert: ${JSON.stringify(lateLoaded)}`,
+        );
+      }
+      assertNoPageErrors(pageErrors, "late-load desktop");
+      summary.lateLoad = { timedOut, lateLoaded, requests: routes.requests };
+    } finally {
+      await routes.cleanup();
+      await page.close();
+    }
+  }
+
+  const browser = context.browser();
+  if (browser) {
+    const coarseContext = await browser.newContext({
+      viewport: { width: 844, height: 390 },
+      deviceScaleFactor: 1,
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await coarseContext.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    const routes = await routeHero(page, 1);
+    try {
+      await page.goto(`${origin}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000,
+      });
+      await page.waitForSelector("h1");
+      await page.clock.install();
+      await page.evaluate(() => {
+        document.querySelector(".hero-demo-frame .hero-activate")?.click();
+      });
+      await page.clock.fastForward(13_000);
+      const landscapeError = await readHeroState(page);
+      assertErrorState(landscapeError, "guarded landscape 844x390", {
+        minTarget: 44,
+        expectedGuarded: true,
+        expectedInert: true,
+      });
+      assertNoPageErrors(pageErrors, "guarded landscape");
+      summary.guardedLandscape = {
+        landscapeError,
+        requests: routes.requests,
+      };
+    } finally {
+      await routes.cleanup();
+      await page.close();
+      await coarseContext.close();
+    }
+  }
+
+  return summary;
+}
+
 async function inspectResponsivePosters(
   browser,
   origin,
@@ -10216,6 +11038,7 @@ window.toy = {
     }
     await homePage.close();
     results.home.loadRecovery = await inspectDemoLoadRecovery(context, origin);
+    results.home.heroRecovery = await inspectHeroLoadRecovery(context, origin);
     results.home.landscape = await inspectLandscapeHome(browser, origin);
 
     const mobilePage = await context.newPage();
