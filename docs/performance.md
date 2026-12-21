@@ -683,6 +683,179 @@ the shared `p5`/`browser_canvas` modules compile into every `app.wasm`, and
 their sizes stay byte-identical across the two runs. No MoonBit package
 symbol, `.mbti`, showcase URL, state key, or Toy ABI changed.
 
+### 2026-12-22 image chunk typed-word fast path
+
+The shared Canvas2D host's `image_chunk` now writes full 32-byte chunks through
+a `Uint32Array` word view on little-endian hosts. `runtime.js` detects
+`LITTLE_ENDIAN_WORD_VIEW` once at module scope with a `0x01020304` probe and
+derives each staging entry's storage through `imageStorageFrom`: the existing
+`Uint8ClampedArray`, byte length, and `new DataView(data.buffer)` are preserved,
+and little-endian hosts add
+`new Uint32Array(data.buffer, data.byteOffset, data.length >>> 2)` as
+`wordView` (`null` on big-endian hosts). Reused staging entries keep the same
+backing buffer and word view; `trimFreeImageEntries` nulls `wordView` when it
+drops an idle entry. `image_chunk(handle, chunk, w0..w7)` keeps its exact fixed
+ten-parameter signature and safe-integer validation. Full chunks assign eight
+`wi | 0` words through `wordView[chunk * 8 + i]`; big-endian hosts keep the
+eight little-endian `DataView.setInt32` writes, and the final partial chunk
+always keeps the guarded DataView word-list loop. The additive
+`window.__moCreativeImageCacheStats.littleEndianWordView` boolean does not add
+per-chunk counters or change the cache counters and limits.
+
+Image Playground's `uploadImage` uses the same endianness detection. On a
+little-endian host it creates one `Uint32Array` view over the decoded 640×360
+RGBA buffer, sends full eight-word chunks through `runtime_frame_chunk(word * 4,
+words[word], ..., words[word + 7])`, and pads at most one final tail chunk at
+`fullChunkWords * 4` with `?? 0` for missing words. On a big-endian host it
+keeps the existing `packWord(rgba, offset)` byte loop. The additive
+`window.__imagePlaygroundUpload` diagnostic is refreshed after each successful
+upload with `littleEndianWordView`, `mode`, `wordCount`, and `chunkCount`;
+`window.__imagePlaygroundState` and its existing state-key fields are
+unchanged.
+
+The local browser smoke run (13 entries, coarse-pointer loop, and the real
+Bilibili Typography host) recorded:
+
+- `imageHostAbi`: `image640x360Chunks: 28800`, `image640x360Samples: 9`,
+  `littleEndianWordView: true`, `fullChunkDataViewCalls: 0` (required 0 on
+  little-endian hosts, 8 on big-endian fallback), `fullChunkPixelsMatch: true`,
+  `partialFallbackDataViewCalls: 4` (2×2 partial tail with eight supplied
+  words), and all existing gates still true (`invalidDimensionsRejected: 13`,
+  `cacheStatsUnchanged`, `partialChunkZeroFill`, `trailingWordsIgnored`,
+  `invalidChunkNoOp`, `invalidDrawNoOp`, `invalidHandleNoOp`,
+  `reusedBufferCleared`, `cachedImageUpload`).
+- `imageWordViewUpload`: `hostLittleEndianWordView: true`,
+  `runtimeLittleEndianWordView: true`, `toyLittleEndianWordView: true`,
+  initial `mode: "typed-word-view"`, `wordCount: 230400`,
+  `chunkCount: 28800`, `dataViewSetInt32Calls: 0`, `uploads: 1`, `hits: 8`;
+  after selecting filter `"2"`, the mode/word/chunk fields stayed
+  `typed-word-view` / 230400 / 28800, `dataViewSetInt32Calls` stayed 0
+  (`dataViewSetInt32CallGrowth: 0`), `uploads` reached 2 (`uploadsDelta: 1`),
+  and `dataViewSpyRestored: true`.
+- `chunkUpload`: the 31×2 partial frame (248 B, 7 full chunks, 24 B tail) and
+  24×2 boundary frame (192 B, last full chunk at offset 160) both ended with
+  `ok: true`, `error: 0`, `frameDelta: 1`, and zero pixel mismatches; invalid
+  offsets `-32`, `-64`, `-1000`, `192`, `224`, and `999999999` left pixels
+  unchanged.
+- Image Playground cache: before/after filter `hits` 202 → 246 with `uploads`
+  staying 3, `entries` staying 3, and `cachedBytes` staying 2,764,800; forced
+  eviction recorded `hits: 292`, `uploads: 12`, `evictions: 4`, `entries: 8`,
+  `cachedBytes: 7,372,800`, `freeEntries: 1`, `freeBytes: 921,600`, with limits
+  unchanged (`maxEntries: 8`, `maxBytes: 33,554,432`, `maxFreeEntries: 4`,
+  `maxFreeBytes: 4,194,304`). Existing `imagePlayground` state fields stayed
+  stable (`ready: true`, 640×360, `frameCount: 1`, `hasImage: true`,
+  `lastFrameError: 0`, `error: ""`), and the asset-loader budgets
+  (image/generic/video 8,388,608 B, audio 2,097,152 B), error codes,
+  Content-Length precheck, streaming overflow, compressed-image limit, exact
+  limit acceptance, and decoded audio probe all passed.
+
+The controlled measurement compared the `af75701` baseline build with this
+modified build in headless Chromium against local static servers, outside the
+repository. The host was Linux 6.8.0-147-generic x64 on an Intel Xeon Gold
+5218 at 2.30 GHz (32 CPUs), Node v26.13.0, Playwright 1.66.0, and Headless
+Chromium 160.0.8195.19 at 1280×720, device scale factor 1, with
+`prefers-reduced-motion: reduce` so the shared rAF loop stayed paused. Three
+alternating rounds (baseline → modified, modified → baseline, baseline →
+modified) ran five warm-ups plus nine samples per case/build, for 27 samples
+per build and case.
+
+Case A timed 28,800 direct `imports.image_chunk` calls after one
+`imports.begin_image(640, 360)` and a prebuilt array of 28,800 eight-word
+chunks; the baseline used the eight-`DataView.setInt32` path and the modified
+build used the `Uint32Array` word-view writes. Case B timed the real MoonBit
+`runtime_frame_begin`/`runtime_frame_chunk`/`runtime_frame_end` upload on a
+deterministic 640×360 RGBA buffer, with the baseline replicating the old
+`packWord` loop and the modified build replicating the typed-word loop; the
+full upload and the chunk loop were timed separately, and `runtime_frame_begin`
+and `runtime_frame_end` stayed identical in both builds.
+
+| Case | Baseline median (sample range) | Modified median (sample range) | Delta | Change | Reliable across rounds |
+| --- | ---: | ---: | ---: | ---: | --- |
+| A: shared host 28,800-chunk loop | 2.3 ms (1.9–2.6 ms) | 2.3 ms (1.9–2.5 ms) | 0 ms | 0% | no |
+| B: full Toy-style upload | 5.8 ms (5.0–6.9 ms) | 5.1 ms (4.1–7.4 ms) | -0.7 ms | -12.1% | yes |
+| B: chunk loop only | 2.7 ms (2.5–3.1 ms) | 1.9 ms (1.7–2.8 ms) | -0.8 ms | -29.6% | yes |
+
+Per-round medians and sample ranges (columns always show baseline → modified
+values; the order column records which build ran first):
+
+| Round (measurement order) | Case A baseline → modified | Case B full baseline → modified | Case B chunk loop baseline → modified |
+| --- | ---: | ---: | ---: |
+| 1 (baseline → modified) | 2.2 (1.9–2.5) → 2.4 (2.1–2.5) | 5.7 (5.0–6.5) → 5.3 (4.6–5.5) | 2.7 (2.6–3.0) → 2.0 (1.8–2.2) |
+| 2 (modified → baseline) | 2.4 (2.1–2.6) → 2.3 (2.0–2.4) | 5.8 (5.0–6.3) → 5.0 (4.4–5.4) | 2.6 (2.5–2.8) → 2.0 (1.8–2.4) |
+| 3 (baseline → modified) | 2.2 (1.9–2.3) → 2.3 (1.9–2.5) | 6.3 (5.2–6.9) → 5.1 (4.1–7.4) | 2.8 (2.7–3.1) → 1.8 (1.7–2.8) |
+
+All times are milliseconds; sample range is the minimum–maximum across the 27
+samples per build/case. Case A's medians were neutral (identical overall
+medians and not reliably lower in every alternating round), so this change does
+not claim a measured improvement for the shared host loop alone. Case B's full
+upload and chunk loop medians were lower in all three rounds; the gain comes
+from sending typed words directly instead of 230,400 `packWord` calls with four
+byte reads each, alongside the host word-view writes. The Case B modified
+upload's highest single sample was 7.4 ms, but its median stayed below the
+baseline in every round.
+
+Parity held across every sample: the deterministic 640×360 RGBA pattern was
+921,600 B with SHA-256
+`625e62fef83a4fd18c479bae92a708ecf6817d7a6705ec5db64318c6290fcc69`; all 54
+Case A samples (27 per build) matched deterministic pattern digest
+`1322329541`, and all 54 Case B samples (27 per build) shared rendered digest
+`654132677` with `runtime_frame_end` ok and error 0, including warm-ups. Both
+pages used a 960×540 canvas, Case A returned handle 2 and reported
+`littleEndianWordView: true` only on the modified build, and Case B reported
+`pack-word` on the baseline and `typed-word-view` on the modified build. There
+were zero parity problems.
+
+Rebuilt `_site` totals 5,259,909 B across 129 files, +14,997 B over the
+5,244,912 B `af75701` baseline. Fourteen staged files changed: thirteen
+`runtime.js` copies grew 60,169 → 61,200 B (+1,031 B each) and
+`demos/image-playground/toy.js` grew 7,325 → 8,919 B (+1,594 B). The showcase
+index stays 44,134 B; the 390×844 mobile home shell stays 90,577 B across
+three requests (44,134 B documents, 33,200 B stylesheets, 13,243 B scripts),
+and scrolled 640w posters stay 128,832 B across nine WebPs (zero PNG).
+
+All 13 Toy ZIPs changed hash because the shared `runtime.js` compiles/stages
+into every archive; they were byte-identical across two `npm run package:toys`
+runs and total 798,767 B, +4,263 B over the 794,504 B baseline. Twelve grow
+296 B and Image Playground grows 711 B.
+
+| Toy | Baseline bytes | Modified bytes | Delta | Modified SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| Moon Runner | 47,576 | 47,872 | +296 | `8ff4ee0ea723e39cebf00a9e606872478cea4e8810347ec8a88e54e662f2a025` |
+| Star Merge | 41,116 | 41,412 | +296 | `e98718e8284d0d5cb93df3f726269d0a529a7fcdde168e74a905e3659f8cbe3a` |
+| Meteor Break | 42,300 | 42,596 | +296 | `e5c9b8cdbde7a29f62d25917ba789d24d7e240831d9447ab8adb1a8ff9e17a44` |
+| Moon Snake | 41,077 | 41,373 | +296 | `1588caa17632a30f0bd097a9155c72b86b24e1e323b45bbe05082840b1e3e9d2` |
+| Platformer Lab | 43,181 | 43,477 | +296 | `59afe69376e6901f4b5fd0b5a945039a72b9911c1e12b58cf973afe3ba275992` |
+| Generative Orbit | 38,898 | 39,194 | +296 | `3ad8729b7b7cbfae20b1415393dee4a093ac9203c287bbf4ed007f740825053e` |
+| Particle Type | 39,213 | 39,509 | +296 | `f1944480fa86592402bd21cade3fe0cfc164d6410102d1fd0ce4fff5e82c9234` |
+| P5 Playground | 51,921 | 52,217 | +296 | `2bdf28651e568a295d7c5ed71bf0b285dfb1c2c49858dbb526eecc2949d56f7e` |
+| Host Frame Player | 37,195 | 37,491 | +296 | `54f17b9b114e1fe017d5d57a32cfa38d60a08719a8c1b58aa60e1068311538a6` |
+| Video Player | 73,764 | 74,060 | +296 | `57f3a11d581b016fd52939391ee3de21be3a50164aaf42ffa30e86d6ee1be2f0` |
+| Image Playground | 63,627 | 64,338 | +711 | `b1b618d546532007c40aef7996d52205c0699e3a6a69f9e7d21166c30052a9cf` |
+| Typography Playground | 50,477 | 50,773 | +296 | `e105e84f17b66ec8eed5512d3dc24474aa3e2e7e6e67607aa4e825cd9f8c02ca` |
+| Audio Reactive Visualizer | 224,159 | 224,455 | +296 | `3fd31c98a0f44f495fb061e9355067bb090f9bbc7be42d88fdb1f7df1824a33d` |
+
+Local validation passed `node --check` for the three JavaScript files,
+`git diff --check`, `moon fmt --check`, `moon check`, `moon doc`, root tests
+270/270 native and 276/276 wasm-gc, `p5` 123/123 on both targets,
+`examples/browser_canvas` 6/6 wasm-gc, and the full CI native/wasm-gc package
+matrix (root, `sketch` 3/3, `p5`, `examples/browser_canvas`, every example
+game/sketch package including `examples/p5_playground/sketch` 8/8, all with
+zero failures). Browser smoke passed 13 entries plus coarse-pointer and real
+Bilibili Typography host; accessibility smoke passed home desktop/mobile/
+landscape and 13 entries with axe serious/critical=0; performance smoke passed
+13 entries at 60 fps with 16.7–16.8 ms p95, 16.8 ms maximum, and 0 B wasm
+linear-memory growth; link smoke passed 14 pages, 13 local links, 14 GitHub
+README pictures, 14 Mooncakes README images, and 27 poster candidates; memory
+smoke passed native peaks 2.50 / 2.75 / 66.75 / 3.75 MiB and 13/13 wasm modules
+with exported memory handles. No public MoonBit package symbol, `.mbti`,
+showcase URL, lifecycle/game-state key, or Toy ABI changed.
+
+These Chromium medians and ranges are local measurements, not CI gates; wall
+clock results vary with host CPU contention and browser build. The CI gates are
+the deterministic pixel/path checks: full-chunk word-view parity, 0 DataView
+writes on a little-endian host, 8 on big-endian fallback, 4 for a partial tail,
+the unchanged partial-tail/big-endian semantics, and zero page errors.
+
 ### Running it locally
 
 ```sh

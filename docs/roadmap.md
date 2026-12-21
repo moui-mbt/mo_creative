@@ -1105,6 +1105,75 @@ MoonBit capabilities. No dates are promised.
   lifecycle/game-state key, MoonBit package symbol or `.mbti`, or Toy
   import/export changed; root `README.md` remains untouched.
 
+### P2.23: Typed-word image chunk upload fast path
+
+- The shared Canvas2D host (`examples/browser_canvas/runtime.js`) detects host
+  endianness once at module scope and derives every staging entry's storage
+  through `imageStorageFrom`: existing `data`, `length`, and
+  `new DataView(data.buffer)` are preserved, while little-endian hosts add
+  `new Uint32Array(data.buffer, data.byteOffset, data.length >>> 2)` as
+  `wordView` (`null` on big-endian hosts). Reused staging entries keep the same
+  backing buffer and word view; `trimFreeImageEntries` nulls `wordView` with
+  the dropped entry's other references. Full chunks in `image_chunk(handle,
+  chunk, w0..w7)` write eight `wi | 0` words through the word view on
+  little-endian hosts; big-endian hosts keep the eight little-endian
+  `DataView.setInt32` writes, and the final partial chunk keeps the guarded
+  DataView word-list loop. The ten-parameter signature, lookup/validation
+  bounds, 32-byte ABI, cache limits/eviction, zero-fill and recycling behavior
+  are unchanged. `window.__moCreativeImageCacheStats` adds only the diagnostic
+  boolean `littleEndianWordView`.
+- Image Playground's `uploadImage` creates one `Uint32Array` view per
+  little-endian upload, sends full eight-word chunks through
+  `runtime_frame_chunk(word * 4, words[word], ..., words[word + 7])`, and pads
+  at most one tail chunk at `fullChunkWords * 4` with `?? 0` for missing words;
+  big-endian hosts keep the existing `packWord(rgba, offset)` loop. The
+  additive `window.__imagePlaygroundUpload` diagnostic refreshes
+  `littleEndianWordView`, `mode`, `wordCount`, and `chunkCount` after each
+  successful upload; `window.__imagePlaygroundState`, filter/reset controls,
+  PNG export, reduced-motion behavior, cache behavior, and Toy
+  imports/exports stay unchanged.
+- Browser smoke spies on `DataView.prototype.setInt32` only around direct
+  `image_chunk` calls (descriptor restored in `finally`) and records
+  `imageHostAbi`: `image640x360Chunks: 28800`, `littleEndianWordView: true`,
+  `fullChunkDataViewCalls: 0` (8 on big-endian fallback), `fullChunkPixelsMatch:
+  true` for a 4×2 full chunk, and `partialFallbackDataViewCalls: 4` for a 2×2
+  partial tail, with all existing gates preserved. A fresh-page
+  `imageWordViewUpload` probe records host/runtime/Toy endianness agreement,
+  initial `mode: "typed-word-view"`, 230,400 words, 28,800 chunks, 0 DataView
+  `setInt32` calls for the initial upload and host draw, and 0 growth after
+  selecting filter `"2"` while `chunkCount` remains 28,800 and `uploads`
+  advances 1 → 2; the spy restores cleanly and page errors fail the probe.
+  Existing `chunkUpload`, image/cache, asset-loader, and lifecycle probes pass.
+- A controlled headless Chromium benchmark against `af75701` (three alternating
+  rounds, five warm-ups plus nine samples per case/build) was neutral for the
+  shared host 28,800-call loop (2.3 → 2.3 ms median, not reliably positive)
+  and reliably faster for the full Toy-style upload (5.8 → 5.1 ms, -12.1%) and
+  its chunk loop (2.7 → 1.9 ms, -29.6%). All 54 Case A samples matched the
+  deterministic pattern digest and all 54 Case B samples shared one rendered
+  digest with `runtime_frame_end` ok/error 0; the local pixel/path smoke checks
+  are CI gates while the wall-clock medians are not.
+- Rebuilt `_site` totals 5,259,909 B across 129 files (+14,997 B over the
+  5,244,912 B baseline; thirteen `runtime.js` copies 60,169 → 61,200 B and
+  Image Playground `toy.js` 7,325 → 8,919 B). Showcase index stays 44,134 B,
+  mobile home shell stays 90,577 B across three requests (44,134 B documents,
+  33,200 B stylesheets, 13,243 B scripts), and scrolled 640w posters stay
+  128,832 B across nine WebPs. All 13 Toys package reproducibly across two
+  runs and total 798,767 B (+4,263 B over 794,504 B): twelve grow 296 B and
+  Image Playground grows 711 B to 64,338 B (`b1b618d5…`). Validation passed
+  `node --check`, `git diff --check`, `moon fmt --check`, `moon check`, `moon doc`,
+  root tests 270/270 native and 276/276 wasm-gc, `p5` 123/123 on both targets,
+  `examples/browser_canvas` 6/6 wasm-gc, the full native/wasm-gc package matrix,
+  browser smoke (13 entries plus coarse-pointer and real Bilibili Typography
+  host), accessibility smoke (home desktop/mobile/landscape plus 13 entries,
+  axe serious/critical=0), performance smoke (13 entries), link smoke (14 pages,
+  13 local links, 14 GitHub README pictures, 14 Mooncakes README images, 27
+  poster candidates), and memory smoke (native peaks 2.50/2.75/66.75/3.75 MiB,
+  13/13 wasm modules with exported memory handles). Updated `CHANGELOG.md`,
+  `docs/image.md`, `docs/performance.md`, `docs/compatibility.md`,
+  `docs/roadmap.md`, and `README.mbt.md`. No showcase URL, lifecycle/game-state
+  key, MoonBit package symbol or `.mbti`, or Toy import/export changed; root
+  `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -1167,6 +1236,16 @@ These items are candidates, not commitments. Their order is indicative.
   reduced-motion intent. Keep the 32-byte ABI unless a batched replacement has
   a clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
+- Shared host full-chunk image writes and Image Playground `uploadImage`
+  packing now use one typed `Uint32Array` word view on little-endian hosts,
+  while partial tails and big-endian hosts keep the guarded
+  `DataView.setInt32` / `packWord` fallbacks. Future image-host changes must
+  preserve the fixed ten-parameter `image_chunk` signature, safe-integer
+  validation, the 32-byte ABI, 64 MiB host / 32 MiB cache / free-list bounds,
+  zero-fill and recycling behavior, cache counter semantics, and the additive
+  `window.__moCreativeImageCacheStats.littleEndianWordView` and
+  `window.__imagePlaygroundUpload` diagnostics. Keep all 13 showcase URLs,
+  state keys, and Toy imports/exports unchanged.
 - The shared Canvas2D ambient score lifecycle (#68), cue/storage ABI (#61), and
   command deck/fullscreen bindings (#71) now have deterministic Moon Runner
   browser-smoke coverage alongside the existing viewport (#76) and local-date

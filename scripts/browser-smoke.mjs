@@ -1883,6 +1883,250 @@ async function inspectToyChunkUploadOnFreshPage(context, origin, entry) {
   }
 }
 
+async function inspectImageWordViewUpload(context, origin, entry) {
+  const label = `${entry.title} typed-word upload`;
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  let spyRestored = false;
+  try {
+    await page.addInitScript(() => {
+      const nativeSetInt32 = DataView.prototype.setInt32;
+      const nativeDescriptor = Object.getOwnPropertyDescriptor(
+        DataView.prototype,
+        "setInt32",
+      );
+      let calls = 0;
+      window.__imageWordViewSpy = {
+        count() {
+          return calls;
+        },
+        restore() {
+          if (nativeDescriptor) {
+            Object.defineProperty(
+              DataView.prototype,
+              "setInt32",
+              nativeDescriptor,
+            );
+          } else {
+            DataView.prototype.setInt32 = nativeSetInt32;
+          }
+        },
+        isRestored() {
+          if (DataView.prototype.setInt32 !== nativeSetInt32) {
+            return false;
+          }
+          if (!nativeDescriptor) {
+            return true;
+          }
+          const current = Object.getOwnPropertyDescriptor(
+            DataView.prototype,
+            "setInt32",
+          );
+          return (
+            Boolean(current) &&
+            current.value === nativeDescriptor.value &&
+            current.writable === nativeDescriptor.writable &&
+            current.enumerable === nativeDescriptor.enumerable &&
+            current.configurable === nativeDescriptor.configurable
+          );
+        },
+      };
+      const countingSetInt32 = function (...args) {
+        calls += 1;
+        return nativeSetInt32.apply(this, args);
+      };
+      if (nativeDescriptor) {
+        Object.defineProperty(DataView.prototype, "setInt32", {
+          ...nativeDescriptor,
+          value: countingSetInt32,
+        });
+      } else {
+        DataView.prototype.setInt32 = countingSetInt32;
+      }
+    });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${label}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      () =>
+        window.__imagePlaygroundState?.ready === true &&
+        (window.__moCreativeImageCacheStats?.uploads ?? 0) >= 1,
+      null,
+      { timeout: 30_000 },
+    );
+    const initial = await page.evaluate(() => {
+      const hostLittleEndianWordView =
+        new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
+      const stats = window.__moCreativeImageCacheStats
+        ? { ...window.__moCreativeImageCacheStats }
+        : null;
+      const upload = window.__imagePlaygroundUpload
+        ? { ...window.__imagePlaygroundUpload }
+        : null;
+      const spy = window.__imageWordViewSpy;
+      return {
+        hostLittleEndianWordView,
+        stats,
+        upload,
+        dataViewCalls: spy ? spy.count() : -1,
+      };
+    });
+    if (!initial.stats || !initial.upload) {
+      fail(`${label}: image playground diagnostics were not published`);
+    }
+    if (initial.stats.littleEndianWordView !== initial.hostLittleEndianWordView) {
+      fail(
+        `${label}: runtime word-view diagnostic disagrees with host endianness`,
+      );
+    }
+    if (
+      initial.upload.littleEndianWordView !==
+      initial.hostLittleEndianWordView
+    ) {
+      fail(`${label}: Toy word-view diagnostic disagrees with host endianness`);
+    }
+    if (initial.upload.wordCount !== 230400) {
+      fail(
+        `${label}: expected 230,400 RGBA words, got ${initial.upload.wordCount}`,
+      );
+    }
+    if (initial.upload.chunkCount !== 28800) {
+      fail(
+        `${label}: expected 28,800 chunks, got ${initial.upload.chunkCount}`,
+      );
+    }
+    if (initial.hostLittleEndianWordView) {
+      if (initial.upload.mode !== "typed-word-view") {
+        fail(`${label}: little-endian upload mode was ${initial.upload.mode}`);
+      }
+      if (initial.dataViewCalls !== 0) {
+        fail(
+          `${label}: initial upload and host draw made ` +
+            `${initial.dataViewCalls} DataView.setInt32 calls`,
+        );
+      }
+    } else {
+      if (initial.upload.mode !== "pack-word") {
+        fail(`${label}: big-endian upload mode was ${initial.upload.mode}`);
+      }
+      if (initial.dataViewCalls <= 0) {
+        fail(
+          `${label}: big-endian fallback expected positive DataView ` +
+            `setInt32 calls, got ${initial.dataViewCalls}`,
+        );
+      }
+    }
+    await page.locator("#filter").selectOption("2");
+    await page.waitForFunction(
+      previousUploads =>
+        (window.__moCreativeImageCacheStats?.uploads ?? 0) > previousUploads,
+      initial.stats.uploads,
+      { timeout: 10_000 },
+    );
+    const afterFilter = await page.evaluate(() => {
+      const stats = window.__moCreativeImageCacheStats
+        ? { ...window.__moCreativeImageCacheStats }
+        : null;
+      const upload = window.__imagePlaygroundUpload
+        ? { ...window.__imagePlaygroundUpload }
+        : null;
+      const spy = window.__imageWordViewSpy;
+      return {
+        stats,
+        upload,
+        dataViewCalls: spy ? spy.count() : -1,
+      };
+    });
+    if (!afterFilter.stats || !afterFilter.upload) {
+      fail(`${label}: post-filter diagnostics were not published`);
+    }
+    if (afterFilter.stats.uploads <= initial.stats.uploads) {
+      fail(
+        `${label}: filter change did not commit a new host image upload: ` +
+          `${initial.stats.uploads} -> ${afterFilter.stats.uploads}`,
+      );
+    }
+    if (afterFilter.upload.chunkCount !== 28800) {
+      fail(
+        `${label}: chunk count after filter change was ${afterFilter.upload.chunkCount}`,
+      );
+    }
+    if (afterFilter.upload.mode !== initial.upload.mode) {
+      fail(
+        `${label}: upload mode changed after filter: ` +
+          `${initial.upload.mode} -> ${afterFilter.upload.mode}`,
+      );
+    }
+    if (initial.hostLittleEndianWordView) {
+      if (afterFilter.dataViewCalls !== initial.dataViewCalls) {
+        fail(
+          `${label}: DataView.setInt32 calls grew on a little-endian host: ` +
+            `${initial.dataViewCalls} -> ${afterFilter.dataViewCalls}`,
+        );
+      }
+    }
+    spyRestored = await page.evaluate(() => {
+      const spy = window.__imageWordViewSpy;
+      if (!spy) {
+        return false;
+      }
+      spy.restore();
+      return spy.isRestored();
+    });
+    if (!spyRestored) {
+      fail(`${label}: DataView.prototype.setInt32 spy was not restored`);
+    }
+    if (pageErrors.length > 0) {
+      fail(`${label}: page error: ${pageErrors.join("; ")}`);
+    }
+    return {
+      hostLittleEndianWordView: initial.hostLittleEndianWordView,
+      runtimeLittleEndianWordView: initial.stats.littleEndianWordView,
+      toyLittleEndianWordView: initial.upload.littleEndianWordView,
+      initial: {
+        mode: initial.upload.mode,
+        wordCount: initial.upload.wordCount,
+        chunkCount: initial.upload.chunkCount,
+        dataViewSetInt32Calls: initial.dataViewCalls,
+        uploads: initial.stats.uploads,
+        hits: initial.stats.hits,
+      },
+      afterFilter: {
+        mode: afterFilter.upload.mode,
+        wordCount: afterFilter.upload.wordCount,
+        chunkCount: afterFilter.upload.chunkCount,
+        dataViewSetInt32Calls: afterFilter.dataViewCalls,
+        dataViewSetInt32CallGrowth:
+          afterFilter.dataViewCalls - initial.dataViewCalls,
+        uploads: afterFilter.stats.uploads,
+        uploadsDelta: afterFilter.stats.uploads - initial.stats.uploads,
+      },
+      dataViewSpyRestored: spyRestored,
+    };
+  } finally {
+    if (!spyRestored) {
+      await page
+        .evaluate(() => {
+          window.__imageWordViewSpy?.restore?.();
+          return window.__imageWordViewSpy?.isRestored?.() ?? false;
+        })
+        .catch(() => {});
+    }
+    await page.close();
+  }
+}
+
 async function inspectLocalDateKey(context, origin, entry) {
   const label = `${entry.title} local date key`;
   const page = await context.newPage();
@@ -10442,6 +10686,63 @@ async function inspectImageHostAbi(page, label) {
       ctx.putImageData(saved, 0, 0);
       return pixels;
     };
+    const nativeDataViewSetInt32 = DataView.prototype.setInt32;
+    const nativeDataViewSetInt32Descriptor = Object.getOwnPropertyDescriptor(
+      DataView.prototype,
+      "setInt32",
+    );
+    let dataViewSetInt32Calls = 0;
+    const countingDataViewSetInt32 = function (...args) {
+      dataViewSetInt32Calls += 1;
+      return nativeDataViewSetInt32.apply(this, args);
+    };
+    const restoreDataViewSetInt32 = () => {
+      if (nativeDataViewSetInt32Descriptor) {
+        Object.defineProperty(
+          DataView.prototype,
+          "setInt32",
+          nativeDataViewSetInt32Descriptor,
+        );
+      } else {
+        DataView.prototype.setInt32 = nativeDataViewSetInt32;
+      }
+    };
+    const measureDataViewSetInt32Calls = action => {
+      const before = dataViewSetInt32Calls;
+      if (nativeDataViewSetInt32Descriptor) {
+        Object.defineProperty(DataView.prototype, "setInt32", {
+          ...nativeDataViewSetInt32Descriptor,
+          value: countingDataViewSetInt32,
+        });
+      } else {
+        DataView.prototype.setInt32 = countingDataViewSetInt32;
+      }
+      try {
+        action();
+      } finally {
+        restoreDataViewSetInt32();
+      }
+      return dataViewSetInt32Calls - before;
+    };
+    const isDataViewSetInt32Restored = () => {
+      if (DataView.prototype.setInt32 !== nativeDataViewSetInt32) {
+        return false;
+      }
+      if (!nativeDataViewSetInt32Descriptor) {
+        return true;
+      }
+      const current = Object.getOwnPropertyDescriptor(
+        DataView.prototype,
+        "setInt32",
+      );
+      return (
+        Boolean(current) &&
+        current.value === nativeDataViewSetInt32Descriptor.value &&
+        current.writable === nativeDataViewSetInt32Descriptor.writable &&
+        current.enumerable === nativeDataViewSetInt32Descriptor.enumerable &&
+        current.configurable === nativeDataViewSetInt32Descriptor.configurable
+      );
+    };
 
     const invalidDimensionCases = [
       ["zero-width", 0, 4],
@@ -10739,6 +11040,78 @@ async function inspectImageHostAbi(page, label) {
     }
     imports.end_image(handle640);
 
+    let fullChunkHandle = 0;
+    let partialFallbackHandle = 0;
+    let fullChunkDataViewCalls = 0;
+    let partialFallbackDataViewCalls = 0;
+    let fullChunkPixelsMatch = false;
+    let partialFallbackPixelsMatch = false;
+    let dataViewSpyRestored = false;
+    try {
+      const fullChunkWords = [
+        pack(255, 0, 0, 255),
+        pack(0, 255, 0, 255),
+        pack(0, 0, 255, 255),
+        pack(255, 255, 0, 255),
+        pack(0, 255, 255, 255),
+        pack(255, 0, 255, 255),
+        pack(17, 34, 51, 255),
+        pack(128, 64, 32, 255),
+      ];
+      fullChunkHandle = imports.begin_image(4, 2);
+      if (Number.isSafeInteger(fullChunkHandle) && fullChunkHandle > 0) {
+        fullChunkDataViewCalls = measureDataViewSetInt32Calls(() => {
+          imports.image_chunk(fullChunkHandle, 0, ...fullChunkWords);
+        });
+        const fullChunkPixels = runCanvasProbe(4, 2, () =>
+          draw(fullChunkHandle, 4, 2),
+        );
+        fullChunkPixelsMatch = bytesEqual(
+          fullChunkPixels,
+          fullChunkWords.flatMap(word => wordBytes(word)),
+        );
+      }
+      const partialFallbackWords = [
+        p0,
+        p1,
+        p2,
+        p3,
+        garbage,
+        garbage,
+        garbage,
+        garbage,
+      ];
+      partialFallbackHandle = imports.begin_image(2, 2);
+      if (
+        Number.isSafeInteger(partialFallbackHandle) &&
+        partialFallbackHandle > 0
+      ) {
+        partialFallbackDataViewCalls = measureDataViewSetInt32Calls(() => {
+          imports.image_chunk(
+            partialFallbackHandle,
+            0,
+            ...partialFallbackWords,
+          );
+        });
+        const partialFallbackPixels = runCanvasProbe(2, 2, () =>
+          draw(partialFallbackHandle, 2, 2),
+        );
+        partialFallbackPixelsMatch = bytesEqual(
+          partialFallbackPixels,
+          [p0, p1, p2, p3].flatMap(word => wordBytes(word)),
+        );
+      }
+      if (fullChunkHandle) {
+        imports.end_image(fullChunkHandle);
+      }
+      if (partialFallbackHandle) {
+        imports.end_image(partialFallbackHandle);
+      }
+    } finally {
+      restoreDataViewSetInt32();
+    }
+    dataViewSpyRestored = isDataViewSetInt32Restored();
+
     return {
       available: true,
       invalidDimensionCases: invalidDimensionCases.map(([name]) => name),
@@ -10772,6 +11145,17 @@ async function inspectImageHostAbi(page, label) {
       handle640Nonzero: Number.isSafeInteger(handle640) && handle640 > 0,
       chunkCount,
       pixelSampleMismatches,
+      littleEndianWordView: stats.littleEndianWordView === true,
+      fullChunkHandleNonzero:
+        Number.isSafeInteger(fullChunkHandle) && fullChunkHandle > 0,
+      fullChunkDataViewCalls,
+      fullChunkPixelsMatch,
+      partialFallbackHandleNonzero:
+        Number.isSafeInteger(partialFallbackHandle) &&
+        partialFallbackHandle > 0,
+      partialFallbackDataViewCalls,
+      partialFallbackPixelsMatch,
+      dataViewSpyRestored,
     };
   });
   if (!result.available) {
@@ -10881,6 +11265,34 @@ async function inspectImageHostAbi(page, label) {
         JSON.stringify(result.pixelSampleMismatches),
     );
   }
+  if (!result.dataViewSpyRestored) {
+    fail(`${label}: DataView.prototype.setInt32 spy was not restored`);
+  }
+  if (!result.fullChunkHandleNonzero) {
+    fail(`${label}: begin_image did not create a valid 4x2 full-chunk handle`);
+  }
+  if (!result.fullChunkPixelsMatch) {
+    fail(`${label}: 4x2 full-chunk pixels did not match the uploaded words`);
+  }
+  const expectedFullChunkDataViewCalls = result.littleEndianWordView ? 0 : 8;
+  if (result.fullChunkDataViewCalls !== expectedFullChunkDataViewCalls) {
+    fail(
+      `${label}: full 4x2 chunk expected ${expectedFullChunkDataViewCalls} DataView writes, got ${result.fullChunkDataViewCalls}`,
+    );
+  }
+  if (!result.partialFallbackHandleNonzero) {
+    fail(`${label}: begin_image did not create a valid 2x2 partial-tail handle`);
+  }
+  if (!result.partialFallbackPixelsMatch) {
+    fail(
+      `${label}: 2x2 partial chunk did not write exactly four complete words`,
+    );
+  }
+  if (result.partialFallbackDataViewCalls !== 4) {
+    fail(
+      `${label}: partial 2x2 chunk expected 4 DataView writes, got ${result.partialFallbackDataViewCalls}`,
+    );
+  }
   return {
     invalidDimensionsRejected: result.invalidDimensionCases.length,
     cacheStatsUnchanged: result.cacheStatsUnchanged,
@@ -10894,6 +11306,10 @@ async function inspectImageHostAbi(page, label) {
     cachedImageUpload: result.cachedPixelsMatch,
     image640x360Chunks: result.chunkCount,
     image640x360Samples: 9,
+    littleEndianWordView: result.littleEndianWordView,
+    fullChunkDataViewCalls: result.fullChunkDataViewCalls,
+    fullChunkPixelsMatch: result.fullChunkPixelsMatch,
+    partialFallbackDataViewCalls: result.partialFallbackDataViewCalls,
   };
 }
 
@@ -15873,6 +16289,10 @@ window.toy = {
           entry.id === "image-playground"
             ? await inspectToyChunkUploadOnFreshPage(context, origin, entry)
             : undefined;
+        const imageWordViewUpload =
+          entry.id === "image-playground"
+            ? await inspectImageWordViewUpload(context, origin, entry)
+            : undefined;
         const typographyUi =
           entry.id === "typography-playground"
             ? await inspectTypographyPlayground(page, entry.title)
@@ -15904,6 +16324,9 @@ window.toy = {
           ...(imageHostAbi ? { imageHostAbi } : {}),
           ...(assetLoader ? { assetLoader } : {}),
           ...(imageChunkUpload ? { chunkUpload: imageChunkUpload } : {}),
+          ...(imageWordViewUpload
+            ? { imageWordViewUpload }
+            : {}),
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
           ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),
