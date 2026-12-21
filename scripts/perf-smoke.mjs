@@ -29,9 +29,11 @@ const THRESHOLDS = {
   p95FrameMsMax: 100,
   maxFrameMsMax: 500,
   soakMemoryGrowthBytesMax: 24 * 1024 * 1024,
+  wasmLinearMemoryGrowthBytesMax: 8 * 1024 * 1024,
   homeInitialBytesMax: 240 * 1024,
   homePosterBytesMax: 160 * 1024,
 };
+const WASM_PAGE_BYTES = 65_536;
 
 function writeReport(report) {
   mkdirSync(dirname(reportPath), { recursive: true });
@@ -223,7 +225,7 @@ async function collectWasmLinearMemory(page) {
   return page.evaluate(() => {
     const runtime = window.__moCreativeRuntime;
     const memory = runtime?.instance?.exports?.memory;
-    if (!memory || !memory.buffer) {
+    if (!memory || typeof memory.buffer?.byteLength !== "number") {
       return {
         available: false,
         reason: "built wasm-gc module does not export its internal linear memory",
@@ -296,6 +298,19 @@ function validateEntry(entry, result) {
         `JS heap grew by ${growth} bytes, above the ${THRESHOLDS.soakMemoryGrowthBytesMax} byte soak limit`,
       );
     }
+  }
+  const wasmMemory = result.memory?.wasmLinearMemory;
+  if (!wasmMemory || !wasmMemory.available) {
+    failures.push(
+      `wasm linear memory handle unavailable${
+        wasmMemory?.reason ? `: ${wasmMemory.reason}` : ""
+      }`,
+    );
+  } else if (wasmMemory.growthBytes > THRESHOLDS.wasmLinearMemoryGrowthBytesMax) {
+    failures.push(
+      `wasm linear memory grew by ${wasmMemory.growthBytes} bytes (${wasmMemory.growthPages} pages), ` +
+        `above the ${THRESHOLDS.wasmLinearMemoryGrowthBytesMax} byte limit`,
+    );
   }
   return failures;
 }
@@ -605,15 +620,19 @@ async function measureEntry(context, entry, origin) {
     };
     const wasmBefore = memoryBefore.wasmLinearMemory;
     const wasmAfter = memoryAfter.wasmLinearMemory;
+    const wasmGrowthBytes =
+      wasmBefore.available && wasmAfter.available
+        ? wasmAfter.byteLength - wasmBefore.byteLength
+        : null;
     result.memory.wasmLinearMemory = {
       available: wasmBefore.available && wasmAfter.available,
       source: "instance.exports.memory.buffer",
+      pageBytes: WASM_PAGE_BYTES,
       before: wasmBefore,
       after: wasmAfter,
-      growthBytes:
-        wasmBefore.available && wasmAfter.available
-          ? wasmAfter.byteLength - wasmBefore.byteLength
-          : null,
+      growthBytes: wasmGrowthBytes,
+      growthPages:
+        wasmGrowthBytes === null ? null : wasmGrowthBytes / WASM_PAGE_BYTES,
       reason: !wasmBefore.available
         ? wasmBefore.reason
         : !wasmAfter.available
@@ -666,7 +685,7 @@ async function main() {
     thresholds: {
       ...THRESHOLDS,
       note:
-        "CI floor for headless Chromium; not a 60fps target. Memory is the V8 heap after forced GC, which includes wasm-gc GC objects. Built wasm-gc modules do not export their internal 1-page linear memory, so linear-memory growth is recorded as unavailable.",
+        "CI floor for headless Chromium; not a 60fps target. Memory is the V8 heap after forced GC, which includes wasm-gc GC objects. Every packaged module exports a standard memory handle, so real linear-memory growth is sampled from instance.exports.memory.buffer and gated by wasmLinearMemoryGrowthBytesMax.",
     },
     entries: {},
     home: null,
@@ -712,7 +731,8 @@ async function main() {
           `  avg ${result.stats.avgFps} fps, p95 ${result.stats.p95FrameMs}ms, ` +
             `max ${result.stats.maxFrameMs}ms, heap growth ${result.memory.growthBytes} B, ` +
             (result.memory.wasmLinearMemory.available
-              ? `wasm linear memory growth ${result.memory.wasmLinearMemory.growthBytes} B`
+              ? `wasm linear memory growth ${result.memory.wasmLinearMemory.growthBytes} B ` +
+                `(${result.memory.wasmLinearMemory.growthPages} pages)`
               : "wasm linear memory unavailable"),
         );
       }

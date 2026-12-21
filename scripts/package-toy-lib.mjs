@@ -105,6 +105,156 @@ function findBuiltWasm(dir, fileName) {
   return found;
 }
 
+function readU32Leb(bytes, state) {
+  let result = 0;
+  let shift = 0;
+  for (let count = 0; count < 5; count += 1) {
+    if (state.offset >= bytes.length) {
+      fail("truncated wasm LEB128 value");
+    }
+    const byte = bytes[state.offset];
+    state.offset += 1;
+    result |= (byte & 0x7f) << shift;
+    if ((byte & 0x80) === 0) {
+      return result >>> 0;
+    }
+    shift += 7;
+  }
+  fail("invalid wasm LEB128 value");
+}
+
+function encodeU32Leb(value) {
+  let remaining = value >>> 0;
+  const bytes = [];
+  do {
+    let byte = remaining & 0x7f;
+    remaining >>>= 7;
+    if (remaining !== 0) {
+      byte |= 0x80;
+    }
+    bytes.push(byte);
+  } while (remaining !== 0);
+  return Buffer.from(bytes);
+}
+
+function splitWasmSections(bytes) {
+  const header = Buffer.from([
+    0x00,
+    0x61,
+    0x73,
+    0x6d,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+  ]);
+  if (bytes.length < header.length || !bytes.subarray(0, 8).equals(header)) {
+    fail("wasm module has an invalid header");
+  }
+  const sections = [];
+  let offset = 8;
+  while (offset < bytes.length) {
+    const id = bytes[offset];
+    offset += 1;
+    const state = { offset };
+    const size = readU32Leb(bytes, state);
+    const payloadStart = state.offset;
+    const payloadEnd = payloadStart + size;
+    if (payloadEnd > bytes.length) {
+      fail("wasm module has a truncated section");
+    }
+    sections.push({
+      id,
+      payload: bytes.subarray(payloadStart, payloadEnd),
+    });
+    offset = payloadEnd;
+  }
+  return sections;
+}
+
+/**
+ * MoonBit wasm-gc output declares one internal linear memory but does not
+ * expose a handle for it. Add the standard `memory` export so browser probes
+ * can measure real linear-memory growth without changing the Toy ABI.
+ */
+export function addWasmMemoryExport(bytes) {
+  const sections = splitWasmSections(bytes);
+  const originalModule = new WebAssembly.Module(bytes);
+  const originalExports = WebAssembly.Module.exports(originalModule);
+  const importedMemoryCount = WebAssembly.Module.imports(originalModule).filter(
+    item => item.kind === "memory",
+  ).length;
+  if (originalExports.some(item => item.name === "memory")) {
+    fail("wasm module already has an export named memory");
+  }
+  const memorySections = sections.filter(section => section.id === 5);
+  if (memorySections.length !== 1) {
+    fail(
+      `wasm module has ${memorySections.length} memory sections; expected one`,
+    );
+  }
+  const memoryState = { offset: 0 };
+  const declaredMemories = readU32Leb(memorySections[0].payload, memoryState);
+  if (declaredMemories !== 1) {
+    fail(
+      `wasm memory section declares ${declaredMemories} memories; expected one`,
+    );
+  }
+
+  const exportEntry = Buffer.concat([
+    Buffer.from([6]),
+    Buffer.from("memory"),
+    Buffer.from([0x02]),
+    encodeU32Leb(importedMemoryCount),
+  ]);
+  const exportSections = sections.filter(section => section.id === 7);
+  if (exportSections.length > 1) {
+    fail("wasm module has multiple export sections");
+  }
+  if (exportSections.length === 1) {
+    const exportSection = exportSections[0];
+    const exportState = { offset: 0 };
+    const exportCount = readU32Leb(exportSection.payload, exportState);
+    const countLength = exportState.offset;
+    exportSection.payload = Buffer.concat([
+      encodeU32Leb(exportCount + 1),
+      exportSection.payload.subarray(countLength),
+      exportEntry,
+    ]);
+  } else {
+    const exportSection = {
+      id: 7,
+      payload: Buffer.concat([encodeU32Leb(1), exportEntry]),
+    };
+    const insertAt = sections.findIndex(
+      section => section.id !== 0 && section.id > 7,
+    );
+    if (insertAt === -1) {
+      sections.push(exportSection);
+    } else {
+      sections.splice(insertAt, 0, exportSection);
+    }
+  }
+
+  const chunks = [Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])];
+  for (const section of sections) {
+    chunks.push(
+      Buffer.from([section.id]),
+      encodeU32Leb(section.payload.length),
+      section.payload,
+    );
+  }
+  const rewritten = Buffer.concat(chunks);
+  const module = new WebAssembly.Module(rewritten);
+  const memoryExports = WebAssembly.Module.exports(module).filter(
+    item => item.kind === "memory" && item.name === "memory",
+  );
+  if (memoryExports.length !== 1) {
+    fail("rewritten wasm module did not expose a memory export named memory");
+  }
+  return rewritten;
+}
+
 function validateHtml(fileName, text, packageDir) {
   if (/<iframe\b/i.test(text)) {
     fail(`${fileName}: iframe embedding is not allowed`);
@@ -325,6 +475,7 @@ export function packageToy({
     ["app.wasm", wasmCandidates[0]],
   ];
   const names = files.map(([name]) => name);
+  const appWasmBytes = addWasmMemoryExport(readFileSync(wasmCandidates[0]));
 
   rmSync(artifactBase, { recursive: true, force: true });
   rmSync(`${artifactBase}.zip`, { force: true });
@@ -335,7 +486,11 @@ export function packageToy({
     }
     const target = join(artifactBase, name);
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(source, target);
+    if (name === "app.wasm") {
+      writeFileSync(target, appWasmBytes);
+    } else {
+      copyFileSync(source, target);
+    }
   }
 
   validateTextAssets(artifactBase, names);
@@ -375,6 +530,12 @@ export function packageToy({
       assetBudgets: true,
       zipContentsMatchStagedFiles: true,
       deterministicZipTimestamp: true,
+      wasmMemoryExport: true,
+    },
+    wasmModule: {
+      memoryExportName: "memory",
+      bytes: appWasmBytes.length,
+      sha256: createHash("sha256").update(appWasmBytes).digest("hex"),
     },
   };
   writeFileSync(artifactReport, `${JSON.stringify(report, null, 2)}\n`);

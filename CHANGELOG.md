@@ -9,6 +9,29 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Packaging now appends a standard wasm `memory` export to every built Toy
+  `app.wasm` before staging. MoonBit wasm-gc declares one internal linear memory
+  but exposes no handle for it, so the packager finds the module's memory and
+  export sections, verifies one declared memory, adds an export named `memory`
+  (kind memory, index at the declared memory's slot), re-encodes the export
+  section, and validates the rewritten module with `WebAssembly.Module` before
+  writing it. The rewrite adds 9 bytes per module (126 bytes across the
+  fourteen built site modules; site total 5,195,441 B) and leaves all Toy
+  function imports/exports unchanged. Package reports add
+  `verified.wasmMemoryExport` and `wasmModule` name/bytes/SHA-256, and showcase
+  build requires the report flag. `scripts/memory-smoke.mjs` now requires all
+  14 modules to declare one 1-page unbounded memory, import zero memories, and
+  export exactly one internal memory handle named `memory` at the declared
+  memory index; it records `exportedMemories` and
+  `summary.allModulesExportMemoryHandle`. `scripts/perf-smoke.mjs` samples
+  `instance.exports.memory.buffer` before and after each measured window,
+  records `wasmLinearMemory.before/after/growthBytes/growthPages`, fails when
+  the handle is unavailable or growth exceeds 8 MiB (128 pages), and documents
+  that the V8 heap gate includes wasm-gc GC objects. The 2026-12-21 local run
+  measured initial 65,536 B and 0 B growth (0 pages) across all 14 entries,
+  including the 600-frame Host Frame Player, Particle Type, and Yiren Autochess
+  soaks. No public MoonBit package symbol, `.mbti`, showcase URL, lifecycle
+  state key, or Toy ABI changed.
 - Browser smoke now gates the visible entry chrome, readable labels, and
   host-panel layout for all fourteen entries at 1280×720, a height-limited
   1280×560 desktop, 390×844, 320×667, and 568×320. Every entry must show a
@@ -39,10 +62,11 @@ project follows the 0.x compatibility policy in
   unavailable and a missing `/usr/bin/time` fails. It also compiles and audits
   all fourteen built wasm-gc modules for memory declarations, imports, exports,
   SHA-256, and byte size, finding one unexported one-page unbounded memory per
-  module with zero memory imports or exports. `scripts/perf-smoke.mjs` now
-  records `memory.wasmLinearMemory` explicitly, reports linear-memory growth as
+  module with zero memory imports or exports. `scripts/perf-smoke.mjs` records
+  `memory.wasmLinearMemory` explicitly, reports linear-memory growth as
   unavailable when no memory handle is exported, and documents that the V8 heap
-  includes wasm-gc GC objects. CI runs memory smoke in the quality job, uploads
+  includes wasm-gc GC objects; the standard wasm memory export described above
+  now makes that growth observable. CI runs memory smoke in the quality job, uploads
   `mo-creative-memory-report`, and exercises the macOS `/usr/bin/time -l` branch
   on the platform matrix; [`docs/performance.md`](docs/performance.md) records
   the method, local numbers, and limits. No public MoonBit package symbol,

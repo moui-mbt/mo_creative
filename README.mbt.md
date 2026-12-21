@@ -603,6 +603,11 @@ Outputs are `artifacts/<id>-toy.zip` with JSON reports containing sizes and
 SHA-256. Every zip entry uses a fixed `1980-01-01 00:00:00` timestamp, and
 `node scripts/package-all-toys.mjs` runs two packaging passes to confirm
 unchanged sources produce identical zip bytes and report hashes.
+Each packaged `app.wasm` also receives a standard wasm `memory` export
+(kind memory, index at the declared internal memory) so browser probes can
+read `instance.exports.memory.buffer`; this is additive host observability and
+does not change Toy function imports/exports. `npm run memory` audits all 14
+modules and `npm run perf` gates real linear-memory growth at 8 MiB.
 
 ## Tests and CI
 
@@ -658,6 +663,7 @@ node scripts/build-showcase.mjs
 npm run smoke
 npm run perf
 npm run a11y
+npm run memory
 ```
 
 Root tests cover geometry/collision, math interpolation, `Vec2`, `Camera`,
@@ -694,7 +700,8 @@ cover deterministic title/planning frames and reduced-motion stability.
 CI jobs:
 
 - `quality`: repository-wide `moon fmt --check`, `moon check`, explicit
-  native/wasm-gc package tests, Toy packaging, and showcase build;
+  native/wasm-gc package tests, Toy packaging, showcase build, and memory
+  smoke;
 - `browser-smoke`: Playwright Chromium checks index HTTP 200, no page errors,
   all fourteen manifest entries load, canvas dimensions are 16:9 and reasonable,
   and rendered pixels are non-blank; the frame player also checks its host-frame

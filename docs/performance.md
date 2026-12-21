@@ -83,18 +83,22 @@ shared, and occasionally noisy.
 | p95 frame interval | ≤ 100 ms |
 | Longest frame interval | ≤ 500 ms |
 | Sustained JS heap growth (`frame-player`, `particle-type`, `yiren-autochess`) | ≤ 24 MiB |
+| Wasm linear-memory growth (all entries; 120-frame window, 600-frame soak entries) | ≤ 8 MiB; exported `memory` handle required |
 | Mobile home initial decoded payload | ≤ 240 KiB; zero deferred posters; zero guarded-hero requests |
 | Scrolled mobile home posters | nine WebP images, one candidate per poster, zero PNG posters, ≤ 160 KiB |
 
 The heap figure is the change in the post-GC V8 heap between the start and end
-of the 600-frame run. It includes wasm-gc GC objects allocated by the module,
-but it is not the module's internal linear memory, native allocation, GPU
-memory, or device memory. A browser that does not expose `performance.memory`
-is recorded as unavailable rather than being given invented data; the CDP heap
-sample remains the primary source. The report also probes
-`window.__moCreativeRuntime.instance.exports.memory`: built modules export no
-memory handle, so `memory.wasmLinearMemory` records linear-memory growth as
-unavailable instead of inferring it from the V8 heap.
+of each measured window (120 frames, or 600 frames for the three soak entries).
+It includes wasm-gc GC objects allocated by the module, but native allocation,
+GPU memory, and device memory are outside it. Every
+packaged module now exports a standard wasm `memory` handle, so the report
+also samples `window.__moCreativeRuntime.instance.exports.memory.buffer`
+before and after each measured window and records `memory.wasmLinearMemory`
+with `before`, `after`, `growthBytes`, and `growthPages`. A missing handle or
+growth above 8 MiB (128 pages) fails the entry; the handle is not inferred
+from the V8 heap. A browser that does not expose `performance.memory` is
+recorded as unavailable rather than being given invented data; the CDP heap
+sample remains the primary source.
 
 The 2026-12-19 mobile shell baseline was 88,279 decoded bytes across 3 requests:
 44,883 B of documents, 32,735 B of stylesheets, and 10,661 B of scripts. The
@@ -661,16 +665,24 @@ memory imports through `WebAssembly.Module.imports`, and records each module's
 declared memory limits, SHA-256, and byte size. The 2026-12-20 audit found 14/14
 modules with one declared internal memory each: minimum one page (65,536 B), no
 maximum, neither shared nor memory64, zero memory imports, and zero memory
-exports.
+exports. Packaging then added the standard `memory` export to every built Toy
+module, adding 9 bytes each (126 bytes across the fourteen site modules, site
+total 5,195,441 B). The 2026-12-21 audit confirms 14/14 modules keep one
+1-page unbounded internal memory, zero memory imports, and now export exactly
+one handle named `memory` at the declared memory index; the report records
+`summary.allModulesExportMemoryHandle: true`.
 
-Because none of the built modules exports its internal memory,
-`instance.exports.memory` is absent and page-side probes cannot observe linear
-memory growth. A local CDP heap probe confirmed that frame data uploaded through
-`runtime_frame_begin` is visible in the V8 heap instead: a 640×360 call raised
-the post-GC heap by 792,104 B, and a 2048×2048 call (16,777,216 RGBA bytes)
-raised it by 15,855,616 B. `scripts/perf-smoke.mjs` therefore reports the V8
-heap as a regression signal while recording `memory.wasmLinearMemory` as
-unavailable; it does not claim to measure internal linear memory.
+`instance.exports.memory` is now present, and the 2026-12-21 local perf run
+sampled every entry's linear memory at 65,536 B (one page) before the measured
+window and 65,536 B after it: 0 B growth (0 pages) for all 14 entries,
+including the 600-frame Host Frame Player, Particle Type, and Yiren Autochess
+soaks. The browser gate therefore covers real linear-memory growth alongside
+the V8 heap signal. An earlier local CDP heap probe showed that frame data
+uploaded through `runtime_frame_begin` is visible in the V8 heap: a 640×360
+call raised the post-GC heap by 792,104 B, and a 2048×2048 call (16,777,216
+RGBA bytes) raised it by 15,855,616 B. The two measurements are complementary:
+`exports.memory.buffer` exposes the module's linear memory, while the CDP heap
+sample includes wasm-gc GC objects.
 
 ### Hot-path microbenchmarks
 
@@ -825,9 +837,8 @@ replay, while a new recording after mutation captures the changed pixels.
 - native allocator-internal behavior, real-device memory pressure, and
   long-running native process residency beyond the isolated per-soak peak RSS
   measured by `scripts/memory-smoke.mjs`;
-- wasm linear-memory growth, retention, or GC behavior: built modules declare
-  an unbounded internal memory with no exported handle, so page-side probes
-  cannot sample its growth and package tests remain the coverage;
+- wasm linear-memory retention or allocator/GC internals beyond the
+  `exports.memory.buffer` byteLength sampled before and after each perf window;
 - GPU framebuffer growth, driver behavior, or rendering correctness on real
   devices;
 - browser sessions much longer than the 600-frame smoke, multiple tabs, device
