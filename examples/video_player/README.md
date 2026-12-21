@@ -80,6 +80,30 @@ PNG/WebM 导出复用
 完整 ABI、codec/autoplay 边界与导出说明见
 [`docs/video.md`](../../docs/video.md)。
 
+## 按需绘制
+
+Toy 通过 `sketch.no_loop()` 停止共享 sketch 循环：`_start` 在初始
+`draw_frame(0.0)` 前调用 `sketch.no_loop()`，并把
+`surface.begin_frame()` / `surface.end_frame()` 移入传给 `sketch.draw` 的
+`draw_scene` 回调包围 `player.draw(s)`；`draw_frame(now_ms)` 只执行
+`ignore(sketch.frame(now_ms))`。成功的 `runtime_frame_end` 通过
+`sketch.request_redraw(frames=1)` 标记一次待绘制，`uploadDecodedFrame()` 用
+同步 `api.runtime_tick(performance.now())` 立即消费请求，覆盖初始首帧、
+`seeked`、恢复播放、`requestVideoFrameCallback` 与节流的共享 rAF fallback。
+暂停时的直接 `runtime_tick` 调用与空闲共享 tick 不进入 `draw_scene`、不调用
+`player.draw` 或触发 host `#game` 的 `drawImage`，直到下一次 upload 提交。
+`handleSourceReady()` 只在初始 ready 或播放中上传，跳过暂停状态的后续
+`loadeddata`/`canplay` 重新上传，使暂停 seek 在 Chromium 中只产生一次 upload
+和一次同步 draw。
+
+reduced-motion 门禁/自动恢复与用户暂停、
+`lifecycleHidden`/`lifecyclePaused`/`resumeAfterLifecycle`、WebM/PNG 导出行为、
+`runtime_last_frame_error`、`runtime_set_media_time`、`runtime_media_time_ms`、
+`runtime_take_play_toggle`、`runtime_frame_count`、
+`window.__videoPlayerFrameCount`、`window.__videoPlayerState`、
+`window.__videoPlayerPerfStats`、`window.__videoPlayerExportSupport` 以及 Toy
+导入/导出名称和签名保持不变。
+
 ## 视频资产
 
 `assets/sample.webm` 是仓库自生成的 3.2 秒 VP9 WebM（480×270、30 fps、
@@ -132,6 +156,20 @@ count 增加 1、整帧像素不匹配数为 0；`wordUpload` 同时记录 `part
 reduce 与清除偏好保持暂停（19 帧/42 ticks）、自动暂停与自动恢复（23 帧/
 49 ticks）、隐藏期间偏好切换的恢复意图交接（24 帧/51 ticks、`currentTime`
 1.2604）、重新可见仍暂停及清除后恢复（25 帧/53 ticks），并要求零页面错误。
+新增的 fresh-page `results["video-player"].hostFrameOnDemand` 探针在加载前安装
+只统计 `this?.canvas?.id === "game"` 的
+`CanvasRenderingContext2D.prototype.drawImage` spy，并在 `finally` 恢复与校验
+描述符。无偏好 motion 下等待 `readyState >= 2`、初始 frameCount/samples、初始
+绘制与非空 canvas（仅当自动播放门禁可见时点击 `#start-playback`），通过
+`#play-toggle` 暂停并要求 `video.paused === true`、`__videoPlayerState.paused ===
+true`、按钮显示 `播放` 且 `aria-pressed=false`、共享 ticks 停止；180 ms pause
+settle 与 400 ms idle window 保持稳定，暂停时以递增时间戳直接调用 exported
+`runtime_tick` 8 次后 drawImage calls、samples、frameCount、ticks、hash 与媒体
+时钟均不变。通过 `#seek` 输入事件在暂停状态下 seek 到不同的有限目标时间，
+要求 `seeked`、一次新 upload/frame、一次同步 draw、像素变化与非空 canvas，
+并再等待 400 ms 保持稳定且媒体时钟不动；恢复播放后测量约 600 ms，要求
+samples/ticks 前进、`drawImageDelta === samplesDelta` 与至少 6 种 distinct
+colors，最后 spy 恢复且 page errors 为空。
 perf/a11y 动态覆盖全部 13 个入口。
 
 ## 限制

@@ -1062,6 +1062,267 @@ alternating rounds; its idle draw/hit elimination is structural and observed on
 every measured idle sample. No gain is claimed for synchronous turn work or
 idle shared-tick counts.
 
+### 2026-12-22 host frame players on-demand redraw
+
+Host Frame Player and Video Player now use `sketch.no_loop()`, move the
+`surface.begin_frame()` / `surface.end_frame()` brackets into a `draw_scene`
+callback, and wake drawing only for a successful frame commit. Frame Player's
+30 Hz host upload draws on the next shared-runtime tick, while
+`renderHostFrame(true)` calls `runtime_tick(performance.now())` synchronously
+for initial readiness, pattern changes, and frame-size changes so paused
+updates still draw immediately. Video Player's `uploadDecodedFrame()` consumes
+its pending redraw synchronously through `api.runtime_tick(performance.now())`
+for initial readiness, seeks, resumed playback, `requestVideoFrameCallback`,
+and the throttled rAF fallback; its example-local `handleSourceReady()` guard
+skips later paused `loadeddata`/`canplay` re-uploads so a paused Chromium seek
+produces one upload and one draw. Invalid frames request no redraw, and settled
+paused direct ticks and idle shared ticks do not enter `draw_scene`, call
+`player.draw`, or invoke host `#game` `drawImage`.
+
+The controlled measurement compared PR #114 merge
+`0a6054b1df47438f462c2855accb2f2aa8fcbf9a` (baseline built in a temporary
+worktree with reused/symlinked npm dependencies) with the modified build in the
+worker worktree. Both `_site` builds were served locally from temporary static
+servers by a temporary Playwright/Node harness outside the repository. The
+host was Linux 6.8.0-147-generic x64 on an Intel Xeon Gold 5218 at 2.30 GHz
+(32 CPUs), Node v26.13.0, Playwright 1.66.0, and Headless Chromium 160.0.8195.19
+at 1280×720, device scale factor 1, with `prefers-reduced-motion: no-preference`
+and a 960×540 `#game` canvas. Three alternating rounds (baseline → modified,
+modified → baseline, baseline → modified) ran five discarded 500 ms warm-up
+windows plus nine measured 2,000 ms windows per playing case/build/round, for
+27 measured windows per build and case (15 warm-up windows per build/case).
+Paused idle/wake Case C ran nine samples per build and round (27 per build/case)
+that paused the player, invoked exported `runtime_tick` 12 times with strictly
+increasing timestamps 5 ms apart while idle, then performed one paused update
+(Frame pattern `"0"` → `"1"`; Video seek to fixed 2.2 s) and waited 300 ms to
+settle. Each sample restored a pre-load `CanvasRenderingContext2D.prototype.drawImage`
+spy that counts only `this?.canvas?.id === "game"` calls, verified descriptor
+restoration, and recorded page errors. Canvas hashes are sampled FNV-1a over
+every 97th RGBA byte; distinct-color counts quantize RGB to 5 bits per channel.
+The temporary baseline worktree, copied baseline site, and Node harness were
+removed after measurement.
+
+Case A (Frame Player playing at default 240×135 Gradient) and Case B (Video
+Player playing) measured the same 2,000 ms windows after ready and initial
+frames settled:
+
+| Case and metric | Baseline median (sample range) | Modified median (sample range) | Delta | Change | Reliable across rounds |
+| --- | ---: | ---: | ---: | ---: | --- |
+| A: `#game` `drawImage` calls | 121 (121–122) | 44 (43–47) | -77 | -63.6% | yes |
+| A: host upload samples | 44 (42–47) | 44 (43–47) | 0 | 0% | comparable |
+| A: frame count | 44 (42–47) | 44 (43–47) | 0 | 0% | comparable |
+| A: shared runtime ticks | 121 (121–122) | 121 (120–122) | 0 | 0% | no tick reduction claimed |
+| A: distinct colors | 369 (367–371) | 370 (368–372) | +1 | comparable | no gain claimed |
+| B: `#game` `drawImage` calls | 121 (120–122) | 61 (59–62) | -60 | -49.6% | yes |
+| B: decoded upload samples | 61 (59–62) | 61 (59–62) | 0 | 0% | comparable |
+| B: frame count | 61 (59–62) | 61 (59–62) | 0 | 0% | comparable |
+| B: shared runtime ticks | 120 (119–121) | 121 (120–123) | +1 | comparable | no tick reduction claimed |
+| B: source media-clock advance | 2.0117 s (1.9919–2.0246) | 2.0171 s (2.0037–2.0373) | +0.0054 s | comparable | no playback-rate claim |
+| B: distinct colors | 1439 (860–1559) | 1416 (557–1559) | -23 | comparable | loop phase varies |
+
+The draw-count reduction held in all three alternating rounds and in every
+measured window. Baseline Frame drew once per shared tick (`drawEqualsSamples`
+failed in 27/27 windows at 121 draws for 44 uploads); modified Frame drew once
+per committed upload (`drawEqualsSamples` passed 27/27 at 44 draws for 44
+uploads). Baseline Video likewise drew 121 times for 61 uploads (0/27 equal),
+while modified Video drew 61 times for 61 uploads (27/27 equal). Shared tick
+counts stayed roughly 121 in both builds, so the modified build still runs the
+cheap shared tick accounting but no longer rasterizes the latest uploaded frame
+on ticks that did not commit a new frame.
+
+All 27 Frame windows per build ended non-blank, and bounded observation found
+all 27 Video windows non-blank per build. Baseline Video's immediate window-end
+snapshot was non-blank in only 13/27 windows because legacy `begin_frame`
+cleared the canvas when the last tick skipped a draw; the bounded observation
+waited briefly for the next upload and found pixels in all 27. Modified Video's
+immediate end snapshot was non-blank in 27/27 windows. Playing Frame and Video
+pixels still vary with host clock phase and loop position, so playing distinct
+colors are reported descriptively and no pixel-for-pixel playing parity is
+claimed. Every playing sample restored the spy (27/27 per build/case) and had
+zero page errors.
+
+Per-round playing medians and sample ranges (columns always show baseline →
+modified; the order column records which build ran first):
+
+| Round (measurement order) | Frame baseline draws; uploads; ticks | Frame modified draws; uploads; ticks |
+| --- | ---: | ---: |
+| 1 (baseline → modified) | 121 (121–122); 45 (43–47); 121 (121–122) | 44 (43–47); 44 (43–47); 121 (120–121) |
+| 2 (modified → baseline) | 121 (121–121); 44 (43–46); 121 (121–121) | 44 (44–46); 44 (44–46); 121 (120–121) |
+| 3 (baseline → modified) | 121 (121–121); 45 (42–47); 121 (121–121) | 44 (43–45); 44 (43–45); 121 (120–122) |
+
+| Round (measurement order) | Video baseline draws; uploads; ticks; media s | Video modified draws; uploads; ticks; media s |
+| --- | ---: | ---: |
+| 1 (baseline → modified) | 121 (120–122); 60 (59–62); 121 (119–121); 2.0102 (1.9942–2.0246) | 62 (59–62); 62 (59–62); 121 (120–121); 2.0175 (2.0092–2.0247) |
+| 2 (modified → baseline) | 121 (120–122); 61 (60–61); 120 (119–121); 2.0075 (1.9983–2.0224) | 61 (60–62); 61 (60–62); 121 (120–121); 2.0171 (2.0086–2.0373) |
+| 3 (baseline → modified) | 121 (120–121); 60 (59–61); 120 (119–121); 2.0121 (1.9919–2.0229) | 61 (60–62); 61 (60–62); 121 (120–123); 2.0122 (2.0037–2.0296) |
+
+Case C measured paused idle ticks and one paused update wake:
+
+| Case and metric | Baseline median (sample range) | Modified median (sample range) | Delta | Change | Reliable across rounds |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Frame: 12 idle tick draws | 12 (12–12) | 0 (0–0) | -12 | -100% | yes |
+| Frame: idle upload/frame/tick/hash deltas | 0 (0–0) | 0 (0–0) | 0 | 0% | stable 27/27 |
+| Frame: wake draws after pattern `"1"` | 1 (1–1) | 1 (1–1) | 0 | comparable | unchanged |
+| Frame: wake upload/frame deltas | 1 (1–1) | 1 (1–1) | 0 | 0% | unchanged |
+| Frame: wake canvas changed | 27/27 | 27/27 | 0 | unchanged | yes |
+| Frame: post-wake settled draw delta | 0 (0–0) | 0 (0–0) | 0 | unchanged | stable 27/27 |
+| Frame: post-wake distinct colors | 192 (186–200) | 192 (190–196) | 0 | comparable | no parity claimed |
+| Video: 12 idle tick draws | 12 (12–12) | 0 (0–0) | -12 | -100% | yes |
+| Video: idle upload/frame/media/hash deltas | 0 (0–0) | 0 (0–0) | 0 | 0% | stable 27/27 |
+| Video: wake draws after fixed 2.2 s seek | 2 (2–2) | 1 (1–1) | -1 | -50% | yes |
+| Video: wake upload/frame deltas | 2 (2–2) | 1 (1–1) | -1 | -50% | yes |
+| Video: wake canvas changed | 27/27 | 27/27 | 0 | unchanged | yes |
+| Video: post-wake settled draw/media delta | 0 (0–0) | 0 (0–0) | 0 | unchanged | stable 27/27 |
+| Video: post-wake distinct colors | 1456 (1456–1456) | 1456 (1456–1456) | 0 | unchanged | fixed-seek pixels match |
+
+Per-round paused/wake medians and ranges (12 idle ticks, one wake per sample):
+
+| Round (measurement order) | Frame idle baseline → modified | Frame wake baseline → modified | Video idle baseline → modified | Video wake baseline → modified |
+| --- | ---: | ---: | ---: | ---: |
+| 1 (baseline → modified) | 12 (12–12) → 0 (0–0) | 1 (1–1) → 1 (1–1) | 12 (12–12) → 0 (0–0) | 2 (2–2) → 1 (1–1) |
+| 2 (modified → baseline) | 12 (12–12) → 0 (0–0) | 1 (1–1) → 1 (1–1) | 12 (12–12) → 0 (0–0) | 2 (2–2) → 1 (1–1) |
+| 3 (baseline → modified) | 12 (12–12) → 0 (0–0) | 1 (1–1) → 1 (1–1) | 12 (12–12) → 0 (0–0) | 2 (2–2) → 1 (1–1) |
+
+Paused idle ticks changed neither upload samples, frame counts, nor canvas
+hashes in either build: baseline accumulated 12 draws purely from idle ticks,
+whereas modified accumulated zero. The Frame pattern wake committed one upload
+and one draw in both builds and changed pixels in 27/27 samples, but its
+post-wake hashes were not cross-build stable: pause timing changes the host
+pattern source time, producing 21 unique baseline hashes and 14 unique modified
+hashes across the 27 samples. Cross-build Frame parity is therefore not
+claimed. The Video fixed-seek wake made baseline perform two uploads and two
+draws because Chromium emitted `loadeddata`/`canplay` after the seek and the
+baseline Toy re-uploaded in `handleSourceReady()`; the modified guard skipped
+those paused re-uploads, yielding one upload, one synchronous draw, and a
+settled draw/media-clock delta of zero. Video's fixed 2.2 s seek produced the
+same sampled FNV-1a hash `2355528459` and 1,456 distinct colors in all 54
+baseline/modified samples (27/27 matched pairs), establishing deterministic
+fixed-seek pixel parity. Every paused sample restored the spy, and all 27 per
+build/case reported zero page errors.
+
+The deterministic local browser smoke run (13 entries, coarse-pointer, and the
+real Bilibili Typography host) recorded (pause-time hashes and exact initial
+counts vary with host phase; the deterministic gates are unchanged):
+
+- Frame `hostFrameOnDemand`: initial 4 samples / 4 frames / 4 draws with 6
+  ticks, hash `3326577822`, 370 distinct colors, 240×135 Gradient, playing;
+  paused snapshot 6 / 6 / 6 with 12 ticks, hash `2061639858`, 372 colors,
+  `播放`/`aria-pressed=false`, and shared motion paused. Eight direct paused
+  `runtime_tick` calls and the 400 ms idle window kept draws/samples/frames/
+  ticks/hash unchanged (idle tick draw delta 0). Pattern `"1"` committed one
+  upload, one frame, and one synchronous draw to hash `31571499` with 194
+  colors, then settled with zero deltas for 400 ms. Frame size `"320x180"`
+  committed one upload/frame/draw to hash `3264979976` with 190 colors, then
+  settled. Resuming for a ~600 ms window produced +13 samples/frames/draws,
+  +38 shared ticks, `drawImageEqualsSamples: true`, hash
+  `3264979976` → `638335378`, and distinct colors 190 → 189. The spy restored
+  (`spyRestored: true`) and `pageErrors` was `[]`.
+- Video `hostFrameOnDemand`: initial 5 samples / 5 frames / 5 draws with 6
+  ticks, hash `2041166460`, 667 colors, `readyState: 4`, `currentTime: 0.1527`,
+  playing, and the autoplay gate was not clicked. Paused snapshot 7 / 7 / 7
+  with 10 ticks, hash `4138184506`, 737 colors, `currentTime: 0.2386`,
+  `播放`/`aria-pressed=false`, video paused, and shared motion paused. Eight
+  direct paused ticks and the 400 ms idle window (plus the 400 ms window's
+  media-clock delta 0) kept all counters and hash unchanged (idle tick draw
+  delta 0). A paused seek from 0.2386 s to 1.039 s committed one upload/frame
+  and one synchronous draw to hash `1893772801` with 1,317 colors,
+  `seekedObserved: true`, then settled for 400 ms with zero draw/media-clock
+  delta. Resuming for ~600 ms produced +18 samples/frames/draws, +36 shared
+  ticks, `drawImageEqualsSamples: true`, hash `2853395389` → `1928382578`,
+  distinct colors 1,333 → 1,415, and media-clock advance 0.6078 s. The spy
+  restored (`spyRestored: true`) and `pageErrors` was `[]`.
+- Existing probes remained passing: Frame `chunkUpload` partial 31×2 (248 B,
+  7 chunks, 24 B tail), boundary 24×2 (192 B, last offset 160), and invalid
+  offsets `-32`, `-64`, `-1000`, `192`, `224`, `999999999` all committed and
+  matched pixels; `patterns` 12 samples each recorded Gradient 2.08 ms, Plasma
+  3.83 ms, Orbit 3.67 ms averages under the 12/25 ms gates; export
+  interruption/recovery (`6 → 7` frames, `11 → 13` ticks), visibility
+  lifecycle, shared-motion recovery, pointer/blur handlers, and zero page
+  errors passed. Video `mediaClockGuard` normalized `NaN`/`±Infinity`/negative
+  to 0 and preserved finite 321.5; `wordUpload` partial/boundary frames
+  matched pixels with zero error and frame delta 1; lifecycle,
+  reduced-motion/gate/auto-resume/user-pause/hidden handoff, export support,
+  and performance samples (11, average 3.18 ms, maximum 9 ms) passed.
+- Accessibility smoke passed home desktop/mobile/landscape plus 13 entries with
+  axe serious/critical=0; performance smoke passed 13 entries (Frame and Video
+  each reported 60 fps shared-rAF cadence, p95 16.8 ms, maximum 16.8 ms, 0 B
+  wasm growth; home shell 90,577 B across three requests; nine scrolled 640w
+  posters 128,832 B); link smoke passed 14 pages, 13 local links, 14 GitHub
+  README pictures, 14 Mooncakes README images, and 27 poster candidates;
+  memory smoke passed native peaks 2.25/2.75/66.75/3.75 MiB and 13/13 wasm
+  modules with exported memory handles.
+
+Rebuilt `_site` totals 5,260,238 B across 129 files, +240 B over the 5,259,998 B
+`0a6054b1` baseline. Compared with baseline, only three staged files change:
+`demos/frame-player/app.wasm` grows 21,836 → 21,924 B (+88 B),
+`demos/video-player/app.wasm` grows 21,896 → 21,974 B (+78 B),
+`demos/video-player/toy.js` grows 25,418 → 25,492 B (+74 B), and normalized
+`games.json` keeps its 6,006 B size with updated `toySha256`. The showcase
+index stays 44,134 B; the 390×844 mobile home shell stays 90,577 B across three
+requests (44,134 B documents, 33,200 B stylesheets, 13,243 B scripts); scrolled
+640w posters stay 128,832 B across nine WebPs (zero PNG).
+
+All 13 Toy ZIPs were byte-identical across two `npm run package:toys` runs and
+total 798,895 B, +88 B over the 798,807 B baseline after PR #114. Only Frame
+Player (+37 B) and Video Player (+51 B) change; the other eleven keep their
+P2.24 sizes and hashes. Baseline Frame Player was 37,491 B
+(`54f17b9b114e1fe017d5d57a32cfa38d60a08719a8c1b58aa60e1068311538a6`) and
+baseline Video Player was 74,060 B
+(`57f3a11d581b016fd52939391ee3de21be3a50164aaf42ffa30e86d6ee1be2f0`).
+
+| Toy | Baseline (#114) bytes | Modified bytes | Delta | Modified SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| Moon Runner | 47,872 | 47,872 | 0 | `8ff4ee0ea723e39cebf00a9e606872478cea4e8810347ec8a88e54e662f2a025` |
+| Star Merge | 41,412 | 41,412 | 0 | `e98718e8284d0d5cb93df3f726269d0a529a7fcdde168e74a905e3659f8cbe3a` |
+| Meteor Break | 42,596 | 42,596 | 0 | `e5c9b8cdbde7a29f62d25917ba789d24d7e240831d9447ab8adb1a8ff9e17a44` |
+| Moon Snake | 41,373 | 41,373 | 0 | `1588caa17632a30f0bd097a9155c72b86b24e1e323b45bbe05082840b1e3e9d2` |
+| Platformer Lab | 43,477 | 43,477 | 0 | `59afe69376e6901f4b5fd0b5a945039a72b9911c1e12b58cf973afe3ba275992` |
+| Generative Orbit | 39,194 | 39,194 | 0 | `3ad8729b7b7cbfae20b1415393dee4a093ac9203c287bbf4ed007f740825053e` |
+| Particle Type | 39,509 | 39,509 | 0 | `f1944480fa86592402bd21cade3fe0cfc164d6410102d1fd0ce4fff5e82c9234` |
+| P5 Playground | 52,217 | 52,217 | 0 | `2bdf28651e568a295d7c5ed71bf0b285dfb1c2c49858dbb526eecc2949d56f7e` |
+| Host Frame Player | 37,491 | 37,528 | +37 | `3594f48848279feed87832c1acae3e4da0240ad40629b57e0deb9cffcbad6479` |
+| Video Player | 74,060 | 74,111 | +51 | `6ea6695dc0860197c706f55b84db98d561ea212d8ab5c9a0a893745456fa6679` |
+| Image Playground | 64,378 | 64,378 | 0 | `b2611e1acac349ec8d41030267772dfd7d73880cf7a65fb573bc8205706e5e93` |
+| Typography Playground | 50,773 | 50,773 | 0 | `e105e84f17b66ec8eed5512d3dc24474aa3e2e7e6e67607aa4e825cd9f8c02ca` |
+| Audio Reactive Visualizer | 224,455 | 224,455 | 0 | `3fd31c98a0f44f495fb061e9355067bb090f9bbc7be42d88fdb1f7df1824a33d` |
+| Total (13) | 798,807 | 798,895 | +88 | reproducible across two runs |
+
+Local validation passed `node --check` for
+`examples/browser_canvas/runtime.js`,
+`examples/frame_player/toy_source/toy.js`,
+`examples/video_player/toy_source/toy.js`, and `scripts/browser-smoke.mjs`,
+`git diff --check`, `moon fmt --check`, `moon check`, `moon doc`, root tests
+270/270 native and 276/276 wasm-gc, `p5` 123/123 on both targets,
+`examples/browser_canvas` 6/6 wasm-gc, `examples/frame_player/sketch` and
+`examples/video_player/sketch` 4/4 on both targets, and the full CI
+native/wasm-gc package matrix (root, `sketch` 3/3, `p5`, `browser_canvas`,
+`moon_runner/game` 11/11, `moon_runner/sketch` 2/2, `star_merge/game` 11/11,
+`meteor_break/game` 13/13, `moon_snake/game` 11/11,
+`generative_orbit/sketch` 4/4, `particle_type/sketch` 4/4,
+`frame_player/sketch` 4/4, `video_player/sketch` 4/4,
+`image_playground/sketch` 7/7,
+`typography_playground/sketch` 6/6, `audio_reactive/sketch` 6/6,
+`platformer_lab/game` 12/12, `platformer_lab/sketch` 2/2,
+`p5_playground/sketch` 8/8, all with zero failures). No public MoonBit package
+symbol or `.mbti`, showcase URL, lifecycle/game-state key, shared host ABI, or
+Toy import/export changed; root `README.md` remains untouched.
+
+These Chromium medians and ranges are local measurements, not CI gates;
+wall-clock results vary with host CPU contention, browser build, and rAF
+scheduling. The CI gates are deterministic: the fresh-page
+`hostFrameOnDemand` probes' no-idle-draw windows, synchronous wake draws, and
+playing draw-equals-upload checks, plus preserved chunk, export, lifecycle,
+reduced-motion, pattern, media-clock, accessibility, memory, and zero-error
+gates. The playing draw-count reduction was consistent across all three
+alternating rounds for both players, and zero idle-tick draws held in all 54
+measured paused samples across both builds (27 per player/build). Upload counts
+and shared tick counts were comparable, so no upload or tick reduction is
+claimed. Baseline Video's duplicate delayed seek upload and Frame's
+pause-phase-dependent pattern pixels are reported as observed rather than
+normalized away. The temporary baseline worktree, copied baseline site, and
+external Node harness were removed after measurement; no microbenchmark script
+or `_site` output is committed.
+
 ### Running it locally
 
 ```sh

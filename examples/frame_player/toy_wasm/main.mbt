@@ -133,6 +133,9 @@ pub fn frame_end() -> Unit {
       }
     }
     bridge.last_frame_ok = true
+    sketch.request_redraw(frames=1)
+  } else {
+    bridge.last_frame_ok = false
   }
 }
 
@@ -185,19 +188,23 @@ pub fn is_playing() -> Int32 {
 }
 
 ///|
-fn draw_frame(now_ms : Double) -> Unit {
+fn draw_scene(s : @p5.Sketch) -> Unit {
   surface.begin_frame()
-  ignore(sketch.frame(now_ms))
+  player.advance(s.delta_time)
+  player.draw(s)
   surface.end_frame()
+}
+
+///|
+fn draw_frame(now_ms : Double) -> Unit {
+  ignore(sketch.frame(now_ms))
 }
 
 ///|
 #export_name("_start")
 pub fn start() -> Unit {
-  sketch.draw(fn(s) {
-    player.advance(s.delta_time)
-    player.draw(s)
-  })
+  sketch.no_loop()
+  sketch.draw(draw_scene)
   draw_frame(0.0)
 }
 

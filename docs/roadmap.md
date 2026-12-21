@@ -1245,6 +1245,83 @@ MoonBit capabilities. No dates are promised.
   URL, lifecycle/game-state key, MoonBit package symbol or `.mbti`, shared host
   ABI, or Toy import/export changed; root `README.md` remains untouched.
 
+### P2.25: Frame Player and Video Player on-demand redraw
+
+- Host Frame Player and Video Player now stop the shared sketch loop. Both Toy
+  `main.mbt` files call `sketch.no_loop()` in `_start` before the initial
+  `draw_frame(0.0)`, move `surface.begin_frame()` / `surface.end_frame()` into a
+  `draw_scene` callback passed to `sketch.draw`, and leave `draw_frame(now_ms)`
+  as only `ignore(sketch.frame(now_ms))`. A successful `runtime_frame_end` marks
+  one pending redraw with `sketch.request_redraw(frames=1)`; invalid dimensions,
+  lengths, and `set_frame` errors leave the previous frame intact, report the
+  existing failure flags/errors, and request no redraw.
+- Frame Player draws on the next shared tick after each 30 Hz host upload and
+  synchronously through `renderHostFrame(true)` for initial readiness, pattern
+  changes, and frame-size changes, so paused or shared-motion-paused updates
+  still draw immediately. Video Player's `uploadDecodedFrame()` draws
+  synchronously through `api.runtime_tick(performance.now())` for initial
+  readiness, seeks, resumed playback, `requestVideoFrameCallback`, and the
+  throttled rAF fallback; its example-local `handleSourceReady()` guard uploads
+  on initial readiness and while playing, skipping later paused
+  `loadeddata`/`canplay` re-uploads so a paused seek commits and draws once.
+  Settled paused direct ticks and idle shared ticks do not enter `draw_scene`,
+  call `player.draw`, or invoke host `#game` `drawImage`; shared tick counting
+  may continue cheaply.
+- Fresh-page deterministic browser smoke
+  `results["frame-player"].hostFrameOnDemand` and
+  `results["video-player"].hostFrameOnDemand` probes (written under `entries` in
+  JSON) install a pre-load `#game`-only
+  `CanvasRenderingContext2D.prototype.drawImage` spy restored and verified in
+  `finally`. Eight paused direct `runtime_tick` calls and a 400 ms idle window
+  must draw nothing while uploads/frame counts/hashes remain stable;
+  pattern/frame-size/seek wakes must commit one upload and one synchronous draw
+  with changed non-blank pixels; a 600 ms playing window must show
+  `drawImageDelta === samplesDelta`, positive samples/ticks, and changed pixels
+  with at least six distinct colors; spy-restore failures and page errors fail.
+- A controlled headless Chromium benchmark against PR #114 merge `0a6054b1`
+  (three alternating rounds, five 500 ms warm-ups plus nine 2,000 ms windows per
+  playing case/build/round; nine paused/wake samples per build/round) measured
+  Frame playing `#game` `drawImage` calls 121 (121–122) → 44 (43–47) and Video
+  121 (120–122) → 61 (59–62), both following committed uploads while shared ticks
+  stayed about 121 (no tick reduction claimed). Twelve paused idle ticks drew 12
+  (12–12) baseline → 0 (0–0) modified in both players; paused wakes drew once for
+  Frame and once for Video (baseline Video drew twice after delayed
+  `loadeddata`/`canplay` re-uploads) with one new upload/frame. Video's fixed
+  2.2 s seek matched pixels across all baseline/modified samples (`2355528459`,
+  1,456 colors), while Frame pattern hashes vary with pause-time host phase so
+  cross-build parity is not claimed. All 27 playing windows per build/case
+  ended non-blank after bounded observation, every spy restored, and page errors
+  stayed zero; baseline Video's immediate end snapshot was non-blank only 13/27
+  because legacy `begin_frame` cleared the canvas on skipped draws, while
+  modified Video was 27/27. Wall-clock medians and ranges are local diagnostics,
+  not CI gates.
+- Rebuilt `_site` totals 5,260,238 B across 129 files (+240 B over 5,259,998 B at
+  `0a6054b1`: Frame Player `app.wasm` 21,836 → 21,924 B, Video Player
+  `app.wasm` 21,896 → 21,974 B, Video Player `toy.js` 25,418 → 25,492 B, plus
+  normalized `games.json` digest), with unchanged 44,134 B showcase index,
+  90,577 B mobile home shell across three requests (44,134 B documents,
+  33,200 B stylesheets, 13,243 B scripts), and 128,832 B scrolled 640w posters
+  across nine WebPs. All 13 Toys package byte-identically across two runs and
+  total 798,895 B (+88 B over 798,807 B): Frame Player 37,491 → 37,528 B
+  (`3594f488…`, +37) and Video Player 74,060 → 74,111 B (`6ea6695d…`, +51);
+  the other eleven ZIPs keep their P2.24 sizes and hashes.
+- Validation passed `node --check`, `git diff --check`, `moon fmt --check`,
+  `moon check`, `moon doc`, root tests 270/270 native and 276/276 wasm-gc,
+  `p5` 123/123 both targets, `examples/browser_canvas` 6/6 wasm-gc,
+  `examples/frame_player/sketch` and `examples/video_player/sketch` 4/4 both
+  targets, the full native/wasm-gc package matrix, browser smoke (13 entries,
+  coarse-pointer, real Bilibili Typography host), accessibility smoke (home
+  desktop/mobile/landscape plus 13 entries, axe serious/critical=0), performance
+  smoke (13 entries; Frame and Video 60 fps shared rAF, p95 16.8 ms, max 16.8
+  ms, 0 B wasm growth), link smoke (14 pages, 13 local links, 14 GitHub README
+  pictures, 14 Mooncakes README images, 27 poster candidates), and memory smoke
+  (native peaks 2.25/2.75/66.75/3.75 MiB, 13/13 wasm modules with exported
+  memory handles). Updated `CHANGELOG.md`, `docs/video.md`,
+  `docs/performance.md`, `docs/compatibility.md`, `docs/roadmap.md`,
+  `README.mbt.md`, and both example READMEs. No showcase URL, lifecycle/game
+  state key, MoonBit package symbol or `.mbti`, shared host ABI, or Toy
+  import/export changed; root `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -1293,8 +1370,9 @@ These items are candidates, not commitments. Their order is indicative.
   contract as poster runs: clear timers and overlays on load, unload, close, and
   mode changes; keep guarded and desktop states mutually exclusive; and avoid
   duplicate guard or error controls.
-- Host Frame Player still generates, uploads, and draws a full RGBA frame per
-  host update; generation now uses precomputed trig/atan2/distance tables
+- Host Frame Player still generates and uploads a full RGBA frame per host
+  update, while canvas draws now follow successful frame commits rather than
+  every shared tick; generation uses precomputed trig/atan2/distance tables
   (240×135 Chromium averages 0.58/1.53/2.13 ms for Gradient/Plasma/Orbit), the
   32-byte chunk upload now takes an unchecked full-chunk fast path with a
   guarded partial-tail/out-of-range fallback (controlled 320×180 microbench
@@ -1302,11 +1380,21 @@ These items are candidates, not commitments. Their order is indicative.
   ms), and the earlier 33.4 ms p95 was traced to Canvas2D resampling and fixed
   by `medium` smoothing. Frame Player now matches Video Player and Audio
   Reactive Visualizer's visibility lifecycle, so future frame timing, pattern,
-  or cache work must preserve `visibilitychange`/`pagehide`/`pageshow` guards,
+  cache, or redraw work must preserve `no_loop()` scheduling and
+  `runtime_frame_end` pending-redraw semantics, synchronous paused
+  pattern/frame-size wakes, `visibilitychange`/`pagehide`/`pageshow` guards,
   timestamp resets, WebM interruption/recovery, and user-pause plus
   reduced-motion intent. Keep the 32-byte ABI unless a batched replacement has
   a clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
+- Video Player still uploads decoded frames on source readiness, `seeked`,
+  `requestVideoFrameCallback`, and the throttled rAF fallback, while canvas
+  draws now follow successful upload commits instead of every shared tick.
+  Future video changes must preserve `no_loop()` and pending-redraw scheduling,
+  initial-readiness and seeked synchronous draws, the paused
+  `loadeddata`/`canplay` upload guard, reduced-motion gate/auto-resume and user
+  pause, `lifecycleHidden`/`lifecyclePaused`/`resumeAfterLifecycle`, WebM/PNG
+  export behavior, and Toy imports/exports.
 - Shared host full-chunk image writes and Image Playground `uploadImage`
   packing now use one typed `Uint32Array` word view on little-endian hosts,
   while partial tails and big-endian hosts keep the guarded

@@ -32,6 +32,23 @@ full 32-byte `runtime_frame_chunk` validates its offset once and writes eight
 words through unchecked byte stores; partial tails and out-of-range offsets
 keep the guarded per-byte fallback.
 
+Rendering is on demand. `examples/frame_player/toy_wasm/main.mbt` calls
+`sketch.no_loop()` in `_start` before the initial `draw_frame(0.0)`, installs
+`draw_scene` as the `sketch.draw` callback, and keeps
+`surface.begin_frame()` / `surface.end_frame()` inside `draw_scene` around
+`player.advance(s.delta_time)` and `player.draw(s)`. `draw_frame(now_ms)` only
+calls `ignore(sketch.frame(now_ms))`. A successful `runtime_frame_end` marks one
+pending redraw with `sketch.request_redraw(frames=1)`: a host-frame upload wakes
+the next shared-runtime tick (the 30 Hz host hook's upload path draws there),
+and `renderHostFrame(true)` calls `api.runtime_tick(performance.now())`
+synchronously for initial readiness, pattern changes, and frame-size changes,
+so those updates draw immediately even while playback or shared motion is
+paused. Invalid dimensions or lengths, or a `set_frame` error, leave the
+previous frame intact, report the existing failure flag, and request no
+redraw. Once settled, paused direct `runtime_tick` calls and idle shared ticks
+enter neither `draw_scene` nor `player.draw`, so the host `#game` `drawImage`
+path is not called; shared tick counting and lifecycle guards remain intact.
+
 ### Browser `<video>` decode
 
 `examples/video_player` uses a hidden `<video>` element with `muted`,
@@ -53,6 +70,25 @@ height, 32-byte RGBA chunks, and the browser media timestamp. The example’s
 `VideoPlayer` stores the latest frame in `p5.Image`, tracks frame count, media
 time, and a deterministic FNV-1a digest, and draws it scaled to the 960×540
 canvas.
+
+Rendering this path is on demand as well. `examples/video_player/toy_wasm/main.mbt`
+calls `sketch.no_loop()` in `_start` before the initial `draw_frame(0.0)`,
+installs `draw_scene` with `surface.begin_frame()` / `surface.end_frame()`
+around `player.draw(s)`, and leaves `draw_frame(now_ms)` as only
+`ignore(sketch.frame(now_ms))`. A successful `runtime_frame_end` marks one
+pending redraw, and `uploadDecodedFrame()` consumes it immediately through a
+synchronous `api.runtime_tick(performance.now())`, so the initial frame, seeked
+frames, resumed playback, `requestVideoFrameCallback` frames, and throttled
+rAF-fallback frames draw immediately. While playback and shared motion are
+paused, direct `runtime_tick` calls enter neither `draw_scene` nor
+`player.draw`, and the host `#game` `drawImage` count stays flat until another
+upload commits. A small example-local Toy guard in `handleSourceReady()`
+uploads on initial readiness and while playback is active, but skips later
+`loadeddata`/`canplay` callbacks while paused so a paused Chromium seek
+produces one upload and one synchronous draw rather than a duplicate.
+Reduced-motion gating and auto-resume, user pause, lifecycle suspension and
+resume, WebM/PNG export behavior, and Toy import/export names and signatures
+remain unchanged.
 
 ## Frame contract
 
@@ -135,16 +171,23 @@ out-of-range offsets fall back to the guarded per-byte path, so discarded
 padding bytes and no-op offsets leave the staging buffer unchanged.
 `runtime_frame_end` validates the staging data through `Image::from_rgba`;
 invalid dimensions or lengths leave the previous frame intact and report
-failure to the host. The shared Canvas2D host checks `base + 32 <= length`
-before reading each full image chunk word with `Bytes::unsafe_read_uint32_le`,
-and its partial-tail branch keeps the guarded `rgba_word_or_zero`.
+bailure to the host. Only a successful commit calls
+`sketch.request_redraw(frames=1)`; the failure paths request no redraw. The
+shared Canvas2D host checks `base + 32 <= length` before reading each full image
+chunk word with `Bytes::unsafe_read_uint32_le`, and its partial-tail branch
+keeps the guarded `rgba_word_or_zero`.
 
 The video player calls `runtime_set_media_time` before `runtime_frame_begin`, so
 MoonBit records the browser's current media clock without decoding anything.
-`runtime_tick` redraws the latest `p5.Image` when playback pauses or the browser
-seeks to a new decoded frame. Non-finite media timestamps (`NaN` and `±Infinity`)
-normalize to `0.0`, and negative timestamps clamp to `0.0`. `runtime_tick` uses
-the same finite-timestamp guard as `Sketch::frame`.
+Both Toys share the on-demand draw contract: `runtime_tick` calls
+`ignore(sketch.frame(now_ms))`, and `sketch.frame` enters `draw_scene` only
+while a redraw is pending. A successful `runtime_frame_end` marks that pending
+redraw, so Video Player's synchronous `uploadDecodedFrame()` tick and Frame
+Player's subsequent shared tick or synchronous `renderHostFrame(true)` tick
+draw once; invalid frames never wake a draw, and settled paused ticks don't
+enter `draw_scene` or call host `drawImage`. Non-finite media timestamps (`NaN`
+and `±Infinity`) normalize to `0.0`, and negative timestamps clamp to `0.0`.
+`runtime_tick` uses the same finite-timestamp guard as `Sketch::frame`.
 
 Both frame Toys import `examples/browser_canvas/runtime.js`. The shared runtime
 owns wasm instantiation, Canvas2D imports, the rAF id, page lifecycle cleanup,
@@ -418,9 +461,56 @@ no longer being captured after `stop()` resolves or rejects; every subsequent
   `ready`). Idle hide/show must leave no interrupted message or new download and
   restore the capability summary. The probe requires restored visibility
   descriptors and zero uncaught page errors.
+- A fresh-page deterministic on-demand frame probe,
+  `results["frame-player"].hostFrameOnDemand` (written as
+  `entries["frame-player"].hostFrameOnDemand` in the JSON artifact), installs a
+  pre-load `CanvasRenderingContext2D.prototype.drawImage` spy that counts only
+  calls whose `this?.canvas?.id === "game"`, excludes offscreen/export canvases,
+  and restores and verifies the original descriptor in a `finally` block;
+  spy-restore failure or any page error fails the probe. With no-preference
+  motion it waits for `running`, playing state, initial `frameCount >= 1`,
+  `__framePlayerPerfStats.samples >= 1`, a non-blank canvas, and at least one
+  observed draw, then clicks `#play-toggle` and waits until the button reports
+  `播放`/`aria-pressed=false`, lifecycle `playing=false`, and shared motion is
+  paused. The 150 ms pause settle must be stable. Eight direct exported
+  `runtime_tick` calls with strictly increasing timestamps beyond the last tick
+  must leave drawImage calls, samples, frameCount, ticks, hash, and distinct
+  colors unchanged, and a 400 ms idle window must stay stable. Selecting pattern
+  `"1"` while paused must commit one upload and frame with one synchronous draw,
+  a non-blank canvas with at least six distinct colors, and a changed hash, then
+  settle; selecting frame size `"320x180"` must do the same again. Resuming
+  through `#play-toggle` and measuring a 600 ms playing window requires positive
+  upload samples and shared ticks, `drawImageDelta === samplesDelta`, and changed
+  canvas pixels with at least six distinct colors. The probe records initial,
+  paused, idle, pattern, frame-size, and playing snapshots, deltas, hashes,
+  distinct colors, spy restoration, and page errors.
+- A fresh-page deterministic on-demand video probe,
+  `results["video-player"].hostFrameOnDemand` (under `entries` in the JSON
+  artifact), uses the same pre-load `#game`-only `drawImage` spy and
+  descriptor-restoration contract. With no-preference motion it waits for
+  `readyState >= 2`, initial frame count/samples, an initial draw, and a
+  non-blank canvas, clicks `#start-playback` only when the autoplay gate is
+  exposed, then pauses through `#play-toggle` and requires `video.paused`,
+  `__videoPlayerState.paused`, `播放`/`aria-pressed=false`, and stopped shared
+  ticks. The 180 ms pause settle and a 400 ms idle window remain stable. Eight
+  direct exported `runtime_tick` calls with increasing timestamps leave
+  drawImage calls, samples, frameCount, ticks, hash, and media clock unchanged.
+  A paused seek through the `#seek` input event to a different finite target
+  must commit one upload and frame with one draw, changed pixels, a non-blank
+  canvas with at least six distinct colors, and then stay stable for 400 ms
+  with no media-clock movement. Resuming through `#play-toggle` and measuring a
+  600 ms playing window requires positive upload samples and ticks,
+  `drawImageDelta === samplesDelta`, and changed pixels with at least six
+  distinct colors. The probe records all snapshots, deltas, hashes, distinct
+  colors, spy restoration, and page errors.
 - Performance smoke measures the video player with the same CI floor as other
-  entries. Frame uploads follow the decoded video cadence, so the player may
-  report about 30 FPS in headless Chromium rather than 60 FPS.
+  entries. Its FPS statistic is derived from shared `requestAnimationFrame`
+  intervals, so it reports shared runtime loop cadence (60 fps in the local
+  headless Chromium run) rather than canvas draw cadence. Video Player's
+  canvas redraws now follow committed decoded-frame uploads (about 30 Hz for
+  the 30 fps asset), while Frame Player's draws follow committed host-frame
+  uploads; the deterministic `hostFrameOnDemand` probes gate those draw counts
+  directly instead of using rAF cadence as a draw-rate proxy.
 
 ## Limitations
 
