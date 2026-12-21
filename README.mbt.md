@@ -376,7 +376,22 @@ erode, and dilate for the existing `Filter` enum. `Image::filter` and the named
 wrappers return independent copies; `filter_in_place` mutates. Invalid
 parameters raise `ImageError::InvalidFilter` before changing pixels. The page
 adds filter/strength controls, reset, and browser PNG export with accessible
-names and reduced-motion behavior. The shared host caches uploaded images by
+names and reduced-motion behavior. The Toy draws on demand: `_start` calls
+`sketch.no_loop()` and installs `draw_scene`, which brackets
+`surface.begin_frame()` / `surface.end_frame()` around `player.draw`, and the
+exported `runtime_tick(now_ms)` only calls `ignore(sketch.frame(now_ms))`.
+Successful `runtime_frame_end` marks one pending redraw with
+`sketch.request_redraw(frames=1)` so the Toy's synchronous
+`runtime_tick(performance.now())` draws the uploaded image once; invalid frames
+do not request redraw. Filter, strength, and reset call `request_draw()`
+(`sketch.request_redraw(frames=1)` plus synchronous `draw_frame(0.0)`), so those
+updates draw immediately even when shared motion is paused or reduced. Settled
+idle shared ticks continue to call `runtime_tick` cheaply but perform no
+`player.draw`, host image-cache lookup, or canvas draw. `player.draw` output,
+background color, filter semantics, PNG snapshots,
+`window.__imagePlaygroundState`, and the additive
+`window.__imagePlaygroundUpload` diagnostics are unchanged. The shared host
+caches uploaded images by
 `Image::content_digest()`, so an unchanged filtered frame does not repeat the
 RGBA export or chunk upload. On little-endian browser hosts, `uploadImage`
 creates one `Uint32Array` view over the decoded RGBA buffer and sends full
@@ -762,8 +777,16 @@ CI jobs:
   tail, full-chunk pixel parity) and a fresh-page `imageWordViewUpload` probe
   (`typed-word-view`, 230,400 words, 28,800 chunks, 0 DataView `setInt32` calls
   for the initial upload and host draw, 0 growth after selecting filter `"2"`
-  with unchanged chunk count, restored spy), alongside existing cache-bound,
-  reduced-motion, and asset-loader coverage; the typography playground checks
+  with unchanged chunk count, restored spy), plus a fresh-page `idleRedraw`
+  probe (`results["image-playground"].idleRedraw`, written under `entries` in
+  the JSON artifact) with a pre-load `#game`-only `drawImage` spy restored in
+  `finally`: 400 ms idle windows must keep uploads/cache hits/drawImage
+  calls/canvas hash stable; filter `"2"` must draw synchronously once, upload a
+  new digest, and change pixels with hits flat (cache miss); reset must hit the
+  cached Grayscale digest, draw synchronously once, keep uploads flat, and
+  restore the initial hash, with each phase settling again and cache bounds
+  enforced, alongside existing cache-bound, reduced-motion, and asset-loader
+  coverage; the typography playground checks
   host `measureText` delivery,
   incremental reuse diagnostics, text/font-size/alignment changes, the
   empty-text state, and PNG export; shared host boundary probes also compare

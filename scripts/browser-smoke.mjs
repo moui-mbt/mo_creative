@@ -10570,9 +10570,9 @@ async function inspectImagePlayground(page, label) {
         `${cacheBefore?.uploads} -> ${cacheAfter?.uploads}`,
     );
   }
-  if (cacheAfter.hits <= cacheBefore.hits) {
+  if (cacheAfter.hits !== cacheBefore.hits) {
     fail(
-      `${label}: cache hits did not grow across stable frames: ` +
+      `${label}: cache hits grew while idle on the on-demand path: ` +
         `${cacheBefore.hits} -> ${cacheAfter.hits}`,
     );
   }
@@ -10635,6 +10635,423 @@ async function inspectImagePlayground(page, label) {
       eviction: cacheEviction,
     },
   };
+}
+
+async function inspectImageIdleRedraw(context, origin, entry) {
+  const label = `${entry.title} idle redraw`;
+  const idleWindowMs = 400;
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  let spyRestored = false;
+  try {
+    await page.addInitScript(() => {
+      const nativeDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+      const nativeDescriptor = Object.getOwnPropertyDescriptor(
+        CanvasRenderingContext2D.prototype,
+        "drawImage",
+      );
+      let calls = 0;
+      window.__imageIdleDrawImageSpy = {
+        count() {
+          return calls;
+        },
+        restore() {
+          if (nativeDescriptor) {
+            Object.defineProperty(
+              CanvasRenderingContext2D.prototype,
+              "drawImage",
+              nativeDescriptor,
+            );
+          } else {
+            CanvasRenderingContext2D.prototype.drawImage = nativeDrawImage;
+          }
+        },
+        isRestored() {
+          if (CanvasRenderingContext2D.prototype.drawImage !== nativeDrawImage) {
+            return false;
+          }
+          if (!nativeDescriptor) {
+            return true;
+          }
+          const current = Object.getOwnPropertyDescriptor(
+            CanvasRenderingContext2D.prototype,
+            "drawImage",
+          );
+          return (
+            Boolean(current) &&
+            current.value === nativeDescriptor.value &&
+            current.writable === nativeDescriptor.writable &&
+            current.enumerable === nativeDescriptor.enumerable &&
+            current.configurable === nativeDescriptor.configurable
+          );
+        },
+      };
+      const countingDrawImage = function (...args) {
+        if (this?.canvas?.id === "game") {
+          calls += 1;
+        }
+        return nativeDrawImage.apply(this, args);
+      };
+      if (nativeDescriptor) {
+        Object.defineProperty(
+          CanvasRenderingContext2D.prototype,
+          "drawImage",
+          { ...nativeDescriptor, value: countingDrawImage },
+        );
+      } else {
+        CanvasRenderingContext2D.prototype.drawImage = countingDrawImage;
+      }
+    });
+    const response = await page.goto(`${origin}/${entry.path}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    if (!response || response.status() !== 200) {
+      fail(
+        `${label}: expected HTTP 200, got ${response?.status() ?? "none"}`,
+      );
+    }
+    await page.waitForSelector("#game", {
+      state: "attached",
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      () =>
+        window.__imagePlaygroundState?.ready === true &&
+        (window.__moCreativeImageCacheStats?.uploads ?? 0) >= 1,
+      null,
+      { timeout: 30_000 },
+    );
+    await page.waitForTimeout(200);
+    const snapshot = () =>
+      page.evaluate(() => {
+        const canvas = document.querySelector("#game");
+        const drawingContext = canvas?.getContext("2d");
+        let available = false;
+        let hash = 0;
+        let distinctColors = 0;
+        if (canvas && drawingContext) {
+          available = true;
+          const data = drawingContext.getImageData(
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          ).data;
+          let value = 2166136261;
+          for (let index = 0; index < data.length; index += 97) {
+            value ^= data[index];
+            value = Math.imul(value, 16777619);
+          }
+          hash = value >>> 0;
+          const step = Math.max(1, Math.floor(canvas.width / 240));
+          const colors = new Set();
+          for (let y = 0; y < canvas.height; y += step) {
+            for (let x = 0; x < canvas.width; x += step) {
+              const offset = (y * canvas.width + x) * 4;
+              colors.add(
+                ((data[offset] >> 3) << 10) |
+                  ((data[offset + 1] >> 3) << 5) |
+                  (data[offset + 2] >> 3),
+              );
+            }
+          }
+          distinctColors = colors.size;
+        }
+        const stats = window.__moCreativeImageCacheStats ?? null;
+        const spy = window.__imageIdleDrawImageSpy ?? null;
+        const state = window.__imagePlaygroundState ?? null;
+        const filter = document.querySelector("#filter");
+        const strength = document.querySelector("#strength");
+        return {
+          available,
+          hash,
+          distinctColors,
+          uploads: stats?.uploads ?? null,
+          hits: stats?.hits ?? null,
+          entries: stats?.entries ?? null,
+          cachedBytes: stats?.cachedBytes ?? null,
+          freeEntries: stats?.freeEntries ?? null,
+          freeBytes: stats?.freeBytes ?? null,
+          maxEntries: stats?.maxEntries ?? null,
+          maxBytes: stats?.maxBytes ?? null,
+          maxFreeEntries: stats?.maxFreeEntries ?? null,
+          maxFreeBytes: stats?.maxFreeBytes ?? null,
+          drawImageCalls: spy?.count?.() ?? -1,
+          filterKind: state?.filterKind ?? null,
+          strength: state?.strength ?? null,
+          filterValue: filter?.value ?? null,
+          strengthValue: Number(strength?.value ?? NaN),
+        };
+      });
+    const assertCacheBounds = (current, windowLabel) => {
+      if (
+        current.entries > current.maxEntries ||
+        current.cachedBytes > current.maxBytes ||
+        current.freeEntries > current.maxFreeEntries ||
+        current.freeBytes > current.maxFreeBytes
+      ) {
+        fail(
+          `${label}: image cache exceeded its bounds during ${windowLabel}: ` +
+            JSON.stringify(current),
+        );
+      }
+    };
+    const assertSettled = (before, after, windowLabel) => {
+      if (after.uploads !== before.uploads) {
+        fail(
+          `${label}: uploads grew during ${windowLabel}: ` +
+            `${before.uploads} -> ${after.uploads}`,
+        );
+      }
+      if (after.hits !== before.hits) {
+        fail(
+          `${label}: cache hits grew during ${windowLabel}: ` +
+            `${before.hits} -> ${after.hits}`,
+        );
+      }
+      if (after.drawImageCalls !== before.drawImageCalls) {
+        fail(
+          `${label}: host drawImage calls grew during ${windowLabel}: ` +
+            `${before.drawImageCalls} -> ${after.drawImageCalls}`,
+        );
+      }
+      if (!after.available || after.hash !== before.hash) {
+        fail(
+          `${label}: canvas pixels changed during ${windowLabel}: ` +
+            `${before.hash} -> ${after.hash}`,
+        );
+      }
+      assertCacheBounds(after, windowLabel);
+    };
+
+    const baseline = await snapshot();
+    if (!baseline.available || baseline.distinctColors < 6) {
+      fail(`${label}: initial image canvas is blank: ${JSON.stringify(baseline)}`);
+    }
+    if (baseline.drawImageCalls < 1) {
+      fail(
+        `${label}: initial host image draw was not observed: ` +
+          JSON.stringify(baseline),
+      );
+    }
+    if (!baseline.uploads || baseline.uploads < 1) {
+      fail(
+        `${label}: initial committed image upload was not observed: ` +
+          JSON.stringify(baseline),
+      );
+    }
+    assertCacheBounds(baseline, "initial settled baseline");
+
+    await page.waitForTimeout(idleWindowMs);
+    const idle = await snapshot();
+    assertSettled(baseline, idle, "first idle window");
+
+    await page.locator("#filter").selectOption("2");
+    const filterSync = await snapshot();
+    if (filterSync.filterKind !== 2 || filterSync.filterValue !== "2") {
+      fail(
+        `${label}: filter state did not update to 2: ` +
+          JSON.stringify({ filterSync }),
+      );
+    }
+    if (filterSync.drawImageCalls - idle.drawImageCalls !== 1) {
+      fail(
+        `${label}: selecting filter 2 did not perform exactly one synchronous ` +
+          `redraw: drawImage ${idle.drawImageCalls} -> ${filterSync.drawImageCalls}`,
+      );
+    }
+    if (filterSync.uploads <= idle.uploads) {
+      fail(
+        `${label}: selecting filter 2 did not commit a new image digest: ` +
+          `${idle.uploads} -> ${filterSync.uploads}`,
+      );
+    }
+    if (filterSync.hits < idle.hits) {
+      fail(
+        `${label}: cache hits decreased after selecting filter 2: ` +
+          `${idle.hits} -> ${filterSync.hits}`,
+      );
+    }
+    if (!filterSync.available || filterSync.hash === idle.hash) {
+      fail(
+        `${label}: selecting filter 2 did not change canvas pixels: ` +
+          `${idle.hash} -> ${filterSync.hash}`,
+      );
+    }
+    assertCacheBounds(filterSync, "filter-2 synchronous snapshot");
+    await page.waitForFunction(
+      () => window.__imagePlaygroundState?.filterKind === 2,
+      null,
+      { timeout: 5_000 },
+    );
+    await page.waitForTimeout(idleWindowMs);
+    const filterIdle = await snapshot();
+    assertSettled(filterSync, filterIdle, "second idle window");
+
+    await page.locator("#reset-filter").click();
+    const resetSync = await snapshot();
+    if (
+      resetSync.filterKind !== 1 ||
+      resetSync.filterValue !== "1" ||
+      resetSync.strength !== 1 ||
+      resetSync.strengthValue !== 1
+    ) {
+      fail(
+        `${label}: reset filter state mismatch: ` + JSON.stringify(resetSync),
+      );
+    }
+    if (resetSync.drawImageCalls - filterIdle.drawImageCalls !== 1) {
+      fail(
+        `${label}: reset did not perform exactly one synchronous redraw: ` +
+          `drawImage ${filterIdle.drawImageCalls} -> ${resetSync.drawImageCalls}`,
+      );
+    }
+    if (resetSync.hits <= filterIdle.hits) {
+      fail(
+        `${label}: reset did not reuse the cached Grayscale digest: ` +
+          `${filterIdle.hits} -> ${resetSync.hits}`,
+      );
+    }
+    if (resetSync.uploads !== filterIdle.uploads) {
+      fail(
+        `${label}: reset unexpectedly uploaded a new digest: ` +
+          `${filterIdle.uploads} -> ${resetSync.uploads}`,
+      );
+    }
+    if (!resetSync.available || resetSync.hash === filterIdle.hash) {
+      fail(
+        `${label}: reset did not change canvas pixels: ` +
+          `${filterIdle.hash} -> ${resetSync.hash}`,
+      );
+    }
+    if (resetSync.hash !== baseline.hash) {
+      fail(
+        `${label}: reset canvas hash did not match the initial Grayscale frame: ` +
+          `${baseline.hash} -> ${resetSync.hash}`,
+      );
+    }
+    assertCacheBounds(resetSync, "reset synchronous snapshot");
+    await page.waitForFunction(
+      () =>
+        window.__imagePlaygroundState?.filterKind === 1 &&
+        window.__imagePlaygroundState?.strength === 1,
+      null,
+      { timeout: 5_000 },
+    );
+    await page.waitForTimeout(idleWindowMs);
+    const resetIdle = await snapshot();
+    assertSettled(resetSync, resetIdle, "third idle window");
+
+    spyRestored = await page.evaluate(() => {
+      const spy = window.__imageIdleDrawImageSpy;
+      if (!spy) {
+        return false;
+      }
+      spy.restore();
+      return spy.isRestored();
+    });
+    if (!spyRestored) {
+      fail(`${label}: CanvasRenderingContext2D.drawImage spy was not restored`);
+    }
+    if (pageErrors.length > 0) {
+      fail(`${label}: page error: ${pageErrors.join("; ")}`);
+    }
+    const cacheFields = current => ({
+      entries: current.entries,
+      cachedBytes: current.cachedBytes,
+      freeEntries: current.freeEntries,
+      freeBytes: current.freeBytes,
+    });
+    return {
+      idleWindowMs,
+      baseline: {
+        uploads: baseline.uploads,
+        hits: baseline.hits,
+        drawImageCalls: baseline.drawImageCalls,
+        canvasHash: baseline.hash,
+        distinctColors: baseline.distinctColors,
+        cache: cacheFields(baseline),
+      },
+      idle: {
+        uploads: idle.uploads,
+        hits: idle.hits,
+        drawImageCalls: idle.drawImageCalls,
+        canvasHash: idle.hash,
+        uploadsDelta: idle.uploads - baseline.uploads,
+        hitsDelta: idle.hits - baseline.hits,
+        drawImageDelta: idle.drawImageCalls - baseline.drawImageCalls,
+        hashStable: idle.hash === baseline.hash,
+        cache: cacheFields(idle),
+      },
+      filter: {
+        selected: "2",
+        synchronous: {
+          uploads: filterSync.uploads,
+          hits: filterSync.hits,
+          drawImageCalls: filterSync.drawImageCalls,
+          uploadsDelta: filterSync.uploads - idle.uploads,
+          hitsDelta: filterSync.hits - idle.hits,
+          drawImageDelta: filterSync.drawImageCalls - idle.drawImageCalls,
+          filterKind: filterSync.filterKind,
+          canvasHash: filterSync.hash,
+          canvasChanged: filterSync.hash !== idle.hash,
+          cache: cacheFields(filterSync),
+        },
+        settled: {
+          uploads: filterIdle.uploads,
+          hits: filterIdle.hits,
+          drawImageCalls: filterIdle.drawImageCalls,
+          canvasHash: filterIdle.hash,
+          uploadsDelta: filterIdle.uploads - filterSync.uploads,
+          hitsDelta: filterIdle.hits - filterSync.hits,
+          drawImageDelta: filterIdle.drawImageCalls - filterSync.drawImageCalls,
+          hashStable: filterIdle.hash === filterSync.hash,
+          cache: cacheFields(filterIdle),
+        },
+      },
+      reset: {
+        synchronous: {
+          uploads: resetSync.uploads,
+          hits: resetSync.hits,
+          drawImageCalls: resetSync.drawImageCalls,
+          uploadsDelta: resetSync.uploads - filterIdle.uploads,
+          hitsDelta: resetSync.hits - filterIdle.hits,
+          drawImageDelta: resetSync.drawImageCalls - filterIdle.drawImageCalls,
+          filterKind: resetSync.filterKind,
+          strength: resetSync.strength,
+          canvasHash: resetSync.hash,
+          canvasChanged: resetSync.hash !== filterIdle.hash,
+          hashMatchesBaseline: resetSync.hash === baseline.hash,
+          cache: cacheFields(resetSync),
+        },
+        settled: {
+          uploads: resetIdle.uploads,
+          hits: resetIdle.hits,
+          drawImageCalls: resetIdle.drawImageCalls,
+          canvasHash: resetIdle.hash,
+          uploadsDelta: resetIdle.uploads - resetSync.uploads,
+          hitsDelta: resetIdle.hits - resetSync.hits,
+          drawImageDelta: resetIdle.drawImageCalls - resetSync.drawImageCalls,
+          hashStable: resetIdle.hash === resetSync.hash,
+          cache: cacheFields(resetIdle),
+        },
+      },
+      spyRestored,
+      pageErrors,
+    };
+  } finally {
+    if (!spyRestored) {
+      await page
+        .evaluate(() => {
+          window.__imageIdleDrawImageSpy?.restore?.();
+          return window.__imageIdleDrawImageSpy?.isRestored?.() ?? false;
+        })
+        .catch(() => {});
+    }
+    await page.close();
+  }
 }
 
 async function inspectImageHostAbi(page, label) {
@@ -16293,6 +16710,10 @@ window.toy = {
           entry.id === "image-playground"
             ? await inspectImageWordViewUpload(context, origin, entry)
             : undefined;
+        const imageIdleRedraw =
+          entry.id === "image-playground"
+            ? await inspectImageIdleRedraw(context, origin, entry)
+            : undefined;
         const typographyUi =
           entry.id === "typography-playground"
             ? await inspectTypographyPlayground(page, entry.title)
@@ -16327,6 +16748,7 @@ window.toy = {
           ...(imageWordViewUpload
             ? { imageWordViewUpload }
             : {}),
+          ...(imageIdleRedraw ? { idleRedraw: imageIdleRedraw } : {}),
           ...(typographyUi ? { typographyPlayground: typographyUi } : {}),
           ...(p5Ui ? { p5Playground: p5Ui } : {}),
           ...(audioUi ? { audioReactiveVisualizer: audioUi } : {}),

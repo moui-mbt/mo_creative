@@ -9,6 +9,65 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Image Playground now draws on demand instead of looping the shared sketch.
+  `examples/image_playground/toy_wasm/main.mbt` moves
+  `surface.begin_frame()` / `surface.end_frame()` into a `draw_scene` callback
+  passed to `sketch.draw`, makes `draw_frame(now_ms)` only call
+  `ignore(sketch.frame(now_ms))`, and calls `sketch.no_loop()` in `_start`
+  before the initial `draw_frame(0.0)`. A private `request_draw()` calls
+  `sketch.request_redraw(frames=1)` followed by synchronous `draw_frame(0.0)`:
+  successful `runtime_set_filter` and `runtime_reset_filter` use it so filter,
+  strength, and reset updates draw immediately even when shared-runtime motion
+  is paused or prefers reduced motion. A successful `runtime_frame_end` marks
+  one pending redraw for the Toy's subsequent `runtime_tick`, and invalid frames
+  never request one. Settled idle shared rAF ticks still call the cheap exported
+  `runtime_tick`, but `sketch.frame` no longer enters `draw_scene`, so
+  `player.draw` and `host_begin_cached_image` stop; `player.draw` output,
+  background color, filter semantics, PNG snapshot contents,
+  `window.__imagePlaygroundState` fields, the additive P2.23
+  `window.__imagePlaygroundUpload` diagnostics, and the shared
+  visibility/reduced-motion lifecycle are preserved. Browser smoke's existing
+  700 ms settled cache gate now requires cache hits not to grow while idle while
+  enforcing uploads and cache bounds, and a fresh-page `idleRedraw` probe
+  installed before load spies only `#game` draws through
+  `CanvasRenderingContext2D.prototype.drawImage` (descriptor restored in a
+  `finally`): 400 ms idle windows must keep uploads, cache hits, drawImage calls,
+  and canvas pixels stable; filter `"2"` must perform one synchronous draw,
+  commit one new digest, and change pixels (a cache miss, so hits stay flat),
+  then settle; reset must hit the cached Grayscale digest, perform one
+  synchronous draw, and restore the initial canvas hash, then settle again;
+  page errors and spy-restore failures fail the probe. A controlled headless
+  Chromium benchmark against PR #113 merge `896ab412` (three alternating rounds,
+  five warm-ups plus nine samples per case/build, 2,000 ms idle windows)
+  measured baseline → modified idle `drawImage` calls 121 (121–122) → 0 (0–0),
+  cache hits 121 (121–122) → 0 (0–0), and shared runtime ticks 121 (121–122) →
+  121 (120–121); filter `"2"` dispatch-to-result response 33.1 → 11.5 ms median
+  and reset 27.9 → 6.6 ms median, while synchronous turn work was 4.8 → 11.5 ms
+  and 6.3 → 6.6 ms because the modified turn performs the draw baseline defers
+  to the next frame. All samples matched deterministic pixels (idle/reset
+  SHA-256 `ebc31716…`, filter-2 `3eaa7503…`) with uploads 1 → 2 → 2 and one draw
+  per filter/reset. Rebuilt `_site` totals 5,259,998 B across 129 files (+89 B
+  over 5,259,909 B at `896ab412`; only `demos/image-playground/app.wasm` changes
+  26,804 → 26,893 B, plus normalized `games.json` digest), with an unchanged
+  44,134 B showcase index, 90,577 B mobile home shell across three requests
+  (44,134 B documents, 33,200 B stylesheets, 13,243 B scripts), and 128,832 B
+  scrolled posters. All 13 Toys package reproducibly across two runs and total
+  798,807 B (+40 B over 798,767 B): only Image Playground changes, 64,338 →
+  64,378 B (`b2611e1a…`), while the other twelve ZIPs keep their P2.23 sizes and
+  hashes. Validation passed `node --check`, `git diff --check`,
+  `moon fmt --check`, `moon check`, `moon doc`, root tests 270/270 native and
+  276/276 wasm-gc, `p5` 123/123 on both targets, `examples/browser_canvas` 6/6
+  wasm-gc, `examples/image_playground/sketch` 7/7 both targets,
+  `examples/p5_playground/sketch` 8/8 both targets, the full native/wasm-gc
+  package matrix, browser smoke (13 entries, coarse-pointer, real Bilibili
+  Typography host), accessibility smoke (home desktop/mobile/landscape plus 13
+  entries, axe serious/critical=0), performance smoke (13 entries), link smoke
+  (14 pages, 13 local links, 14 GitHub README pictures, 14 Mooncakes README
+  images, 27 poster candidates), and memory smoke (native peaks
+  2.50/2.75/66.75/3.75 MiB, 13/13 wasm modules with exported memory handles).
+  No public MoonBit API or `.mbti`, showcase URL, lifecycle/game-state state key,
+  shared Canvas2D host ABI, or Toy import/export changed; root `README.md`
+  remains untouched.
 - Packaging now appends a standard wasm `memory` export to every built Toy
   `app.wasm` before staging. MoonBit wasm-gc declares one internal linear memory
   but exposes no handle for it, so the packager finds the module's memory and

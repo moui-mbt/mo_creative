@@ -90,6 +90,23 @@ snapshot:
   fields/semantics and limits, and the 32-byte ABI stay unchanged. All
   showcase URLs, lifecycle/game-state state keys, MoonBit package symbols and
   `.mbti` declarations, and Toy imports/exports/signatures remain unchanged.
+- Image Playground's example-local Toy now renders on demand: its sketch stops
+  looping, the surface frame brackets live in the `draw_scene` callback,
+  successful uploads mark one pending redraw for the Toy's synchronous
+  `runtime_tick(performance.now())`, and filter/strength/reset call a
+  synchronous `request_draw()`. This is a behavior change inside
+  `examples/image_playground` only and does not alter any public MoonBit
+  package symbol or `.mbti` declaration. Showcase URLs,
+  lifecycle/game-state state keys (including every
+  `window.__imagePlaygroundState` field), the shared Canvas2D host ABI—including
+  P2.23's typed-word
+  `window.__moCreativeImageCacheStats.littleEndianWordView` and
+  `window.__imagePlaygroundUpload` diagnostics—and every Toy import/export name
+  and signature remain unchanged. Browser smoke adds the additive in-memory
+  report `results["image-playground"].idleRedraw` (written as
+  `entries["image-playground"].idleRedraw` in the JSON artifact) and requires
+  settled idle uploads, cache hits, drawImage calls, and canvas pixels to stay
+  stable; this diagnostic evidence does not change the host ABI.
 - `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
   helpers. Toys that do not call them keep the lifecycle-only state and their
   previous behavior.
