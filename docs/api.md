@@ -382,8 +382,9 @@ historical surface is unchanged, and the following capabilities are additive:
 - `play_sound(kind)` asks the host to synthesize a short cue by semantic id;
   audio construction, caching, and autoplay recovery stay in JavaScript.
 - `storage_int(key, fallback)` and `set_storage_int(key, value)` read and write
-  small namespaced integers in the page's `localStorage`. Invalid, unavailable,
-  or blocked storage falls back instead of failing the game.
+  small namespaced integers in the page's `localStorage`, keyed as
+  `moCreative:<lifecycle state key>:<numeric key>`. Invalid, unavailable, or
+  blocked storage falls back instead of failing the game.
 - `local_date_key()` returns the browser's current local calendar day as a
   validated `YYYYMMDD` integer; see the contract below.
 
@@ -583,12 +584,28 @@ and restores the normal `Date` before confirming the page remains running with
 zero page or console errors.
 
 The ambient score is also opt-in. A page that sets `data-ambient-score` starts
-the synthesizer after its first `pointerdown` or `keydown`, so browser autoplay
-policies are respected. It reads `muted` and an optional numeric `music_level`
-(clamped to 0–1, defaulting to 0.4 when absent) from the published game state;
-`muted` silences it. The host exposes `window.__moCreativeScore`
-(`kind`, `started`, `level`, `gain`) as a browser diagnostic. Missing Web Audio
-or blocked autoplay leaves the score silent without failing the frame loop.
+the synthesizer only after its first `pointerdown` or `keydown`; those captured
+listeners share the runtime lifecycle signal, so non-persisted `pagehide`
+cleanup removes them. It reads `muted` and an optional numeric `music_level`
+(finite values clamped to 0–1, defaulting to 0.4 when absent) from the published
+game state; `muted` or `music_level <= 0` keeps `level` and `gain` at 0 while
+the score timer may remain active. Hidden `visibilitychange` and `pagehide`
+stop the interval, reset `scoreNextTime`, and suspend a running `AudioContext`
+while preserving `scoreStep`, the one score bus/master, and its drones; visible
+`visibilitychange` and persisted `pageshow` resume only a previously started
+score when lifecycle is not hidden, restoring the suspended context and exactly
+one interval without duplicating contexts, bus/master graphs, drones, or
+timers. Persisted `pageshow` while `document.hidden` remains true stays
+suspended until a later visible `visibilitychange`, and non-persisted
+`pagehide` stops/suspends audio and aborts lifecycle listeners so synthetic
+later events cannot resume it. `play_sound(kind)` no-ops while lifecycle-hidden
+(`pageHidden || pageHideSuspended`), and `ensureAudio` never creates or resumes
+audio while hidden. The host exposes `window.__moCreativeScore` with exactly
+`kind`, `started`, `level`, and `gain`, plus the additive example-level
+diagnostic `window.__moCreativeScoreLifecycle` with `pageHidden`,
+`pageHideSuspended`, `hidden`, `timerActive`, `contextState` (`none`,
+`running`, `suspended`, `closed`), and `started`. Missing Web Audio or blocked
+autoplay leaves the score silent without failing the frame loop.
 
 Two optional page-chrome bindings are also opt-in. A `[data-command-deck]`
 toolbar containing `button[data-command]` elements forwards each clicked
@@ -600,6 +617,42 @@ Game semantics and legality remain on the MoonBit side. The host exposes
 diagnostic. A `[data-fullscreen-toggle]` button toggles the document's
 Fullscreen API, keeps `aria-pressed` in sync, and hides itself when Fullscreen
 is unavailable.
+
+Browser smoke deterministically covers these optional host tools on fresh
+pages. The Moon Runner ambient-score probe intercepts the module HTML to add
+`data-ambient-score`, installs a fake `AudioContext`/`webkitAudioContext` and
+wrapped `setInterval`/`clearInterval`, and controls `document.hidden`/
+`visibilityState` while dispatching real `visibilitychange` events. It verifies
+that no-input hidden/visible transitions remain silent, first-pointer start
+creates one audio graph, hidden/pagehide suspend and freeze scheduling, hidden
+cues no-op, visible/persisted `pageshow` restore one interval and context,
+persisted show while hidden stays suspended, mute keeps the timer active
+without tones, final non-persisted `pagehide` stays suspended, and all
+descriptors/timers/audio mocks restore with zero page or console errors. The
+recorded sequence used one context/master, three drones, four resume/four
+suspend calls, four timer creates/clears, 17 oscillator nodes (three drones
+plus 14 tones), 23 gain nodes, 161 runtime ticks, and 0.8 level/gain; hidden
+scheduling froze at 49 ticks / 0.515 context time over 260 ms, hidden
+`play_sound(2)` deltas were all 0, mute kept the timer active with a 0.0001 bus
+target and zero new tones, persisted `pageshow` restored 82 ticks / nine tones,
+and final `pagehide` left zero active intervals. A
+separate host ABI probe verifies `play_sound(2)` (three tones, suspended
+visible resume), integer storage namespacing/round-trip/fallback and
+throw-blocking without changing the ABI, then restores `Storage.prototype`
+descriptors; it recorded one context/master, three tones for the first cue and
+six after suspended visible resume (two resume / one suspend calls), raw `"42"`
+at `moCreative:__moonRunnerState:918273645`, fallback 271828 for
+missing/`NaN`/`Infinity`/blocked reads, and non-throwing blocked writes. On
+Moon Runner, a pre-load WebAssembly proxy adds only a smoke-scoped
+`runtime_command` while binding the real nine packaged exports (eight runtime
+functions plus `memory`), and Fullscreen API mocks drive the injected command
+deck through seeded `title` → `planning` state publishing and enter/exit:
+hidden/disabled clicks are suppressed, accepted commands are `[7, 9, 8]` over
+three deck calls, Fullscreen requests and exits once each with two
+`fullscreenchange` syncs, unsupported Fullscreen hides the toggle, descriptors
+restore, and page/console errors stay zero.
+Existing viewport, local-date, reduced-motion, Frame/Video lifecycle, and
+accessibility probes remain unchanged and pass.
 
 ## Host clock
 

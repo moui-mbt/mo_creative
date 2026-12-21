@@ -1029,6 +1029,82 @@ MoonBit capabilities. No dates are promised.
   showcase URL, lifecycle state key, or Toy import/export changed; root
   `README.md` remains untouched.
 
+### P2.22: Shared host score lifecycle and optional host smoke coverage
+
+- The shared `examples/browser_canvas/runtime.js` now tracks `pageHideSuspended`
+  beside `pageHidden` and treats `pageHidden || pageHideSuspended` as
+  lifecycle-hidden. Hidden `visibilitychange` and `pagehide` stop the ambient
+  score interval, reset `scoreNextTime = 0`, and suspend a running
+  `AudioContext` while preserving `scoreState.started`, `scoreStep`, the one
+  score bus/master, and its three drones. Visible `visibilitychange` and
+  persisted `pageshow` resume only a previously started score when lifecycle is
+  not hidden, restoring the suspended context and exactly one interval without
+  duplicate contexts, graphs, drones, or timers; persisted `pageshow` while
+  `document.hidden` remains true stays suspended until a later visible
+  transition. Non-persisted `pagehide` stops/suspends audio and aborts lifecycle
+  listeners so synthetic later events cannot resume. First
+  `pointerdown`/`keydown` autoplay, finite `music_level` clamping/default 0.4,
+  and mute silence keep their semantics; hidden `play_sound`/`playCue` no-op and
+  `ensureAudio` never creates or resumes a context while hidden.
+  `window.__moCreativeScore` keeps its exact `kind`/`started`/`gain`/`level`
+  fields, and additive `window.__moCreativeScoreLifecycle` publishes
+  `pageHidden`, `pageHideSuspended`, `hidden`, `timerActive`, `contextState`,
+  and `started`.
+- Browser smoke adds `inspectSharedScoreLifecycle` on Moon Runner (recorded as
+  `results["moon-runner"].sharedScoreLifecycle`), with route-intercepted
+  `data-ambient-score`, fake Web Audio/timer globals, and controlled visibility
+  descriptors. The 2026-12-21 run recorded one context, one audio master, three
+  drones, 17 oscillator nodes (three drones plus 14 tones), 23 gain nodes, four
+  filters, three buffers, 161 runtime ticks, four resume/four suspend calls,
+  four timer creates/clears, zero active intervals at final `pagehide`, and zero
+  page/console errors; hidden visibility froze at 49 ticks and `currentTime`
+  0.515 over 260 ms, persisted `pagehide` froze at 65 ticks / 0.776, hidden
+  `play_sound(2)` deltas were 0, mute kept level/gain at 0 with an active timer
+  and zero new tones, persisted `pageshow` restored one interval to 82 ticks /
+  nine tones with one graph, and all mocks restored. `inspectSharedHostAbi` on
+  Moon Runner recorded one context/master, a kind-2 cue's three tones (six after
+  suspended visible resume), storage key `918273645` stored raw `"42"` at
+  `moCreative:__moonRunnerState:918273645` and read back as 42, fallback 271828
+  for missing/`NaN`/`Infinity`/blocked reads, non-throwing blocked writes,
+  restored descriptors keeping raw 42, and zero errors. `inspectSharedPageTools`
+  on Moon Runner injected the command deck and fullscreen toggle, seeded a
+  published `title` screen, proxied all nine packaged WebAssembly exports
+  (eight runtime functions plus `memory`) with smoke-only `runtime_command`,
+  and recorded accepted commands `[7, 9, 8]`, three deck commands, two
+  suppressed hidden/disabled clicks, seeded title → planning Enter sync,
+  request/exit 1/1 and two `fullscreenchange` syncs, unsupported toggle hiding
+  with zero calls, nine proxied exports, restored descriptors, and zero errors.
+- Rebuilt `_site` totals 5,244,912 B across 129 files (+21,398 B over the
+  5,223,514 B post-#65 baseline; 13 staged `runtime.js` copies grow
+  58,523 → 60,169 B). The showcase index stays 44,134 B and the mobile home
+  shell stays 90,577 B across three requests (44,134 B documents, 33,200 B
+  stylesheets, 13,243 B scripts), with 128,832 B of scrolled 640w posters and 13
+  entries at 60 fps / 16.7–16.8 ms p95 / 0 B wasm linear-memory growth. All 13
+  Toys package byte-identically across two `npm run package:toys` runs and total
+  794,504 B (+3,835 B over the 790,669 B baseline; every archive grows 295 B
+  and changes hash): Moon Runner 47,576 B (`017107fc…`), Star Merge 41,116 B
+  (`fa79e77f…`), Meteor Break 42,300 B (`96f41b57…`), Moon Snake 41,077 B
+  (`ac91bfb4…`), Platformer Lab 43,181 B (`bfc64cca…`), Generative Orbit
+  38,898 B (`d74a7f0b…`), Particle Type 39,213 B (`571d231a…`), P5 Playground
+  51,921 B (`bc4c59f3…`), Host Frame Player 37,195 B (`94b04e51…`), Video
+  Player 73,764 B (`22bf66de…`), Image Playground 63,627 B (`adea0ba6…`),
+  Typography Playground 50,477 B (`6ec54096…`), and Audio Reactive Visualizer
+  224,159 B (`d52d582f…`).
+- Validation passed `node --check` for both JavaScript files, `git diff
+  --check`, `moon fmt --check`, `moon check`, `moon doc`, root tests 270/270
+  native and 276/276 wasm-gc, `p5` 123/123 on both targets,
+  `examples/browser_canvas` 6/6 wasm-gc, the full native and wasm-gc package
+  matrix, browser smoke (13 entries plus coarse-pointer and real Bilibili
+  Typography host), accessibility smoke (home desktop/mobile/landscape plus 13
+  entries, axe serious/critical=0), link smoke (14 pages, 13 local links, 14
+  GitHub README pictures, 14 Mooncakes README images, 27 poster candidates),
+  performance smoke (13 entries), and memory smoke (native peaks
+  2.50/2.75/66.75/3.75 MiB, 13/13 wasm modules). Updated `CHANGELOG.md`,
+  `docs/api.md`, `docs/compatibility.md`, `docs/performance.md`,
+  `docs/roadmap.md`, `README.mbt.md`, and `docs/audio.md`. No showcase URL,
+  lifecycle/game-state key, MoonBit package symbol or `.mbti`, or Toy
+  import/export changed; root `README.md` remains untouched.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -1091,6 +1167,18 @@ These items are candidates, not commitments. Their order is indicative.
   reduced-motion intent. Keep the 32-byte ABI unless a batched replacement has
   a clear measured gain; any new import must keep explicit size/error contracts
   and update every Canvas2D host and Toy package together.
+- The shared Canvas2D ambient score lifecycle (#68), cue/storage ABI (#61), and
+  command deck/fullscreen bindings (#71) now have deterministic Moon Runner
+  browser-smoke coverage alongside the existing viewport (#76) and local-date
+  (#95) diagnostics. Future host work must preserve
+  hidden/pagehide/persisted-pageshow suspend and resume, hidden cue suppression,
+  the one context/timer/graph invariant, the additive
+  `window.__moCreativeScoreLifecycle` diagnostic, and descriptor/route
+  restoration. Frame Player, Video Player, and Audio Reactive Visualizer
+  lifecycle wording above stays accurate: those examples suspend their own
+  playback or audio graphs, while the shared optional score uses the same
+  lifecycle visibility conditions without changing example-local contracts or
+  adding a MoonBit audio backend.
 - Host text measurement now keeps one live browser text handle and appends only
   the new suffix for prefix-extending candidates, while Canvas2D still measures
   every exact whole candidate (a controlled 300/900/1800-word Chromium probe
