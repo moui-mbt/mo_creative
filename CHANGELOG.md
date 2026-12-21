@@ -195,6 +195,21 @@ project follows the 0.x compatibility policy in
   accepts optional `data-logical-width`, `data-logical-height`, `data-max-dpr`,
   and `data-game-state-key`; the game-state key is separate from the lifecycle
   key. Existing Toys keep the 960×540 / DPR 2 defaults.
+- Additive browser-host viewport API: `BrowserViewport`, `viewport()`, and
+  `set_logical_size(width, height)` expose live CSS viewport/canvas-rect/
+  coarse-pointer metrics and opt-in dynamic logical sizing with shared
+  320–1920 / 240–1920 clamping and NaN/Inf fallback. The runtime clears the
+  complete current backing store, maps pointer coordinates into the current
+  logical dimensions, exposes `--mo-logical-width` / `--mo-logical-height` /
+  `--mo-logical-aspect` on `document.documentElement.style`, and publishes
+  `window.__moCreativeViewport` plus
+  `window.__moCreativeRuntime.setLogicalSize(width, height)` /
+  `window.__moCreativeRuntime.viewport()`. Pages that never call the new API
+  keep historical logical size/aspect, pointer mapping, and 960×540 defaults;
+  browser smoke covers a coarse-pointer touch context and live media toggle,
+  live/hidden canvas-rect diagnostics, fractional-DPR backing dimensions,
+  pixel clearing/content after resize, invalid fallbacks, and reversible
+  720×1080 → 1280×720 restore.
 - Showcase, packaging, browser smoke, performance/accessibility harnesses, and
   CI now include the fourteenth entry. `docs/yiren-autochess.md`,
   `examples/yiren_autochess/README.md`, and the `docs/images/yiren-autochess.png`

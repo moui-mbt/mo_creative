@@ -204,6 +204,24 @@ extern "wasm" fn host_storage_get(key : Int32, fallback : Int32) -> Int32 = "moo
 extern "wasm" fn host_storage_set(key : Int32, value : Int32) = "moon_game_canvas" "storage_set"
 
 ///|
+extern "wasm" fn host_viewport_css_width() -> Double = "moon_game_canvas" "viewport_css_width"
+
+///|
+extern "wasm" fn host_viewport_css_height() -> Double = "moon_game_canvas" "viewport_css_height"
+
+///|
+extern "wasm" fn host_canvas_css_width() -> Double = "moon_game_canvas" "canvas_css_width"
+
+///|
+extern "wasm" fn host_canvas_css_height() -> Double = "moon_game_canvas" "canvas_css_height"
+
+///|
+extern "wasm" fn host_coarse_pointer() -> Int32 = "moon_game_canvas" "coarse_pointer"
+
+///|
+extern "wasm" fn host_set_logical_size(width : Double, height : Double) = "moon_game_canvas" "set_logical_size"
+
+///|
 extern "wasm" fn host_fill_text(
   handle : Int32,
   x : Double,
@@ -234,6 +252,66 @@ extern "wasm" fn host_set_blend_mode(mode : Int32) = "moon_game_canvas" "set_ble
 extern "wasm" fn host_set_smoothing(enabled : Int32) = "moon_game_canvas" "set_smoothing"
 
 ///|
+/// Pure width clamp shared by `new_sized` and `set_logical_size`.
+fn clamp_logical_width(value : Double) -> Double {
+  if value.is_nan() || value.is_inf() {
+    960.0
+  } else {
+    value.max(320.0).min(1920.0)
+  }
+}
+
+///|
+/// Pure height clamp shared by `new_sized` and `set_logical_size`.
+fn clamp_logical_height(value : Double) -> Double {
+  if value.is_nan() || value.is_inf() {
+    540.0
+  } else {
+    value.max(240.0).min(1920.0)
+  }
+}
+
+///|
+/// Live browser host measurements. The host measures DOM/CSS layout and owns
+/// canvas sizing; profile and hit-testing decisions stay in MoonBit.
+#derive(Eq, Debug)
+pub(all) struct BrowserViewport {
+  css_width : Double
+  css_height : Double
+  canvas_width : Double
+  canvas_height : Double
+  coarse_pointer : Bool
+  portrait : Bool
+}
+
+///|
+/// Queries the host's live CSS viewport, CSS canvas rect, and coarse-pointer
+/// media query. `portrait` is derived in MoonBit as `css_width < css_height`.
+pub fn viewport() -> BrowserViewport {
+  let css_width = host_viewport_css_width()
+  let css_height = host_viewport_css_height()
+  {
+    css_width,
+    css_height,
+    canvas_width: host_canvas_css_width(),
+    canvas_height: host_canvas_css_height(),
+    coarse_pointer: host_coarse_pointer() != 0,
+    portrait: css_width < css_height,
+  }
+}
+
+///|
+/// Ask the host to reconfigure the shared runtime logical size and canvas
+/// backing store. Finite values clamp to 320..1920 wide and 240..1920 high;
+/// non-finite axes fall back independently to 960 and 540.
+pub fn set_logical_size(width : Double, height : Double) -> Unit {
+  host_set_logical_size(
+    clamp_logical_width(width),
+    clamp_logical_height(height),
+  )
+}
+
+///|
 #derive(Eq, Debug)
 pub(all) struct BrowserCanvasSurface {
   width : Double
@@ -252,17 +330,7 @@ pub fn BrowserCanvasSurface::new_sized(
   width : Double,
   height : Double,
 ) -> BrowserCanvasSurface {
-  let safe_width = if width.is_nan() || width.is_inf() {
-    960.0
-  } else {
-    width.max(320.0).min(1920.0)
-  }
-  let safe_height = if height.is_nan() || height.is_inf() {
-    540.0
-  } else {
-    height.max(240.0).min(1920.0)
-  }
-  { width: safe_width, height: safe_height, }
+  { width: clamp_logical_width(width), height: clamp_logical_height(height), }
 }
 
 ///|
