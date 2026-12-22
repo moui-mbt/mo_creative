@@ -1488,6 +1488,198 @@ wall-clock claims. No public MoonBit package symbol or `.mbti`, showcase URL,
 lifecycle/game-state state key, shared Canvas2D host ABI, or Toy import/export
 changed; root `README.md` remains untouched.
 
+### 2026-12-22 compact landscape host panels
+
+The baseline audit after PR #116 (`de896de9`) found the shared short-landscape
+`--stage-width` rule and the earlier `max-width: 860px` stacking rule put the
+panel below the fold at 844×390. At 844×390 the shell measured
+`x=173.1, y=56.7, w=497.8, h=280, bottom=336.7` and the panel measured
+`x=173.1, y=342.7, w=497.8`, with document heights 666 (P5 Playground), 720
+(Frame Player), 640 (Video Player), 692 (Image Playground), 1,037 (Typography
+Playground), and 657 (Audio Reactive Visualizer); the 390 px viewport ended
+before every panel began. At 900×420 the desktop grid kept two columns but the
+stage-only width formula shrank the shell to `245.1×137.9` at `y=171` with a
+300 px panel and document heights 437 / 471 / 426 / 459 / 840 / 510. At
+960×430 the shell was `262.9×147.9` at `y=166` with a 300 px panel and
+document heights 437 / 471 / 430 / 459 / 840 / 510. The 568×320 stacked view
+was unchanged and remained outside the compact range because compact landscape
+starts at 600 px.
+
+Each of the six panel-bearing stylesheets now has one scoped
+`@media (orientation: landscape) and (max-height: 480px) and (min-width: 600px) and (max-width: 960px)`
+block after the existing `max-width: 860px` and short-landscape rules and
+before the touch-target block. The block shares
+`--panel-width: clamp(280px, 36vw, 320px)` across the page header, stage,
+shell, and panel, updates `--stage-width` to
+`min(100%, calc((100dvh - 110px) * 16 / 9 + var(--panel-width) + 6px))`, uses
+`grid-template-columns: minmax(0, 1fr) var(--panel-width)` with a 6 px gap and
+top alignment, and makes `.sketch-shell` sticky at 8 px with `align-self: start`.
+Typography Playground additionally collapses `.control-grid` to one column
+inside that block. Existing desktop, mobile, portrait, and 568×320 rules are
+unchanged.
+
+Browser smoke defines compact landscape as height `<= 480`, width greater than
+height, and width `600–960`, and sweeps all six panel-bearing entries at
+600×360, 667×375, 768×360, 844×390 (reusing `landscapeWide`), 900×420, and
+960×430. Each compact probe records shell, panel, stage, header, sticky
+position, gap, overlap, stage alignment, control counts/overflow/overlap, and
+Typography textarea metrics under `entryChrome.compactLandscape...`. It starts
+at scroll top 0 and gates no document horizontal overflow, header/stage/footer
+alignment, 12 px labels, 44×44 control targets, fully visible initial shell,
+a `280–321 px` panel, a shell at least 280 px wide, zero shell/panel overlap,
+panel left `>= shell right + 4`, top alignment within 1.5 px, stage width equal
+to shell width plus panel width plus gap within 1 px, both rects inside
+`.stage`, computed sticky position with `8 px ± 1 px` top, all visible
+interactive and styled controls inside the panel with `scrollWidth <=
+clientWidth + 1`, and pairwise styled-control overlap at most 0.5 px².
+Typography must keep `rows="4"`, `clientHeight > 0`, `scrollHeight <=
+clientHeight + 1`, `scrollWidth <= clientWidth + 1`, and panel containment.
+After measuring, smoke scrolls to the document bottom, waits 120 ms, requires
+the shell to remain fully visible, requires pinning at `8 px ± 1 px` whenever
+`scrollY >= initialShellTop - 7`, and restores `window.scrollTo(0, 0)` in
+`finally`; failure to restore scroll fails the probe. The old below-shell and
+full-stage-width gate now applies only to non-compact stacked views.
+
+Fresh-load geometry at all six compact sizes was:
+
+| Viewport | Shell (w×h) | Panel w | Gap | Stage w | Header/stage Δ | Shell top | Sticky top |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 600×360 | 298×167.6 | 280 | 6 | 584 | 0 | 56.7 | 8 |
+| 667×375 | 365×205.3 | 280 | 6 | 651 | 0 | 56.7 | 8 |
+| 768×360 | 444.4×250 | 280 | 6 | 730.4 | 0 | 56.7 | 8 |
+| 844×390 | 497.8×280 | 303.8 | 6 | 807.6 | 0 | 56.7 | 8 |
+| 900×420 | 551.1×310 | 320 | 6 | 877.1 | 0 | 56.7 | 8 |
+| 960×430 | 568.9×320 | 320 | 6 | 894.9 | 0 | 56.7 | 8 |
+
+Fresh initial document heights and Typography textarea metrics at those sizes
+were:
+
+| Viewport | P5 | Frame | Video | Image | Typography | Audio | Textarea client/scroll height | Textarea client/scroll width |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 600×360 | 436 | 468 | 475 | 456 | 1,045 | 524 | 87/87 | 238/238 |
+| 667×375 | 436 | 468 | 475 | 456 | 1,045 | 524 | 87/87 | 238/238 |
+| 768×360 | 436 | 468 | 475 | 456 | 1,045 | 524 | 87/87 | 238/238 |
+| 844×390 | 437 | 470 | 425 | 458 | 1,047 | 509 | 87/87 | 262/262 |
+| 900×420 | 433 | 471 | 426 | 459 | 1,013 | 458 | 87/87 | 278/278 |
+| 960×430 | 433 | 471 | 430 | 459 | 1,013 | 458 | 87/87 | 278/278 |
+
+The 844×390 shell remained `497.8×280` at `y=56.7` and the Audio height
+matched the 509 px prototype; browser smoke's post-interaction probes later
+measured Audio at 560 px for 600/667/768, 545 px at 844×390, and 494 px for
+900/960, and Video at 493 px for 600/667/768 with the remaining heights
+unchanged. The geometry, sticky, control, and textarea gates were identical
+before and after those interactions. Across all six sizes and entries, overlap
+area was 0, header/stage width delta was 0, every shell and panel sat inside
+`.stage`, document scroll width equaled the viewport, and minimum label font
+was 12 px with empty `undersizedLabels`. The 44×44 target gate passed for all
+visible enabled controls. Control counts were 6 (P5 Playground), 6 (Frame
+Player), 5 (Video Player), 5 (Image Playground), 11 (Typography Playground),
+and 5 (Audio Reactive Visualizer), with zero out-of-bounds controls, zero
+horizontal overflow, zero styled-control overlap pairs, and maximum overlap
+area 0. Typography kept `rows="4"` and 87/87 client/scroll px at all six
+sizes. The 568×320 view stayed stacked with a 373.3 px panel; 1280×720,
+1280×560, 390×844, and 320×667 kept their prior desktop and stacked layouts.
+
+Sticky bottom-scroll results per compact viewport were:
+
+| Viewport | Bottom scrollY (P5 / Frame / Video / Image / Typography / Audio) | Threshold crossed | Pinned at y ≈ 8 |
+| --- | --- | --- | --- |
+| 600×360 | 76 / 108 / 133 / 96 / 685 / 200 | All six | All six |
+| 667×375 | 61 / 93 / 118 / 81 / 670 / 185 | All six | All six |
+| 768×360 | 76 / 108 / 133 / 96 / 685 / 200 | All six | All six |
+| 844×390 | 47 / 80 / 35 / 68 / 657 / 155 | Frame, Image, Typography, Audio | Frame, Image, Typography, Audio |
+| 900×420 | 13 / 51 / 6 / 39 / 593 / 74 | Frame, Typography, Audio | Frame, Typography, Audio |
+| 960×430 | 3 / 41 / 0 / 29 / 583 / 64 | Typography, Audio | Typography, Audio |
+
+The sticky threshold was `initialShellTop - 7 = 49.7 px`. Entries that did not
+cross it stayed fully visible at their natural top (for example P5 Playground
+at 9.7 px / 43.7 px / 53.7 px, Video Player at 21.7 px / 50.7 px / 56.7 px for
+844/900/960). Typography pinned at all six sizes, and scroll was restored to
+`window.scrollY=0` after every compact probe.
+
+Validation passed `node --check scripts/browser-smoke.mjs`, `git diff --check`,
+`moon fmt --check`, `moon check`, and `moon doc`; root tests passed 270/270
+native and 276/276 wasm-gc; `sketch` passed 3/3 and `p5` 123/123 on both
+targets; `examples/browser_canvas` passed 6/6 wasm-gc; and all 37 package/target
+legs passed with zero failures, including P5 Playground 8/8, Frame Player 4/4,
+Video Player 4/4, Image Playground 7/7, Typography Playground 6/6, and Audio
+Reactive Visualizer 6/6. Browser smoke passed 13 entries, coarse-pointer
+checks, the real Bilibili Typography host, lifecycle/reduced-motion/export/
+upload/host-frame-on-demand/image idle-redraw probes, canvas viewport/pointer
+filtering, copy-integrity probes at 1280×800/390×844/320×667/844×390 (including
+P5 DOM-node status spans and 12 px `.demo-index` labels), fresh-page Typography
+`87/87` client/scroll px at all four copy viewports, and zero page errors.
+Accessibility smoke passed home desktop/mobile/landscape plus all 13 entries
+with axe serious/critical=0. Performance smoke passed 13 entries: 12 stayed at
+60 fps with p95 ≈ 16.7–16.8 ms and max ≈ 16.8 ms; Image Playground measured
+59.01 fps, p95 16.7 ms, and max 33.4 ms; every entry measured 0 B wasm memory
+growth. Link smoke passed 14 pages, 13 local links, 14 GitHub README pictures,
+14 Mooncakes README images, and 27 poster candidates (nine sources × 640/960/1280
+widths). Memory smoke passed native peaks 2.25/2.75/66.75/3.75 MiB and 13/13
+wasm modules with exported memory handles.
+
+Rebuilt `_site` totals 5,266,749 B across 129 files, +3,589 B over the PR #116
+baseline 5,263,160 B. The showcase index stayed 44,224 B, the stylesheet stayed
+33,238 B, the 390×844 mobile home shell stayed 90,705 B across three requests
+(44,224 B documents + 33,238 B stylesheets + 13,243 B scripts), and scrolled
+640w posters stayed 128,694 B across nine WebPs. The exact per-file site
+deltas were:
+
+| Site file | Baseline bytes | Modified bytes | Delta |
+| --- | ---: | ---: | ---: |
+| `_site/sketches/p5-playground/style.css` | 9,835 | 10,424 | +589 |
+| `_site/demos/frame-player/style.css` | 9,786 | 10,375 | +589 |
+| `_site/demos/video-player/style.css` | 10,657 | 11,246 | +589 |
+| `_site/demos/image-playground/style.css` | 9,961 | 10,550 | +589 |
+| `_site/demos/typography-playground/style.css` | 10,843 | 11,487 | +644 |
+| `_site/demos/audio-reactive-visualizer/style.css` | 9,896 | 10,485 | +589 |
+| `_site/games.json` | 6,006 | 6,006 | 0 |
+| Total `_site` | 5,263,160 | 5,266,749 | +3,589 |
+
+`games.json` kept its byte length and updated the normalized `toySha256`
+digests for the six changed Toys; no wasm file changed. All 13 Toys packaged
+byte-identically across two `npm run package:toys` runs. The archives total
+800,004 B, +575 B over 799,429 B; the six panel ZIPs gained 92–97 B each
+because their compressed CSS grew, while the other seven kept their P2.26
+sizes and hashes.
+
+| Toy | Baseline bytes | Modified bytes | Delta | Modified SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| Moon Runner | 47,898 | 47,898 | 0 | `7de47e18356676042dd2bacc49eb627536932952bf9f27e61a0a1b0474481d68` |
+| Star Merge | 41,435 | 41,435 | 0 | `3e6ff592ea53374a379fae08776d131826c4c8df64c0a5f04d9c1e4f66978c49` |
+| Meteor Break | 42,596 | 42,596 | 0 | `e5c9b8cdbde7a29f62d25917ba789d24d7e240831d9447ab8adb1a8ff9e17a44` |
+| Moon Snake | 41,396 | 41,396 | 0 | `28b82120d0d5fcfd067064bfd8707d30ea09a48e17f945ef5bf7cb227807269f` |
+| Platformer Lab | 43,511 | 43,511 | 0 | `235765893205230cecd737f743d600a70d45e5b28a52e193d1f68799c25083b3` |
+| Generative Orbit | 39,214 | 39,214 | 0 | `324cdd2d29bf7f2595ff945d3d6d587968192e2153021957483a461dfbee196a` |
+| Particle Type | 39,530 | 39,530 | 0 | `0ce0baf49773920022df449fab162a3b9f072073421f11a89ed63b2ba18235fe` |
+| P5 Playground | 52,603 | 52,700 | +97 | `f8ccc59b42aab8a29f9ffa3e653a40e32478bf3ed01b67f85b9b27466465affc` |
+| Frame Player | 37,528 | 37,624 | +96 | `1ee708d9c765c82213c984fc2d17916a04642e9a86a45f9c8f5dde8efd9f088e` |
+| Video Player | 74,111 | 74,203 | +92 | `88ec553b27c7c20cbf1930cd9a95019d53d19b10328269cfe51c0ab4bc6217b3` |
+| Image Playground | 64,378 | 64,475 | +97 | `88510639cc1a6883c71ab46706dd887a4e1a0cd509d015c0de715be2e1443d8f` |
+| Typography Playground | 50,774 | 50,870 | +96 | `d96ffb6d2e3a258bc8aa1d5a2c67a5638bdb06d2fb4e8f966acab6a7be9c3313` |
+| Audio Reactive Visualizer | 224,455 | 224,552 | +97 | `f8bceb1a7e0354510519e7189a8f0eace3f860ef0b74e993e8b1ecb4c5c14fb6` |
+| Total (13) | 799,429 | 800,004 | +575 | reproducible across two runs |
+
+The six changed ZIP baseline hashes were `6650c5ba…` (P5 Playground),
+`3594f488…` (Frame Player), `6ea6695d…` (Video Player), `b2611e1a…` (Image
+Playground), `63f86806…` (Typography Playground), and `3fd31c98…` (Audio
+Reactive Visualizer); their wasm members stayed byte-identical, so all ZIP
+deltas came only from the edited CSS bytes.
+
+The screenshot refresh ran `npm run smoke:screenshots` and `npm run images:webp`
+after the site build. Compact-landscape CSS does not apply at the 1280×720
+screenshot viewport, and the committed `docs/images` directory was already 46
+files / 7,087,267 B: 14 PNGs 5,885,485 B, 14 full WebPs 846,314 B, nine 640w
+WebPs 128,694 B, and nine 960w WebPs 226,774 B. Two identical refreshes changed
+the same 34 files to different bytes because canvas animation-frame timing
+varies across fresh pages (7,098,603 B on the first run, 7,096,133 B on the
+second); the three deterministic poster sets for Image Playground, P5
+Playground, and Typography Playground kept 12 files byte-identical. Because
+the drift was unrelated animation churn, the committed images were restored
+rather than committed, so `docs/images` remains 46 files / 7,087,267 B and link
+smoke still finds all 27 poster candidates. The asset refresh itself completed
+without errors.
+
 ### Running it locally
 
 ```sh

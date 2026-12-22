@@ -1556,6 +1556,97 @@ project follows the 0.x compatibility policy in
   handles). No public MoonBit API or `.mbti`, showcase URL, lifecycle/game-state
   state key, shared Canvas2D host ABI, or Toy import/export changed; root
   `README.md` remains untouched.
+- Compact landscape host panels now keep the canvas and entry panel side by
+  side for the six panel-bearing showcase entries. Each of
+  `examples/p5_playground/toy_source/style.css`,
+  `examples/frame_player/toy_source/style.css`,
+  `examples/video_player/toy_source/style.css`,
+  `examples/image_playground/toy_source/style.css`,
+  `examples/typography_playground/toy_source/style.css`, and
+  `examples/audio_reactive/toy_source/style.css` adds one scoped
+  `@media (orientation: landscape) and (max-height: 480px) and (min-width: 600px) and (max-width: 960px)`
+  block after the existing `@media (max-width: 860px)` and short-landscape
+  rules and before the touch-target block. It sets `body --panel-width` to
+  `clamp(280px, 36vw, 320px)` and `--stage-width` to
+  `min(100%, calc((100dvh - 110px) * 16 / 9 + var(--panel-width) + 6px))`,
+  uses `grid-template-columns: minmax(0, 1fr) var(--panel-width)` with
+  `align-items`, `align-content`, and `align-self` set to `start` and a `6px`
+  gap, gives `.sketch-shell` `position: sticky; top: 8px; align-self: start`,
+  and sets `.entry-panel { min-width: 0; }`. Typography Playground also sets
+  `.control-grid { grid-template-columns: 1fr; }` inside that block while
+  keeping its existing `max-width: 600px` rule. Existing desktop, mobile,
+  stacked, and touch rules are untouched; views outside the compact range,
+  including 568×320, 320×667, 390×844, 1280×720, and 1280×560, keep their
+  prior layouts.
+- Browser smoke defines compact landscape as height `<= 480`, width greater
+  than height, and width `600–960`, sweeps the six panel-bearing entries at
+  600×360, 667×375, 768×360, 844×390 (reusing `landscapeWide`), 900×420, and
+  960×430, and records structured per-size geometry under each entry's
+  `entryChrome`. Each probe starts at scroll top 0 and requires visible shell
+  and panel, zero overlap, a `280–321 px` panel, a shell at least 280 px wide,
+  the whole canvas visible initially, panel left `>= shell right + 4`, top
+  alignment within 1.5 px, stage width equal to shell width plus panel width
+  plus gap within 1 px, both rects inside `.stage`, computed sticky position
+  and `8 px ± 1 px` top, 12 px labels, 44×44 targets, no document horizontal
+  overflow, visible interactive and styled controls inside the panel with no
+  horizontal overflow or pairwise overlap above 0.5 px², and Typography's
+  `rows="4"` textarea keeping `scrollHeight <= clientHeight + 1`,
+  `scrollWidth <= clientWidth + 1`, and panel containment. It then scrolls to
+  the document bottom, waits 120 ms for layout, requires the shell to remain
+  fully visible and to pin at `8 px ± 1 px` when `scrollY >= initialShellTop - 7`,
+  and restores `window.scrollTo(0, 0)` in `finally`; failure to restore scroll
+  fails the probe. The earlier below-shell/span-stage gate now applies only to
+  non-compact stacked views. The 2026-12-22 run measured shell widths
+  298 / 365 / 444.4 / 497.8 / 551.1 / 568.9 px, panel widths
+  280 / 280 / 280 / 303.8 / 320 / 320 px, 6 px gaps, zero overlap,
+  header/stage width deltas of 0, stage widths 584 / 651 / 730.4 / 807.6 /
+  877.1 / 894.9 px, sticky top 8 px, and 5–11 visible controls per entry with
+  zero out-of-bounds, overflow, or styled overlap pairs (max overlap area 0).
+  Typography's textarea stayed at 87/87 client/scroll px at every compact size
+  with rows=4 and client widths 238 / 238 / 238 / 262 / 278 / 278 px. After
+  bottom scrolling, all shells stayed fully visible; at 600×360, 667×375, and
+  768×360 all six entries crossed the sticky threshold and pinned at
+  y ≈ 8 px, Typography pinned at all six sizes, and every later probe started
+  at scroll top 0. The 568×320 view remained stacked and desktop/mobile views
+  were unchanged.
+- Rebuilt `_site` totals 5,266,749 B across 129 files (+3,589 B over PR #116's
+  5,263,160 B), with unchanged 44,224 B showcase index, 33,238 B stylesheet,
+  90,705 B mobile home shell across three requests, and 128,694 B scrolled
+  640w posters. The six Toy stylesheets gained 589 B each and Typography 644 B;
+  normalized `games.json` `toySha256` values changed at the same 6,006 B
+  length, and no wasm file changed. All 13 Toys packaged byte-identically
+  across two runs and total 800,004 B (+575 B over 799,429 B): P5 Playground
+  52,603 → 52,700 B (+97), Frame Player 37,528 → 37,624 B (+96), Video Player
+  74,111 → 74,203 B (+92), Image Playground 64,378 → 64,475 B (+97),
+  Typography Playground 50,774 → 50,870 B (+96), and Audio Reactive Visualizer
+  224,455 → 224,552 B (+97); the other seven keep their PR #116 sizes and
+  hashes. The screenshot and WebP refresh changed 34 of 46 `docs/images` files
+  because animation-frame timing differs across fresh 1280×720 runs where this
+  CSS does not apply; a second refresh changed the same 34 files to different
+  bytes (7,098,603 B then 7,096,133 B). The committed images were restored to
+  avoid unrelated churn, leaving 46 files / 7,087,267 B (14 PNGs 5,885,485 B,
+  14 full WebPs 846,314 B, nine 640w WebPs 128,694 B, nine 960w WebPs
+  226,774 B).
+- Validation passed `node --check scripts/browser-smoke.mjs`,
+  `git diff --check`, `moon fmt --check`, `moon check`, `moon doc`, root tests
+  270/270 native and 276/276 wasm-gc, `sketch` 3/3 and `p5` 123/123 on both
+  targets, `examples/browser_canvas` 6/6 wasm-gc, and all 37 package/target
+  legs with zero failures, including P5 Playground 8/8, Frame Player 4/4,
+  Video Player 4/4, Image Playground 7/7, Typography Playground 6/6, and Audio
+  Reactive Visualizer 6/6. Browser smoke passed 13 entries, coarse-pointer
+  checks, the real Bilibili Typography host, lifecycle/reduced-motion/export/
+  upload/host-frame-on-demand/image idle-redraw probes, canvas viewport/pointer
+  filtering, copy-integrity probes at 1280×800/390×844/320×667/844×390, the
+  fresh-page Typography 87/87 textarea probe, and zero page errors.
+  Accessibility smoke passed home desktop/mobile/landscape plus 13 entries with
+  axe serious/critical=0; performance smoke passed 13 entries with 12 at 60 fps
+  (p95 ≈ 16.7–16.8 ms, max ≈ 16.8 ms), Image Playground at 59.01 fps (p95 16.7
+  ms, max 33.4 ms), and 0 B wasm memory growth; link smoke passed 14 pages, 13
+  local links, 14 GitHub README pictures, 14 Mooncakes README images, and 27
+  poster candidates; memory smoke passed 13/13 wasm modules with exported
+  memory handles. No MoonBit source or wasm build, public MoonBit API or
+  `.mbti`, showcase URL, state key, shared host ABI, or Toy import/export
+  changed; root `README.md` remains untouched.
 
 ## [0.1.4] - 2026-12-18
 

@@ -215,7 +215,18 @@ copy integrity at 1280×800, 390×844, 320×667, and 844×390: normalized
 six game/sketch hints, and P5 static/dynamic statuses built with DOM text nodes
 and spans; computed `.demo-index` font size >= 12 px; and the unclipped
 four-row Typography textarea (`clientHeight=87`, `scrollHeight=87` at all four
-viewports, with the default text intact through fill/apply/restore).
+viewports, with the default text intact through fill/apply/restore). Smoke
+also sweeps the six panel-bearing entries at 600×360, 667×375, 768×360,
+844×390, 900×420, and 960×430: compact landscape requires a side-by-side
+top-aligned canvas and 280–320 px panel, a stage width equal to both columns
+plus the 6 px gap, a sticky 8 px shell visible on initial load and after bottom
+scrolling, 44×44 controls with no overflow or overlap, 12 px labels, and an
+unclipped four-row Typography textarea. The 2026-12-22 rebuild measured shell
+widths 298–568.9 px, panel widths 280/303.8/320 px, zero overlap, 5–11 visible
+controls per entry, and Typography 87/87 px at every compact size; 568×320
+remained stacked. Updated `_site` totals 5,266,749 B across 129 files (+3,589
+B), and the 13 Toys package to 800,004 B (+575 B) across two byte-identical
+runs; the full ZIP hash table is in `docs/performance.md`.
 
 ## Version and migration
 

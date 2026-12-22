@@ -1391,6 +1391,43 @@ MoonBit capabilities. No dates are promised.
   `.mbti`, showcase URL, lifecycle/game-state state key, shared host ABI, or Toy
   import/export changed; root `README.md` remains untouched.
 
+### P2.27: Compact landscape host panels
+
+- Added one scoped
+  `@media (orientation: landscape) and (max-height: 480px) and (min-width: 600px) and (max-width: 960px)`
+  block to each of the six panel-bearing Toy stylesheets after the existing
+  `max-width: 860px` and short-landscape rules. The compact rule shares
+  `--panel-width: clamp(280px, 36vw, 320px)` across `--stage-width`,
+  `.page-header`, `.stage`, `.sketch-shell`, and `.entry-panel`, lays out
+  `minmax(0, 1fr) var(--panel-width)` with a 6 px gap and top alignment, and
+  makes `.sketch-shell` sticky at 8 px with `align-self: start`; Typography
+  Playground collapses `.control-grid` to one column inside the same block.
+  Desktop widths above 960 px, portrait views, widths below 600 px, and
+  stacked 568×320 keep their existing layouts.
+- Browser smoke sweeps 600×360, 667×375, 768×360, 844×390, 900×420, and
+  960×430 for the six panel-bearing entries. It records geometry at scroll top
+  0, requires side-by-side top-aligned shell/panel columns filling `.stage`
+  with zero overlap, 280–321 px panels, header/stage/footer alignment, 12 px
+  labels, 44×44 targets, no horizontal overflow or control clipping, and
+  Typography `rows="4"` with `87/87` client/scroll px. It also scrolls to the
+  document bottom, requires the sticky 8 px shell to stay fully visible and
+  pin after the threshold, and restores scroll top 0 in `finally`.
+- The 2026-12-22 run measured shell widths 298 / 365 / 444.4 / 497.8 / 551.1 /
+  568.9 px, panel widths 280 / 280 / 280 / 303.8 / 320 / 320 px, 6 px gaps,
+  zero overlap, and sticky y ≈ 8 px after bottom scrolling; at 600/667/768 all
+  six entries pinned after crossing the threshold, Typography pinned at all six
+  sizes, control counts were 5–11 with zero overlap or overflow, and 568×320
+  stayed stacked with a 373.3 px panel.
+- Rebuilt `_site` totals 5,266,749 B across 129 files (+3,589 B over PR #116),
+  with unchanged showcase index 44,224 B, stylesheet 33,238 B, mobile home
+  shell 90,705 B, and scrolled 640w posters 128,694 B. All 13 Toys package
+  byte-identically and total 800,004 B (+575 B); only the six panel ZIPs change
+  (+92 to +97 B each) and the other seven keep their PR #116 hashes. Validation
+  passed the full native/wasm-gc matrix (root 270/270 native and 276/276
+  wasm-gc, `p5` 123/123 both, 37 legs zero failures), browser smoke, a11y
+  (axe serious/critical=0), perf, links, and memory; no MoonBit source, wasm,
+  URL, state key, public API/.mbti, host ABI, or Toy import/export changed.
+
 ## Release
 
 ### P1: Publish 0.1.2
@@ -1435,6 +1472,12 @@ These items are candidates, not commitments. Their order is indicative.
 
 ### Remaining host work
 
+- Future host-panel edits must keep the six panel-bearing entries side by side
+  in compact landscape (`600–960 px` wide, at most `480 px` tall) with a
+  `280–320 px` panel and `6 px` gap, a sticky `8 px` canvas fully visible at
+  scroll top and after scrolling, unclipped controls and the four-row
+  Typography textarea, and unchanged desktop, mobile, portrait, and `568×320`
+  stacked paths.
 - Future copy/CSS edits must keep protected phrases single-line through
   `.no-break`, keep the Typography Playground textarea unclipped (four-row
   default), retain 12 px readable `.demo-index` labels, and rerun the
