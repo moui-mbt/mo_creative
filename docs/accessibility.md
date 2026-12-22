@@ -70,8 +70,9 @@ least 160 px visible above the fold, every visible input, select, and button
 must keep the 44×44 touch-target floor, and the five game hints must stay at 12 px
 with at least 1.4 line height and no clipped text.
 
-The stacked Typography Playground card scrolls vertically to 1,261 px at
-320×667 and 1,217 px at 390×844 without horizontal overflow.
+The stacked Typography Playground card scrolls vertically to 1,297 px at
+320×667, 1,254 px at 390×844, and 1,204 px at 568×320 without horizontal
+overflow.
 
 Browser smoke's deterministic copy-integrity probes run fresh pages or explicit
 viewport passes at 1280×800, 390×844, 320×667, and 844×390 for the home and
@@ -126,10 +127,15 @@ outside short landscape. Header, stage, and footer widths must align, the
 document scroll width must not exceed the viewport, and visible host labels,
 status lines, hints, buttons, selects, inputs, textareas, and footers must stay
 at least 12 px. The sketch hints now join the game hints
-in the 12 px / 1.4-line-height / no-clip gate. Six panel-bearing entries must
-place `.entry-panel` right of the canvas shell at 861 px and wider and below it at
+in the 12 px / 1.4-line-height / no-clip gate. Six panel-bearing entries place
+`.entry-panel` right of the canvas shell at 861 px and wider and below it at
 860 px and narrower with zero overlap and all panel bounds inside `.stage`;
-game and sketch entries must not add `.entry-panel`. Accessibility smoke
+compact landscape viewports (`600–960 px` wide and at most `480 px` tall) keep
+the shell and a `280–320 px` panel side by side with a `6 px` gap and top
+alignment within 1.5 px, while `568×320` remains stacked. In compact landscape
+the shell is sticky at `8 px`, both shell and panel bounds stay inside `.stage`,
+and the stage width equals shell width plus panel width plus gap within 1 px.
+Game and sketch entries must not add `.entry-panel`. Accessibility smoke
 records the visible header, brand, title, footer, and label-font geometry in
 `structure.chrome` at 1280×720 and fails if landmarks are screen-reader-only,
 the `h1` is clipped or below 16 px, the footer is missing or below 12 px,
@@ -146,8 +152,27 @@ recorded 12 px computed size for all four indices at 1280×800, 390×844,
 existing 44×44 mobile / 24×24 fine-pointer target gates passing.
 
 Every visible enabled creative control measured at least 44×44 across 390×844,
-320×667, 568×320, 844×390, and the 1024×768 coarse-pointer context, while
-desktop fine-pointer controls stayed at 24–36 px heights.
+320×667, 568×320, 600×360, 667×375, 768×360, 844×390, 900×420, 960×430, and
+the 1024×768 coarse-pointer context, while desktop fine-pointer controls stayed
+at 24–36 px heights. Browser smoke probes the six panel-bearing entries at
+600×360, 667×375, 768×360, 844×390, 900×420, and 960×430 from scroll top 0:
+the whole canvas must be visible initially, the panel must start at least 4 px
+right of the shell and align within 1.5 px with its top, visible interactive and
+styled controls must stay inside the panel without horizontal overflow or
+pairwise overlap greater than 0.5 px², and Typography's textarea must keep
+`rows="4"` with `scrollHeight <= clientHeight + 1` and no horizontal overflow.
+The 2026-12-22 run measured shell widths 298 / 365 / 444.4 / 497.8 / 551.1 /
+568.9 px, panel widths 280 / 280 / 280 / 303.8 / 320 / 320 px, 6 px gaps,
+zero overlap, header/stage width deltas of 0 px, and sticky `8 px` computed
+top; controls counted 5–11 per entry with zero out-of-bounds, overflow, or
+overlap pairs, and Typography measured `87/87` client/scroll px at every size
+with textarea client widths 238 / 238 / 238 / 262 / 278 / 278 px. After
+scrolling to the document bottom, the shell stayed fully visible on all six
+entries; at 600×360, 667×375, and 768×360 every entry crossed the sticky
+threshold and pinned at y ≈ 8 px, Typography pinned at all six sizes, and
+scroll was restored to `window.scrollY = 0` before every later probe. The
+568×320 view remained stacked with a 373.3 px panel, and 1280×720,
+1280×560, 390×844, and 320×667 kept their desktop or stacked layouts.
 
 Short landscape viewports between 480 and 960 px wide and at most 480 px tall
 use a compact two-column hero with a single-row navigation. Browser smoke opens

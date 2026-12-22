@@ -141,6 +141,11 @@ snapshot:
   only. No public MoonBit package symbol or `.mbti`, showcase URL,
   lifecycle/game-state state key, shared Canvas2D host ABI, or Toy
   import/export name or signature changed; root `README.md` remains untouched.
+- The compact-landscape host-panel pass is CSS-only in the six panel-bearing
+  Toy stylesheets plus deterministic browser-smoke coverage. It preserves all
+  13 showcase URLs and state keys, the public MoonBit API and `.mbti`
+  declarations, the shared host ABI, and Toy import/export names and
+  signatures; no wasm bytes change, and root `README.md` remains untouched.
 - `publish_state`, `announce`, and `prefers_reduced_motion` are additive host
   helpers. Toys that do not call them keep the lifecycle-only state and their
   previous behavior.

@@ -496,6 +496,35 @@ output {
   }
 }
 
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 600px) and (max-width: 960px) {
+  body {
+    --panel-width: clamp(280px, 36vw, 320px);
+    --stage-width: min(
+      100%,
+      calc((100dvh - 110px) * 16 / 9 + var(--panel-width) + 6px)
+    );
+  }
+
+  .stage {
+    grid-template-columns: minmax(0, 1fr) var(--panel-width);
+    justify-items: stretch;
+    align-items: start;
+    align-content: start;
+    align-self: start;
+    gap: 6px;
+  }
+
+  .sketch-shell {
+    position: sticky;
+    top: 8px;
+    align-self: start;
+  }
+
+  .entry-panel {
+    min-width: 0;
+  }
+}
+
 @media
   (max-width: 760px),
   (pointer: coarse),

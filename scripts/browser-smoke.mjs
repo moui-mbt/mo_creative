@@ -224,6 +224,23 @@ const entryChromeViewports = [
   { key: "landscapeWide", width: 844, height: 390 },
 ];
 
+const compactLandscapeExtraViewports = [
+  { key: "compactLandscape600", width: 600, height: 360 },
+  { key: "compactLandscape667", width: 667, height: 375 },
+  { key: "compactLandscape768", width: 768, height: 360 },
+  { key: "compactLandscape900", width: 900, height: 420 },
+  { key: "compactLandscape960", width: 960, height: 430 },
+];
+
+function isCompactLandscapeViewport(viewport) {
+  return (
+    viewport.height <= 480 &&
+    viewport.width > viewport.height &&
+    viewport.width >= 600 &&
+    viewport.width <= 960
+  );
+}
+
 const copyIntegrityViewports = [
   { key: "1280x800", width: 1280, height: 800 },
   { key: "390x844", width: 390, height: 844 },
@@ -870,6 +887,447 @@ async function inspectHomeReadability(page, label) {
   return audit;
 }
 
+async function inspectCompactLandscapePanel(page, label, viewport, pageErrors) {
+  const at = `${label} at ${viewport.key} ${viewport.width}x${viewport.height}`;
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(60);
+  const compact = await page.evaluate(() => {
+    const round = value => Math.round(value * 10) / 10;
+    const round2 = value => Math.round(value * 100) / 100;
+    const isVisible = element => {
+      if (!element || element.closest(".sr-only")) {
+        return false;
+      }
+      const style = getComputedStyle(element);
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        Number.parseFloat(style.opacity) <= 0
+      ) {
+        return false;
+      }
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
+    const measureRect = rect => ({
+      left: round(rect.left),
+      right: round(rect.right),
+      top: round(rect.top),
+      bottom: round(rect.bottom),
+      width: round(rect.width),
+      height: round(rect.height),
+    });
+    const measure = element => {
+      if (!element) {
+        return null;
+      }
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        visible: isVisible(element),
+        ...measureRect(rect),
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        position: style.position,
+        computedTop: style.top,
+      };
+    };
+    const headerElement = document.querySelector(".page-header");
+    const stageElement = document.querySelector(".stage");
+    const footerElement = document.querySelector(".page-footer");
+    const shellElement = document.querySelector(".sketch-shell");
+    const panelElement = document.querySelector(".entry-panel");
+    const header = measure(headerElement);
+    const stage = measure(stageElement);
+    const footer = measure(footerElement);
+    const shell = measure(shellElement);
+    const panel = measure(panelElement);
+    const headerRect = headerElement?.getBoundingClientRect();
+    const stageRect = stageElement?.getBoundingClientRect();
+    const footerRect = footerElement?.getBoundingClientRect();
+    const shellRect = shellElement?.getBoundingClientRect();
+    const panelRect = panelElement?.getBoundingClientRect();
+    const stickyStyle = shellElement ? getComputedStyle(shellElement) : null;
+    const sticky = stickyStyle
+      ? {
+          position: stickyStyle.position,
+          top: Number.parseFloat(stickyStyle.top),
+          computedTop: stickyStyle.top,
+        }
+      : null;
+    const isInside = (rect, containerRect) =>
+      Boolean(
+        rect &&
+          containerRect &&
+          rect.left >= containerRect.left - 1 &&
+          rect.right <= containerRect.right + 1 &&
+          rect.top >= containerRect.top - 1 &&
+          rect.bottom <= containerRect.bottom + 1,
+      );
+    const gap =
+      shellRect && panelRect ? round2(panelRect.left - shellRect.right) : null;
+    const stageColumnWidth =
+      shellRect && panelRect
+        ? round2(shellRect.width + panelRect.width + gap)
+        : null;
+    const overlapX =
+      shellRect && panelRect
+        ? Math.max(
+            0,
+            Math.min(shellRect.right, panelRect.right) -
+              Math.max(shellRect.left, panelRect.left),
+          )
+        : 0;
+    const overlapY =
+      shellRect && panelRect
+        ? Math.max(
+            0,
+            Math.min(shellRect.bottom, panelRect.bottom) -
+              Math.max(shellRect.top, panelRect.top),
+          )
+        : 0;
+    const overlapArea =
+      overlapX > 0 && overlapY > 0 ? overlapX * overlapY : 0;
+    const describeElement = element => {
+      const rect = element.getBoundingClientRect();
+      return {
+        tag: element.tagName.toLowerCase(),
+        id: element.id || null,
+        type: element.getAttribute("type"),
+        className:
+          typeof element.className === "string" ? element.className : "",
+        visible: isVisible(element),
+        disabled: element.disabled === true,
+        rect: measureRect(rect),
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        insidePanel: isInside(rect, panelRect),
+        horizontalOverflow:
+          element.clientWidth > 0 &&
+          element.scrollWidth > element.clientWidth + 1,
+      };
+    };
+    const interactiveElements = [
+      ...document.querySelectorAll("input, select, button, textarea"),
+    ].filter(isVisible);
+    const interactive = interactiveElements.map(describeElement);
+    const styledElements = [
+      ...document.querySelectorAll(".control, .demo-button, .button"),
+    ].filter(isVisible);
+    const styled = styledElements.map(describeElement);
+    const styledOverlaps = [];
+    let maxStyledOverlapArea = 0;
+    for (let firstIndex = 0; firstIndex < styledElements.length; firstIndex += 1) {
+      const firstRect = styledElements[firstIndex].getBoundingClientRect();
+      for (
+        let secondIndex = firstIndex + 1;
+        secondIndex < styledElements.length;
+        secondIndex += 1
+      ) {
+        const secondRect = styledElements[secondIndex].getBoundingClientRect();
+        const pairOverlapX = Math.max(
+          0,
+          Math.min(firstRect.right, secondRect.right) -
+            Math.max(firstRect.left, secondRect.left),
+        );
+        const pairOverlapY = Math.max(
+          0,
+          Math.min(firstRect.bottom, secondRect.bottom) -
+            Math.max(firstRect.top, secondRect.top),
+        );
+        const area = pairOverlapX * pairOverlapY;
+        if (area > maxStyledOverlapArea) {
+          maxStyledOverlapArea = area;
+        }
+        if (area > 0.5) {
+          styledOverlaps.push({
+            first: styled[firstIndex],
+            second: styled[secondIndex],
+            overlapArea: round2(area),
+          });
+        }
+      }
+    }
+    const textareaElement = document.querySelector("#text-input");
+    const textarea = textareaElement
+      ? {
+          ...describeElement(textareaElement),
+          rows: textareaElement.getAttribute("rows"),
+        }
+      : null;
+    return {
+      viewportWidth: innerWidth,
+      viewportHeight: innerHeight,
+      scrollY: round2(window.scrollY),
+      documentScrollWidth: document.documentElement.scrollWidth,
+      documentScrollHeight: document.documentElement.scrollHeight,
+      header,
+      stage,
+      footer,
+      shell,
+      panel,
+      sticky,
+      gap,
+      stageColumnWidth,
+      headerStageWidthDelta:
+        headerRect && stageRect ? round2(stageRect.width - headerRect.width) : null,
+      footerHeaderWidthDelta:
+        footerRect && headerRect && isVisible(footerElement)
+          ? round2(footerRect.width - headerRect.width)
+          : null,
+      overlapArea: round2(overlapArea),
+      shellInsideStage: isInside(shellRect, stageRect),
+      panelInsideStage: isInside(panelRect, stageRect),
+      controls: {
+        interactiveVisibleCount: interactive.length,
+        interactiveOutOfBoundsCount: interactive.filter(
+          item => !item.insidePanel,
+        ).length,
+        interactiveOverflowCount: interactive.filter(
+          item => item.horizontalOverflow,
+        ).length,
+        styledVisibleCount: styled.length,
+        styledOutOfBoundsCount: styled.filter(item => !item.insidePanel).length,
+        styledOverflowCount: styled.filter(item => item.horizontalOverflow)
+          .length,
+        styledOverlapPairCount: styledOverlaps.length,
+        maxStyledOverlapArea: round2(maxStyledOverlapArea),
+        interactive,
+        styled,
+        styledOverlaps,
+      },
+      textarea,
+    };
+  });
+
+  if (Math.abs(compact.scrollY) > 0.5) {
+    fail(
+      `${at}: compact landscape probe must start at scroll top 0: ${JSON.stringify({ viewport: `${viewport.width}x${viewport.height}`, scrollY: compact.scrollY, shell: compact.shell })}`,
+    );
+  }
+  if (!compact.shell?.visible || !compact.panel?.visible) {
+    fail(
+      `${at}: compact landscape shell and panel must both be visible: ${JSON.stringify({ shell: compact.shell, panel: compact.panel })}`,
+    );
+  }
+  if (compact.panel.width < 280 || compact.panel.width > 321) {
+    fail(
+      `${at}: compact landscape panel width must be 280..321px: ${JSON.stringify({ viewport: `${viewport.width}x${viewport.height}`, shell: compact.shell, panel: compact.panel, stage: compact.stage })}`,
+    );
+  }
+  if (compact.shell.width < 280) {
+    fail(
+      `${at}: compact landscape shell width must be at least 280px: ${JSON.stringify({ viewport: `${viewport.width}x${viewport.height}`, shell: compact.shell, panel: compact.panel, stage: compact.stage })}`,
+    );
+  }
+  if (compact.overlapArea > 0) {
+    fail(
+      `${at}: compact landscape panel must not overlap the shell: ${JSON.stringify({ overlapArea: compact.overlapArea, shell: compact.shell, panel: compact.panel, gap: compact.gap })}`,
+    );
+  }
+  if (compact.shell.top < -1 || compact.shell.bottom > compact.viewportHeight + 1) {
+    fail(
+      `${at}: compact landscape shell must be fully visible on initial load: ${JSON.stringify({ shell: compact.shell, viewportHeight: compact.viewportHeight, scrollY: compact.scrollY })}`,
+    );
+  }
+  if (
+    compact.gap === null ||
+    compact.panel.left < compact.shell.right + 4 ||
+    Math.abs(compact.panel.top - compact.shell.top) > 1.5
+  ) {
+    fail(
+      `${at}: compact landscape shell and panel must be side-by-side and top-aligned: ${JSON.stringify({ shell: compact.shell, panel: compact.panel, gap: compact.gap })}`,
+    );
+  }
+  if (
+    Math.abs(compact.stage.width - compact.stageColumnWidth) > 1
+  ) {
+    fail(
+      `${at}: compact landscape stage must fill both columns and the gap: ${JSON.stringify({ stage: compact.stage, shell: compact.shell, panel: compact.panel, gap: compact.gap, stageColumnWidth: compact.stageColumnWidth })}`,
+    );
+  }
+  if (!compact.shellInsideStage || !compact.panelInsideStage) {
+    fail(
+      `${at}: compact landscape shell and panel must stay inside .stage bounds: ${JSON.stringify({ stage: compact.stage, shell: compact.shell, panel: compact.panel, shellInsideStage: compact.shellInsideStage, panelInsideStage: compact.panelInsideStage })}`,
+    );
+  }
+  if (!compact.sticky || compact.sticky.position !== "sticky") {
+    fail(
+      `${at}: compact landscape .sketch-shell position must be sticky: ${JSON.stringify({ sticky: compact.sticky, shell: compact.shell, panel: compact.panel })}`,
+    );
+  }
+  if (!Number.isFinite(compact.sticky.top) || Math.abs(compact.sticky.top - 8) > 1) {
+    fail(
+      `${at}: compact landscape .sketch-shell sticky top must be 8px +/- 1px: ${JSON.stringify({ sticky: compact.sticky, shell: compact.shell, panel: compact.panel })}`,
+    );
+  }
+
+  const interactiveOutOfBounds = compact.controls.interactive.filter(
+    item => !item.insidePanel,
+  );
+  if (interactiveOutOfBounds.length > 0) {
+    fail(
+      `${at}: visible interactive controls must stay inside the compact landscape panel: ${JSON.stringify({ panel: compact.panel, controls: interactiveOutOfBounds })}`,
+    );
+  }
+  const interactiveOverflow = compact.controls.interactive.filter(
+    item => item.horizontalOverflow,
+  );
+  if (interactiveOverflow.length > 0) {
+    fail(
+      `${at}: visible interactive controls must not overflow horizontally in compact landscape: ${JSON.stringify({ panel: compact.panel, controls: interactiveOverflow })}`,
+    );
+  }
+  const styledOutOfBounds = compact.controls.styled.filter(
+    item => !item.insidePanel,
+  );
+  if (styledOutOfBounds.length > 0) {
+    fail(
+      `${at}: visible .control/.demo-button/.button elements must stay inside the compact landscape panel: ${JSON.stringify({ panel: compact.panel, elements: styledOutOfBounds })}`,
+    );
+  }
+  const styledOverflow = compact.controls.styled.filter(
+    item => item.horizontalOverflow,
+  );
+  if (styledOverflow.length > 0) {
+    fail(
+      `${at}: visible .control/.demo-button/.button elements must not overflow horizontally in compact landscape: ${JSON.stringify({ panel: compact.panel, elements: styledOverflow })}`,
+    );
+  }
+  if (
+    compact.controls.styledOverlapPairCount > 0 ||
+    compact.controls.maxStyledOverlapArea > 0.5
+  ) {
+    fail(
+      `${at}: visible .control/.demo-button/.button elements must not overlap in compact landscape: ${JSON.stringify({ panel: compact.panel, maxStyledOverlapArea: compact.controls.maxStyledOverlapArea, overlaps: compact.controls.styledOverlaps })}`,
+    );
+  }
+
+  if (compact.textarea) {
+    if (compact.textarea.rows !== "4") {
+      fail(
+        `${at}: compact landscape Typography textarea must keep rows="4": ${JSON.stringify({ textarea: compact.textarea, panel: compact.panel })}`,
+      );
+    }
+    if (!compact.textarea.visible || compact.textarea.clientHeight <= 0) {
+      fail(
+        `${at}: compact landscape Typography textarea must be visible with clientHeight > 0: ${JSON.stringify({ textarea: compact.textarea, panel: compact.panel })}`,
+      );
+    }
+    if (
+      compact.textarea.scrollHeight >
+      compact.textarea.clientHeight + 1
+    ) {
+      fail(
+        `${at}: compact landscape Typography textarea must not scroll vertically: ${JSON.stringify({ textarea: compact.textarea, panel: compact.panel })}`,
+      );
+    }
+    if (compact.textarea.scrollWidth > compact.textarea.clientWidth + 1) {
+      fail(
+        `${at}: compact landscape Typography textarea must not scroll horizontally: ${JSON.stringify({ textarea: compact.textarea, panel: compact.panel })}`,
+      );
+    }
+    if (!compact.textarea.insidePanel) {
+      fail(
+        `${at}: compact landscape Typography textarea must stay inside the panel: ${JSON.stringify({ textarea: compact.textarea, panel: compact.panel })}`,
+      );
+    }
+  }
+
+  const initialShellTop = compact.shell.top;
+  const threshold = Math.round((initialShellTop - 7) * 100) / 100;
+  let stickyScroll = null;
+  try {
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await page.waitForTimeout(120);
+    const postScroll = await page.evaluate(() => {
+      const round = value => Math.round(value * 10) / 10;
+      const shell = document.querySelector(".sketch-shell");
+      if (!shell) {
+        return null;
+      }
+      const rect = shell.getBoundingClientRect();
+      const style = getComputedStyle(shell);
+      return {
+        scrollY: round(window.scrollY),
+        maxScrollY: round(
+          Math.max(0, document.documentElement.scrollHeight - innerHeight),
+        ),
+        viewportHeight: innerHeight,
+        shellTop: round(rect.top),
+        shellBottom: round(rect.bottom),
+        stickyPosition: style.position,
+        stickyTop: Number.parseFloat(style.top),
+      };
+    });
+    if (!postScroll) {
+      fail(
+        `${at}: compact landscape sticky scroll probe lost .sketch-shell: ${JSON.stringify({ initialShellTop, scrollY: null, shell: null })}`,
+      );
+    }
+    const fullyVisible =
+      postScroll.shellTop >= -1 &&
+      postScroll.shellBottom <= postScroll.viewportHeight + 1;
+    const thresholdCrossed = postScroll.scrollY >= threshold;
+    const pinned = Math.abs(postScroll.shellTop - 8) <= 1;
+    stickyScroll = {
+      initialShellTop,
+      threshold,
+      scrollY: postScroll.scrollY,
+      maxScrollY: postScroll.maxScrollY,
+      viewportHeight: postScroll.viewportHeight,
+      shellTop: postScroll.shellTop,
+      shellBottom: postScroll.shellBottom,
+      stickyPosition: postScroll.stickyPosition,
+      stickyTop: postScroll.stickyTop,
+      thresholdCrossed,
+      fullyVisible,
+      pinned,
+    };
+    if (!fullyVisible) {
+      fail(
+        `${at}: compact landscape shell must remain fully visible after scrolling to the bottom: ${JSON.stringify({ ...stickyScroll, shell: compact.shell, panel: compact.panel })}`,
+      );
+    }
+    if (thresholdCrossed && !pinned) {
+      fail(
+        `${at}: compact landscape shell must pin at 8px +/- 1px after crossing the sticky threshold: ${JSON.stringify({ ...stickyScroll, shell: compact.shell, panel: compact.panel })}`,
+      );
+    }
+  } finally {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(60);
+    const restored = await page.evaluate(() => ({
+      scrollY: Math.round(window.scrollY * 10) / 10,
+      shellTop: document.querySelector(".sketch-shell")
+        ? Math.round(
+            document.querySelector(".sketch-shell").getBoundingClientRect().top *
+              10,
+          ) / 10
+        : null,
+    }));
+    if (Math.abs(restored.scrollY) > 0.5) {
+      fail(
+        `${at}: compact landscape sticky scroll probe failed to restore scroll to top 0: ${JSON.stringify({ restored, initialShellTop, stickyScroll })}`,
+      );
+    }
+  }
+
+  if (pageErrors.length > 0) {
+    fail(
+      `${at}: compact landscape panel probe observed page errors: ${JSON.stringify({ viewport: `${viewport.width}x${viewport.height}`, pageErrors, compact, stickyScroll })}`,
+    );
+  }
+  compact.stickyScroll = stickyScroll;
+  return compact;
+}
+
 async function inspectEntryChrome(page, label, options) {
   const {
     expectPanel,
@@ -879,12 +1337,26 @@ async function inspectEntryChrome(page, label, options) {
     expectedFooterToken,
   } = options;
   const measurements = {};
-  for (const viewport of entryChromeViewports) {
+  const compactPageErrors = [];
+  const onCompactPageError = error => compactPageErrors.push(error.message);
+  if (expectPanel) {
+    page.on("pageerror", onCompactPageError);
+  }
+  const viewports = expectPanel
+    ? [...entryChromeViewports, ...compactLandscapeExtraViewports]
+    : entryChromeViewports;
+  for (const viewport of viewports) {
+    const compactLandscape =
+      expectPanel && isCompactLandscapeViewport(viewport);
     await page.setViewportSize({
       width: viewport.width,
       height: viewport.height,
     });
     await page.waitForTimeout(150);
+    if (compactLandscape) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(60);
+    }
     const chrome = await page.evaluate(() => {
       const isVisible = element => {
         if (!element || element.closest(".sr-only")) {
@@ -1127,30 +1599,32 @@ async function inspectEntryChrome(page, label, options) {
           `${at}: .entry-panel overlaps the canvas shell by ${chrome.overlap} px²: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
         );
       }
-      if (desktop && chrome.panel.left < chrome.shell.right - 1) {
-        fail(
-          `${at}: desktop .entry-panel must sit to the right of the canvas shell: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
-        );
-      }
-      if (!desktop && chrome.panel.top < chrome.shell.bottom - 1) {
-        fail(
-          `${at}: ${viewport.key} .entry-panel must sit below the canvas shell: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
-        );
-      }
-      if (!desktop && Math.abs(chrome.panel.width - chrome.stage.width) > 1) {
-        fail(
-          `${at}: stacked .entry-panel must span the stage width: panel=${chrome.panel.width}, stage=${chrome.stage.width}`,
-        );
-      }
-      if (
-        chrome.panel.left < chrome.stage.left - 1 ||
-        chrome.panel.right > chrome.stage.right + 1 ||
-        chrome.panel.top < chrome.stage.top - 1 ||
-        chrome.panel.bottom > chrome.stage.bottom + 1
-      ) {
-        fail(
-          `${at}: .entry-panel must stay inside .stage bounds: ${JSON.stringify({ stage: chrome.stage, panel: chrome.panel })}`,
-        );
+      if (!compactLandscape) {
+        if (desktop && chrome.panel.left < chrome.shell.right - 1) {
+          fail(
+            `${at}: desktop .entry-panel must sit to the right of the canvas shell: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
+          );
+        }
+        if (!desktop && chrome.panel.top < chrome.shell.bottom - 1) {
+          fail(
+            `${at}: ${viewport.key} .entry-panel must sit below the canvas shell: ${JSON.stringify({ shell: chrome.shell, panel: chrome.panel })}`,
+          );
+        }
+        if (!desktop && Math.abs(chrome.panel.width - chrome.stage.width) > 1) {
+          fail(
+            `${at}: stacked .entry-panel must span the stage width: panel=${chrome.panel.width}, stage=${chrome.stage.width}`,
+          );
+        }
+        if (
+          chrome.panel.left < chrome.stage.left - 1 ||
+          chrome.panel.right > chrome.stage.right + 1 ||
+          chrome.panel.top < chrome.stage.top - 1 ||
+          chrome.panel.bottom > chrome.stage.bottom + 1
+        ) {
+          fail(
+            `${at}: .entry-panel must stay inside .stage bounds: ${JSON.stringify({ stage: chrome.stage, panel: chrome.panel })}`,
+          );
+        }
       }
     } else if (chrome.panel) {
       fail(`${at}: game and sketch entries must not add an .entry-panel`);
@@ -1186,7 +1660,7 @@ async function inspectEntryChrome(page, label, options) {
         ? { minWidth: 44, minHeight: 44 }
         : { minWidth: 24, minHeight: 24 },
     );
-    measurements[viewport.key] = {
+    const summary = {
       viewport: `${viewport.width}x${viewport.height}`,
       scrollWidth: chrome.scrollWidth,
       scrollHeight: chrome.scrollHeight,
@@ -1207,6 +1681,22 @@ async function inspectEntryChrome(page, label, options) {
       overlap: chrome.overlap,
       controlTargets: targetCount,
     };
+    if (compactLandscape) {
+      measurements[viewport.key] = {
+        ...summary,
+        compactLandscape: await inspectCompactLandscapePanel(
+          page,
+          label,
+          viewport,
+          compactPageErrors,
+        ),
+      };
+    } else {
+      measurements[viewport.key] = summary;
+    }
+  }
+  if (expectPanel) {
+    page.off("pageerror", onCompactPageError);
   }
   return measurements;
 }
