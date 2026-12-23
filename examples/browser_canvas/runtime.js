@@ -1073,6 +1073,11 @@ function playCue(kind) {
     case 10:
       tone(context, start, 190, 0.14, "square", 0.045, 130);
       break;
+    case 11:
+      tone(context, start, 740, 0.07, "triangle", 0.055);
+      tone(context, start + 0.06, 987, 0.08, "triangle", 0.05);
+      tone(context, start + 0.13, 1318, 0.14, "sine", 0.045);
+      break;
     default:
       break;
   }
