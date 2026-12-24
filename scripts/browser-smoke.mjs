@@ -5762,6 +5762,25 @@ async function inspectSharedHostAbi(context, origin, entry) {
       );
     }
 
+    const skillCue = await page.evaluate(() => {
+      const before = window.__sharedAudioProbe.snapshot();
+      window.__moCreativeRuntime.imports.play_sound(11);
+      const after = window.__sharedAudioProbe.snapshot();
+      return { before, after };
+    });
+    if (
+      skillCue.after.toneStarts !== skillCue.before.toneStarts + 3 ||
+      skillCue.after.oscillatorStarts !==
+        skillCue.before.oscillatorStarts + 3 ||
+      skillCue.after.oscillatorNodes !==
+        skillCue.before.oscillatorNodes + 3
+    ) {
+      fail(
+        `${label}: kind-11 cue did not schedule three tones: ` +
+          JSON.stringify(skillCue),
+      );
+    }
+
     const storageKey = 918273645;
     const missingKey = storageKey + 1;
     const storageFallback = 271828;

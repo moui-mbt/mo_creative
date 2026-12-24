@@ -381,6 +381,8 @@ historical surface is unchanged, and the following capabilities are additive:
   bool.
 - `play_sound(kind)` asks the host to synthesize a short cue by semantic id;
   audio construction, caching, and autoplay recovery stay in JavaScript.
+  Host-synthesized cue ids run 0–11; unknown ids are no-ops. Id 11 is a
+  three-tone rising cue (740/987/1318 Hz) for skill casts.
 - `storage_int(key, fallback)` and `set_storage_int(key, value)` read and write
   small namespaced integers in the page's `localStorage`, keyed as
   `moCreative:<lifecycle state key>:<numeric key>`. Invalid, unavailable, or
