@@ -96,7 +96,7 @@ body:
     attributes:
       label: Environment
       description: OS, MoonBit `moon version --all`, Node version, and browser if applicable.
-      placeholder: Ubuntu 24.04, moonc 1.0.0-rc1, Node 22, Chromium
+      placeholder: Ubuntu 24.04, moonc 1.0.0-rc3, Node 22, Chromium
 
   - type: textarea
     id: evidence

@@ -119,7 +119,8 @@ may depend on the root, `p5/`, and the generic parts of `sketch/` and `motion/`.
 
 Requirements:
 
-- MoonBit CLI pinned by `.moonbit-toolchain`;
+- MoonBit CLI with `moonc` at least `1.0.0-rc3`, pinned to
+  `1.0.0-rc3+59b6157b9` in `.moonbit-toolchain`;
 - Node.js 22.12+ for showcase, packaging, Playwright smoke/axe, and the local
   static server.
 
@@ -888,9 +889,9 @@ CI jobs:
   candidates, with no dates promised.
 - [Host asset contract](docs/assets.md): browser image/audio loaders, byte
   budgets, stable error codes, and package asset metadata.
-- [Hackathon submission map](docs/hackathon-submission.md): the six current
-  MoonBit Hackathon 2026 criteria, registry facts, AI-use statement, and
-  pre-submit checks.
+- [Hackathon submission map](docs/hackathon-submission.md): the nine current
+  MoonBit Hackathon 2026 acceptance checks, registry facts, AI-use statement,
+  and acceptance snapshot checklist.
 - [Performance gate](docs/performance.md): performance smoke, CI floors, local
   baseline, and soak coverage.
 - [Accessibility notes](docs/accessibility.md): landmarks, keyboard paths,

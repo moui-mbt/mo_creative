@@ -371,6 +371,15 @@ project follows the 0.x compatibility policy in
 
 ### Changed
 
+- Raised the repository toolchain floor to `moonc` `1.0.0-rc3` and pinned
+  `1.0.0-rc3+59b6157b9` in `.moonbit-toolchain`; Windows CI now parses the
+  `moonc` pin from that file before running `moon version --all`. CI and
+  release workflows explicitly build native and wasm-gc release packages,
+  include `motion` in both package-test loops and native platform-matrix
+  coverage, and include `examples/browser_canvas` in release wasm-gc tests.
+  Refreshed the first header comment in 19 rc3-generated `pkg.generated.mbti`
+  files without changing any package symbol or signature, and refreshed the
+  acceptance map to the nine December 2026 checks.
 - Shared host image-chunk writes and Image Playground uploads now take typed
   little-endian word-view paths without changing the 32-byte ABI.
   `examples/browser_canvas/runtime.js` detects host endianness once at module

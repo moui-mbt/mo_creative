@@ -45,9 +45,10 @@ moon version --all
 moon check
 ```
 
-The MoonBit toolchain is pinned by `.moonbit-toolchain`. Node.js 22.12 or newer
-is needed only for Toy packaging, showcase construction, Playwright smoke, and
-the local showcase server.
+The MoonBit compiler must be at least `1.0.0-rc3`; this repository pins
+`1.0.0-rc3+59b6157b9` in `.moonbit-toolchain`. Node.js 22.12 or newer is needed
+only for Toy packaging, showcase construction, Playwright smoke, and the local
+showcase server.
 
 ```sh
 moon test --target native

@@ -133,13 +133,19 @@ jobs:
       - name: Generate documentation
         run: moon doc
 
+      - name: Build native release packages
+        run: moon build --target native --release
+
+      - name: Build wasm-gc release packages
+        run: moon build --target wasm-gc --release
+
       - name: Test native packages
         shell: bash
         run: |
           set -euo pipefail
           moon test --target native
           for pkg in \
-            sketch p5 \
+            sketch p5 motion \
             examples/moon_runner/game \
             examples/moon_runner/sketch \
             examples/star_merge/game \
@@ -168,7 +174,7 @@ jobs:
           set -euo pipefail
           moon test --target wasm-gc
           for pkg in \
-            sketch p5 \
+            sketch p5 motion examples/browser_canvas \
             examples/moon_runner/game \
             examples/moon_runner/sketch \
             examples/star_merge/game \

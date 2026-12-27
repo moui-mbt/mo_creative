@@ -123,7 +123,8 @@ RGBA 像素、音频数值特征或文本度量并用 p5 绘制/布局。
 
 环境要求：
 
-- MoonBit CLI；版本固定在 `.moonbit-toolchain`；
+- MoonBit CLI；`moonc` 至少为 `1.0.0-rc3`，仓库在 `.moonbit-toolchain`
+  固定 `1.0.0-rc3+59b6157b9`；
 - Node.js 22.12+，用于 showcase、Toy 打包、Playwright smoke/axe 和本地
   静态文件服务器。
 
@@ -527,7 +528,7 @@ CI 结构：
 - [资源加载与预算](docs/assets.md)：浏览器 host 的图片/音频加载器、字节
   预算、稳定错误码与打包资产元数据。
 - [黑客松提交说明](docs/hackathon-submission.md)：MoonBit Hackathon 2026
-  当前六条验收映射、registry 事实、AI 使用说明与提交前检查。
+  当前九项验收检查映射、registry 事实、AI 使用说明与验收快照检查清单。
 - [性能质量门](docs/performance.md)：perf smoke、CI 阈值、本地基线与 soak
   覆盖范围。
 - [可访问性说明](docs/accessibility.md)：十三个入口的 landmark、键盘路径、
