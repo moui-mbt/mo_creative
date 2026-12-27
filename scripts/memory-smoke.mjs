@@ -159,18 +159,17 @@ function runTimed(executable, spec, support) {
       formatSpawnFailure(`${TIME_BINARY} ${executable} ${spec}`, result),
     );
   }
-  const stdout = result.stdout ?? "";
-  const combined = `${stdout}\n${result.stderr ?? ""}`;
+  const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   return {
-    stdout,
-    peakRssBytes: parsePeakRss(combined, support),
+    output,
+    peakRssBytes: parsePeakRss(output, support),
     elapsedMs: Number(elapsedMs.toFixed(3)),
   };
 }
 
-function parseResultLines(stdout) {
+function parseResultLines(output) {
   const results = [];
-  for (const rawLine of stdout.split(/\r?\n/)) {
+  for (const rawLine of output.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line.startsWith("{") || !line.endsWith("}")) {
       continue;
@@ -188,8 +187,8 @@ function parseResultLines(stdout) {
   return results;
 }
 
-function validateTestResult(stdout, index) {
-  const results = parseResultLines(stdout);
+function validateTestResult(output, index) {
+  const results = parseResultLines(output);
   const result = results.find(
     item => item.file === SOURCE_FILE && item.index === index,
   );
@@ -263,7 +262,7 @@ function measureNativeRss() {
       const budget = budgetForTest(entry.name);
       const testFailures = [];
       try {
-        validateTestResult(run.stdout, entry.index);
+        validateTestResult(run.output, entry.index);
       } catch (error) {
         testFailures.push(error.message);
       }

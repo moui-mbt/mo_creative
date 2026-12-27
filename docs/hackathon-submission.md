@@ -207,6 +207,10 @@ results were:
   reported 13/13 wasm modules with declared exported memory and 0 imported
   memories.
 
+`scripts/memory-smoke.mjs` validates native test result records from combined
+stdout/stderr because rc3 writes the records to stderr; the soak RSS budgets
+and result-record checks remain enforced.
+
 ### 8. Published to mooncakes.io
 
 On 2026-12-27,
