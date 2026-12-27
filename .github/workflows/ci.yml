@@ -66,12 +66,18 @@ jobs:
       - name: Generate documentation
         run: moon doc
 
+      - name: Build native release packages
+        run: moon build --target native --release
+
+      - name: Build wasm-gc release packages
+        run: moon build --target wasm-gc --release
+
       - name: Test native packages
         run: |
           set -euo pipefail
           moon test --target native
           for pkg in \
-            sketch p5 \
+            sketch p5 motion \
             examples/moon_runner/game \
             examples/moon_runner/sketch \
             examples/star_merge/game \
@@ -98,7 +104,7 @@ jobs:
           set -euo pipefail
           moon test --target wasm-gc
           for pkg in \
-            sketch p5 examples/browser_canvas \
+            sketch p5 motion examples/browser_canvas \
             examples/moon_runner/game \
             examples/moon_runner/sketch \
             examples/star_merge/game \
@@ -285,7 +291,7 @@ jobs:
           set -euo pipefail
           moon test --target native
           for pkg in \
-            sketch p5 \
+            sketch p5 motion \
             examples/moon_runner/game \
             examples/moon_runner/sketch \
             examples/star_merge/game \
@@ -330,7 +336,13 @@ jobs:
         id: moonbit
         shell: pwsh
         run: |
-          $env:MOONBIT_INSTALL_VERSION = "1.0.0-rc1+3c0520448"
+          $toolchain = Get-Content -LiteralPath ".moonbit-toolchain" -Raw | ConvertFrom-Json
+          $version = [string]$toolchain.moonc
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            Write-Output "::error::.moonbit-toolchain is missing moonc"
+            exit 1
+          }
+          $env:MOONBIT_INSTALL_VERSION = $version
           Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
           $installer = Join-Path $env:TEMP "moonbit-install.ps1"
           Invoke-WebRequest -UseBasicParsing https://cli.moonbitlang.com/install/powershell.ps1 -OutFile $installer
