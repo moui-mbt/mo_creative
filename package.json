@@ -3,7 +3,6 @@
   "version": "0.1.4",
   "private": true,
   "description": "Build and browser-smoke tooling for the Mo Creative showcase",
-  "type": "module",
   "engines": {
     "node": ">=22.12.0"
   },

@@ -9,6 +9,38 @@ project follows the 0.x compatibility policy in
 
 ### Added
 
+- Experimental MoUI migration checkpoint:
+  `wzzc-dev/moui@0.11.4` and `wzzc-dev/moui_web_renderer@0.11.4` are pinned in
+  `moon.mod` under `moonc v1.0.0-rc3+59b6157b9`. Their full transitive closure
+  adds `moon_accesskit@0.4.2`, `moon_zeno@0.1.5`, `svg@0.6.0`, `async@0.22.5`,
+  `x@0.5.6`, `window@0.5.4-0.2.13`, `windowing@0.1.2`, `css@0.6.0`, and
+  `xml@0.6.0`; these are external dependencies requiring owner approval before
+  merge. Root `package.json` drops `"type": "module"` so rc3 can execute the
+  dependency's CommonJS `window/build.js`; Node emits a
+  `MODULE_TYPELESS_PACKAGE_JSON` warning in build logs. The example-side
+  `examples/moui_host` package implements all 17 `p5.Surface` methods as MoUI
+  draw commands without changing p5 core imports/public symbols; 13 tests cover
+  every method, explicit text-metric fallbacks, PNG data URLs/tint/opacity,
+  clipping, blend, smoothing, and non-finite sanitization. A separate
+  `examples/_moui_probe` verifies WebGPU primary rendering through texture
+  readback and automatic/forced Canvas2D fallback with explicit provider status
+  and zero page errors. Validation passed `moon fmt --check`, `moon check`
+  (54 warnings, 0 errors), `moon doc` (27 warnings, 0 errors), native/wasm-gc
+  release builds, root tests 283/283 native and 289/289 wasm-gc, the full
+  native/wasm-gc package matrix, and the unchanged baseline npm gates. Phase 1
+  is nevertheless blocked before the P5 vertical slice: MoUI web drops text
+  stroke, degrades path clips to bounds, ignores stroke cap/join, loads images
+  asynchronously through a placeholder, lacks smoothing, maps several WebGPU
+  blends to alpha fallback, omits `aria-pressed`/`aria-keyshortcuts` and the
+  original DOM focus structure, and lacks WebView/iframe overlay support.
+  Scoped clears and baseline text placement also remain adapter limitations.
+  No MoUI P5 app, runtime bundle, Toy ZIP, showcase entry, or MoUI perf/a11y
+  measurement was produced; the recorded browser evidence is the old
+  HTML/CSS/JS + shared Canvas2D baseline. The runtime asset minimum is 293,290 B
+  of JS plus the 735,020 B probe wasm (1,028,310 B), leaving 20,266 B below a
+  whole-entry 1 MiB assumption, while the current build contract limits only
+  `index.html` to 1 MiB and the package to 50 MiB. See
+  [`docs/moui-ui-migration.md`](docs/moui-ui-migration.md).
 - Image Playground now draws on demand instead of looping the shared sketch.
   `examples/image_playground/toy_wasm/main.mbt` moves
   `surface.begin_frame()` / `surface.end_frame()` into a `draw_scene` callback

@@ -51,10 +51,20 @@ to an
 example-level Toy ABI; PNG/WebM export and Web Audio analysis are browser-host
 features, not part of the MoonBit package API.
 
-Current workspace work keeps the thirteen showcase entries unchanged and adds
-additive browser-host capabilities. These are not part of the published `0.1.4`
-snapshot:
+Current workspace work keeps the thirteen showcase entries unchanged. It also
+pins experimental MoUI dependencies for a migration checkpoint (owner approval
+required before merge) and adds additive browser-host capabilities. These are
+not part of the published `0.1.4` snapshot:
 
+- `moon.mod` pins `wzzc-dev/moui@0.11.4` and
+  `wzzc-dev/moui_web_renderer@0.11.4` under rc3, adding their full transitive
+  registry closure. The experimental `examples/moui_host/MoUISurface` adapter
+  implements every p5 `Surface` method without changing p5 imports or public
+  symbols, and root `package.json` drops `"type": "module"` for rc3 native
+  prebuild compatibility (with a typeless-package Node warning). The P5 UI
+  migration itself is blocked by upstream provider/semantics/chrome gaps; no
+  showcase URL, state key, shared host ABI, Toy ABI, or MoUI app is changed or
+  claimed by this checkpoint. See [`docs/moui-ui-migration.md`](moui-ui-migration.md).
 - `BrowserCanvasSurface::new_sized(width, height)` is additive;
   `BrowserCanvasSurface::new()` still returns 960×540, `new_sized` remains
   fixed and host-import-free, and `begin_frame` now uses the instance size while

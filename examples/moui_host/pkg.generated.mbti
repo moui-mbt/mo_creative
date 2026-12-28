@@ -1,0 +1,30 @@
+// Generated file, DON'T EDIT IT
+package "moui-mbt/mo_creative/examples/moui_host"
+
+import {
+  "moui-mbt/mo_creative/p5",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/views/common",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct MoUISurface {
+  // private fields
+}
+pub fn MoUISurface::bind_frame(Self, @common.PaintContext) -> Unit
+pub fn MoUISurface::bind_text_system(Self, @core.TextSystem) -> Unit
+pub fn MoUISurface::clear_diagnostics(Self) -> Unit
+pub fn MoUISurface::command_count(Self) -> Int32
+pub fn MoUISurface::commands(Self) -> Array[@core.DrawCommand]
+pub fn MoUISurface::diagnostics(Self) -> Array[String]
+pub fn MoUISurface::new() -> Self
+pub fn MoUISurface::set_frame_bounds(Self, @core.Rect) -> Unit
+pub impl @p5.Surface for MoUISurface
+
+// Type aliases
+
+// Traits
