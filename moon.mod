@@ -21,3 +21,8 @@ keywords = [
 ]
 
 description = "Mo Creative: a MoonBit creative coding kit with a p5-style drawing layer, deterministic sketches, and playable examples"
+
+import {
+  "wzzc-dev/moui@0.11.4",
+  "wzzc-dev/moui_web_renderer@0.11.4",
+}

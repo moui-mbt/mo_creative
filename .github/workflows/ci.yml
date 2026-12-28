@@ -350,6 +350,17 @@ jobs:
           "$env:USERPROFILE\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
           $env:PATH = "$env:USERPROFILE\.moon\bin;$env:PATH"
           moon version --all
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            moon update
+            if ($LASTEXITCODE -eq 0) {
+              break
+            }
+            if ($attempt -eq 3) {
+              Write-Output "::error::moon update failed after 3 attempts"
+              exit 1
+            }
+            Start-Sleep -Seconds ($attempt * 10)
+          }
 
       - name: Install npm tooling
         id: npm
